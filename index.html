@@ -1145,6 +1145,7 @@ function applyAll(r) {
   APP_URL = (r.appFixed ? r.appUrl : ((ap && ap.url) || r.appUrl)) || APP_URL || '';
   SITE_URL = r.siteUrl || '';   // Code.gs 에 고정한 주소 > 직접 지정 > 자동
   ME = r.me || null; SLOT_LIST = r.slots || [];
+  PUSHI = r.push || { ready: false, subs: {} };
   if (ME && !slotTab) slotTab = 'admin';             // 처음 들어오면 "내 회원" 탭
   lastVer = r.ver; online = true;
 }
@@ -1264,6 +1265,7 @@ const WEBAPP = true; let APP_URL = '', SITE_URL = '';   // 앱스크립트 웹�
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
 /* ── 로그인 슬롯(담당자) ── ME: 누가 로그인했는지(서버가 알려줘요) · SLOT_LIST: 지금 쓰는 슬롯 · slotTab: 관리자 화면에서 고른 담당자 탭 */
 let ME = null, SLOT_LIST = [], slotTab = null;
+let PUSHI = { ready: false, subs: {} }, pushBusy = new Set(), pushSent = {};   // 앱 푸시: 서버 설정 여부 · 회원별 알림 켠 기기 수 · 방금 보낸 내용
 const isAdminView = () => !!(ME && ME.role === 'admin');
 const ownerCode = c => (c && c.owner) || 'admin';
 const slotLabel = code => { const s = SLOT_LIST.find(x => x.code === code); return s ? s.name : '미배정'; };
@@ -1328,7 +1330,7 @@ function vList() {
       <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
   const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
-  const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 안내 · ${fmtMD(td)}</h3>${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${c.token ? `<button class="btn small primary" data-act="copyToday" data-id="${esc(c._id)}">글 복사</button><button class="btn small" data-act="sendToday" data-id="${esc(c._id)}">공유</button><button class="btn small" data-act="copyLink" data-id="${esc(c._id)}">링크만 복사</button>` : `<button class="btn small" data-act="mkLink" data-id="${esc(c._id)}">링크 만들기</button>`}</div>`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}<p class="muted small">"글 복사"를 누른 뒤 고객 카톡 대화창에 붙여넣기 하세요. 앱이 카카오톡으로 대신 보내 주지는 못해요. 폰에서는 "공유"를 눌러 카카오톡을 고를 수도 있어요. 고객을 눌러 "과제" 탭에서 보낼 글을 미리 볼 수 있어요.</p></div>` : '';
+  const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 안내 · ${fmtMD(td)}</h3>${pushHead(todays)}${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${pushBtn(c)}${c.token ? `<button class="btn small${PUSHI.ready ? '' : ' primary'}" data-act="copyToday" data-id="${esc(c._id)}">글 복사</button><button class="btn small" data-act="sendToday" data-id="${esc(c._id)}">공유</button><button class="btn small" data-act="copyLink" data-id="${esc(c._id)}">링크만 복사</button>` : `<button class="btn small" data-act="mkLink" data-id="${esc(c._id)}">링크 만들기</button>`}</div>${pushNote(c)}`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}${pushFoot()}<p class="muted small">"글 복사"를 누른 뒤 고객 카톡 대화창에 붙여넣기 하세요. 앱이 카카오톡으로 대신 보내 주지는 못해요. 폰에서는 "공유"를 눌러 카카오톡을 고를 수도 있어요. 고객을 눌러 "과제" 탭에서 보낼 글을 미리 볼 수 있어요.</p></div>` : '';
   const trs = rows.map(({ c, s }) => {
     const nt = nmap[c._id];
     const ntTxt = nt ? [nt.match ? nt.matchTitle : '', nt.text].filter(Boolean).join(' · ') : '';
@@ -1685,6 +1687,25 @@ function taskMsg(c) {
   const rp = msgsOf(c._id).some(m => m.reply && m.replyAt && localDay(m.replyAt) >= addDays(td, -1)) ? '코치님 답변이 도착했어요. 링크 위쪽에서 확인해 주세요.\n\n' : '';
   return `[바디오프짐] ${c.name}님, 오늘의 과제예요\n\n${lines || '오늘은 쉬는 날이에요. 푹 쉬세요.'}\n\n${rp}끝낸 과제 체크와 오늘 컨디션, 코치님께 전할 말은 아래 링크에서 남겨 주세요.\n${link}`;
 }
+// ── 앱 푸시: 회원이 앱에서 알림을 켠 경우에만 보낼 수 있어요. 알림 문구는 서버(Code.gs 의 PUSH 설정)가 그 회원의 오늘 과제로 만들어요
+const pushN = c => ((PUSHI.subs[c._id] || {}).n) || 0;
+const pushTime = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const day = localDay(iso); return (day === todayISO() ? '오늘' : md(day)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+function pushBtn(c) {
+  if (!PUSHI.ready) return '';
+  if (!pushN(c)) return '<span class="chip none" title="회원이 앱에서 알림을 켜면 보낼 수 있어요">알림 꺼짐</span>';
+  return `<button class="btn small primary" data-act="pushToday" data-id="${esc(c._id)}"${pushBusy.has(c._id) ? ' disabled' : ''}>${pushBusy.has(c._id) ? '보내는 중…' : '앱 푸시'}</button>`;
+}
+function pushNote(c) {
+  if (!PUSHI.ready || !pushN(c)) return '';
+  const last = (PUSHI.subs[c._id] || {}).last, sent = pushSent[c._id];
+  return `<div class="muted small" style="margin:-2px 0 8px 2px">${sent ? '방금 보낸 알림 · ' + esc(sent.title) + ' / ' + esc(sent.body) : (last ? '마지막 푸시 ' + pushTime(last) : '')}</div>`;
+}
+function pushHead(todays) {
+  if (!PUSHI.ready) return '';
+  const n = todays.filter(x => pushN(x.c)).length;
+  return n ? `<div class="bar" style="margin:0 0 8px"><button class="btn small primary" data-act="pushAll"${pushBusy.has('*') ? ' disabled' : ''}>${pushBusy.has('*') ? '보내는 중…' : '알림 켠 ' + n + '명에게 앱 푸시'}</button><span class="muted small">오늘의 과제가 알림으로 가요</span></div>` : '';
+}
+const pushFoot = () => WEBAPP && PUSHI.ready ? '<p class="muted small" style="margin:0 0 6px">앱 푸시는 회원이 회원 앱에서 알림을 켠 경우에만 보낼 수 있어요. 알림 문구는 그 회원의 오늘 과제로 자동으로 만들어져요. 제목·문구 형식은 Code.gs 맨 위의 PUSH 설정에서 바꿔요.</p>' : (WEBAPP && ME && ME.role === 'admin' ? '<p class="muted small" style="margin:0 0 6px">앱 푸시를 쓰려면 Code.gs 에서 pushSetup 을 한 번 실행하고 새 버전으로 배포해 주세요.</p>' : '');
 const introMsg = c => `[바디오프짐] ${c.name}님 안녕하세요.\n앞으로 과제는 아래 링크에서 매일 확인하고, 끝낸 것은 눌러서 체크해 주세요. 오늘 컨디션과 코치님께 전할 말도 같은 곳에 남길 수 있어요.\n(링크를 저장해 두거나 홈 화면에 추가하면 편해요)\n\n${linkFor(c)}`;
 async function copyToClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {
@@ -2987,6 +3008,23 @@ document.addEventListener('click', async e => {
       case 'copyLink': { const cl = D.clients.find(x => x._id === id); toast(cl && linkFor(cl) && await copyToClipboard(linkFor(cl)) ? '링크를 복사했어요' : '복사하지 못했어요'); break; }
       case 'copyToday': { const cl = D.clients.find(x => x._id === id); if (cl) toast(await copyToClipboard(taskMsg(cl)) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요'); break; }
       case 'copyFirst': { const cl = D.clients.find(x => x._id === id); if (cl) toast(await copyToClipboard(introMsg(cl)) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요'); break; }
+      case 'pushToday': case 'pushAll': {
+        const all = a === 'pushAll', key = all ? '*' : id; if (pushBusy.has(key)) break;
+        const ids = all ? visClients().filter(x => pushN(x) && tasksOf(x._id).some(t => sched(t, todayISO()))).map(x => x._id) : [id]; if (!ids.length) break;
+        pushBusy.add(key); renderAll();
+        try {
+          const r = await rpc({ op: 'push', ids }), res = r.results || {}; let sent = 0, fail = 0, noTask = 0;
+          ids.forEach(i => { const x = res[i] || {}; if (x.st === 'SENT') { sent++; pushSent[i] = { title: x.title, body: x.body }; } else if (x.st === 'NO_TASK') noTask++; else fail++; });
+          const nm = id => { const x = D.clients.find(y => y._id === id); return x ? x.name : ''; };
+          toast(all ? sent + '명에게 앱 푸시를 보냈어요' + (fail ? ' · 실패 ' + fail + '명' : '') + (noTask ? ' · 오늘 과제 없음 ' + noTask + '명' : '') : sent ? nm(id) + '님께 앱 푸시를 보냈어요' : (res[id] && res[id].st === 'NO_TASK') ? '오늘 예정된 과제가 없어서 보내지 않았어요' : (res[id] && res[id].st === 'NO_SUB') ? '이 회원은 아직 알림을 켜지 않았어요' : '푸시를 보내지 못했어요. 회원이 알림을 다시 켜야 할 수 있어요');
+        } catch (e) {
+          pushBusy.delete(key); if (e && e.message === 'BAD_PASS') throw e;     // 비밀번호가 바뀐 경우는 공통 처리(로그인 화면)로 넘겨요
+          toast(({ PUSH_OFF: '앱 푸시가 꺼져 있어요. Code.gs 의 PUSH 설정과 pushSetup 실행을 확인해 주세요', PUSH_SUBJECT: 'Code.gs 의 PUSH.subject 를 내 이메일로 바꾼 뒤 새 버전으로 배포해 주세요', FORBIDDEN: '내 담당 회원이 아니에요' })[e && e.message] || '푸시를 보내지 못했어요. 잠시 후 다시 시도해 주세요'); renderAll(); break;
+        }
+        pushBusy.delete(key);
+        try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 반영돼요 */ }
+        renderAll(); break;
+      }
       case 'sendToday': { const cl = D.clients.find(x => x._id === id); if (cl) await sendText(taskMsg(cl)); break; }
       case 'sendFirst': { const cl = D.clients.find(x => x._id === id); if (cl) await sendText(introMsg(cl)); break; }
       case 'vidEdit': { const e = getEx().find(x => x._id === id); if (!e) break; vidEditId = id; drafts.vid = { url: e.video || '' }; renderAll(); break; }
