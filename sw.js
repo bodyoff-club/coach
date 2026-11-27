@@ -1,6 +1,6 @@
 // 화면 파일을 폰에 저장해 두고 바로 열어요(열 때마다 뒤에서 최신으로 바꿔요). 고객 데이터는 여기서 저장하지 않아요.
 // 화면 파일을 바꿨다면 VERSION 숫자를 올려 주세요. (예전 저장본은 자동으로 지워져요)
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'bog-coach-' + VERSION;
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 self.addEventListener('install', e => {

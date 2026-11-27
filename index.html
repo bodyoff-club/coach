@@ -1145,7 +1145,8 @@ function applyAll(r) {
   APP_URL = (r.appFixed ? r.appUrl : ((ap && ap.url) || r.appUrl)) || APP_URL || '';
   SITE_URL = r.siteUrl || '';   // Code.gs 에 고정한 주소 > 직접 지정 > 자동
   ME = r.me || null; SLOT_LIST = r.slots || [];
-  PUSHI = r.push || { ready: false, subs: {} };
+  PUSHI = r.push || { ready: false, why: '', subs: {} };
+  if (r.t) console.info('[bog] all ms', r.t);   // 점검용: 서버가 읽는 데 걸린 시간
   if (ME && !slotTab) slotTab = 'admin';             // 처음 들어오면 "내 회원" 탭
   lastVer = r.ver; online = true;
 }
@@ -1705,7 +1706,14 @@ function pushHead(todays) {
   const n = todays.filter(x => pushN(x.c)).length;
   return n ? `<div class="bar" style="margin:0 0 8px"><button class="btn small primary" data-act="pushAll"${pushBusy.has('*') ? ' disabled' : ''}>${pushBusy.has('*') ? '보내는 중…' : '알림 켠 ' + n + '명에게 앱 푸시'}</button><span class="muted small">오늘의 과제가 알림으로 가요</span></div>` : '';
 }
-const pushFoot = () => WEBAPP && PUSHI.ready ? '<p class="muted small" style="margin:0 0 6px">앱 푸시는 회원이 회원 앱에서 알림을 켠 경우에만 보낼 수 있어요. 알림 문구는 그 회원의 오늘 과제로 자동으로 만들어져요. 제목·문구 형식은 Code.gs 맨 위의 PUSH 설정에서 바꿔요.</p>' : (WEBAPP && ME && ME.role === 'admin' ? '<p class="muted small" style="margin:0 0 6px">앱 푸시를 쓰려면 Code.gs 에서 pushSetup 을 한 번 실행하고 새 버전으로 배포해 주세요.</p>' : '');
+const PUSH_WHY = { OFF: 'Code.gs 의 PUSH.on 이 false 예요. true 로 바꾸고 새 버전으로 배포해 주세요.', NOKEY: 'VAPID 키가 아직 없어요. Code.gs 에서 pushSetup 을 실행한 뒤 새 버전으로 배포해 주세요.', SUBJECT: 'Code.gs 의 PUSH.subject 를 내 이메일로 바꾼 뒤 새 버전으로 배포해 주세요.' };
+function pushFoot() {
+  const adm = ME && ME.role === 'admin';
+  if (!PUSHI.ready) return adm ? `<div class="msg" style="margin-bottom:10px"><b>앱 푸시가 아직 꺼져 있어요</b> ${esc(PUSH_WHY[PUSHI.why] || '서버가 푸시 준비 상태를 알려 주지 않았어요. Code.gs 와 Index.html 을 새 버전으로 배포했는지 확인해 주세요.')}</div>` : '';
+  const warn = adm && PUSHI.warn === 'SUBJECT' ? `<div class="msg" style="margin-bottom:10px"><b>발송 전에 확인해 주세요</b> ${esc(PUSH_WHY.SUBJECT)}</div>` : '';
+  const none = !PUSHI.total ? '<p class="muted small" style="margin:0 0 6px">아직 알림을 켠 회원이 없어요. 회원이 홈 화면에 추가한 회원 앱에서 맨 아래 "알림" 카드의 "알림 받기"를 누르면 이 목록에 "앱 푸시" 버튼이 나타나요.</p>' : '';
+  return warn + none + '<p class="muted small" style="margin:0 0 6px">앱 푸시는 회원이 앱에서 알림을 켠 경우에만 보낼 수 있어요. 알림 문구는 그 회원의 오늘 과제로 자동으로 만들어져요. 제목·문구 형식은 Code.gs 맨 위의 PUSH 설정에서 바꿔요.</p>';
+}
 const introMsg = c => `[바디오프짐] ${c.name}님 안녕하세요.\n앞으로 과제는 아래 링크에서 매일 확인하고, 끝낸 것은 눌러서 체크해 주세요. 오늘 컨디션과 코치님께 전할 말도 같은 곳에 남길 수 있어요.\n(링크를 저장해 두거나 홈 화면에 추가하면 편해요)\n\n${linkFor(c)}`;
 async function copyToClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {
@@ -1758,7 +1766,7 @@ function tTasks(c) {
       <div class="bar" style="margin:10px 0 0"><button class="btn" data-act="copyLink" data-id="${id}">링크만 복사</button><span class="grow"></span>${relinkFor === c._id ? '<span class="small muted">이전 링크는 못 쓰게 돼요.</span><button class="btn small danger" data-act="mkLink" data-id="' + id + '">다시 만들기</button><button class="btn small" data-act="relinkNo">취소</button>' : `<button class="btn small" data-act="relinkAsk" data-id="${id}">링크 다시 만들기</button>`}</div>
       <p class="muted small" style="margin:14px 0 6px">앱이 카카오톡으로 대신 보내 주지는 못해요. 아래 글을 복사해서 고객 카톡 대화창에 붙여넣기 하세요. 폰에서는 "공유"를 누르고 카카오톡을 고르면 돼요.</p>
       <div class="msgbox"><b class="small">1. 처음 한 번 보내는 링크 안내</b><textarea class="share" style="min-height:210px" readonly onclick="this.select()" aria-label="링크 안내 글">${esc(introMsg(c))}</textarea><div class="bar" style="margin:6px 0 0"><button class="btn primary small" data-act="copyFirst" data-id="${id}">복사</button><button class="btn small" data-act="sendFirst" data-id="${id}">공유</button></div></div>
-      <div class="msgbox" style="margin-top:12px"><b class="small">2. 매일 보내는 오늘 과제</b><textarea class="share" style="min-height:210px" readonly onclick="this.select()" aria-label="오늘 과제 글">${esc(taskMsg(c))}</textarea><div class="bar" style="margin:6px 0 0"><button class="btn primary small" data-act="copyToday" data-id="${id}">복사</button><button class="btn small" data-act="sendToday" data-id="${id}">공유</button></div></div>
+      <div class="msgbox" style="margin-top:12px"><b class="small">2. 매일 보내는 오늘 과제</b><textarea class="share" style="min-height:210px" readonly onclick="this.select()" aria-label="오늘 과제 글">${esc(taskMsg(c))}</textarea><div class="bar" style="margin:6px 0 0">${pushBtn(c)}<button class="btn ${PUSHI.ready && pushN(c) ? '' : 'primary '}small" data-act="copyToday" data-id="${id}">복사</button><button class="btn small" data-act="sendToday" data-id="${id}">공유</button></div></div>
       <details style="margin-top:12px"><summary class="muted small" style="cursor:pointer">링크가 안 열리면 웹앱 주소 직접 지정</summary><p class="muted small" style="margin:8px 0">코치 화면을 연 브라우저 주소창의 주소(…/exec까지)를 복사해 붙여넣으면, 고객 링크가 그 주소로 만들어져요.</p><div class="in"><input id="appUrlIn" value="${esc(execUrl(APP_URL))}" placeholder="https://script.google.com/macros/s/…/exec" aria-label="웹앱 주소"></div><div class="bar" style="margin:8px 0 0"><button class="btn small primary" data-act="appUrlSave">저장</button></div></details></div>`;
   const due = taskDue(c._id), dueBox = due ? `<div class="msg" style="background:#fff7e8;color:#7a4a00;margin-bottom:12px"><b>${due.kind === 'over' ? '진행 중인 과제가 모두 끝났어요' : '곧 끝나는 과제가 있어요'}</b> 새 과제를 추가하거나, 아래 "2주 연장"으로 종료일을 미뤄 주세요.</div>` : '';
   const list = ts.length ? `<div class="panel"><h3>등록된 과제</h3>${ts.map((t, i) => { const ended = t.end && t.end < td, left = t.end && !ended ? dDiff(td, t.end) : null;
@@ -3021,9 +3029,11 @@ document.addEventListener('click', async e => {
           pushBusy.delete(key); if (e && e.message === 'BAD_PASS') throw e;     // 비밀번호가 바뀐 경우는 공통 처리(로그인 화면)로 넘겨요
           toast(({ PUSH_OFF: '앱 푸시가 꺼져 있어요. Code.gs 의 PUSH 설정과 pushSetup 실행을 확인해 주세요', PUSH_SUBJECT: 'Code.gs 의 PUSH.subject 를 내 이메일로 바꾼 뒤 새 버전으로 배포해 주세요', FORBIDDEN: '내 담당 회원이 아니에요' })[e && e.message] || '푸시를 보내지 못했어요. 잠시 후 다시 시도해 주세요'); renderAll(); break;
         }
-        pushBusy.delete(key);
-        try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 반영돼요 */ }
-        renderAll(); break;
+        pushBusy.delete(key); const nowIso = new Date().toISOString();
+        ids.forEach(i => { if (pushSent[i] && PUSHI.subs[i]) PUSHI.subs[i].last = nowIso; });
+        renderAll();                                                              // 먼저 화면을 바꾸고
+        rpc({ op: 'all' }).then(r => { applyAll(r); softRender(); }).catch(() => { /* 다음 갱신 때 반영돼요 */ });   // 서버 기록은 뒤에서 다시 받아요
+        break;
       }
       case 'sendToday': { const cl = D.clients.find(x => x._id === id); if (cl) await sendText(taskMsg(cl)); break; }
       case 'sendFirst': { const cl = D.clients.find(x => x._id === id); if (cl) await sendText(introMsg(cl)); break; }
