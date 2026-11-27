@@ -1118,13 +1118,9 @@ const loaded = {}; let canWrite = true, timedOut = false;
 const API = String(window.BOG_API || '');
 const GRUN = !!API;
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-// 열 때 바로 보이도록 마지막 데이터를 이 폰(브라우저)에 보관해요. "잠그기"를 누르면 지워져요.
-const kvOpen = () => new Promise((res, rej) => { try { const r = indexedDB.open('bog-coach', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
-async function kvGet(k) { try { const d = await kvOpen(); return await new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
-async function kvSet(k, v) { try { const d = await kvOpen(); await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = t.onerror = t.onabort = () => res(); }); } catch (e) { /* 보관 못 해도 동작해요 */ } }
-async function kvDel(k) { try { const d = await kvOpen(); await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = t.onerror = t.onabort = () => res(); }); } catch (e) { /* 무시 */ } }
-let lastR = null, cacheT = 0;
-function cacheSoon() { clearTimeout(cacheT); cacheT = setTimeout(() => { if (lastR && authState === 'ok') kvSet('all', Object.assign({}, lastR, { data: Object.assign({}, lastR.data, D) })); }, 600); }
+// 고객 데이터는 이 폰에 저장하지 않아요. 예전 버전이 남겨 둔 보관 데이터가 있으면 지워요
+const wipeOld = () => { try { if (window.indexedDB) indexedDB.deleteDatabase('bog-coach'); } catch (e) { /* 무시 */ } };
+wipeOld();
 let store = !!GRUN;                      // false면 서버 없이 미리보기(저장 안 됨)
 let authState = GRUN ? 'checking' : 'ok', loginMsg = '', PASS = '', lastVer = null, online = true;
 let writing = 0, writeSeq = 0, syncBusy = false, pendingRender = false, pollTimer = null;
@@ -1148,7 +1144,9 @@ function applyAll(r) {
   TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {});
   APP_URL = (r.appFixed ? r.appUrl : ((ap && ap.url) || r.appUrl)) || APP_URL || '';
   SITE_URL = r.siteUrl || '';   // Code.gs 에 고정한 주소 > 직접 지정 > 자동
-  lastVer = r.ver; online = true; lastR = r; cacheSoon();
+  ME = r.me || null; SLOT_LIST = r.slots || [];
+  if (ME && !slotTab) slotTab = 'admin';             // 처음 들어오면 "내 회원" 탭
+  lastVer = r.ver; online = true;
 }
 function softRender() {                  // 입력 중이면 끝날 때까지 화면 갱신을 미뤄요
   const a = document.activeElement;
@@ -1164,15 +1162,8 @@ async function boot() {
   if (!GRUN) { COLS.forEach(c => { loaded[c] = true; }); renderAll(); return; }
   PASS = lsGet('coachPass') || '';
   if (!PASS) { authState = 'login'; renderAll(); return; }
-  const c = await kvGet('all');
-  if (c && c.data) { applyAll(c); authState = 'ok'; startPoll(); renderAll(); await freshen(); return; }
-  renderAll();
+  renderAll();                      // "불러오는 중" 만 보이고, 서버가 확인해 주기 전에는 고객 정보가 보이지 않아요
   await enter(PASS, true);
-}
-async function freshen() {           // 보관한 화면을 보여 준 뒤 최신 내용으로 바꿔요
-  const seq = writeSeq;
-  try { const r = await rpc({ op: 'all' }); if (seq === writeSeq && !writing) { applyAll(r); softRender(); } }
-  catch (e) { if (e.message === 'BAD_PASS') doLogout('저장된 비밀번호가 맞지 않아요. 다시 입력해 주세요.'); else { online = false; renderAll(); } }
 }
 async function enter(pw, silent) {
   try {
@@ -1187,10 +1178,10 @@ async function enter(pw, silent) {
   }
 }
 function doLogout(msg) {
-  kvDel('all'); lastR = null; clearTimeout(cacheT);
+  wipeOld();
   authState = 'login'; PASS = ''; loginMsg = msg || ''; lastVer = null;
   try { localStorage.removeItem('coachPass'); } catch (e) { /* 무시 */ }
-  COLS.forEach(c => { D[c] = []; }); selId = null; view = 'list'; renderAll();
+  COLS.forEach(c => { D[c] = []; }); ME = null; SLOT_LIST = []; slotTab = null; selId = null; view = 'list'; renderAll();
 }
 function startPoll() {
   if (pollTimer) return;
@@ -1225,13 +1216,13 @@ async function batch(ops) {            // 화면은 바로 바꾸고, 서버 저
   writing++; writeSeq++;
   const job = writeQ.then(() => rpc({ op: 'batch', ops }));
   writeQ = job.catch(() => { });
-  try { await job; cacheSoon(); }
+  try { await job; }
   catch (e) { try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 무시 */ } renderAll(); throw e; }
   finally { writing--; }
 }
 async function put(col, id, data) { const rid = id || newId(); await batch([{ op: 'put', col, id: rid, data }]); return rid; }
 async function del(col, id) { await batch([{ op: 'del', col, id }]); }
-const werr = e => (e && e.message === 'BAD_PASS') ? '비밀번호가 바뀌었어요. "잠그기" 후 다시 들어와 주세요.' : (e && e.message === 'LOCKED') ? '잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.' : (e && e.message === 'TOO_BIG') ? '내용이 너무 길어서 저장하지 못했어요.' : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
+const werr = e => (e && e.message === 'BAD_PASS') ? '비밀번호가 바뀌었어요. "잠그기" 후 다시 들어와 주세요.' : (e && e.message === 'LOCKED') ? '잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.' : (e && e.message === 'FORBIDDEN') ? '내 담당 회원이 아니라서 저장할 수 없어요. 화면을 새로 불러와 주세요.' : (e && e.message === 'BAD_OWNER') ? '담당을 정할 수 없는 슬롯이에요.' : (e && e.message === 'TOO_BIG') ? '내용이 너무 길어서 저장하지 못했어요.' : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 function vLogin() {
   if (authState === 'checking') return '<div class="empty"><strong>불러오는 중이에요</strong>잠시만 기다려 주세요.</div>';
   return `<div class="panel" style="max-width:380px;margin:36px auto"><h2>코치 로그인</h2><p class="lead">바디오프짐 고객 통합관리예요. 비밀번호를 입력하세요.</p>
@@ -1271,6 +1262,20 @@ let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType 
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, relinkFor = null, showSend = false;
 const WEBAPP = true; let APP_URL = '', SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
+/* ── 로그인 슬롯(담당자) ── ME: 누가 로그인했는지(서버가 알려줘요) · SLOT_LIST: 지금 쓰는 슬롯 · slotTab: 관리자 화면에서 고른 담당자 탭 */
+let ME = null, SLOT_LIST = [], slotTab = null;
+const isAdminView = () => !!(ME && ME.role === 'admin');
+const ownerCode = c => (c && c.owner) || 'admin';
+const slotLabel = code => { const s = SLOT_LIST.find(x => x.code === code); return s ? s.name : '미배정'; };
+const tabOf = c => SLOT_LIST.some(s => s.code === ownerCode(c)) ? ownerCode(c) : '_none';
+const slotTabs = () => { const t = SLOT_LIST.map(s => ({ code: s.code, name: s.name })); if (D.clients.some(c => tabOf(c) === '_none')) t.push({ code: '_none', name: '미배정' }); return t; };
+const visClients = () => {              // 관리자: 고른 담당자 탭의 회원만 · 직원: 서버가 이미 본인 회원만 보내줘요
+  if (!isAdminView()) return D.clients;
+  if (!slotTabs().some(t => t.code === slotTab)) slotTab = 'admin';
+  return D.clients.filter(c => tabOf(c) === slotTab);
+};
+const ownerOpts = cur0 => { const o = SLOT_LIST.map(s => ({ code: s.code, name: s.name })); if (cur0 && !o.some(x => x.code === cur0)) o.push({ code: cur0, name: '미배정(사용 안 함)' }); return o; };
+const ownerSel = (key, sel, cur0) => `<label>담당<select data-d="${key}">${ownerOpts(cur0).map(o => `<option value="${esc(o.code)}"${o.code === sel ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`;
 const exKey = e => e.muscle + '|' + e.name;
 const getEx = () => {   // 같은 이름으로 직접 추가한 운동이 있으면 그 운동을 우선하고, 예시 운동에 붙인 영상(vidFor)은 합쳐서 보여줘요
   const docs = D.exercises, vids = {}; docs.filter(e => e.vidFor).forEach(e => { vids[e.vidFor] = e; });
@@ -1290,9 +1295,10 @@ const VIEWS = [['list', '고객 목록'], ['lib', '운동 라이브러리'], ['s
 function renderAll() {
   const lo = $('logoutBtn'); if (lo) lo.hidden = !(store && authState === 'ok');
   if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
-  $('tabs').innerHTML = VIEWS.map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
+  if (view === 'set' && ME && !isAdminView()) view = 'list';
+  $('tabs').innerHTML = VIEWS.filter(v => v[0] !== 'set' || !ME || isAdminView()).map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
   const s = $('syncState');
-  s.textContent = !store && COLS.every(c => loaded[c]) ? '저장 기능 없음 · 이 창을 닫으면 사라져요' : timedOut ? '서버 연결 중…' : !COLS.every(c => loaded[c]) ? '불러오는 중…' : D.clients.length + '명 관리 중' + (store && !online ? ' · 연결 확인 중…' : '');
+  s.textContent = !store && COLS.every(c => loaded[c]) ? '저장 기능 없음 · 이 창을 닫으면 사라져요' : timedOut ? '서버 연결 중…' : !COLS.every(c => loaded[c]) ? '불러오는 중…' : (ME && !isAdminView() ? esc(ME.name) + ' · ' : '') + D.clients.length + '명 관리 중' + (store && !online ? ' · 연결 확인 중…' : '');
   let html;
   if (!COLS.every(c => loaded[c]) && !timedOut) html = '<div class="empty"><strong>불러오는 중이에요</strong>잠시만 기다려 주세요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
@@ -1304,13 +1310,14 @@ function vList() {
   const warn = !store ? '<div class="msg">저장 기능을 쓸 수 없는 화면이에요. 입력한 내용은 이 창을 닫으면 사라져요.</div>' : '';
   const td = todayISO(), dn = doneSet();
   const nmap = {}; D.notes.filter(n => n.date === listDate).forEach(n => { nmap[n.clientId] = n; });
-  const rows = D.clients.filter(c => !listType || typeLabel(c) === listType).map(c => ({ c, s: stat(c._id) })).sort((a, b) => SEV[a.s.k] - SEV[b.s.k] || a.c.name.localeCompare(b.c.name));
+  const vis = visClients(), visIds = new Set(vis.map(c => c._id));
+  const rows = vis.filter(c => !listType || typeLabel(c) === listType).map(c => ({ c, s: stat(c._id) })).sort((a, b) => SEV[a.s.k] - SEV[b.s.k] || a.c.name.localeCompare(b.c.name));
   const cnt = k => rows.filter(r => r.s.k === k).length;
   const danger = rows.filter(r => r.s.k === 'danger');
   const alert = danger.length ? `<div class="alert" role="alert">🔴 확인이 필요한 고객 ${danger.length}명: ${danger.map(r => esc(r.c.name) + (r.s.maxPain >= TH.vasHigh ? ` (${esc(RLABEL(r.s.top.regionId))} 통증 ${r.s.maxPain})` : r.s.latest ? ` (피로 ${r.s.latest.fatigue})` : '')).join(' · ')}</div>` : '';
-  const up = D.notes.filter(n => n.match && n.date >= td && n.date <= addDays(td, 7)).sort((a, b) => a.date.localeCompare(b.date));
+  const up = D.notes.filter(n => visIds.has(n.clientId) && n.match && n.date >= td && n.date <= addDays(td, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const banner = up.length ? `<div class="banner">🏆 7일 안에 시합 ${up.length}건 · ${up.map(n => { const cl = D.clients.find(x => x._id === n.clientId); return cl ? `<b>${esc(cl.name)}</b> ${md(n.date)}${n.matchTitle ? ' ' + esc(n.matchTitle) : ''}` : ''; }).filter(Boolean).join(' / ')}</div>` : '';
-  const dues = D.clients.map(c => ({ c, d: taskDue(c._id) })).filter(x => x.d).sort((a, b) => (a.d.kind === 'over' ? -1 : 0) - (b.d.kind === 'over' ? -1 : 0) || (a.d.days || 0) - (b.d.days || 0));
+  const dues = vis.map(c => ({ c, d: taskDue(c._id) })).filter(x => x.d).sort((a, b) => (a.d.kind === 'over' ? -1 : 0) - (b.d.kind === 'over' ? -1 : 0) || (a.d.days || 0) - (b.d.days || 0));
   const dueBanner = dues.length ? `<div class="banner" style="background:#fff7e8;border-color:#f0d19b;color:#7a4a00">과제 업데이트 필요 ${dues.length}명 · ${dues.map(x => `<button class="btn small" style="margin:2px 4px 2px 0" data-act="openTask" data-id="${esc(x.c._id)}">${esc(x.c.name)} ${x.d.kind === 'over' ? '종료' : x.d.days === 0 ? '오늘 종료' : 'D-' + x.d.days}</button>`).join('')}</div>` : '';
   const add = showAdd ? `<div class="panel"><h3>새 고객</h3><div class="fgrid in">
       <label>이름 *<input data-d="newC.name" value="${esc(drafts.newC.name || '')}"></label>
@@ -1318,9 +1325,9 @@ function vList() {
       <label>종목·목표<input data-d="newC.sport" value="${esc(drafts.newC.sport === undefined ? ((drafts.newC.type || '선수') === '선수' ? '테니스' : '') : drafts.newC.sport)}"></label>
       <label>성별<select data-d="newC.sex"><option${drafts.newC.sex === '남' ? ' selected' : ''}>남</option><option${drafts.newC.sex === '여' ? ' selected' : ''}>여</option></select></label>
       <label>나이<input type="number" min="0" data-d="newC.age" value="${esc(drafts.newC.age || '')}"></label>
-      <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label></div>
+      <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
-  const todays = D.clients.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
+  const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
   const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 안내 · ${fmtMD(td)}</h3>${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${c.token ? `<button class="btn small primary" data-act="copyToday" data-id="${esc(c._id)}">글 복사</button><button class="btn small" data-act="sendToday" data-id="${esc(c._id)}">공유</button><button class="btn small" data-act="copyLink" data-id="${esc(c._id)}">링크만 복사</button>` : `<button class="btn small" data-act="mkLink" data-id="${esc(c._id)}">링크 만들기</button>`}</div>`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}<p class="muted small">"글 복사"를 누른 뒤 고객 카톡 대화창에 붙여넣기 하세요. 앱이 카카오톡으로 대신 보내 주지는 못해요. 폰에서는 "공유"를 눌러 카카오톡을 고를 수도 있어요. 고객을 눌러 "과제" 탭에서 보낼 글을 미리 볼 수 있어요.</p></div>` : '';
   const trs = rows.map(({ c, s }) => {
     const nt = nmap[c._id];
@@ -1334,7 +1341,8 @@ function vList() {
     <td>${s.top ? chip(tonePain(s.maxPain), esc(RLABEL(s.top.regionId)) + ' ' + s.maxPain) + (s.ps.length > 1 ? ` <span class="muted small">+${s.ps.length - 1}</span>` : '') : '<span class="muted">없음</span>'}</td>
     <td class="num">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td>${chip(s.k, s.label)}</td></tr>`;
   }).join('');
-  return `<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${alert}${dueBanner}${banner}
+  const tabsUi = isAdminView() ? `<nav class="tabs slottabs" role="tablist" aria-label="담당자별 회원" style="margin:0 0 14px;border-bottom:1px solid var(--line)">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span class="muted small">${D.clients.filter(c => tabOf(c) === t.code).length}</span></button>`).join('')}</nav>` : '';
+  return `${tabsUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${alert}${dueBanner}${banner}
     <div class="sum"><div><span class="muted small">🔴 주의</span><b>${cnt('danger')}</b></div><div><span class="muted small">🟠 관찰</span><b>${cnt('warn')}</b></div><div><span class="muted small">🟢 양호</span><b>${cnt('ok')}</b></div><div><span class="muted small">⚪ 미입력</span><b>${cnt('none')}</b></div></div>
     <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 안내</button>` : ''}<span class="grow"></span><label class="small muted">구분 <select id="listType"><option value="">전체</option><option value="선수"${listType === '선수' ? ' selected' : ''}>선수</option><option value="웰니스러버"${listType === '웰니스러버' ? ' selected' : ''}>웰니스러버</option></select></label></div>${add}${sendPanel}
     <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
@@ -1356,7 +1364,7 @@ function vDetail() {
   const tabs = [['cond', '컨디션'], ['train', '트레이닝'], ['pain', '통증'], ['assess', '기능평가'], ['task', '과제'], ['notes', '일지'], ['report', '결과 리포트']];
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
   const body = dtab === 'cond' ? tCond(c, s) : dtab === 'train' ? tTrain(c, s) : dtab === 'pain' ? tPain(c, s) : dtab === 'assess' ? tAssess(c) : dtab === 'report' ? tReport(c) : dtab === 'task' ? tTasks(c) : dtab === 'notes' ? tNotes(c) : tRx(c, s);
-  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label><label>나이<input type="number" min="0" data-d="edit.age" value="${esc(drafts.edit.age === null || drafts.edit.age === undefined ? '' : drafts.edit.age)}"></label><label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label></div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
+  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label><label>나이<input type="number" min="0" data-d="edit.age" value="${esc(drafts.edit.age === null || drafts.edit.age === undefined ? '' : drafts.edit.age)}"></label><label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
   return head + info + nav + body;
 }
 
@@ -2772,10 +2780,11 @@ document.addEventListener('click', async e => {
       case 'nav': view = t.dataset.v; selId = null; confirmDel = false; renderAll(); break;
       case 'open': selId = id; view = 'detail'; dtab = 'cond'; histRegion = null; painDelKey = null; drafts.cond = null; drafts.tr = null; trDelId = null; drafts.snap = null; rxDirty = false; confirmDel = false; editName = false; asMode = 'list'; asEditId = null; drafts.as = {}; repSel = null; editInfo = false; weekStart = mondayOf(todayISO()); taskEditId = null; drafts.task = null; confirmTask = null; relinkFor = null; noteSheet = null; renderAll(); window.scrollTo(0, 0); break;
       case 'back': view = 'list'; selId = null; renderAll(); break;
+      case 'slotTab': slotTab = t.dataset.v; renderAll(); break;
       case 'toggleAdd': showAdd = !showAdd; renderAll(); break;
       case 'addClient': {
         const n = drafts.newC; if (!n.name || !n.name.trim()) { toast('이름을 입력해 주세요'); break; }
-        const rid = await put('clients', null, { name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: num(n.age), note: (n.note || '').trim(), createdAt: todayISO() });
+        const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: num(n.age), note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin') } : {}));
         drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요'); selId = rid; view = 'detail'; dtab = 'cond'; renderAll(); break;
       }
       case 'dtab': dtab = t.dataset.t; renderAll(); break;
@@ -2904,8 +2913,8 @@ document.addEventListener('click', async e => {
         await put('assessments', asEditId, o); asMode = 'list'; asEditId = null; drafts.as = {}; toast('저장했어요'); renderAll(); break;
       }
       case 'asDel': await del('assessments', id); toast('삭제했어요'); break;
-      case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '' }; renderAll(); break;
-      case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: num(e2.age), note: (e2.note || '').trim() }); await put('clients', c._id, cc); editInfo = false; toast('저장했어요'); renderAll(); break; }
+      case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '', owner: ownerCode(c) }; renderAll(); break;
+      case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: num(e2.age), note: (e2.note || '').trim() }); const moved = isAdminView() && e2.owner && e2.owner !== ownerCode(c); if (isAdminView() && e2.owner) cc.owner = e2.owner; await put('clients', c._id, cc); editInfo = false; toast(moved ? slotLabel(e2.owner) + ' 담당으로 옮겼어요' : '저장했어요'); renderAll(); break; }
       case 'repSave': { const rec = D.assessments.find(x => x._id === repSel); if (!rec) break; const o = Object.assign({}, rec); delete o._id; ['coachOpinion', 'coachHome', 'coachNext'].forEach(k => { const v = (drafts.rep[k] || '').trim(); if (v) o[k] = v; else delete o[k]; }); o.updatedAt = new Date().toISOString(); await put('assessments', repSel, o); toast('코치 의견을 저장했어요'); break; }
       case 'repDl': { const r = repRecord(), k = calc(r, PAR); await saveFile(c.name + '_' + (r.date || '') + '_움직임체크결과.html', reportDocHtml(c, r, k)); break; }
       case 'repOpen': { const r = repRecord(), k = calc(r, PAR); openDoc(reportDocHtml(c, r, k)); break; }
