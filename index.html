@@ -530,6 +530,19 @@ function runFitAge(vo2, sex) {
   for (let i = 0; i < 5; i++) if (vo2 <= med[i] && vo2 >= med[i + 1]) return { age: ages[i] + (med[i] - vo2) / (med[i] - med[i + 1]) * 10 };
   return null;
 }
+// 심폐 나이 표기: 또래 중앙값 대신 "이 VO2max가 중앙값인 나이"와 실제 나이와의 차이로 보여줘요.
+// 기준은 성인 FRIEND 중앙값 하나로 통일해요 (청소년 셔틀런 자료와 성인 트레드밀 자료는 중앙값이 이어지지 않아서, 나이가 바뀔 때 비교 값이 튀어요).
+// 25세 미만·75세 초과로는 늘려 잡지 않아요 (자료 밖이라 "25세 이하" "75세 이상"으로만 써요). 청소년은 성인 기준으로 환산한 참고값이에요.
+function runFageOf(vo2, sx, age) {
+  const fa = runFitAge(vo2, sx); if (!fa) return {};
+  const txt = fa.edge === 'young' ? '25세 이하' : fa.edge === 'old' ? '75세 이상' : Math.round(fa.age) + '세';
+  let sub = '';
+  if (age < 18) sub = fa.edge === 'young' ? '성인 20대 중앙값 이상 · 성인 기준 환산 참고값' : '성인 기준으로 환산한 참고값';
+  else if (fa.edge === 'young') sub = age >= 27 ? '실제 나이보다 ' + Math.floor(age - 25) + '세 이상 젊은 수준' : '20대 중앙값 이상';
+  else if (fa.edge === 'old') sub = age <= 73 ? '실제 나이보다 ' + Math.floor(75 - age) + '세 이상 많은 수준' : '70대 중앙값 이하';
+  else { const d = Math.round(fa.age - age); sub = Math.abs(d) <= 1 ? '실제 나이와 비슷한 수준' : '실제 나이보다 ' + Math.abs(d) + '세 ' + (d < 0 ? '젊은' : '많은') + ' 수준'; }
+  return { runFage: fa, runFageTxt: txt, runFageSub: sub, runFageGood: fa.edge === 'young' || (fa.edge !== 'old' && fa.age <= Math.max(age, 25) + 1) };
+}
 function runHfz(vo2, sex, age) {
   const a = Math.floor(age), row = RUN_HFZ[sex] && RUN_HFZ[sex][a]; if (!row || vo2 === null) return null;
   return { hfz: row[0], ni: row[1], age: a, zone: vo2 >= row[0] ? 'HFZ' : vo2 > row[1] ? 'NI' : 'NIHR', margin: vo2 - row[0] };
@@ -577,7 +590,7 @@ function runScreen(q1, q2, q3) {
 }
 // 한 번의 기능평가 기록 → 달리기 결과 (calc() 가 c 에 합쳐요). age: 소수 나이 또는 null
 function runCalc(r, age, g) {
-  const o = { runVo2: null, runMets: null, runSpeed: null, runPaceTxt: '', runRec: '', runTestName: '', runPct: null, runPctTxt: '', runRateK: '', runRateT: '', runLvlTxt: '', runFageTxt: '', runFage: null,
+  const o = { runVo2: null, runMets: null, runSpeed: null, runPaceTxt: '', runRec: '', runTestName: '', runPct: null, runPctTxt: '', runRateK: '', runRateT: '', runLvlTxt: '', runFageTxt: '', runFageSub: '', runFage: null,
     runHfz: null, runHfzTxt: '', runFlag: null, runWhyNull: '', runScore: null, runScr: null, runScrTxt: '', runWarn: '', runGroupTxt: '', runAdult: false, runHr: null, runZones: [], runTimeSec: null, runDist: null, runYPct: null, runYPctTxt: '', runYRateT: '', runYMed: null, runYGroupTxt: '' };
   const test = r.runTest || '', T = RUN_TESTS[test];
   const scr = runScreen(g('runQ1'), g('runQ2'), g('runQ3')); o.runScr = scr; o.runScrTxt = scr ? scr.b : '';
@@ -601,7 +614,6 @@ function runCalc(r, age, g) {
       const top = pc.above ? '상위 5% 이내' : pc.below ? '하위 5% 미만' : '상위 ' + Math.round((1 - pc.p) * 100) + '%';
       o.runPctTxt = top; o.runLvlTxt = rt.t + ' · ' + top;
       o.runScore = runScoreAdult(pc.p); o.runFlag = pc.p < 0.25 ? 1 : 0;
-      const fa = runFitAge(e.vo2, sx); o.runFage = fa; o.runFageTxt = fa ? (fa.edge === 'young' ? '20대 이하' : fa.edge === 'old' ? '70대 이상' : Math.round(fa.age) + '세') : '';
     }
   } else if (age >= 10) {
     const h = runHfz(e.vo2, sx, age);
@@ -610,6 +622,7 @@ function runCalc(r, age, g) {
     if (yp) { const rt = runRate(yp.p); o.runYPct = yp.p; o.runYRateT = rt.t; o.runYMed = yp.med; o.runYGroupTxt = (sx === 'M' ? '남자 ' : '여자 ') + '만 ' + yp.age + '세 일반 청소년'; o.runYPctTxt = yp.above ? '상위 5% 이내' : yp.below ? '하위 5% 미만' : '상위 ' + Math.round((1 - yp.p) * 100) + '%'; }
     o.runWhyNull = '청소년은 참고 (판정 안 함)';
   } else o.runWhyNull = '만 10세 미만은 기준 없음';
+  if (sx && age !== null && age !== undefined && age >= 10) Object.assign(o, runFageOf(e.vo2, sx, age));
   const hm = runHrMax(age, g('runMax')); o.runHr = hm;
   o.runZones = runZones(e.vo2, hm && hm.v, g('runRest'));
   return o;
@@ -794,15 +807,26 @@ function calc(r, P) {
   const mn = (kl, kr) => cnt(g(kl), g(kr)) < 2 ? null : Math.min(g(kl), g(kr));
   // 프론 ÷ 사이드(약한 쪽): 참고 기록 (검증된 기준이 없어 관찰 표시·점수에 쓰지 않아요)
   c.prSp = (mn('spL', 'spR') > 0 && g('prone') !== null) ? g('prone') / mn('spL', 'spR') : null;
+  // 좌우 균형(보수적 환산): 좌우 차이만 평균하면 차이가 없는 검사가 많아 점수가 쉽게 100%에 붙어요. 그래서
+  //  ① 좌우 대칭 = 가장 큰 차이를 보인 검사 60% + 전체 검사 평균 40% (각 검사는 기준 차이에서 50%, 기준의 2배에서 0%)
+  //  ② 전체 가동성 = 가동성 영역 점수 평균 (양쪽이 똑같이 막혀 있으면 차이가 없어도 균형이 좋다고 보지 않아요)
+  //  → 둘을 반씩 섞고, 둘 중 낮은 쪽보다 10%p 넘게 높아지지 않게 해요. 가동성 기록이 없으면 양호선(80%)까지만 반영해요. 이 앱이 정한 환산이에요.
+  const lrAxis = (items, mobAx) => {
+    const sv = items.map(x => x.v).filter(x => x !== null), mv = mobAx.map(a => a[1]).filter(x => x !== null && x !== undefined);
+    const sym = sv.length ? 0.6 * Math.min(...sv) + 0.4 * sum(...sv) / sv.length : null, mob = mv.length ? sum(...mv) / mv.length : null;
+    const v = sym === null ? null : mob === null ? Math.min(sym, 0.8) : Math.min(0.5 * mob + 0.5 * sym, Math.min(mob, sym) + 0.1);
+    const pc = x => x === null ? '-' : Math.round(x * 100) + '%';
+    return { v, cs: items.concat([cp('→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)', sym === null ? '' : pc(sym), null), cp('→ 전체 가동성 (' + mobAx.map(a => a[0]).join('·') + ' 평균)', mob === null ? '' : pc(mob), null)]) };
+  };
   const finish = (o) => { const v = {}, p = {}; Object.keys(o).forEach(k0 => { v[k0] = o[k0].v; p[k0] = o[k0].cs; }); return [v, p]; };
 
   const W = {}, sq = g('fmsSq'), pu = g('fmsPu');
   W['하체 가동성'] = axis(cp('딥 스쿼트', nT(sq, '점'), f3(sq)), cp('능동 직립 다리 올리기', lrT('fmsAsL', 'fmsAsR', '점'), f3(fm('fmsAsL', 'fmsAsR'))));
   W['발목 가동성'] = axis(cp('앵클 런지', lrT('ankL', 'ankR', ' cm'), mn('ankL', 'ankR') === null ? null : cl01(mn('ankL', 'ankR') / (P.ank * 1.2))));
   W['한발 지지력'] = axis(cp('허들 스텝', lrT('fmsHsL', 'fmsHsR', '점'), f3(fm('fmsHsL', 'fmsHsR'))), cp('인라인 런지', lrT('fmsLuL', 'fmsLuR', '점'), f3(fm('fmsLuL', 'fmsLuR'))));
-  W['좌우 균형'] = axis(...[['허들 스텝', 'fmsHsL', 'fmsHsR'], ['인라인 런지', 'fmsLuL', 'fmsLuR'], ['어깨 가동성', 'fmsShL', 'fmsShR'], ['능동 직립 다리 올리기', 'fmsAsL', 'fmsAsR'], ['회전 안정성', 'fmsRsL', 'fmsRsR']].map(q => {
+  W['좌우 균형'] = lrAxis([['허들 스텝', 'fmsHsL', 'fmsHsR'], ['인라인 런지', 'fmsLuL', 'fmsLuR'], ['어깨 가동성', 'fmsShL', 'fmsShR'], ['능동 직립 다리 올리기', 'fmsAsL', 'fmsAsR'], ['회전 안정성', 'fmsRsL', 'fmsRsR']].map(q => {
     const l = g(q[1]), r2 = g(q[2]); return cp(q[0], lrT(q[1], q[2], '점'), (l === null || r2 === null) ? null : bal(Math.abs(l - r2), P.fmsd));
-  }), cp('앵클 런지', nT(c.ankD, ' cm 차이'), bal(c.ankD, P.ankd)));
+  }).concat([cp('앵클 런지', nT(c.ankD, ' cm 차이'), bal(c.ankD, P.ankd))]), [['하체', W['하체 가동성'].v], ['발목', W['발목 가동성'].v], ['어깨', f3(fm('fmsShL', 'fmsShR'))]]);   // 어깨 가동성 영역과 같은 값 (영역이 아래에서 만들어져 직접 계산)
   W['반사적 코어'] = axis(cp('회전 안정성', lrT('fmsRsL', 'fmsRsR', '점'), f3(fm('fmsRsL', 'fmsRsR'))));
   W['몸통 안정성'] = axis(cp('몸통 안정성 푸시업', nT(pu, '점'), f3(pu)), cp('인라인 런지', lrT('fmsLuL', 'fmsLuR', '점'), f3(fm('fmsLuL', 'fmsLuR'))));
   W['상체 근력'] = axis(cp('몸통 안정성 푸시업 (추정)', nT(pu, '점'), f3(pu)));
@@ -835,9 +859,9 @@ function calc(r, P) {
   A['측방 민첩성'] = axis(...[cp('좌우 왕복 사이드스텝', ss === null ? '' : ss + '회 / 20초', rmp(ss, P.sslo, P.sshi))].concat(c.shpTxt ? [cp('한 발 사이드 홉 (기록만, 점수 제외)', c.shpTxt, null)] : []).concat(c.hexTxt ? [cp('헥사곤 3바퀴 (두 방향 평균 · 테니스 선수 참고값 기준 임시 환산)', c.hexTxt, c.hexScore)] : []));
   A['악력'] = axis(cp('악력', (lrT('gpL', 'gpR', ' kg') && (lrT('gpL', 'gpR', ' kg') + (c.gpRel === null ? '' : ' (체중의 ' + Math.round(c.gpRel * 100) + '%)'))), rmp(c.gpRel, P.gpmin, P.gpmax)));
   A['심폐지구력'] = axis(cp(runNm, runTxt, c.runScore));
-  A['좌우 균형'] = axis(cp('앵클 런지', nT(c.ankD, ' cm 차이'), bal(c.ankD, P.ankd)), cp('싱글레그 스쿼트', slsMin === null ? '' : '좌우 차이 ' + Math.abs(sL - sR) + '점', slsMin === null ? null : bal(Math.abs(sL - sR), P.slsd)),
+  A['좌우 균형'] = lrAxis([cp('앵클 런지', nT(c.ankD, ' cm 차이'), bal(c.ankD, P.ankd)), cp('싱글레그 스쿼트', slsMin === null ? '' : '좌우 차이 ' + Math.abs(sL - sR) + '점', slsMin === null ? null : bal(Math.abs(sL - sR), P.slsd)),
     cp('Y-Balance 전방', nT(ybMm(c.ybAd), ' cm 차이'), bal(c.ybAd, P.ybant)), cp('Y-Balance 후내측', nT(ybMm(c.ybPMd), ' cm 차이'), bal(c.ybPMd, P.ybpm || 4)), cp('Y-Balance 후외측 (검증된 기준 없음, 기록만)', nT(ybMm(c.ybPLd), ' cm 차이'), null), cp('한 발 카프레이즈', nT(c.crD, '회 차이'), bal(c.crD, P.crd)),
-    cp('사이드 플랭크', dT(c.spAsym), bal(c.spAsym, P.mcasym)), cp('한 발 점프 거리', dT(c.hdAsym), bal(c.hdAsym, P.hdasym)));
+    cp('사이드 플랭크', dT(c.spAsym), bal(c.spAsym, P.mcasym)), cp('한 발 점프 거리', dT(c.hdAsym), bal(c.hdAsym, P.hdasym))], [['발목', A['발목 가동성'].v], ['고관절', A['고관절 가동성'].v], ['어깨', A['어깨 가동성'].v]]);
   // 선수 반영값: 제자리 멀리뛰기는 같은 성별·나이 또래 하위 10% 미만(Ortega 2023, 9~18세), 나머지 셋은 또래 규준이 없어서 임시 환산 범위의 아래 lowobs 미만일 때만 관찰
   const sxj = r.sex === '남' ? 'M' : r.sex === '여' ? 'F' : null;
   c.jlPct = (jl !== null && sxj && c.age !== null && c.age >= 9 && c.age < 18) ? fromPct(jl, ...lerp3(EURO_SLJ[sxj], c.age)).p : null;
@@ -871,7 +895,7 @@ const WLAX = [
   ['하체 가동성', '앉았다 일어설 때 엉덩이·발목이 잘 움직이는가', '딥 스쿼트 · 능동 직립 다리 올리기'],
   ['발목 가동성', '발목이 앞으로 충분히 굽혀지는가', '앵클 런지'],
   ['한발 지지력', '한 발로 서서 중심을 잡고 다리를 움직이는가', '허들 스텝 · 인라인 런지'],
-  ['좌우 균형', '왼쪽·오른쪽 움직임 차이가 적은가', '좌우를 비교한 검사 6가지'],
+  ['좌우 균형', '왼쪽·오른쪽 움직임 차이가 적고 전체 가동성이 받쳐 주는가 (보수적 환산)', '좌우를 비교한 검사 6가지 + 가동성 영역'],
   ['반사적 코어', '팔·다리를 움직일 때 몸통이 흔들리지 않게 바로 반응하는가', '회전 안정성'],
   ['몸통 안정성', '몸통을 한 덩어리로 버티는가', '몸통 안정성 푸시업 · 인라인 런지'],
   ['상체 근력', '몸을 밀어내는 상체의 힘 (푸시업 수행에서 추정)', '몸통 안정성 푸시업'],
@@ -899,7 +923,7 @@ const ATAX = [
   ['악력', '손으로 쥐는 힘', '악력', 1],
   ['상체 안정성', '푸시업 자세에서 어깨·몸통으로 몸을 지탱하며 손을 빠르게 옮기는 힘', '푸시업 자세 손 터치 (CKCUEST)', 1],
   ['심폐지구력', '오래 달릴 수 있는 심폐체력 (달리기 기록으로 추정한 값이라 임시 환산, 청소년은 참고)', '5분·12분·2.4km 달리기', 1],
-  ['좌우 균형', '왼쪽·오른쪽 기록 차이가 적은가', '좌우를 비교한 검사 전체', 0],
+  ['좌우 균형', '왼쪽·오른쪽 수행 차이가 적고 전체 가동성이 받쳐 주는가 (보수적 환산)', '좌우를 비교한 검사 전체 + 가동성 영역', 0],
 ];
 const AXA = ATAX.map(x => x[0]);
 const axesFor = c => isWL(c) ? AXW : AXA;
@@ -993,7 +1017,7 @@ const TESTS = [
 const RUN_FIELDS = [F('runTest', '검사 종류', 'sel', { opts: RUN_OPTS }), F('runDist', '달린 거리 (m) · 5분/12분', 'num'), F('runTime', '완주 시간 (분:초) · 2.4km', 'text', { ph: '예: 11:45' }),
   F('runRest', '안정시 심박 (선택, 회/분)', 'num'), F('runMax', '최대 심박 (선택, 회/분)', 'num'),
   F('runQ1', '운동 전 점검 ① 최근 3개월 주 3회·30분 이상 규칙적으로 운동했나요?', 'sel', { opts: YN, wide: 1 }), F('runQ2', '운동 전 점검 ② 심혈관·대사(당뇨 등)·신장 질환 진단 이력이 있나요?', 'sel', { opts: YN, wide: 1 }), F('runQ3', '운동 전 점검 ③ 운동 중 가슴 통증·심한 호흡곤란·어지럼·실신이 있나요?', 'sel', { opts: YN, wide: 1 })];
-const RUN_CALC = [['기록', 'runRec', 'txt'], ['페이스', 'runPaceTxt', 'txt'], ['VO₂max 추정 (mL/kg/min)', 'runVo2', 'r1'], ['METs', 'runMets', 'r1'], ['같은 성별·연령 비교', 'runLvlTxt', 'txt'], ['심폐 나이 (참고)', 'runFageTxt', 'txt'], ['운동 전 점검', 'runScrTxt', 'txt'], ['입력 확인', 'runWarn', 'txt']];
+const RUN_CALC = [['기록', 'runRec', 'txt'], ['페이스', 'runPaceTxt', 'txt'], ['VO₂max 추정 (mL/kg/min)', 'runVo2', 'r1'], ['METs', 'runMets', 'r1'], ['같은 성별·연령 비교', 'runLvlTxt', 'txt'], ['심폐 나이', 'runFageTxt', 'txt'], ['실제 나이와 비교', 'runFageSub', 'txt'], ['운동 전 점검', 'runScrTxt', 'txt'], ['입력 확인', 'runWarn', 'txt']];
 TESTS.push({ no: 17, axis: 'hold', sub: '심폐지구력 · 달리기', title: '심폐지구력 달리기 (5분·12분·2.4km)', flag: 'runFlag', calc: RUN_CALC, cue: "최대한 일정한 페이스로 달리고 기록 하나만 입력해요. 5분·12분 달리기는 정해진 시간 동안 달린 거리(m), 2.4km 달리기는 완주 시간(분:초)이에요. 400m 트랙이면 바퀴 수 × 400 + 마지막 바퀴 거리예요. 이 기록으로 최대산소섭취량(VO₂max)을 추정하는데, 공식이 성인 자료로 만든 것이라 실제 측정값과 차이가 있어요(5분: 3.5 × 평균 속도 km/h · 12분: (거리 − 504.9) ÷ 44.73 · 2.4km: 3.5 + 483 ÷ 분). 만 18세 이상은 FRIEND 성인 기준(Kaminsky 2015)과 비교해 같은 성별·연령 하위 25% 미만이면 관찰이에요. 청소년(만 10~17세)은 공식 오차가 커서 FITNESSGRAM 건강 체력 기준과의 비교를 참고로만 보여주고 관찰 표시는 하지 않아요. 최대 노력 달리기라 다른 검사와 같은 날 하면 맨 마지막에, 가능하면 다른 날 하세요. 아래 운동 전 점검에 '예'가 있으면 의료 확인 전에는 하지 않아요. 같은 검사 종류로 8~12주 간격으로 다시 재서 변화를 보세요.", fields: RUN_FIELDS });
 
 // 사이드 홉(한 발 좌우 홉, 30초 성공 횟수): 선수는 확장 검사(민첩성·파워 단계 끝), 웰니스러버는 선택 검사. 발목 제한·통증이 있으면 하지 않아도 돼요(못 한 이유만 기록).
@@ -1364,7 +1388,7 @@ function vDetail() {
     <button class="btn small" data-act="editInfo">정보 수정</button>
     ${confirmDel ? '<span class="msg" style="margin:0;padding:4px 10px">이 고객과 모든 기록을 지울까요? 되돌릴 수 없어요.</span><button class="btn small danger" data-act="delYes">삭제</button><button class="btn small" data-act="delNo">취소</button>' : '<button class="btn small danger" data-act="delAsk">고객 삭제</button>'}</div>
     <div class="pills">${chip(s.k, s.label)}${L && s.recent ? pill(toneBad(L.fatigue), '피로', L.fatigue) + pill(toneBad(L.stress), '스트레스', L.stress) + pill(toneSleep(L.sleep), '수면의 질', L.sleep) : '<span class="muted small" style="align-self:center">최근 체크인이 없어요</span>'}${pill(s.maxPain ? tonePain(s.maxPain) : 'ok', '통증', s.maxPain || '없음')}</div>`;
-  const tabs = [['cond', '컨디션'], ['train', '트레이닝'], ['pain', '통증'], ['assess', '기능평가'], ['task', '과제'], ['notes', '일지'], ['report', '결과 리포트']];
+  const tabs = [['cond', '컨디션'], ['train', '트레이닝'], ['pain', '통증'], ['assess', '기능평가'], ['task', '과제'], ['report', '결과 리포트']];
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
   const body = dtab === 'cond' ? tCond(c, s) : dtab === 'train' ? tTrain(c, s) : dtab === 'pain' ? tPain(c, s) : dtab === 'assess' ? tAssess(c) : dtab === 'report' ? tReport(c) : dtab === 'task' ? tTasks(c) : dtab === 'notes' ? tNotes(c) : tRx(c, s);
   const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label><label>나이<input type="number" min="0" data-d="edit.age" value="${esc(drafts.edit.age === null || drafts.edit.age === undefined ? '' : drafts.edit.age)}"></label><label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
@@ -1833,19 +1857,23 @@ function keyRadar(first, last, groups) {
     ${F0 ? poly(F0, 'var(--muted)', 'var(--muted)" fill-opacity=".1', 1.8, true, false) : ''}${poly(K, 'var(--accent)', 'url(#kgrad)', 2.8, false, true)}${dots}${labels}</svg>`;
 }
 function keyRadarBlock(c, first, last) {
-  const grp = keyGroups(c, [first, last]), K = keyScores(last.scores, grp), sc = last.scores || {};
-  const rows = K.map(k => `<tr><td style="white-space:nowrap"><b>${esc(k.n)}</b></td><td class="num" style="white-space:nowrap"><b style="color:${keyCol(k.v)}">${k.v === null ? '-' : k.v + '%'}</b></td><td class="small muted" style="white-space:normal">${k.parts.map(a => `${esc(a)} ${sc[a] === undefined || sc[a] === null ? '-' : sc[a] === 0 ? '0% (범위 하한 이하)' : sc[a] + '%'}`).join(' · ')}</td></tr>`).join('');
-  const low = K.filter(k => k.v !== null).sort((a, b) => a.v - b.v)[0];
-  return `${keyRadar(first && first.scores, last.scores, grp)}
-    <div class="legend" style="justify-content:center"><span><i style="background:var(--ok-soft);border:1px dashed var(--ok)"></i>초록 점선(양호선 ${Math.round(PAR.repgood * 100)}%) 안쪽은 보강 구간</span><span>( ) 안 숫자는 첫 평가 점수</span><span style="color:var(--ok)">● 양호</span><span style="color:var(--warn)">● 관찰</span><span style="color:var(--danger)">● 집중 관리</span></div>
-    ${low ? `<p class="small" style="text-align:center;margin:6px 0 0">가장 낮은 핵심 요소: <b style="color:${keyCol(low.v)}">${esc(low.n)} ${low.v}%</b></p>` : ''}
-    <div class="scroll" style="margin-top:8px"><table class="grid"><thead><tr><th>핵심 요소</th><th class="num">점수</th><th>구성 영역</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted small" style="margin:6px 0 0">핵심 요소 점수는 구성 영역 점수의 평균이에요. 측정하지 않은 영역은 "-"로 표시하고 빼서 계산해요. 측정하지 않은 핵심 요소는 "미측정"으로 두고 그래프에서 건너뛰어 이어 그려요. "0%"는 입력값이 점수 환산 범위의 맨 아래이거나 그보다 낮다는 뜻이고, 그래프에는 중심에 점으로 찍혀요. ${isWL(c) ? 'FMS 점수(0~3점)를 0~100%로 환산한 값이에요. 상체 근력은 푸시업 수행에서 추정한 값이라 참고용이에요.' : '점프·코어·민첩성·상체는 임시 점수 범위로, 코어 지구력(맥길 플랭크)은 정적 검사라 점수가 양호선(80%)까지만 반영돼요(운동을 많이 한 선수의 코어가 과대하게 높게 보이지 않게 한 이 앱의 규칙), 고관절·어깨 가동성은 눈으로 보는 검사라 임시 기준으로 환산한 값이에요. 악력은 비교용 기록이라 여기에는 넣지 않았어요.'}</p>
-    <p class="muted small" style="margin:4px 0 0"><b>코치 해석 지침</b>: 코칭 참고용이에요. 점수 환산은 이 앱에서 정한 값이라 선발·타 선수 비교·부상 예측에 쓰도록 검증되지 않았어요. 같은 방법으로 다시 쟀을 때 같은 선수의 변화를 보는 데 가장 의미가 있고, 한 번의 낮은 점수보다 통증과 실제 움직임 관찰을 함께 보고 판단하세요.</p>
-    <details style="margin-top:8px"><summary class="muted small" style="cursor:pointer">세부 영역 레이더 보기</summary>${radar(first ? first.scores : null, last.scores, radarAxes(c, [first, last]))}</details>`;
+  // 메인 그래프는 세부 영역 레이더예요. 핵심 요소(영역 묶음) 레이더는 아래 접어 두는 참고 그래프로 옮겼어요.
+  const axes = radarAxes(c, [first, last]), sc = last.scores || {}, f0 = first ? first.scores || {} : null;
+  const pv = v => v === undefined || v === null ? null : v;
+  const rows = axes.map(a => `<tr><td style="white-space:nowrap"><b>${esc(a)}</b></td><td class="num" style="white-space:nowrap"><b style="color:${keyCol(pv(sc[a]))}">${pv(sc[a]) === null ? '-' : sc[a] === 0 ? '0% <span class="muted small">(범위 하한 이하)</span>' : sc[a] + '%'}</b></td>${f0 ? `<td class="num muted small">${pv(f0[a]) === null ? '-' : f0[a] + '%'}</td>` : ''}</tr>`).join('');
+  const low = axes.filter(a => pv(sc[a]) !== null).sort((a, b) => sc[a] - sc[b])[0];
+  const grp = keyGroups(c, [first, last]), K = keyScores(sc, grp);
+  const krows = K.map(k => `<tr><td style="white-space:nowrap"><b>${esc(k.n)}</b></td><td class="num" style="white-space:nowrap"><b style="color:${keyCol(k.v)}">${k.v === null ? '-' : k.v + '%'}</b></td><td class="small muted" style="white-space:normal">${k.parts.map(a => `${esc(a)} ${sc[a] === undefined || sc[a] === null ? '-' : sc[a] + '%'}`).join(' · ')}</td></tr>`).join('');
+  return `${radar(f0, sc, axes, true)}
+    <div class="legend" style="justify-content:center"><span><i style="background:var(--ok-soft);border:1px dashed var(--ok)"></i>초록 점선(양호선 ${Math.round(PAR.repgood * 100)}%) 안쪽은 보강 구간</span>${f0 ? '<span>( ) 안 숫자는 첫 평가 점수</span>' : ''}<span style="color:var(--ok)">● 양호</span><span style="color:var(--warn)">● 관찰</span><span style="color:var(--danger)">● 집중 관리</span></div>
+    ${low ? `<p class="small" style="text-align:center;margin:6px 0 0">가장 낮은 영역: <b style="color:${keyCol(sc[low])}">${esc(low)} ${sc[low]}%</b></p>` : ''}
+    <div class="scroll" style="margin-top:8px"><table class="grid"><thead><tr><th>세부 영역</th><th class="num">점수</th>${f0 ? '<th class="num">첫 평가</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted small" style="margin:6px 0 0">측정한 세부 영역만 그려요. "0%"는 입력값이 점수 환산 범위의 맨 아래이거나 그보다 낮다는 뜻이에요. 좌우 균형은 좌우 차이와 전체 가동성을 함께 본 보수적 환산이에요. ${isWL(c) ? 'FMS 점수(0~3점)와 앵클 런지 기록을 0~100%로 환산한 값이고, 상체 근력은 푸시업 수행에서 추정한 참고값이에요.' : '점프·코어·민첩성·상체는 임시 점수 범위로, 고관절·어깨 가동성은 눈으로 보는 검사라 임시 기준으로 환산한 값이에요.'}</p>
+    <p class="muted small" style="margin:4px 0 0"><b>코치 해석 지침</b>: 코칭 참고용이에요. 점수 환산은 이 앱에서 정한 값이라 선발·타 선수 비교·부상 예측에 쓰도록 검증되지 않았어요. 같은 방법으로 다시 쟀을 때 같은 사람의 변화를 보는 데 가장 의미가 있고, 한 번의 낮은 점수보다 통증과 실제 움직임 관찰을 함께 보고 판단하세요.</p>
+    <details style="margin-top:8px"><summary class="muted small" style="cursor:pointer">핵심 요소로 묶어 보기</summary>${keyRadar(f0, sc, grp)}<div class="scroll" style="margin-top:8px"><table class="grid"><thead><tr><th>핵심 요소</th><th class="num">점수</th><th>구성 영역</th></tr></thead><tbody>${krows}</tbody></table></div><p class="muted small" style="margin:6px 0 0">핵심 요소 점수는 구성 영역 점수의 평균이에요.</p></details>`;
 }
-function radar(a, b, axes) {
-  const AXS = axes || AX6, N = AXS.length, cx = 150, cy = 144, R = 100;
+function radar(a, b, axes, big) {
+  const AXS = axes || AX6, N = AXS.length, cx = 150, cy = 144, R = big ? 96 : 100;
   if (N < 3) return '<p class="muted small">측정한 영역이 3개 미만이라 세부 레이더는 그리지 않아요.</p>';
   const ang = AXS.map((_, i) => (-90 + i * 360 / N) * Math.PI / 180), r1 = x => Math.round(x * 10) / 10;
   const pt = (i, v) => [cx + Math.cos(ang[i]) * R * v / 100, cy + Math.sin(ang[i]) * R * v / 100], P = (i, v) => pt(i, v).map(r1).join(',');
@@ -1853,10 +1881,11 @@ function radar(a, b, axes) {
   const ring = v => ang.map((_, i) => P(i, v)).join(' ');
   const halo = 'paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round';
   // 영역이 많으면(14개 이상) 글자를 줄이고, 위·아래쪽 라벨은 한 칸씩 번갈아 바깥으로 밀어 겹치지 않게 해요
-  const many = N > 14, lab = AXS.map((k, i) => { const cs = Math.cos(ang[i]), sn = Math.sin(ang[i]), push = many && Math.abs(cs) < 0.6 && i % 2 ? 11 : 0; return `<text x="${r1(cx + cs * (R + 10))}" y="${r1(cy + sn * (R + 16 + push) + (push && sn > 0 ? 4 : 0))}" text-anchor="${Math.abs(cs) < 0.2 ? 'middle' : cs > 0 ? 'start' : 'end'}" style="fill:var(--ink);font-weight:700;font-size:${many ? 10.5 : 12}px;${halo}">${k}</text>`; }).join('');
+  const many = N > 14, lab = AXS.map((k, i) => { const cs = Math.cos(ang[i]), sn = Math.sin(ang[i]), push = many && Math.abs(cs) < 0.6 && i % 2 ? 11 : 0; return `<text x="${r1(cx + cs * (R + 10))}" y="${r1(cy + sn * (R + 16 + push) + (push && sn > 0 ? 4 : 0))}" text-anchor="${Math.abs(cs) < 0.2 ? 'middle' : cs > 0 ? 'start' : 'end'}" style="fill:var(--ink);font-weight:700;font-size:${many ? 10.5 : 12}px;${halo}">${k}${big ? `<tspan x="${r1(cx + cs * (R + 10))}" dy="${many ? 12 : 14}" style="fill:${keyCol(b && b[k] !== undefined ? b[k] : null)};font-weight:800">${b && b[k] !== undefined && b[k] !== null ? b[k] + '%' : '미측정'}${a && a[k] !== undefined && a[k] !== null && b && b[k] !== undefined && b[k] !== null ? `<tspan style="fill:var(--muted);font-weight:500;font-size:${many ? 9 : 10}px"> (${a[k]}→)</tspan>` : ''}</tspan>` : ''}</text>`; }).join('');
   const bands = [100, 75, 50, 25].map((v, j) => `<polygon points="${ring(v)}" fill="var(--soft)" fill-opacity="${[.55, 0, .55, 0][j]}" stroke="var(--line)" stroke-width="${v === 100 ? 1.3 : 1}"${v === 100 ? '' : ' stroke-dasharray="2 3"'} stroke-linejoin="round"/>`).join('');
-  const dots = b ? AXS.map((k, i) => { if (b[k] === undefined || b[k] === null) return ''; const [x, y] = pt(i, b[k]).map(r1); return `<circle cx="${x}" cy="${y}" r="7" fill="var(--accent)" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="3.8" fill="var(--accent)" stroke="#fff" stroke-width="1.8"/>`; }).join('') : '';
-  return `<svg viewBox="-45 0 390 ${AXS.length > 14 ? 305 : 290}" style="width:100%;max-width:440px;display:block;margin:0 auto" role="img" aria-label="기능평가 레이더"><defs><radialGradient id="rgrad" cx="50%" cy="50%" r="62%"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".14"/><stop offset="100%" stop-color="var(--accent)" stop-opacity=".46"/></radialGradient><filter id="rshadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2.6" flood-color="#000" flood-opacity=".2"/></filter></defs>${bands}${ang.map((x, i) => `<line x1="${cx}" y1="${cy}" x2="${P(i, 100).split(',')[0]}" y2="${P(i, 100).split(',')[1]}" stroke="var(--line)"/>`).join('')}${poly(a, 'var(--muted)', 'var(--muted)" fill-opacity=".1', 1.6, true, false)}${poly(b, 'var(--accent)', 'url(#rgrad)', 2.4, false, true)}${dots}${lab}</svg>`;
+  const dots = b ? AXS.map((k, i) => { if (b[k] === undefined || b[k] === null) return ''; const [x, y] = pt(i, b[k]).map(r1), col = big ? keyCol(b[k]) : 'var(--accent)'; return `<circle cx="${x}" cy="${y}" r="7" fill="${col}" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="3.8" fill="${col}" stroke="#fff" stroke-width="1.8"/>`; }).join('') : '';
+  const goodRing = big ? `<polygon points="${ring(PAR.repgood * 100)}" fill="var(--ok-soft)" fill-opacity=".5" stroke="var(--ok)" stroke-width="1.4" stroke-dasharray="5 3" stroke-linejoin="round"/>` : '';
+  return `<svg viewBox="${big ? '-70 -8 440 ' + (AXS.length > 14 ? 330 : 315) : '-45 0 390 ' + (AXS.length > 14 ? 305 : 290)}" style="width:100%;max-width:${big ? 540 : 440}px;display:block;margin:0 auto" role="img" aria-label="기능평가 세부 영역 레이더"><defs><radialGradient id="rgrad" cx="50%" cy="50%" r="62%"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".14"/><stop offset="100%" stop-color="var(--accent)" stop-opacity=".46"/></radialGradient><filter id="rshadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2.6" flood-color="#000" flood-opacity=".2"/></filter></defs>${bands}${goodRing}${ang.map((x, i) => `<line x1="${cx}" y1="${cy}" x2="${P(i, 100).split(',')[0]}" y2="${P(i, 100).split(',')[1]}" stroke="var(--line)"/>`).join('')}${poly(a, 'var(--muted)', 'var(--muted)" fill-opacity=".1', 1.6, true, false)}${poly(b, 'var(--accent)', 'url(#rgrad)', 2.4, false, true)}${dots}${lab}</svg>`;
 }
 const A_INFO = ['date', 'dob', 'sex', 'height', 'weight', 'sit', 'hand', 'examiner'];
 const A_INFO_WL = ['date', 'dob', 'sex', 'examiner'];
@@ -2095,9 +2124,9 @@ function runPanel(c, rs) {
   let lvl = '';
   if (adult && k.runPct !== null) {
     const row = RUN_FRIEND[sx][runGroup(k.age)], idx = RUN_LV.map(x => x[2]).reduce((a, lo, i) => k.runPct >= lo ? i : a, 0), hi = (RUN_LV[idx + 1] || [0, 0, 1])[2], pos = Math.max(2, Math.min(98, (idx + (Math.min(k.runPct, hi) - RUN_LV[idx][2]) / (hi - RUN_LV[idx][2])) / 6 * 100)), med = row[3];
-    cards.push(kpi('또래 중앙값', fx(med, 1), k.runGroupTxt), kpi('같은 성별·연령', k.runPctTxt, '등급 ' + k.runRateT));
+    cards.push(kpi('심폐 나이', esc(k.runFageTxt || '-'), esc(k.runFageSub || '')), kpi('같은 성별·연령', k.runPctTxt, '등급 ' + k.runRateT));
     lvl = `<div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap">${esc(k.runPctTxt)}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);height:12px;border-radius:6px;overflow:hidden">${RUN_LVC.map(x => `<i style="background:${x}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${RUN_LV.map((x, i) => `<span${i === idx ? ' style="color:var(--ink);font-weight:700"' : ''}>${x[1]}</span>`).join('')}</div></div>
-      <p class="small" style="margin:8px 0 0">내 VO₂max <b>${fx(k.runVo2, 1)}</b> · 또래 중앙값 <b>${fx(med, 1)}</b> (${k.runVo2 >= med ? '+' : '−'}${fx(Math.abs(k.runVo2 - med), 1)}) · 심폐 나이(참고) <b>${esc(k.runFageTxt)}</b></p>`;
+      <p class="small" style="margin:8px 0 0">내 VO₂max <b>${fx(k.runVo2, 1)}</b> · 심폐 나이 <b>${esc(k.runFageTxt || '-')}</b>${k.runFageSub ? ' (' + esc(k.runFageSub) + ')' : ''}</p>`;
   } else if (k.runHfz) {
     const h = k.runHfz, seg = h.zone === 'NIHR' ? 0 : h.zone === 'NI' ? 1 : 2, fr = seg === 0 ? Math.max(0, (k.runVo2 - (h.ni - 8)) / 8) : seg === 1 ? (k.runVo2 - h.ni) / (h.hfz - h.ni) : Math.min(1, (k.runVo2 - h.hfz) / 10), pos = Math.max(3, Math.min(97, (seg + fr) / 3 * 100));
     cards.push(kpi('건강 체력 기준', fx(h.hfz, 1), `만 ${h.age}세 ${sx === 'M' ? '남' : '여'} (FITNESSGRAM)`), kpi('참고 판정', h.zone === 'HFZ' ? '기준 충족' : '기준 미달', '판정에는 쓰지 않아요'));
@@ -2106,9 +2135,9 @@ function runPanel(c, rs) {
   } else lvl = `<p class="small muted" style="margin:6px 0 0">${esc(k.runWhyNull || '비교할 수 없어요')}${k.runWhyNull === '생년월일 필요' || k.runWhyNull === '성별 필요' ? ' — 검사 정보에서 입력하면 같은 성별·연령 기준과 비교해요' : ''}</p>`;
   if (!adult && k.runYPct !== null && k.runYPct !== undefined) {
     const idx = RUN_LV.map(x => x[2]).reduce((a, lo, i) => k.runYPct >= lo ? i : a, 0), hi = (RUN_LV[idx + 1] || [0, 0, 1])[2], pos = Math.max(2, Math.min(98, (idx + (Math.min(k.runYPct, hi) - RUN_LV[idx][2]) / (hi - RUN_LV[idx][2])) / 6 * 100));
-    cards.push(kpi('또래 중앙값', fx(k.runYMed, 1), k.runYGroupTxt), kpi('일반 청소년 대비 (참고)', k.runYPctTxt, '등급 ' + k.runYRateT));
+    cards.push(kpi('심폐 나이 (참고)', esc(k.runFageTxt || '-'), esc(k.runFageSub || '')), kpi('일반 청소년 대비 (참고)', k.runYPctTxt, '등급 ' + k.runYRateT));
     lvl += `<h4 style="margin:14px 0 4px">일반 청소년과 비교 <span class="muted small">참고용 · 판정에는 쓰지 않아요</span></h4><div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap">${esc(k.runYPctTxt)}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);height:12px;border-radius:6px;overflow:hidden">${RUN_LVC.map(x => `<i style="background:${x}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${RUN_LV.map((x, i) => `<span${i === idx ? ' style="color:var(--ink);font-weight:700"' : ''}>${x[1]}</span>`).join('')}</div></div>
-      <p class="small" style="margin:8px 0 0">내 VO₂max <b>${fx(k.runVo2, 1)}</b> · ${esc(k.runYGroupTxt)} 중앙값 <b>${fx(k.runYMed, 1)}</b> (${k.runVo2 >= k.runYMed ? '+' : '−'}${fx(Math.abs(k.runVo2 - k.runYMed), 1)})</p>
+      <p class="small" style="margin:8px 0 0">내 VO₂max <b>${fx(k.runVo2, 1)}</b> · 심폐 나이 <b>${esc(k.runFageTxt || '-')}</b>${k.runFageSub ? ' (' + esc(k.runFageSub) + ')' : ''}</p>
       <p class="muted small" style="margin:4px 0 0">일반 청소년에는 운동을 하지 않는 아이도 포함돼 있어서, 테니스 선수는 높게 나오는 것이 자연스러워요. VO₂max도 달리기 기록으로 계산한 추정값이라 오차가 커요. 선수 기준이 아니므로 우선순위나 관찰 표시에는 쓰지 않고, 같은 방법으로 다시 쟀을 때의 변화를 봐요.</p>`;
   }
   const scrHtml = scr ? `<div class="msg" style="margin:10px 0 0;${scr.st === 'ok' ? 'background:var(--ok-soft);color:var(--ok)' : scr.st === 'bad' ? 'background:var(--danger-soft);color:var(--danger)' : ''}"><b>${esc(scr.b)}</b> · ${esc(scr.t)}</div>` : '<p class="muted small" style="margin:10px 0 0">운동 전 점검 3문항이 비어 있어요. 최대 노력 달리기 전에 확인해 두세요.</p>';
@@ -2132,7 +2161,7 @@ function runPanel(c, rs) {
     return `<tr><td>${md(x.r.date)}</td><td>${esc(RUN_TESTS[x.r.runTest].short)}</td><td class="num">${RUN_TESTS[x.r.runTest].mode === 'time' ? runFmtTime(x.k.runTimeSec) : Math.round(x.k.runDist) + ' m'}</td><td class="num">${fx(x.k.runVo2, 1)}</td><td>${x.k.runLvlTxt ? esc(x.k.runLvlTxt) : '<span class="muted">' + esc(x.k.runWhyNull) + '</span>'}</td><td>${cc ? chip(cc.cls, esc(cc.dTxt + ' · ' + cc.txt)) : '<span class="muted">-</span>'}</td></tr>`; }).join('')}</tbody></table></div></details>`;
   const src = `<details style="margin-top:10px"><summary class="muted small" style="cursor:pointer">공식 · 기준값 출처와 한계</summary><div class="small muted" style="margin-top:6px">
     <p style="margin:4px 0"><b>VO₂max 추정 공식</b>: 5분 = 3.5 × 평균 속도(km/h) (5분 평균 속도가 최대유산소속도에 가깝다는 Berthon 1997, 달리기 산소비용 Léger &amp; Mercier 1984) · 12분 = (거리 m − 504.9) ÷ 44.73 (Cooper 1968) · 2.4km = 3.5 + 483 ÷ 기록(분) (1.5마일 달리기 ACSM 공식, 2.4km는 1.5마일 2.41km와 거의 같아 그대로 써요). 모두 성인 자료로 만든 추정식이라 실제 측정값과 차이가 있을 수 있어요. 12분·1.5마일 달리기 기록과 실제 심폐체력의 상관은 아동·청소년에서 0.71·0.76이에요(Mayorga-Vega 2016 메타분석, 상관일 뿐 절대 오차는 아니에요).</p>
-    <p style="margin:4px 0"><b>성인 비교</b>: FRIEND 등록자료의 트레드밀 최대 운동검사 VO₂ 백분위(Kaminsky 외 2015, Mayo Clin Proc, 성별·10년 단위 연령, 20~79세)예요. 백분위는 공개된 P5·P10·P25·P50·P75·P90·P95 사이를 직선으로 이어 추정했고, 만 18~19세는 20대, 80세 이상은 70대 기준을 써요. 달리기 추정값과 실험실 측정값을 직접 비교하는 것이라 오차가 있어요. "하위 25% 미만 = 관찰"은 이 앱에서 정한 기준이고 부상·질병을 예측하는 값이 아니에요. 심폐 나이는 중앙값이 같은 연령으로 바꾼 단순 환산이라 참고용이에요.</p>
+    <p style="margin:4px 0"><b>성인 비교</b>: FRIEND 등록자료의 트레드밀 최대 운동검사 VO₂ 백분위(Kaminsky 외 2015, Mayo Clin Proc, 성별·10년 단위 연령, 20~79세)예요. 백분위는 공개된 P5·P10·P25·P50·P75·P90·P95 사이를 직선으로 이어 추정했고, 만 18~19세는 20대, 80세 이상은 70대 기준을 써요. 달리기 추정값과 실험실 측정값을 직접 비교하는 것이라 오차가 있어요. "하위 25% 미만 = 관찰"은 이 앱에서 정한 기준이고 부상·질병을 예측하는 값이 아니에요. 심폐 나이는 내 VO₂max가 FRIEND 성별 중앙값과 같아지는 나이(각 연령대 가운데 25·35…75세 사이를 직선으로 이음)로 바꾼 단순 환산이라 참고용이고, 자료 범위를 벗어나면 "25세 이하" "75세 이상"으로만 써요. 청소년도 같은 성인 기준으로 환산해 참고로 보여줘요(청소년 셔틀런 자료와 성인 자료는 중앙값이 이어지지 않아 또래 중앙값 대신 심폐 나이 하나로 통일했어요).</p>
     <p style="margin:4px 0"><b>청소년 비교</b>: FITNESSGRAM 건강 체력 구간(Cooper Institute, 만 10~17세 · 두 가지 공개 자료로 대조). 선수의 경기력 기준이 아니라 건강 최소 기준이고, 성인 공식으로 구한 추정값과 비교하면 오차가 커서 참고로만 보여줘요.</p>
     <p style="margin:4px 0"><b>청소년 일반 청소년 비교(참고)</b>: Tomkinson 외 2017, Br J Sports Med 51:1545 — 50개국 어린이·청소년 1,142,026명의 20 m 셔틀런으로 추정한 상대 VO₂peak 백분위(만 10~17세, 남녀 별도, 표 4)예요. 20 m 셔틀런 기록에서 구한 값이라 달리기 기록으로 구한 VO₂max와 방법이 달라 참고로만 쓰고, 선수의 기준은 아니에요.</p>
     <p style="margin:4px 0"><b>재검사·변화</b>: 5분 달리기 재측정 표준오차가 약 1~2%예요(훈련된 성인 132명, Dabonneville 2003). 그래서 2% 이내는 측정 오차 범위, 4% 이상은 뚜렷한 변화로 봐요. 12분·2.4km는 같은 근거를 찾지 못해 같은 기준을 썼어요. 같은 검사 종류·같은 장소·비슷한 컨디션에서 재야 비교가 의미 있어요.</p>
@@ -2159,12 +2188,11 @@ function runSnap(c, r, k, cmp) {
   const pv = runPrevOf(c, r), ch = pv ? runChange(r.runTest, rec, isT ? pv.k.runTimeSec : pv.k.runDist) : null, goal = runGoal(r.runTest, rec), r1 = v => Math.round(v * 10) / 10;
   const p = adult ? k.runPct : youth ? k.runYPct : null, rt = p === null ? null : runRate(p), ps = p === null ? null : runPos(p);
   const s = { date: r.date, test: T.name.replace(' (Cooper)', ''), short: T.short, recTxt: isT ? runFmtTime(k.runTimeSec) : Math.round(k.runDist) + ' m', paceTxt: runFmtTime(3600 / k.runSpeed) + ' /km', kmh: r1(k.runSpeed), vo2: r1(k.runVo2), mets: r1(k.runMets), kind,
-    cmp: useCmp, lvIdx: -1, lvTxt: '', pos: 0, pctTxt: '', group: '', med: null, diff: null, fitAge: '', hfzTxt: '',
+    cmp: useCmp, lvIdx: -1, lvTxt: '', pos: 0, pctTxt: '', group: '', med: null, diff: null, fitAge: k.runFageTxt || '', fitAgeSub: k.runFageSub || '', hfzTxt: '',
     change: ch ? { txt: ch.txt, dTxt: ch.dTxt, cls: ch.cls, prevDate: pv.r.date } : null, goalTxt: isT ? runFmtTime(goal) : goal + ' m', goalNote: '지금 기록보다 4% ' + (isT ? '빠르게' : '더 멀리'), retest: md(addDays(r.date, 56)) + ' ~ ' + md(addDays(r.date, 84)), zones: [] };
   if (useCmp) {
     s.lvIdx = ps.idx; s.lvTxt = rt.t; s.pos = Math.round(ps.pos * 10) / 10;
-    if (adult) { s.pctTxt = k.runPctTxt; s.group = k.runGroupTxt; s.med = RUN_FRIEND[sx][runGroup(k.age)][3]; s.fitAge = k.runFageTxt || ''; } else { s.pctTxt = k.runYPctTxt; s.group = k.runYGroupTxt; s.med = k.runYMed; if (k.runHfz) s.hfzTxt = k.runHfzTxt; }
-    s.diff = r1(k.runVo2 - s.med);
+    if (adult) { s.pctTxt = k.runPctTxt; s.group = k.runGroupTxt; } else { s.pctTxt = k.runYPctTxt; s.group = k.runYGroupTxt; if (k.runHfz) s.hfzTxt = k.runHfzTxt; }   // 또래 중앙값은 더 이상 보여주지 않고 심폐 나이로 표기해요
   }
   if (adult) s.zones = k.runZones.slice(0, 3).map(z => ({ name: z.name, pace: rPace(z.speed[0], z.speed[1]), hr: z.hr ? z.hr[0] + '–' + z.hr[1] : '', rpe: String(z.rpe) }));
   return s;
@@ -2174,12 +2202,11 @@ const runBarHtml = (pos, idx, label) => `<div style="position:relative;padding-t
 function runReportSection(c, r, k) {
   const s = runSnap(c, r, k, true); if (!s) return '';
   const cell = (t, v, sub) => `<td style="text-align:center;vertical-align:top;width:25%"><div class="ds">${t}</div><div style="font-size:18px;font-weight:700">${esc(v)}</div><div class="ds">${esc(sub)}</div></td>`;
-  const top = `<table><tbody><tr>${cell('기록', s.recTxt, s.test)}${cell('페이스', s.paceTxt, s.kmh + ' km/h')}${cell('VO₂max (추정)', String(s.vo2), 'mL/kg/min')}${cell('METs', String(s.mets), '최대 운동 능력')}</tr></tbody></table>`;
-  const sgn = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
+  const top = `<table><tbody><tr>${cell('기록', s.recTxt, s.test)}${cell('페이스', s.paceTxt, s.kmh + ' km/h')}${cell('VO₂max (추정)', String(s.vo2), 'mL/kg/min')}${cell('METs', String(s.mets), '최대 운동 능력')}</tr></tbody></table>${s.fitAge ? `<div style="height:8px"></div><table><tbody><tr><td class="lbl">심폐 나이${s.kind === 'adult' ? '' : ' (참고)'}</td><td class="c"><b style="font-size:16px">${esc(s.fitAge)}</b>${s.fitAgeSub ? `<div class="ds">${esc(s.fitAgeSub)}</div>` : ''}</td></tr></tbody></table>` : ''}`;
   let cmp = '';
   if (s.kind !== 'none' && s.cmp) {
     const adult = s.kind === 'adult';
-    cmp = `<div style="height:8px"></div><table><thead><tr><th colspan="2">${adult ? '같은 성별·연령과 비교' : '일반 청소년과 비교 (참고)'}</th></tr></thead><tbody><tr><td>${runBarHtml(s.pos, s.lvIdx, s.pctTxt)}</td><td style="width:34%;white-space:normal"><b>${esc(s.lvTxt)}</b> 등급<div class="ds">${esc(s.group)}</div><div class="ds">중앙값 ${s.med.toFixed(1)} · 내 값 ${s.vo2.toFixed(1)} (${sgn(s.diff)})</div>${s.fitAge ? `<div class="ds">심폐 나이(참고) ${esc(s.fitAge)}</div>` : ''}</td></tr></tbody></table>`;
+    cmp = `<div style="height:8px"></div><table><thead><tr><th colspan="2">${adult ? '같은 성별·연령과 비교' : '일반 청소년과 비교 (참고)'}</th></tr></thead><tbody><tr><td>${runBarHtml(s.pos, s.lvIdx, s.pctTxt)}</td><td style="width:34%;white-space:normal"><b>${esc(s.lvTxt)}</b> 등급<div class="ds">${esc(s.group)}</div></td></tr></tbody></table>`;
   } else if (s.kind === 'none') cmp = `<div class="foot" style="font-style:normal">${esc(k.runWhyNull || '비교할 수 없어요')}</div>`;
   const chg = s.change ? `<tr><td class="lbl">지난 검사 (${md(s.change.prevDate)}) 대비</td><td class="c ${s.change.cls === 'ok' ? 's-ok' : s.change.cls === 'none' ? 's-none' : 's-warn'}">${esc(s.change.dTxt)} · ${esc(s.change.txt)}</td></tr>` : '';
   const goal = `<div style="height:8px"></div><table><tbody>${chg}<tr><td class="lbl">다음 목표</td><td class="c">${esc(s.short)} ${esc(s.goalTxt)}</td></tr><tr><td class="lbl">재검사 권장</td><td class="c">${esc(s.retest)}</td></tr></tbody></table>`;
@@ -2526,7 +2553,7 @@ function reportBody(c, r, k) {
     <h2 class="sec">한눈에 보기</h2><table><thead><tr><th>영역</th><th>현재 상태</th><th>지난 검사 대비</th><th>판단</th></tr></thead><tbody>${axRows}</tbody></table><div class="foot" style="margin-top:6px">막대는 칸이 많이 찰수록 좋은 상태예요. 화살표는 지난 검사와 비교한 변화이고, 작은 차이는 "비슷해요"로 보여요. ${isWL(c) ? '영역별 상태는 움직임 검사(FMS)와 앵클 런지 기록에서 추정한 값이에요. 근력·능력을 직접 재는 값은 아니고, 좌우가 있는 검사는 약한 쪽을 반영해요.' : '영역별 상태는 상세 검사 기록을 환산한 값이에요. 좌우가 있는 검사는 약한 쪽을 반영하고, 성장 중인 선수는 시기마다 달라질 수 있어요. "임시 기준" 표시가 붙은 영역은 또래 규준이 아니라 시작 범위로 환산한 값이에요.'}</div>
     <h2 class="sec">항목별 결과</h2><table><thead><tr><th>검사</th><th>무엇을 보나요?</th><th>결과</th></tr></thead><tbody>${items}</tbody></table>${obList(c, r).length ? `<div style="height:8px"></div><table><thead><tr><th>검사</th><th>관찰소견</th></tr></thead><tbody>${obList(c, r).map(o => `<tr><td class="lbl">${esc(o[0])}</td><td style="white-space:normal">${esc(o[1])}</td></tr>`).join('')}</tbody></table>` : ''}
     ${runReportSection(c, r, k)}${hexReportSection(c, r, k)}${ktReportSection(c, r, k)}${shpReportSection(c, r, k)}${cond}${rxh}
-    <h2 class="sec">코치 의견</h2>${box('종합 의견', r.coachOpinion, '(작성 전)')}<div style="height:6px"></div>${box('집에서 해볼 운동', r.coachHome, '(작성 전)')}<div style="height:6px"></div>${box('다음 재평가', r.coachNext, '(작성 전)')}
+    <h2 class="sec">코치 의견</h2>${box('종합 의견', r.coachOpinion, '(작성 전)')}<div style="height:6px"></div>${box('다음 재평가', r.coachNext, '(작성 전)')}
     <div class="foot">${isWL(c) ? '이 평가는 몸의 움직임을 살펴보는 <b>선별·참고용 검사</b>입니다. 병을 진단하거나 부상을 예측하는 검사가 아닙니다. 점수는 다른 사람과 비교하기보다 <b>같은 방법으로 다시 쟀을 때 내가 얼마나 달라졌는지</b> 보는 데 쓰입니다. 생활과 운동량에 따라 결과가 달라질 수 있어 3~6개월마다 다시 확인합니다.' : '이 평가는 아이의 움직임을 살펴보는 <b>선별·참고용 검사</b>입니다. 병을 진단하거나 부상을 예측하는 검사가 아닙니다. 점수는 또래와 비교하기보다 <b>같은 방법으로 다시 쟀을 때 우리 아이가 얼마나 달라졌는지</b> 보는 데 쓰입니다. 성장기에는 몸이 빠르게 변해 결과가 달라질 수 있어 3~6개월마다 다시 확인합니다.'} '확인 필요'는 지금 문제가 있다는 뜻이 아니라 관리 우선순위를 알려주는 표시입니다. 통증이 계속되거나, 쉴 때·밤에도 아프거나, 다리가 저리면 의료기관에서 진료를 받아보세요.</div>`;
 }
 function repRecord() { const rec = D.assessments.find(x => x._id === repSel); return rec ? Object.assign({}, rec, drafts.rep) : null; }
@@ -2540,7 +2567,6 @@ function tReport(c) {
   return `<p class="lead">보호자·고객에게 드리는 한 장짜리 결과예요. 점수 대신 "양호 / 확인 필요"로만 보여주고, 최근 컨디션·통증·처방도 함께 담겨요. 코치 의견을 적고 파일로 저장해 전달하세요(저장한 파일을 열어 인쇄하면 PDF가 돼요).</p>
     <div class="bar"><label class="small muted">검사일 <select id="repPick">${rs.map(x => `<option value="${esc(x._id)}"${x._id === repSel ? ' selected' : ''}>${esc(x.date)}</option>`).join('')}</select></label><button class="btn primary" data-act="repDl">리포트 파일로 저장 (HTML)</button><button class="btn" data-act="repOpen">새 창으로 열기 (인쇄·PDF)</button></div>
     <div class="panel"><h3>코치 의견 입력</h3><div class="in" style="display:grid;gap:10px"><label class="small muted">종합 의견<textarea rows="3" data-d="rep.coachOpinion" placeholder="예: 발목과 엉덩이 움직임을 먼저 만들고, 한 발 균형 훈련을 이어가면 좋아요.">${esc(d.coachOpinion)}</textarea></label>
-      <label class="small muted">집에서 해볼 운동<textarea rows="3" data-d="rep.coachHome" placeholder="예: 벽 짚고 발목 앞으로 굽히기 / 한 발 서기 30초 × 좌우 3세트">${esc(d.coachHome)}</textarea></label>
       <label class="small muted">다음 재평가<input data-d="rep.coachNext" placeholder="예: 3개월 뒤, 2027년 2월" value="${esc(d.coachNext)}"></label></div>
       <div class="bar" style="margin:10px 0 0"><button class="btn" data-act="repSave"${canWrite ? '' : ' disabled'}>코치 의견 저장</button></div></div>
     ${repPubBlock(c, r)}
