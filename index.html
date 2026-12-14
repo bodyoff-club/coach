@@ -1142,7 +1142,7 @@ const num = v => (v === '' || v === null || v === undefined || Number.isNaN(Numb
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600); }
 
 /* ───────── 저장소 (구글 시트 · Apps Script 서버) ───────── */
-const COLS = ['clients', 'checkins', 'pains', 'rx', 'exercises', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'reports', 'creds'];
+const COLS = ['clients', 'checkins', 'pains', 'rx', 'exercises', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'reports', 'apub', 'creds'];
 const D = {}; COLS.forEach(c => { D[c] = []; });
 const loaded = {}; let canWrite = true, timedOut = false;
 const API = String(window.BOG_API || '');
@@ -1429,13 +1429,19 @@ function spStreak(cid) {
   ds.forEach(x => (x.items || []).forEach(i => { const prev = ds.find(y => y.date === addDays(x.date, -1)); if (prev && (prev.items || []).some(j => j.r === i.r)) out.add(i.r); }));
   return out;
 }
+// 회원 앱 몸 그림에서 같은 부위의 앞·뒤를 따로 고른 경우, 각각 고른 점수를 그대로 보여줘요 (d 예: 'knee-front-right:3,knee-back-right:7')
+function spSides(i) {
+  const ps = String(i.d || '').split(',').map(x => x.split(':')).filter(x => x[0] && Number(x[1]) >= 1);
+  if (ps.length < 2) return '';
+  return ` <span class="muted small">(${ps.map(x => (/-back(-|$)/.test(x[0]) ? '뒤' : '앞') + ' ' + Number(x[1])).join(' · ')})</span>`;
+}
 function spPanel(c) {
   const all = spOf(c._id).slice(0, 8);
   if (!all.length) return WEBAPP ? '<div class="panel"><h3>고객이 알린 통증</h3><p class="muted">고객이 과제 링크의 "오늘 통증"에 적은 내용이 여기에 모여요. 확인한 뒤 "통증 기록에 반영"을 누르면 통증 추이에 들어가요.</p></div>' : '';
   const st = spStreak(c._id), un = spNew(c._id).length;
   const row = x => {
     const none = x.none || !(x.items || []).length;
-    const items = none ? '<span class="chip ok">통증 없음</span>' : x.items.map(i => `${chip(tonePain(i.v), i.v)} <b>${esc(RLABEL(i.r))}</b>${st.has(i.r) && x === all[0] ? ' <span class="chip warn">이틀 이상</span>' : ''}`).join(' &nbsp; ');
+    const items = none ? '<span class="chip ok">통증 없음</span>' : x.items.map(i => `${chip(tonePain(i.v), i.v)} <b>${esc(RLABEL(i.r))}</b>${spSides(i)}${st.has(i.r) && x === all[0] ? ' <span class="chip warn">이틀 이상</span>' : ''}`).join(' &nbsp; ');
     const act = none ? '' : x.seen ? '<span class="muted small">확인함</span>' : `<button class="btn small primary" data-act="spImport" data-id="${esc(x._id)}"${canWrite ? '' : ' disabled'}>통증 기록에 반영</button><button class="btn small" data-act="spSeen" data-id="${esc(x._id)}"${canWrite ? '' : ' disabled'}>확인만 함</button>`;
     return `<div class="lib-i" style="display:block"><div class="t"><b>${md(x.date)}</b> ${!none && !x.seen ? '<span class="chip warn">새 통증</span>' : ''}<div style="margin-top:4px">${items}</div></div><div class="bar" style="margin:6px 0 0">${act}</div></div>`;
   };
@@ -1701,14 +1707,33 @@ function loginPanel(c) {
     <div class="bar" style="margin:10px 0 0">${acts}</div>
     <p class="muted small" style="margin:10px 0 0">비밀번호는 암호화해서 저장해서 나중에 다시 볼 수 없어요. 회원이 잊으면 "새 비밀번호 발급"으로 새로 만들어 알려주세요. 비밀번호를 5번 틀리면 10분간 막히고, 위 "잠금 풀기"로 바로 풀 수 있어요.</p>${box}</div>`;
 }
-/* ── 리포트 발행: 회원 앱의 "리포트"에 올라가요 ── */
+/* ── 기능검사 발행: 회원 앱 "운동검사 → 기능검사"에 올라가요 (결과 리포트 발행과 따로예요) ──
+   발행하면 그 순간의 검사 내용을 apub 탭에 복사해요. 검사를 고쳐 저장만 하면 회원 화면은 그대로이고, 다시 발행해야 바뀌어요. */
+const APUB_DROP = ['_id', 'owner', 'coachOpinion', 'coachHome', 'coachNext'];   // 발행본에 넣지 않는 칸 (코치 의견은 리포트로만 공개)
+const apubSnap = a => { const o = {}; Object.keys(a || {}).forEach(k => { if (!APUB_DROP.includes(k)) o[k] = a[k]; }); return o; };
+const apubKey = o => JSON.stringify(Object.keys(o || {}).filter(k => k !== 'updatedAt' && !APUB_DROP.includes(k) && o[k] !== undefined && o[k] !== null && o[k] !== '').sort().map(k => [k, o[k]]));
+const apubOf = id => D.apub.find(x => x._id === id);
+function apubPanel(c, rs) {
+  if (!WEBAPP || !rs.length) return '';
+  const cr = credOf(c._id), n = rs.filter(r => apubOf(r._id)).length;
+  const row = r => {
+    const p = apubOf(r._id), changed = p && apubKey(p.snap) !== apubKey(r);
+    const st = p ? `<span class="chip ok">발행됨</span> <span class="muted small">${md(String(p.at || '').slice(0, 10))} 발행</span>${changed ? ' <span class="chip warn">발행 뒤 수정됨 · 다시 발행해야 회원에게 반영돼요</span>' : ''}` : '<span class="chip none">발행 안 함</span>';
+    const btn = `<button class="btn small${!p || changed ? ' primary' : ''}" data-act="asPub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>${!p ? '기능검사 발행' : changed ? '수정한 내용으로 다시 발행' : '다시 발행'}</button>${p ? `<button class="btn small" data-act="asUnpub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>발행 취소</button>` : ''}`;
+    return `<div class="lib-i" style="align-items:center;flex-wrap:wrap"><div class="t"><b>${md(r.date)}</b> 검사 &nbsp;${st}</div><div class="bar" style="margin:0">${btn}</div></div>`;
+  };
+  return `<div class="panel"><div class="bar" style="margin:0 0 6px"><h3 style="margin:0">회원 앱에 기능검사 발행</h3><span class="muted small">발행 ${n}건 / 검사 ${rs.length}건</span></div>${rs.slice(0, 6).map(row).join('')}${rs.length > 6 ? `<details><summary class="muted small" style="cursor:pointer;padding:8px 0">이전 검사 ${rs.length - 6}건 더 보기</summary>${rs.slice(6).map(row).join('')}</details>` : ''}
+    <p class="muted small" style="margin:8px 0 0">${cr ? '발행한 검사만 회원 앱 "운동검사 → 기능검사"의 방사형 그래프와 비교(첫 검사·직전·최신)에 들어가요.' : '이 회원은 아직 회원번호가 없어서 앱에서 볼 수 없어요. 과제 탭에서 회원번호·비밀번호를 먼저 발급해 주세요.'} 결과 리포트 발행과는 따로예요. 리포트를 쓰거나 발행하지 않아도 기능검사만 발행할 수 있어요. 발행한 뒤 검사를 고쳐 저장만 하면 회원 화면은 그대로이고, 다시 발행해야 반영돼요.</p></div>`;
+}
+/* ── 리포트 발행: 회원 앱의 "운동검사 → 리포트"에 올라가요 (기능검사 발행과 따로예요) ── */
 const REP_MAX = 44000;
 function repPubBlock(c, r) {
   if (!WEBAPP) return '';
   const pub = D.reports.find(x => x._id === r._id), cr = credOf(c._id), mine = D.reports.filter(x => x.clientId === c._id).length;
-  return `<div class="panel"><h3 style="margin:0 0 6px">회원 앱에 리포트 발행</h3><div class="bar" style="margin:0">${pub ? `<span class="chip ok">발행됨</span><span class="muted small">${md(String(pub.at || r.date).slice(0, 10))} 발행</span>` : '<span class="chip none">발행 안 함</span>'}
+  const rec = D.assessments.find(x => x._id === r._id), edited = pub && rec && rec.updatedAt && pub.at && String(rec.updatedAt) > String(pub.at);
+  return `<div class="panel"><h3 style="margin:0 0 6px">회원 앱에 리포트 발행</h3><div class="bar" style="margin:0">${pub ? `<span class="chip ok">발행됨</span><span class="muted small">${md(String(pub.at || r.date).slice(0, 10))} 발행</span>${edited ? '<span class="chip warn">발행 뒤 저장한 내용이 있어요 · 다시 발행해야 반영돼요</span>' : ''}` : '<span class="chip none">발행 안 함</span>'}
     <span class="grow"></span><button class="btn small primary" data-act="repPub"${canWrite ? '' : ' disabled'}>${pub ? '수정한 내용으로 다시 발행' : '이 리포트 발행'}</button>${pub ? '<button class="btn small" data-act="repUnpub">발행 취소</button>' : ''}</div>
-    <p class="muted small" style="margin:8px 0 0">${cr ? '발행하면 이 회원이 앱의 "리포트"에서 바로 볼 수 있어요.' : '이 회원은 아직 회원번호가 없어서 앱에서 볼 수 없어요. 과제 탭에서 회원번호·비밀번호를 먼저 발급해 주세요.'} 위에 적은 코치 의견도 저장한 뒤 발행하세요. 발행한 뒤 의견을 고치면 다시 발행해야 반영돼요. (이 회원에게 발행된 리포트 ${mine}건)</p></div>`;
+    <p class="muted small" style="margin:8px 0 0">${cr ? '발행하면 이 회원이 앱의 "운동검사 → 리포트"에서 바로 볼 수 있어요.' : '이 회원은 아직 회원번호가 없어서 앱에서 볼 수 없어요. 과제 탭에서 회원번호·비밀번호를 먼저 발급해 주세요.'} 위에 적은 코치 의견도 저장한 뒤 발행하세요. 발행한 뒤 의견을 고치면 다시 발행해야 반영돼요. 기능검사 발행(기능평가 탭)과는 따로라서, 리포트를 발행하거나 취소해도 기능검사 공개는 바뀌지 않아요. (이 회원에게 발행된 리포트 ${mine}건)</p></div>`;
 }
 const execUrl = u => String(u || '').split('#')[0].split('?')[0].replace(/\/dev$/, '/exec');
 const linkFor = c => (APP_URL && c && c.token) ? execUrl(APP_URL) + '?k=' + c.token : '';
@@ -2490,6 +2515,7 @@ function tAssess(c) {
       ${two ? '<div class="legend"><span><i style="background:var(--muted)"></i>첫 평가</span><span><i style="background:var(--accent)"></i>최근 평가</span></div>' : ''}
       <p class="muted small">${isWL(c) ? '8개 영역은 FMS 점수(0~3점)와 앵클 런지 기록에서 추정한 값이에요. 선택 2영역(한 발 균형·체간 지구력)은 해당 검사를 입력했을 때만 나타나고 임시 기준으로 환산해요. FMS는 선별 검사라서 근력이나 능력을 직접 재는 점수는 아니에요. 좌우가 있는 검사는 약한 쪽을 반영하고, 입력하지 않은 영역은 그래프에서 빼요.' : '세부 영역은 상세 검사 기록에서 환산한 값이에요. 검사를 입력한 영역만 레이더에 나타나요(기본 세트만 측정하면 고관절·어깨 가동성, 동적 균형, 종아리 지구력, 상체 영역이 빠져요). 좌우가 있는 검사는 약한 쪽을 반영하고, 코어 지구력·점프력·한 발 순발력·측방 민첩성·악력과 선택 2영역은 임시 점수 범위(자체 시작값)로, 고관절·어깨 가동성은 눈으로 보는 검사라 임시 기준으로 환산해요.'}</p></div>
     <div class="panel"><h3>상세 검사 목록</h3>${rs.length ? `<div class="scroll"><table class="grid"><thead><tr><th>검사일</th><th>나이</th><th>${isWL(c) ? 'FMS 합계' : '성장 단계(추정)'}</th>${isWL(c) ? '<th colspan="3">가장 낮은 영역</th>' : '<th>가동성</th><th>연결</th><th>근지구력</th><th>파워·민첩성</th>'}<th class="num">관찰</th><th></th></tr></thead><tbody>${trs}</tbody></table></div>` : '<p class="muted">아직 입력된 상세 검사가 없어요. "+ 새 상세 검사 입력"을 눌러 시작하세요.</p>'}</div></div>
+    ${apubPanel(c, rs)}
     ${trendPanel(c, tl)}
     ${rs.length ? priorityPanel(c, rs[0]) : ''}${rs.length ? wlPriorityPanel(c, rs[0]) : ''}
     ${rs.length ? scoreTable(c, calc(rs[0], PAR), rs[0].date) : ''}
@@ -2857,7 +2883,7 @@ document.addEventListener('click', async e => {
       case 'delNo': confirmDel = false; renderAll(); break;
       case 'delYes': {
         const cid = c._id; busy = true; const ops = [];
-        for (const col of ['checkins', 'pains', 'rx', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results']) D[col].filter(x => x.clientId === cid).forEach(r => ops.push({ op: 'del', col, id: r._id }));
+        for (const col of ['checkins', 'pains', 'rx', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'apub']) D[col].filter(x => x.clientId === cid).forEach(r => ops.push({ op: 'del', col, id: r._id }));
         ops.push({ op: 'del', col: 'clients', id: cid });
         await batch(ops); busy = false; confirmDel = false; selId = null; view = 'list'; toast('삭제했어요'); renderAll(); break;
       }
@@ -2977,7 +3003,13 @@ document.addEventListener('click', async e => {
         const o = cleanAs(d); o.clientId = c._id; o.updatedAt = new Date().toISOString(); if (!o.sex && c.sex) o.sex = c.sex;
         await put('assessments', asEditId, o); asMode = 'list'; asEditId = null; drafts.as = {}; toast('저장했어요'); renderAll(); break;
       }
-      case 'asDel': await del('assessments', id); toast('삭제했어요'); break;
+      case 'asDel': await batch([{ op: 'del', col: 'assessments', id }].concat(apubOf(id) ? [{ op: 'del', col: 'apub', id }] : [])); toast('삭제했어요'); break;   // 지운 검사는 회원 앱 기능검사에서도 빠져요
+      case 'asPub': {
+        const r = D.assessments.find(x => x._id === id && x.clientId === c._id); if (!r) break;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || ''))) { toast('검사일이 없어서 발행하지 못했어요'); break; }
+        await put('apub', id, { clientId: c._id, date: r.date, snap: apubSnap(r), at: new Date().toISOString() }); toast('기능검사를 회원 앱에 발행했어요'); renderAll(); break;
+      }
+      case 'asUnpub': if (apubOf(id)) { await del('apub', id); toast('기능검사 발행을 취소했어요'); renderAll(); } break;
       case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '', owner: ownerCode(c) }; renderAll(); break;
       case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: num(e2.age), note: (e2.note || '').trim() }); const moved = isAdminView() && e2.owner && e2.owner !== ownerCode(c); if (isAdminView() && e2.owner) cc.owner = e2.owner; await put('clients', c._id, cc); editInfo = false; toast(moved ? slotLabel(e2.owner) + ' 담당으로 옮겼어요' : '저장했어요'); renderAll(); break; }
       case 'repSave': { const rec = D.assessments.find(x => x._id === repSel); if (!rec) break; const o = Object.assign({}, rec); delete o._id; ['coachOpinion', 'coachHome', 'coachNext'].forEach(k => { const v = (drafts.rep[k] || '').trim(); if (v) o[k] = v; else delete o[k]; }); o.updatedAt = new Date().toISOString(); await put('assessments', repSel, o); toast('코치 의견을 저장했어요'); break; }
