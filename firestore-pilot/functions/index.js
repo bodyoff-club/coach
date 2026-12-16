@@ -32,9 +32,16 @@ function getEngine() {
 }
 
 const started = Date.now();
+// 비용 보호 ①: 같은 주소(IP)에서 1분에 120번 넘게 오면 잠시 거절해요 (Firestore 를 읽기 전에)
+const RATE = new Map(), RATE_MAX = 120;
+function tooMany(ip) {
+  const now = Date.now(), m = Math.floor(now / 60000), r = RATE.get(ip);
+  if (!r || r.m !== m) { RATE.set(ip, { m, n: 1 }); if (RATE.size > 5000) RATE.clear(); return false; }
+  return ++r.n > RATE_MAX;
+}
 // 실제 서버에서 켜질 때 바로 데이터를 받아 둬요 (배포할 때 함수 목록을 읽는 단계에서는 하지 않아요)
 if (process.env.K_SERVICE && !process.env.FUNCTIONS_EMULATOR) { try { getEngine().warm(); } catch (e) { /* 첫 요청 때 다시 해요 */ } }
-exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', cpu: 1, maxInstances: 2, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
+exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', cpu: 1, maxInstances: 1, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.set('Access-Control-Allow-Headers', 'Content-Type');
@@ -44,10 +51,17 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
     res.json({ ok: true, build: BUILD, calc: eng.src.calcVer, calcHash: eng.src.calcHash, slots: Object.keys(eng.opts.slotPasses || {}), upSec: Math.round((Date.now() - started) / 1000), loads: eng.stats });
     return;
   }
+  const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+  if (tooMany(ip)) { res.status(429).json({ ok: false, error: 'BUSY' }); return; }
   const body = req.rawBody ? req.rawBody.toString('utf8') : (typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
   let out;
   try {
+    if (body.length > 200000) throw new Error('TOO_BIG');
     let parsed = null; try { parsed = JSON.parse(body); } catch (e) { parsed = null; }
+    if (!parsed || typeof parsed !== 'object') { res.json({ ok: false, error: 'BAD_REQ' }); return; }
+    // 비용 보호 ②: 강사 비밀번호가 틀린 요청은 Firestore 를 읽지 않고 바로 거절해요
+    const passes = Object.values(eng.opts.slotPasses || {});
+    if ((parsed.as === 'coach' || parsed.op === 'pilotSeed') && passes.indexOf(String(parsed.pass || '')) < 0) { res.json({ ok: false, error: 'BAD_PASS' }); return; }
     let r;
     if (parsed && parsed.op === 'pilotSeed') r = await eng.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [parsed] }).catch(e => ({ result: { ok: false, error: String(e.message || e) }, t: {} }));
     else r = await eng.handle(body);
