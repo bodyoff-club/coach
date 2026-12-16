@@ -69,7 +69,8 @@ function teamAll_(who) {
   const mineIds = {}; if (!isAdmin) rows_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
   const leads = crow_('leads').filter(function (l) { return isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot); });   // 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   const notices = isAdmin ? crow_('notices').slice(-200) : [];
-  const passes = crow_('passes').filter(function (p) { return isAdmin || !!mineIds[p.clientId]; });   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함)
+  const trByC = {}; crow_('training').forEach(function (r) { (trByC[r.clientId] = trByC[r.clientId] || []).push(r); });
+  const passes = crow_('passes').filter(function (p) { return isAdmin || !!mineIds[p.clientId]; }).map(function (p) { return Object.assign({}, p, { usage: passUsage_(p, trByC[p.clientId] || []) }); });   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
   return { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color }, staff: staff, leads: leads, notices: notices, passes: passes, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
 }
 function aliasOk_(code, alias) {
@@ -259,6 +260,19 @@ function payments_(list, cost, required) {
 }
 function methodText_(ps) { return ps.map(function (x) { return x.method; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).join('+'); }
 function passLog_(who, act, o) { return Object.assign({ at: new Date().toISOString(), by: who.slot, gen: staffRow_(who.slot).gen, act: act }, o || {}); }
+/* 차감 규칙 (PC·모바일 공통, 여기서만 계산):
+   수업 유형(kind)이 없는 일지 = 일반 운동기록 → 차감 안 함
+   use 가 있으면 use === '차감' 일 때만, 없으면 체험 PT 를 뺀 수업은 차감
+   서비스 수업은 서비스 횟수에서, 나머지는 유료 횟수에서
+   범위: 이용기간(start~end) 안, 이관 기준일(from) 당일부터, 중단일(stop.date)까지 */
+function lessonDebit_(r) { if (!r || !r.kind) return false; return r.use ? r.use === '차감' : r.kind !== '체험 PT'; }
+function passUsage_(p, logs) {
+  const from = p.from || p.start, u0 = p.used0 || { regular: 0, service: 0 }, stop = p.stop && p.stop.date;
+  const recs = logs.filter(function (r) { const d = String(r.date || ''); return d >= p.start && d >= from && d <= p.end && (!stop || d <= stop); });
+  const used = recs.filter(lessonDebit_), sv = used.filter(function (r) { return r.kind === '서비스'; }).length;
+  const regular = used.length - sv + Number(u0.regular || 0), service = sv + Number(u0.service || 0);
+  return { regular: regular, service: service, used: regular + service, left: Number(p.regular) + Number(p.service) - regular - service, leftRegular: Number(p.regular) - regular, leftService: Number(p.service) - service, ids: used.map(function (r) { return r._id; }) };
+}
 function passOp_(req, who) {
   const isAdmin = who.role === 'admin';
   const cid = String(req.clientId || ''), cl = rows_('clients').filter(function (c) { return c._id === cid; })[0];

@@ -160,7 +160,7 @@
     // 수강권 (TeamApp passes) → v37 passes Map (회원 인덱스별, 시작일 순)
     (tm.passes || []).slice().sort((p, q) => String(p.start).localeCompare(String(q.start))).forEach(p => {
       const i = keep[p.clientId]; if (i == null || !people[i] || people[i].gone) return;
-      const o = { _id: p._id, type: p.type, coachName: crew[cI(p.coach)] || '', start: p.start, end: p.end, from: p.from || p.start, used0: p.used0 || { regular: 0, service: 0 }, paid: p.paid, cost: p.cost, method: p.method, payments: p.payments || [], log: p.log || [], regular: +p.regular, service: +p.service, hold: p.hold || undefined, holdReason: p.holdReason || '' };
+      const o = { _id: p._id, type: p.type, coachName: crew[cI(p.coach)] || '', start: p.start, end: p.end, from: p.from || p.start, used0: p.used0 || { regular: 0, service: 0 }, paid: p.paid, cost: p.cost, method: p.method, payments: p.payments || [], log: p.log || [], usage: p.usage || null, regular: +p.regular, service: +p.service, hold: p.hold || undefined, holdReason: p.holdReason || '' };
       passes.set(i, (passes.get(i) || []).concat([o]));
     });
     // 상담 회원 (아직 전환 전)
@@ -362,13 +362,15 @@
       const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
       panel('강사 추가', free.length ? '<p>중지된 슬롯을 새 강사에게 발급해요.</p>' + free.map(([s, k]) => bt(esc(s.defName) + ' 발급 〉', 'grantDemo(' + k + ')', 'row')).join('') : '<p class=muted>비어 있는 강사 슬롯이 없어요. 슬롯을 늘리려면 Code.gs 의 SLOTS 에 추가하고 다시 배포해야 해요.</p>');
     };
-    // 수강권: 차감 횟수는 수업일지에서 계산. 이관 수강권은 기준일 이후 일지 + 이관 전 사용 횟수(used0)
+    // 수강권: 차감 규칙은 서버 TeamApp lessonDebit_·passUsage_ 와 같아요. 이관 수강권은 기준일 이후 일지 + 이관 전 사용 횟수(used0)
     W.usage = (i, pass, omit) => {
       const from = pass.from || pass.start, u0 = pass.used0 || { regular: 0, service: 0 };
       const records = data[i].l.filter(log => log !== omit && log.d >= pass.start && log.d >= from && log.d <= pass.end && (!pass.stop || log.d <= pass.stop.date));
       const used = records.filter(debit), sv = used.filter(log => log.kind === '서비스').length;
       const service = sv + u0.service, regular = used.length - sv + u0.regular;
-      return { records, service, regular, used: regular + service, left: pass.regular + pass.service - regular - service };
+      const local = { records, service, regular, used: regular + service, left: pass.regular + pass.service - regular - service };
+      if (!omit && pass.usage) Object.assign(local, { service: pass.usage.service, regular: pass.usage.regular, used: pass.usage.used, left: pass.usage.left });   // 표시 값은 서버 계산(TeamApp passUsage_). 화면 계산은 저장 전 미리보기용
+      return local;
     };
     const METHODS = ['현금', '카드', '계좌이체'];
     const payText = p => (p.payments && p.payments.length ? p.payments.map(x => x.method + ' ' + won(x.amount)).join(' + ') : (p.method || '수단 미기록'));
