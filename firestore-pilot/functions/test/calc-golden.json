@@ -1,0 +1,3478 @@
+{
+ "version": "calc-2026-12-16.1",
+ "hash": "75f9d2daaf00",
+ "results": [
+  {
+   "name": "일반 여 35세 · 5분 달리기 + FMS",
+   "out": {
+    "age": 35.56194387405886,
+    "mo": null,
+    "mstage": null,
+    "ankAsym": 0.1,
+    "ankD": 1,
+    "ankFlag": 1,
+    "thoFlag": null,
+    "hipIRg": null,
+    "hipERg": null,
+    "hipFlag": null,
+    "shIRg": null,
+    "shERg": null,
+    "shFlag": null,
+    "ohsFlag": null,
+    "slsFlag": null,
+    "ybApL": null,
+    "ybPMpL": null,
+    "ybPLpL": null,
+    "ybCL": null,
+    "ybApR": null,
+    "ybPMpR": null,
+    "ybPLpR": null,
+    "ybCR": null,
+    "ybAd": null,
+    "ybPMd": null,
+    "ybPLd": null,
+    "ybCd": null,
+    "ybCond": "",
+    "ybWhy": "",
+    "ybFlag": null,
+    "dlSum": null,
+    "dlFlag": null,
+    "crAsym": null,
+    "crD": null,
+    "crFlag": null,
+    "spAsym": 0.047619047619047616,
+    "spD": 2,
+    "mcFlag": 0,
+    "plkFlag": 0,
+    "gpAsym": null,
+    "gpRel": null,
+    "gpND": null,
+    "gpFlag": null,
+    "ssRate": null,
+    "jlRel": null,
+    "hdAsym": null,
+    "hdFlag": null,
+    "hdRel": null,
+    "fmsSqFlag": 0,
+    "fmsPuFlag": 0,
+    "fmsHsFlag": 0,
+    "fmsLuFlag": 1,
+    "fmsShFlag": 1,
+    "fmsAsFlag": 1,
+    "fmsRsFlag": 0,
+    "fmsTotal": 15,
+    "cr2Note": "",
+    "olsMin": 30,
+    "olsT": 35,
+    "olsFlag": 1,
+    "runVo2": 41.16,
+    "runMets": 11.76,
+    "runSpeed": 11.76,
+    "runPaceTxt": "5:06 /km",
+    "runRec": "980 m (5분)",
+    "runTestName": "5분 달리기",
+    "runPct": null,
+    "runPctTxt": "",
+    "runRateK": "",
+    "runRateT": "",
+    "runLvlTxt": "",
+    "runFageTxt": "",
+    "runFageSub": "",
+    "runFage": null,
+    "runHfz": null,
+    "runHfzTxt": "",
+    "runFlag": null,
+    "runWhyNull": "성별 필요",
+    "runScore": null,
+    "runScr": null,
+    "runScrTxt": "",
+    "runWarn": "",
+    "runGroupTxt": "",
+    "runAdult": false,
+    "runHr": {
+     "v": 183,
+     "src": "추정 (208 − 0.7 × 나이, Tanaka 2001)"
+    },
+    "runZones": [
+     {
+      "k": "light",
+      "name": "저강도",
+      "pct": [
+       30,
+       39
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.007211111111111101
+       },
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.02604111111111109
+       }
+      ],
+      "hr": [
+       104,
+       115
+      ],
+      "hrBy": "HRmax",
+      "rpe": "9–11",
+      "use": "워밍업 · 회복"
+     },
+     {
+      "k": "moderate",
+      "name": "중강도",
+      "pct": [
+       40,
+       59
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.028133333333333333
+       },
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 6.665819999999998,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.06788555555555553
+        }
+       }
+      ],
+      "hr": [
+       117,
+       139
+      ],
+      "hrBy": "HRmax",
+      "rpe": "12–13",
+      "use": "기초 유산소 · 매일 할 수 있는 강도"
+     },
+     {
+      "k": "vigorous",
+      "name": "고강도",
+      "pct": [
+       60,
+       89
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 6.778799999999999,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.06997777777777776
+        }
+       },
+       {
+        "mode": "run",
+        "kmh": 10.055219999999997,
+        "grade": 0
+       }
+      ],
+      "hr": [
+       141,
+       174
+      ],
+      "hrBy": "HRmax",
+      "rpe": "14–17",
+      "use": "심폐체력 향상 · 템포 달리기"
+     },
+     {
+      "k": "max",
+      "name": "최고강도",
+      "pct": [
+       90,
+       100
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "kmh": 10.168199999999997,
+        "grade": 0
+       },
+       {
+        "mode": "run",
+        "kmh": 11.297999999999998,
+        "grade": 0
+       }
+      ],
+      "hr": [
+       176,
+       183
+      ],
+      "hrBy": "HRmax",
+      "rpe": "18 이상",
+      "use": "인터벌 (짧게, 충분한 휴식)"
+     }
+    ],
+    "runTimeSec": 300,
+    "runDist": 980,
+    "runYPct": null,
+    "runYPctTxt": "",
+    "runYRateT": "",
+    "runYMed": null,
+    "runYGroupTxt": "",
+    "runScoreRefTxt": "",
+    "shpL": null,
+    "shpR": null,
+    "shpWhy": "",
+    "shpState": null,
+    "shpMean": null,
+    "shpAsym": null,
+    "shpTxt": "",
+    "shpWarn": "",
+    "hexL": null,
+    "hexR": null,
+    "hexState": null,
+    "hexMean": null,
+    "hexDiff": null,
+    "hexDiffBig": false,
+    "hexRefA": null,
+    "hexZ": null,
+    "hexTier": null,
+    "hexScore": null,
+    "hexArnotT": null,
+    "hexTxt": "",
+    "hexWarn": "",
+    "prSp": 1.875,
+    "wl": {
+     "하체 가동성": 0.8333333333333333,
+     "발목 가동성": 0.75,
+     "한발 지지력": 0.6666666666666666,
+     "좌우 균형": 0.6666666666666667,
+     "반사적 코어": 0.6666666666666666,
+     "몸통 안정성": 0.6666666666666666,
+     "상체 근력": 0.6666666666666666,
+     "어깨 가동성": 0.6666666666666666,
+     "한 발 균형": 0.625,
+     "체간 지구력": 0.6527777777777778,
+     "심폐지구력": null
+    },
+    "wlP": {
+     "하체 가동성": [
+      {
+       "n": "딥 스쿼트",
+       "t": "3점",
+       "v": 1
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "좌 3 · 우 2점",
+       "v": 0.6666666666666666
+      }
+     ],
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "좌 10 · 우 9 cm",
+       "v": 0.75
+      }
+     ],
+     "한발 지지력": [
+      {
+       "n": "허들 스텝",
+       "t": "좌 2 · 우 2점",
+       "v": 0.6666666666666666
+      },
+      {
+       "n": "인라인 런지",
+       "t": "좌 3 · 우 2점",
+       "v": 0.6666666666666666
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "허들 스텝",
+       "t": "좌 2 · 우 2점",
+       "v": 1
+      },
+      {
+       "n": "인라인 런지",
+       "t": "좌 3 · 우 2점",
+       "v": 0.5
+      },
+      {
+       "n": "어깨 가동성",
+       "t": "좌 3 · 우 2점",
+       "v": 0.5
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "좌 3 · 우 2점",
+       "v": 0.5
+      },
+      {
+       "n": "회전 안정성",
+       "t": "좌 2 · 우 2점",
+       "v": 1
+      },
+      {
+       "n": "앵클 런지",
+       "t": "1 cm 차이",
+       "v": 0.75
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "58%",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (하체·발목·어깨 평균)",
+       "t": "75%",
+       "v": null
+      }
+     ],
+     "반사적 코어": [
+      {
+       "n": "회전 안정성",
+       "t": "좌 2 · 우 2점",
+       "v": 0.6666666666666666
+      }
+     ],
+     "몸통 안정성": [
+      {
+       "n": "몸통 안정성 푸시업",
+       "t": "2점",
+       "v": 0.6666666666666666
+      },
+      {
+       "n": "인라인 런지",
+       "t": "좌 3 · 우 2점",
+       "v": 0.6666666666666666
+      }
+     ],
+     "상체 근력": [
+      {
+       "n": "몸통 안정성 푸시업 (추정)",
+       "t": "2점",
+       "v": 0.6666666666666666
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 가동성",
+       "t": "좌 3 · 우 2점",
+       "v": 0.6666666666666666
+      }
+     ],
+     "한 발 균형": [
+      {
+       "n": "한 발 서기 (짧은 쪽)",
+       "t": "좌 30 · 우 32 초",
+       "v": 0.625
+      }
+     ],
+     "체간 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "좌 40 · 우 42초",
+       "v": 0.5555555555555556
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "75초",
+       "v": 0.75
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (5분 달리기)",
+       "t": "980 m (5분) → VO₂max 41.2",
+       "v": null
+      }
+     ]
+    },
+    "ktT": null,
+    "ktWhy": "",
+    "ktSc": null,
+    "jlPct": null,
+    "jlFlag": null,
+    "ssFlag": null,
+    "mbFlag": null,
+    "ckFlag": null,
+    "at": {
+     "발목 가동성": 0.75,
+     "고관절 가동성": null,
+     "어깨 가동성": null,
+     "스쿼트·정렬": null,
+     "착지 조절": null,
+     "동적 균형": null,
+     "코어 지구력": 0.6277777777777778,
+     "종아리 지구력": null,
+     "점프력": null,
+     "한 발 순발력": null,
+     "코어 파워": null,
+     "상체 순발력": null,
+     "상체 안정성": null,
+     "측방 민첩성": null,
+     "악력": null,
+     "심폐지구력": null,
+     "좌우 균형": 0.767063492063492
+    },
+    "atP": {
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "좌 10 · 우 9 cm",
+       "v": 0.75
+      }
+     ],
+     "고관절 가동성": [
+      {
+       "n": "토마스 테스트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "고관절 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "스쿼트·정렬": [
+      {
+       "n": "OH 스쿼트 · 베어 자세",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      }
+     ],
+     "착지 조절": [
+      {
+       "n": "드롭 랜딩",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "LESS 총점",
+       "t": "",
+       "v": null
+      }
+     ],
+     "동적 균형": [
+      {
+       "n": "Y-Balance Composite",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 방향별 리치 (%다리길이, 좌/우)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "좌 40 · 우 42초",
+       "v": 0.5555555555555556
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "75초",
+       "v": 0.7
+      }
+     ],
+     "종아리 지구력": [
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      }
+     ],
+     "점프력": [
+      {
+       "n": "제자리 멀리뛰기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 순발력": [
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 파워": [
+      {
+       "n": "무릎 꿇고 오버헤드 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 순발력": [
+      {
+       "n": "앉아서 메디신볼 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 안정성": [
+      {
+       "n": "푸시업 자세 손 터치 (15초)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "측방 민첩성": [
+      {
+       "n": "좌우 왕복 사이드스텝",
+       "t": "",
+       "v": null
+      }
+     ],
+     "악력": [
+      {
+       "n": "악력",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (5분 달리기)",
+       "t": "980 m (5분) → VO₂max 41.2",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "앵클 런지",
+       "t": "1 cm 차이",
+       "v": 0.75
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 전방",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후내측",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후외측 (검증된 기준 없음, 기록만)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "사이드 플랭크",
+       "t": "좌우 차이 5%",
+       "v": 0.9206349206349207
+      },
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "78%",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (발목·고관절·어깨 평균)",
+       "t": "75%",
+       "v": null
+      }
+     ]
+    },
+    "axMob": 0.25,
+    "axConn": 0.6666666666666667,
+    "axEnd": null,
+    "axPow": null,
+    "axHold": 1,
+    "flagTotal": 5,
+    "flagCount": 9
+   }
+  },
+  {
+   "name": "일반 여 35세 · 낮은 FMS",
+   "out": {
+    "age": 35.06091718001369,
+    "mo": null,
+    "mstage": null,
+    "ankAsym": 0.16666666666666666,
+    "ankD": 1,
+    "ankFlag": 1,
+    "thoFlag": null,
+    "hipIRg": null,
+    "hipERg": null,
+    "hipFlag": null,
+    "shIRg": null,
+    "shERg": null,
+    "shFlag": null,
+    "ohsFlag": null,
+    "slsFlag": null,
+    "ybApL": null,
+    "ybPMpL": null,
+    "ybPLpL": null,
+    "ybCL": null,
+    "ybApR": null,
+    "ybPMpR": null,
+    "ybPLpR": null,
+    "ybCR": null,
+    "ybAd": null,
+    "ybPMd": null,
+    "ybPLd": null,
+    "ybCd": null,
+    "ybCond": "",
+    "ybWhy": "",
+    "ybFlag": null,
+    "dlSum": null,
+    "dlFlag": null,
+    "crAsym": null,
+    "crD": null,
+    "crFlag": null,
+    "spAsym": 0.21428571428571427,
+    "spD": 6,
+    "mcFlag": 0,
+    "plkFlag": 0,
+    "gpAsym": null,
+    "gpRel": null,
+    "gpND": null,
+    "gpFlag": null,
+    "ssRate": null,
+    "jlRel": null,
+    "hdAsym": null,
+    "hdFlag": null,
+    "hdRel": null,
+    "fmsSqFlag": 1,
+    "fmsPuFlag": 1,
+    "fmsHsFlag": 1,
+    "fmsLuFlag": 1,
+    "fmsShFlag": 1,
+    "fmsAsFlag": 1,
+    "fmsRsFlag": 1,
+    "fmsTotal": 7,
+    "cr2Note": "",
+    "olsMin": 14,
+    "olsT": 35,
+    "olsFlag": 1,
+    "runVo2": 29.399999999999995,
+    "runMets": 8.399999999999999,
+    "runSpeed": 8.399999999999999,
+    "runPaceTxt": "7:09 /km",
+    "runRec": "700 m (5분)",
+    "runTestName": "5분 달리기",
+    "runPct": null,
+    "runPctTxt": "",
+    "runRateK": "",
+    "runRateT": "",
+    "runLvlTxt": "",
+    "runFageTxt": "",
+    "runFageSub": "",
+    "runFage": null,
+    "runHfz": null,
+    "runHfzTxt": "",
+    "runFlag": null,
+    "runWhyNull": "성별 필요",
+    "runScore": null,
+    "runScr": null,
+    "runScrTxt": "",
+    "runWarn": "",
+    "runGroupTxt": "",
+    "runAdult": false,
+    "runHr": {
+     "v": 183,
+     "src": "추정 (208 − 0.7 × 나이, Tanaka 2001)"
+    },
+    "runZones": [
+     {
+      "k": "light",
+      "name": "저강도",
+      "pct": [
+       30,
+       39
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 4.661999999999998,
+        "grade": 0
+       },
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.0005611111111111061
+       }
+      ],
+      "hr": [
+       104,
+       115
+      ],
+      "hrBy": "HRmax",
+      "rpe": "9–11",
+      "use": "워밍업 · 회복"
+     },
+     {
+      "k": "moderate",
+      "name": "중강도",
+      "pct": [
+       40,
+       59
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.001999999999999997
+       },
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.029338888888888883
+       }
+      ],
+      "hr": [
+       117,
+       139
+      ],
+      "hrBy": "HRmax",
+      "rpe": "12–13",
+      "use": "기초 유산소 · 매일 할 수 있는 강도"
+     },
+     {
+      "k": "vigorous",
+      "name": "고강도",
+      "pct": [
+       60,
+       89
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.030777777777777755
+       },
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 6.915299999999998,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.07250555555555553
+        }
+       }
+      ],
+      "hr": [
+       141,
+       174
+      ],
+      "hrBy": "HRmax",
+      "rpe": "14–17",
+      "use": "심폐체력 향상 · 템포 달리기"
+     },
+     {
+      "k": "max",
+      "name": "최고강도",
+      "pct": [
+       90,
+       100
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 6.992999999999998,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.07394444444444442
+        }
+       },
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 7.769999999999998,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.0883333333333333
+        }
+       }
+      ],
+      "hr": [
+       176,
+       183
+      ],
+      "hrBy": "HRmax",
+      "rpe": "18 이상",
+      "use": "인터벌 (짧게, 충분한 휴식)"
+     }
+    ],
+    "runTimeSec": 300,
+    "runDist": 700,
+    "runYPct": null,
+    "runYPctTxt": "",
+    "runYRateT": "",
+    "runYMed": null,
+    "runYGroupTxt": "",
+    "runScoreRefTxt": "",
+    "shpL": null,
+    "shpR": null,
+    "shpWhy": "",
+    "shpState": null,
+    "shpMean": null,
+    "shpAsym": null,
+    "shpTxt": "",
+    "shpWarn": "",
+    "hexL": null,
+    "hexR": null,
+    "hexState": null,
+    "hexMean": null,
+    "hexDiff": null,
+    "hexDiffBig": false,
+    "hexRefA": null,
+    "hexZ": null,
+    "hexTier": null,
+    "hexScore": null,
+    "hexArnotT": null,
+    "hexTxt": "",
+    "hexWarn": "",
+    "prSp": 1.8181818181818181,
+    "wl": {
+     "하체 가동성": 0.3333333333333333,
+     "발목 가동성": 0.4166666666666667,
+     "한발 지지력": 0.3333333333333333,
+     "좌우 균형": 0.46111111111111114,
+     "반사적 코어": 0.3333333333333333,
+     "몸통 안정성": 0.3333333333333333,
+     "상체 근력": 0.3333333333333333,
+     "어깨 가동성": 0.3333333333333333,
+     "한 발 균형": 0.225,
+     "체간 지구력": 0.1611111111111111,
+     "심폐지구력": null
+    },
+    "wlP": {
+     "하체 가동성": [
+      {
+       "n": "딥 스쿼트",
+       "t": "1점",
+       "v": 0.3333333333333333
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "좌 2 · 우 1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "좌 6 · 우 5 cm",
+       "v": 0.4166666666666667
+      }
+     ],
+     "한발 지지력": [
+      {
+       "n": "허들 스텝",
+       "t": "좌 1 · 우 1점",
+       "v": 0.3333333333333333
+      },
+      {
+       "n": "인라인 런지",
+       "t": "좌 2 · 우 1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "허들 스텝",
+       "t": "좌 1 · 우 1점",
+       "v": 1
+      },
+      {
+       "n": "인라인 런지",
+       "t": "좌 2 · 우 1점",
+       "v": 0.5
+      },
+      {
+       "n": "어깨 가동성",
+       "t": "좌 2 · 우 1점",
+       "v": 0.5
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "좌 2 · 우 1점",
+       "v": 0.5
+      },
+      {
+       "n": "회전 안정성",
+       "t": "좌 1 · 우 1점",
+       "v": 1
+      },
+      {
+       "n": "앵클 런지",
+       "t": "1 cm 차이",
+       "v": 0.75
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "58%",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (하체·발목·어깨 평균)",
+       "t": "36%",
+       "v": null
+      }
+     ],
+     "반사적 코어": [
+      {
+       "n": "회전 안정성",
+       "t": "좌 1 · 우 1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "몸통 안정성": [
+      {
+       "n": "몸통 안정성 푸시업",
+       "t": "1점",
+       "v": 0.3333333333333333
+      },
+      {
+       "n": "인라인 런지",
+       "t": "좌 2 · 우 1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "상체 근력": [
+      {
+       "n": "몸통 안정성 푸시업 (추정)",
+       "t": "1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 가동성",
+       "t": "좌 2 · 우 1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "한 발 균형": [
+      {
+       "n": "한 발 서기 (짧은 쪽)",
+       "t": "좌 14 · 우 18 초",
+       "v": 0.225
+      }
+     ],
+     "체간 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "좌 22 · 우 28초",
+       "v": 0.15555555555555556
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "40초",
+       "v": 0.16666666666666666
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (5분 달리기)",
+       "t": "700 m (5분) → VO₂max 29.4",
+       "v": null
+      }
+     ]
+    },
+    "ktT": null,
+    "ktWhy": "",
+    "ktSc": null,
+    "jlPct": null,
+    "jlFlag": null,
+    "ssFlag": null,
+    "mbFlag": null,
+    "ckFlag": null,
+    "at": {
+     "발목 가동성": 0.4166666666666667,
+     "고관절 가동성": null,
+     "어깨 가동성": null,
+     "스쿼트·정렬": null,
+     "착지 조절": null,
+     "동적 균형": null,
+     "코어 지구력": 0.1611111111111111,
+     "종아리 지구력": null,
+     "점프력": null,
+     "한 발 순발력": null,
+     "코어 파워": null,
+     "상체 순발력": null,
+     "상체 안정성": null,
+     "측방 민첩성": null,
+     "악력": null,
+     "심폐지구력": null,
+     "좌우 균형": 0.5166666666666667
+    },
+    "atP": {
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "좌 6 · 우 5 cm",
+       "v": 0.4166666666666667
+      }
+     ],
+     "고관절 가동성": [
+      {
+       "n": "토마스 테스트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "고관절 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "스쿼트·정렬": [
+      {
+       "n": "OH 스쿼트 · 베어 자세",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      }
+     ],
+     "착지 조절": [
+      {
+       "n": "드롭 랜딩",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "LESS 총점",
+       "t": "",
+       "v": null
+      }
+     ],
+     "동적 균형": [
+      {
+       "n": "Y-Balance Composite",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 방향별 리치 (%다리길이, 좌/우)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "좌 22 · 우 28초",
+       "v": 0.15555555555555556
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "40초",
+       "v": 0.16666666666666666
+      }
+     ],
+     "종아리 지구력": [
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      }
+     ],
+     "점프력": [
+      {
+       "n": "제자리 멀리뛰기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 순발력": [
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 파워": [
+      {
+       "n": "무릎 꿇고 오버헤드 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 순발력": [
+      {
+       "n": "앉아서 메디신볼 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 안정성": [
+      {
+       "n": "푸시업 자세 손 터치 (15초)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "측방 민첩성": [
+      {
+       "n": "좌우 왕복 사이드스텝",
+       "t": "",
+       "v": null
+      }
+     ],
+     "악력": [
+      {
+       "n": "악력",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (5분 달리기)",
+       "t": "700 m (5분) → VO₂max 29.4",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "앵클 런지",
+       "t": "1 cm 차이",
+       "v": 0.75
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 전방",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후내측",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후외측 (검증된 기준 없음, 기록만)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "사이드 플랭크",
+       "t": "좌우 차이 21%",
+       "v": 0.6428571428571428
+      },
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "66%",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (발목·고관절·어깨 평균)",
+       "t": "42%",
+       "v": null
+      }
+     ]
+    },
+    "axMob": 0,
+    "axConn": 0,
+    "axEnd": null,
+    "axPow": null,
+    "axHold": 0,
+    "flagTotal": 9,
+    "flagCount": 9
+   }
+  },
+  {
+   "name": "남 42세 · 12분 달리기",
+   "out": {
+    "age": 42.78713210130048,
+    "mo": null,
+    "mstage": null,
+    "ankAsym": null,
+    "ankD": null,
+    "ankFlag": null,
+    "thoFlag": null,
+    "hipIRg": null,
+    "hipERg": null,
+    "hipFlag": null,
+    "shIRg": null,
+    "shERg": null,
+    "shFlag": null,
+    "ohsFlag": null,
+    "slsFlag": null,
+    "ybApL": null,
+    "ybPMpL": null,
+    "ybPLpL": null,
+    "ybCL": null,
+    "ybApR": null,
+    "ybPMpR": null,
+    "ybPLpR": null,
+    "ybCR": null,
+    "ybAd": null,
+    "ybPMd": null,
+    "ybPLd": null,
+    "ybCd": null,
+    "ybCond": "",
+    "ybWhy": "",
+    "ybFlag": null,
+    "dlSum": null,
+    "dlFlag": null,
+    "crAsym": null,
+    "crD": null,
+    "crFlag": null,
+    "spAsym": null,
+    "spD": null,
+    "mcFlag": null,
+    "plkFlag": null,
+    "gpAsym": null,
+    "gpRel": null,
+    "gpND": null,
+    "gpFlag": null,
+    "ssRate": null,
+    "jlRel": null,
+    "hdAsym": null,
+    "hdFlag": null,
+    "hdRel": null,
+    "fmsSqFlag": null,
+    "fmsPuFlag": null,
+    "fmsHsFlag": null,
+    "fmsLuFlag": null,
+    "fmsShFlag": null,
+    "fmsAsFlag": null,
+    "fmsRsFlag": null,
+    "fmsTotal": null,
+    "cr2Note": "",
+    "olsMin": null,
+    "olsT": 30,
+    "olsFlag": null,
+    "runVo2": 32.97786720321932,
+    "runMets": 9.422247772348376,
+    "runSpeed": 9.9,
+    "runPaceTxt": "6:04 /km",
+    "runRec": "1980 m (12분)",
+    "runTestName": "12분 달리기 (Cooper)",
+    "runPct": null,
+    "runPctTxt": "",
+    "runRateK": "",
+    "runRateT": "",
+    "runLvlTxt": "",
+    "runFageTxt": "",
+    "runFageSub": "",
+    "runFage": null,
+    "runHfz": null,
+    "runHfzTxt": "",
+    "runFlag": null,
+    "runWhyNull": "성별 필요",
+    "runScore": null,
+    "runScr": null,
+    "runScrTxt": "",
+    "runWarn": "",
+    "runGroupTxt": "",
+    "runAdult": false,
+    "runHr": {
+     "v": 178,
+     "src": "추정 (208 − 0.7 × 나이, Tanaka 2001)"
+    },
+    "runZones": [
+     {
+      "k": "light",
+      "name": "저강도",
+      "pct": [
+       30,
+       39
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 5.306016096579477,
+        "grade": 0
+       },
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.0083131567180863
+       }
+      ],
+      "hr": [
+       101,
+       112
+      ],
+      "hrBy": "HRmax",
+      "rpe": "9–11",
+      "use": "워밍업 · 회복"
+     },
+     {
+      "k": "moderate",
+      "name": "중강도",
+      "pct": [
+       40,
+       59
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.009950816007154048
+       },
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 5.217582494969819,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.0410663424994411
+        }
+       }
+      ],
+      "hr": [
+       114,
+       135
+      ],
+      "hrBy": "HRmax",
+      "rpe": "12–13",
+      "use": "기초 유산소 · 매일 할 수 있는 강도"
+     },
+     {
+      "k": "vigorous",
+      "name": "고강도",
+      "pct": [
+       60,
+       89
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 5.306016096579477,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.04270400178850885
+        }
+       },
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 7.870590543259558,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.09019612117147331
+        }
+       }
+      ],
+      "hr": [
+       137,
+       169
+      ],
+      "hrBy": "HRmax",
+      "rpe": "14–17",
+      "use": "심폐체력 향상 · 템포 달리기"
+     },
+     {
+      "k": "max",
+      "name": "최고강도",
+      "pct": [
+       90,
+       100
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 7.959024144869216,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.09183378046054104
+        }
+       },
+       {
+        "mode": "run",
+        "kmh": 8.843360160965796,
+        "grade": 0
+       }
+      ],
+      "hr": [
+       171,
+       178
+      ],
+      "hrBy": "HRmax",
+      "rpe": "18 이상",
+      "use": "인터벌 (짧게, 충분한 휴식)"
+     }
+    ],
+    "runTimeSec": 720,
+    "runDist": 1980,
+    "runYPct": null,
+    "runYPctTxt": "",
+    "runYRateT": "",
+    "runYMed": null,
+    "runYGroupTxt": "",
+    "runScoreRefTxt": "",
+    "shpL": null,
+    "shpR": null,
+    "shpWhy": "",
+    "shpState": null,
+    "shpMean": null,
+    "shpAsym": null,
+    "shpTxt": "",
+    "shpWarn": "",
+    "hexL": null,
+    "hexR": null,
+    "hexState": null,
+    "hexMean": null,
+    "hexDiff": null,
+    "hexDiffBig": false,
+    "hexRefA": null,
+    "hexZ": null,
+    "hexTier": null,
+    "hexScore": null,
+    "hexArnotT": null,
+    "hexTxt": "",
+    "hexWarn": "",
+    "prSp": null,
+    "wl": {
+     "하체 가동성": null,
+     "발목 가동성": null,
+     "한발 지지력": null,
+     "좌우 균형": null,
+     "반사적 코어": null,
+     "몸통 안정성": null,
+     "상체 근력": null,
+     "어깨 가동성": null,
+     "한 발 균형": null,
+     "체간 지구력": null,
+     "심폐지구력": null
+    },
+    "wlP": {
+     "하체 가동성": [
+      {
+       "n": "딥 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한발 지지력": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (하체·발목·어깨 평균)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "반사적 코어": [
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "몸통 안정성": [
+      {
+       "n": "몸통 안정성 푸시업",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 근력": [
+      {
+       "n": "몸통 안정성 푸시업 (추정)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 균형": [
+      {
+       "n": "한 발 서기 (짧은 쪽)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "체간 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (12분 달리기)",
+       "t": "1980 m (12분) → VO₂max 33",
+       "v": null
+      }
+     ]
+    },
+    "ktT": null,
+    "ktWhy": "",
+    "ktSc": null,
+    "jlPct": null,
+    "jlFlag": null,
+    "ssFlag": null,
+    "mbFlag": null,
+    "ckFlag": null,
+    "at": {
+     "발목 가동성": null,
+     "고관절 가동성": null,
+     "어깨 가동성": null,
+     "스쿼트·정렬": null,
+     "착지 조절": null,
+     "동적 균형": null,
+     "코어 지구력": null,
+     "종아리 지구력": null,
+     "점프력": null,
+     "한 발 순발력": null,
+     "코어 파워": null,
+     "상체 순발력": null,
+     "상체 안정성": null,
+     "측방 민첩성": null,
+     "악력": null,
+     "심폐지구력": null,
+     "좌우 균형": null
+    },
+    "atP": {
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "고관절 가동성": [
+      {
+       "n": "토마스 테스트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "고관절 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "스쿼트·정렬": [
+      {
+       "n": "OH 스쿼트 · 베어 자세",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      }
+     ],
+     "착지 조절": [
+      {
+       "n": "드롭 랜딩",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "LESS 총점",
+       "t": "",
+       "v": null
+      }
+     ],
+     "동적 균형": [
+      {
+       "n": "Y-Balance Composite",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 방향별 리치 (%다리길이, 좌/우)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "",
+       "v": null
+      }
+     ],
+     "종아리 지구력": [
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      }
+     ],
+     "점프력": [
+      {
+       "n": "제자리 멀리뛰기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 순발력": [
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 파워": [
+      {
+       "n": "무릎 꿇고 오버헤드 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 순발력": [
+      {
+       "n": "앉아서 메디신볼 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 안정성": [
+      {
+       "n": "푸시업 자세 손 터치 (15초)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "측방 민첩성": [
+      {
+       "n": "좌우 왕복 사이드스텝",
+       "t": "",
+       "v": null
+      }
+     ],
+     "악력": [
+      {
+       "n": "악력",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (12분 달리기)",
+       "t": "1980 m (12분) → VO₂max 33",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 전방",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후내측",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후외측 (검증된 기준 없음, 기록만)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "사이드 플랭크",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (발목·고관절·어깨 평균)",
+       "t": "",
+       "v": null
+      }
+     ]
+    },
+    "axMob": null,
+    "axConn": null,
+    "axEnd": null,
+    "axPow": null,
+    "axHold": null,
+    "flagTotal": null,
+    "flagCount": 0
+   }
+  },
+  {
+   "name": "남 42세 · 2.4km 시간",
+   "out": {
+    "age": 42.80082135523614,
+    "mo": null,
+    "mstage": null,
+    "ankAsym": null,
+    "ankD": null,
+    "ankFlag": null,
+    "thoFlag": null,
+    "hipIRg": null,
+    "hipERg": null,
+    "hipFlag": null,
+    "shIRg": null,
+    "shERg": null,
+    "shFlag": null,
+    "ohsFlag": null,
+    "slsFlag": null,
+    "ybApL": null,
+    "ybPMpL": null,
+    "ybPLpL": null,
+    "ybCL": null,
+    "ybApR": null,
+    "ybPMpR": null,
+    "ybPLpR": null,
+    "ybCR": null,
+    "ybAd": null,
+    "ybPMd": null,
+    "ybPLd": null,
+    "ybCd": null,
+    "ybCond": "",
+    "ybWhy": "",
+    "ybFlag": null,
+    "dlSum": null,
+    "dlFlag": null,
+    "crAsym": null,
+    "crD": null,
+    "crFlag": null,
+    "spAsym": null,
+    "spD": null,
+    "mcFlag": null,
+    "plkFlag": null,
+    "gpAsym": null,
+    "gpRel": null,
+    "gpND": null,
+    "gpFlag": null,
+    "ssRate": null,
+    "jlRel": null,
+    "hdAsym": null,
+    "hdFlag": null,
+    "hdRel": null,
+    "fmsSqFlag": null,
+    "fmsPuFlag": null,
+    "fmsHsFlag": null,
+    "fmsLuFlag": null,
+    "fmsShFlag": null,
+    "fmsAsFlag": null,
+    "fmsRsFlag": null,
+    "fmsTotal": null,
+    "cr2Note": "",
+    "olsMin": null,
+    "olsT": 30,
+    "olsFlag": null,
+    "runVo2": 35.87988826815643,
+    "runMets": 10.251396648044693,
+    "runSpeed": 9.6536312849162,
+    "runPaceTxt": "6:13 /km",
+    "runRec": "14:55 (2.4km)",
+    "runTestName": "2.4km 달리기",
+    "runPct": null,
+    "runPctTxt": "",
+    "runRateK": "",
+    "runRateT": "",
+    "runLvlTxt": "",
+    "runFageTxt": "",
+    "runFageSub": "",
+    "runFage": null,
+    "runHfz": null,
+    "runHfzTxt": "",
+    "runFlag": null,
+    "runWhyNull": "성별 필요",
+    "runScore": null,
+    "runScr": null,
+    "runScrTxt": "",
+    "runWarn": "",
+    "runGroupTxt": "",
+    "runAdult": false,
+    "runHr": {
+     "v": 178,
+     "src": "추정 (208 − 0.7 × 나이, Tanaka 2001)"
+    },
+    "runZones": [
+     {
+      "k": "light",
+      "name": "저강도",
+      "pct": [
+       30,
+       39
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 5.828379888268157,
+        "grade": 0
+       },
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.01460086902545004
+       }
+      ],
+      "hr": [
+       101,
+       112
+      ],
+      "hrBy": "HRmax",
+      "rpe": "9–11",
+      "use": "워밍업 · 회복"
+     },
+     {
+      "k": "moderate",
+      "name": "중강도",
+      "pct": [
+       40,
+       59
+      ],
+      "speed": [
+       {
+        "mode": "walk",
+        "kmh": 6,
+        "grade": 0.01639975170701429
+       },
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 5.731240223463686,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.050578522656734945
+        }
+       }
+      ],
+      "hr": [
+       114,
+       135
+      ],
+      "hrBy": "HRmax",
+      "rpe": "12–13",
+      "use": "기초 유산소 · 매일 할 수 있는 강도"
+     },
+     {
+      "k": "vigorous",
+      "name": "고강도",
+      "pct": [
+       60,
+       89
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "jog": true,
+        "kmh": 5.828379888268157,
+        "grade": 0,
+        "alt": {
+         "mode": "walk",
+         "kmh": 6,
+         "grade": 0.052377405338299196
+        }
+       },
+       {
+        "mode": "run",
+        "kmh": 8.645430167597766,
+        "grade": 0
+       }
+      ],
+      "hr": [
+       137,
+       169
+      ],
+      "hrBy": "HRmax",
+      "rpe": "14–17",
+      "use": "심폐체력 향상 · 템포 달리기"
+     },
+     {
+      "k": "max",
+      "name": "최고강도",
+      "pct": [
+       90,
+       100
+      ],
+      "speed": [
+       {
+        "mode": "run",
+        "kmh": 8.742569832402234,
+        "grade": 0
+       },
+       {
+        "mode": "run",
+        "kmh": 9.713966480446926,
+        "grade": 0
+       }
+      ],
+      "hr": [
+       171,
+       178
+      ],
+      "hrBy": "HRmax",
+      "rpe": "18 이상",
+      "use": "인터벌 (짧게, 충분한 휴식)"
+     }
+    ],
+    "runTimeSec": 895,
+    "runDist": 2400,
+    "runYPct": null,
+    "runYPctTxt": "",
+    "runYRateT": "",
+    "runYMed": null,
+    "runYGroupTxt": "",
+    "runScoreRefTxt": "",
+    "shpL": null,
+    "shpR": null,
+    "shpWhy": "",
+    "shpState": null,
+    "shpMean": null,
+    "shpAsym": null,
+    "shpTxt": "",
+    "shpWarn": "",
+    "hexL": null,
+    "hexR": null,
+    "hexState": null,
+    "hexMean": null,
+    "hexDiff": null,
+    "hexDiffBig": false,
+    "hexRefA": null,
+    "hexZ": null,
+    "hexTier": null,
+    "hexScore": null,
+    "hexArnotT": null,
+    "hexTxt": "",
+    "hexWarn": "",
+    "prSp": null,
+    "wl": {
+     "하체 가동성": null,
+     "발목 가동성": null,
+     "한발 지지력": null,
+     "좌우 균형": null,
+     "반사적 코어": null,
+     "몸통 안정성": null,
+     "상체 근력": null,
+     "어깨 가동성": null,
+     "한 발 균형": null,
+     "체간 지구력": null,
+     "심폐지구력": null
+    },
+    "wlP": {
+     "하체 가동성": [
+      {
+       "n": "딥 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한발 지지력": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (하체·발목·어깨 평균)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "반사적 코어": [
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "몸통 안정성": [
+      {
+       "n": "몸통 안정성 푸시업",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 근력": [
+      {
+       "n": "몸통 안정성 푸시업 (추정)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 균형": [
+      {
+       "n": "한 발 서기 (짧은 쪽)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "체간 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (2.4km 달리기)",
+       "t": "14:55 (2.4km) → VO₂max 35.9",
+       "v": null
+      }
+     ]
+    },
+    "ktT": null,
+    "ktWhy": "",
+    "ktSc": null,
+    "jlPct": null,
+    "jlFlag": null,
+    "ssFlag": null,
+    "mbFlag": null,
+    "ckFlag": null,
+    "at": {
+     "발목 가동성": null,
+     "고관절 가동성": null,
+     "어깨 가동성": null,
+     "스쿼트·정렬": null,
+     "착지 조절": null,
+     "동적 균형": null,
+     "코어 지구력": null,
+     "종아리 지구력": null,
+     "점프력": null,
+     "한 발 순발력": null,
+     "코어 파워": null,
+     "상체 순발력": null,
+     "상체 안정성": null,
+     "측방 민첩성": null,
+     "악력": null,
+     "심폐지구력": null,
+     "좌우 균형": null
+    },
+    "atP": {
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "고관절 가동성": [
+      {
+       "n": "토마스 테스트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "고관절 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "스쿼트·정렬": [
+      {
+       "n": "OH 스쿼트 · 베어 자세",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      }
+     ],
+     "착지 조절": [
+      {
+       "n": "드롭 랜딩",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "LESS 총점",
+       "t": "",
+       "v": null
+      }
+     ],
+     "동적 균형": [
+      {
+       "n": "Y-Balance Composite",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 방향별 리치 (%다리길이, 좌/우)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "",
+       "v": null
+      }
+     ],
+     "종아리 지구력": [
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      }
+     ],
+     "점프력": [
+      {
+       "n": "제자리 멀리뛰기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 순발력": [
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 파워": [
+      {
+       "n": "무릎 꿇고 오버헤드 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 순발력": [
+      {
+       "n": "앉아서 메디신볼 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 안정성": [
+      {
+       "n": "푸시업 자세 손 터치 (15초)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "측방 민첩성": [
+      {
+       "n": "좌우 왕복 사이드스텝",
+       "t": "",
+       "v": null
+      }
+     ],
+     "악력": [
+      {
+       "n": "악력",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기 (2.4km 달리기)",
+       "t": "14:55 (2.4km) → VO₂max 35.9",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 전방",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후내측",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후외측 (검증된 기준 없음, 기록만)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "사이드 플랭크",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (발목·고관절·어깨 평균)",
+       "t": "",
+       "v": null
+      }
+     ]
+    },
+    "axMob": null,
+    "axConn": null,
+    "axEnd": null,
+    "axPow": null,
+    "axHold": null,
+    "flagTotal": null,
+    "flagCount": 0
+   }
+  },
+  {
+   "name": "선수 남 16세 · 선수 항목",
+   "out": {
+    "age": 16.772073921971252,
+    "mo": null,
+    "mstage": null,
+    "ankAsym": 0.09090909090909091,
+    "ankD": 1,
+    "ankFlag": 0,
+    "thoFlag": null,
+    "hipIRg": null,
+    "hipERg": null,
+    "hipFlag": null,
+    "shIRg": null,
+    "shERg": null,
+    "shFlag": null,
+    "ohsFlag": 0,
+    "slsFlag": 1,
+    "ybApL": null,
+    "ybPMpL": null,
+    "ybPLpL": null,
+    "ybCL": null,
+    "ybApR": null,
+    "ybPMpR": null,
+    "ybPLpR": null,
+    "ybCR": null,
+    "ybAd": null,
+    "ybPMd": null,
+    "ybPLd": null,
+    "ybCd": null,
+    "ybCond": "",
+    "ybWhy": "",
+    "ybFlag": null,
+    "dlSum": null,
+    "dlFlag": null,
+    "crAsym": 0.047619047619047616,
+    "crD": 1,
+    "crFlag": 0,
+    "spAsym": 0.08695652173913043,
+    "spD": 4,
+    "mcFlag": 0,
+    "plkFlag": 0,
+    "gpAsym": null,
+    "gpRel": null,
+    "gpND": null,
+    "gpFlag": null,
+    "ssRate": 1.2,
+    "jlRel": 1.052325581395349,
+    "hdAsym": 0.04964539007092199,
+    "hdFlag": 0,
+    "hdRel": 0.7994186046511628,
+    "fmsSqFlag": null,
+    "fmsPuFlag": null,
+    "fmsHsFlag": null,
+    "fmsLuFlag": null,
+    "fmsShFlag": null,
+    "fmsAsFlag": null,
+    "fmsRsFlag": null,
+    "fmsTotal": null,
+    "cr2Note": "",
+    "olsMin": null,
+    "olsT": 35,
+    "olsFlag": null,
+    "runVo2": null,
+    "runMets": null,
+    "runSpeed": null,
+    "runPaceTxt": "",
+    "runRec": "",
+    "runTestName": "",
+    "runPct": null,
+    "runPctTxt": "",
+    "runRateK": "",
+    "runRateT": "",
+    "runLvlTxt": "",
+    "runFageTxt": "",
+    "runFageSub": "",
+    "runFage": null,
+    "runHfz": null,
+    "runHfzTxt": "",
+    "runFlag": null,
+    "runWhyNull": "",
+    "runScore": null,
+    "runScr": null,
+    "runScrTxt": "",
+    "runWarn": "",
+    "runGroupTxt": "",
+    "runAdult": false,
+    "runHr": null,
+    "runZones": [],
+    "runTimeSec": null,
+    "runDist": null,
+    "runYPct": null,
+    "runYPctTxt": "",
+    "runYRateT": "",
+    "runYMed": null,
+    "runYGroupTxt": "",
+    "runScoreRefTxt": "",
+    "shpL": null,
+    "shpR": null,
+    "shpWhy": "",
+    "shpState": null,
+    "shpMean": null,
+    "shpAsym": null,
+    "shpTxt": "",
+    "shpWarn": "",
+    "hexL": null,
+    "hexR": null,
+    "hexState": null,
+    "hexMean": null,
+    "hexDiff": null,
+    "hexDiffBig": false,
+    "hexRefA": null,
+    "hexZ": null,
+    "hexTier": null,
+    "hexScore": null,
+    "hexArnotT": null,
+    "hexTxt": "",
+    "hexWarn": "",
+    "prSp": 1.6904761904761905,
+    "wl": {
+     "하체 가동성": null,
+     "발목 가동성": 0.8333333333333334,
+     "한발 지지력": null,
+     "좌우 균형": 0.7916666666666667,
+     "반사적 코어": null,
+     "몸통 안정성": null,
+     "상체 근력": null,
+     "어깨 가동성": null,
+     "한 발 균형": null,
+     "체간 지구력": 0.6416666666666666,
+     "심폐지구력": null
+    },
+    "wlP": {
+     "하체 가동성": [
+      {
+       "n": "딥 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "좌 11 · 우 10 cm",
+       "v": 0.8333333333333334
+      }
+     ],
+     "한발 지지력": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "앵클 런지",
+       "t": "1 cm 차이",
+       "v": 0.75
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "75%",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (하체·발목·어깨 평균)",
+       "t": "83%",
+       "v": null
+      }
+     ],
+     "반사적 코어": [
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "몸통 안정성": [
+      {
+       "n": "몸통 안정성 푸시업",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 근력": [
+      {
+       "n": "몸통 안정성 푸시업 (추정)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 균형": [
+      {
+       "n": "한 발 서기 (짧은 쪽)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "체간 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "좌 42 · 우 46초",
+       "v": 0.6
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "71초",
+       "v": 0.6833333333333333
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기",
+       "t": "",
+       "v": null
+      }
+     ]
+    },
+    "ktT": 4,
+    "ktWhy": "",
+    "ktSc": 0.3333333333333333,
+    "jlPct": null,
+    "jlFlag": null,
+    "ssFlag": 0,
+    "mbFlag": 0,
+    "ckFlag": 0,
+    "at": {
+     "발목 가동성": 0.8333333333333334,
+     "고관절 가동성": null,
+     "어깨 가동성": null,
+     "스쿼트·정렬": 0.5,
+     "착지 조절": null,
+     "동적 균형": null,
+     "코어 지구력": 0.6416666666666666,
+     "종아리 지구력": 0.8333333333333334,
+     "점프력": 0.4205426356589149,
+     "한 발 순발력": 0.5988372093023255,
+     "코어 파워": 0.3333333333333333,
+     "상체 순발력": 0.575,
+     "상체 안정성": 0.55,
+     "측방 민첩성": 0.6363636363636364,
+     "악력": null,
+     "심폐지구력": null,
+     "좌우 균형": 0.8059168465412684
+    },
+    "atP": {
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "좌 11 · 우 10 cm",
+       "v": 0.8333333333333334
+      }
+     ],
+     "고관절 가동성": [
+      {
+       "n": "토마스 테스트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "고관절 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "스쿼트·정렬": [
+      {
+       "n": "OH 스쿼트 · 베어 자세",
+       "t": "2점",
+       "v": 0.6666666666666666
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "좌 2 · 우 1점",
+       "v": 0.3333333333333333
+      }
+     ],
+     "착지 조절": [
+      {
+       "n": "드롭 랜딩",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "LESS 총점",
+       "t": "",
+       "v": null
+      }
+     ],
+     "동적 균형": [
+      {
+       "n": "Y-Balance Composite",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 방향별 리치 (%다리길이, 좌/우)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "좌 42 · 우 46초",
+       "v": 0.6
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "71초",
+       "v": 0.6833333333333333
+      }
+     ],
+     "종아리 지구력": [
+      {
+       "n": "한 발 카프레이즈",
+       "t": "좌 20 · 우 21회",
+       "v": 0.8333333333333334
+      }
+     ],
+     "점프력": [
+      {
+       "n": "제자리 멀리뛰기",
+       "t": "181 cm (키의 105%)",
+       "v": 0.4205426356589149
+      }
+     ],
+     "한 발 순발력": [
+      {
+       "n": "한 발 점프 거리",
+       "t": "좌 141 · 우 134 cm (키의 80%)",
+       "v": 0.5988372093023255
+      }
+     ],
+     "코어 파워": [
+      {
+       "n": "무릎 꿇고 오버헤드 던지기 (2kg)",
+       "t": "4 m",
+       "v": 0.3333333333333333
+      }
+     ],
+     "상체 순발력": [
+      {
+       "n": "앉아서 메디신볼 던지기 (2kg)",
+       "t": "4.3 m",
+       "v": 0.575
+      }
+     ],
+     "상체 안정성": [
+      {
+       "n": "푸시업 자세 손 터치 (15초)",
+       "t": "21회",
+       "v": 0.55
+      }
+     ],
+     "측방 민첩성": [
+      {
+       "n": "좌우 왕복 사이드스텝",
+       "t": "24회 / 20초",
+       "v": 0.6363636363636364
+      }
+     ],
+     "악력": [
+      {
+       "n": "악력",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "앵클 런지",
+       "t": "1 cm 차이",
+       "v": 0.75
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "좌우 차이 1점",
+       "v": 0.75
+      },
+      {
+       "n": "Y-Balance 전방",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후내측",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후외측 (검증된 기준 없음, 기록만)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 카프레이즈",
+       "t": "1회 차이",
+       "v": 0.9166666666666666
+      },
+      {
+       "n": "사이드 플랭크",
+       "t": "좌우 차이 9%",
+       "v": 0.855072463768116
+      },
+      {
+       "n": "한 발 점프 거리",
+       "t": "좌우 차이 5%",
+       "v": 0.83451536643026
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "78%",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (발목·고관절·어깨 평균)",
+       "t": "83%",
+       "v": null
+      }
+     ]
+    },
+    "axMob": 1,
+    "axConn": 0.5,
+    "axEnd": 1,
+    "axPow": 1,
+    "axHold": 1,
+    "flagTotal": 1,
+    "flagCount": 8
+   }
+  },
+  {
+   "name": "빈 기록",
+   "out": {
+    "age": null,
+    "mo": null,
+    "mstage": null,
+    "ankAsym": null,
+    "ankD": null,
+    "ankFlag": null,
+    "thoFlag": null,
+    "hipIRg": null,
+    "hipERg": null,
+    "hipFlag": null,
+    "shIRg": null,
+    "shERg": null,
+    "shFlag": null,
+    "ohsFlag": null,
+    "slsFlag": null,
+    "ybApL": null,
+    "ybPMpL": null,
+    "ybPLpL": null,
+    "ybCL": null,
+    "ybApR": null,
+    "ybPMpR": null,
+    "ybPLpR": null,
+    "ybCR": null,
+    "ybAd": null,
+    "ybPMd": null,
+    "ybPLd": null,
+    "ybCd": null,
+    "ybCond": "",
+    "ybWhy": "",
+    "ybFlag": null,
+    "dlSum": null,
+    "dlFlag": null,
+    "crAsym": null,
+    "crD": null,
+    "crFlag": null,
+    "spAsym": null,
+    "spD": null,
+    "mcFlag": null,
+    "plkFlag": null,
+    "gpAsym": null,
+    "gpRel": null,
+    "gpND": null,
+    "gpFlag": null,
+    "ssRate": null,
+    "jlRel": null,
+    "hdAsym": null,
+    "hdFlag": null,
+    "hdRel": null,
+    "fmsSqFlag": null,
+    "fmsPuFlag": null,
+    "fmsHsFlag": null,
+    "fmsLuFlag": null,
+    "fmsShFlag": null,
+    "fmsAsFlag": null,
+    "fmsRsFlag": null,
+    "fmsTotal": null,
+    "cr2Note": "",
+    "olsMin": null,
+    "olsT": null,
+    "olsFlag": null,
+    "runVo2": null,
+    "runMets": null,
+    "runSpeed": null,
+    "runPaceTxt": "",
+    "runRec": "",
+    "runTestName": "",
+    "runPct": null,
+    "runPctTxt": "",
+    "runRateK": "",
+    "runRateT": "",
+    "runLvlTxt": "",
+    "runFageTxt": "",
+    "runFageSub": "",
+    "runFage": null,
+    "runHfz": null,
+    "runHfzTxt": "",
+    "runFlag": null,
+    "runWhyNull": "",
+    "runScore": null,
+    "runScr": null,
+    "runScrTxt": "",
+    "runWarn": "",
+    "runGroupTxt": "",
+    "runAdult": false,
+    "runHr": null,
+    "runZones": [],
+    "runTimeSec": null,
+    "runDist": null,
+    "runYPct": null,
+    "runYPctTxt": "",
+    "runYRateT": "",
+    "runYMed": null,
+    "runYGroupTxt": "",
+    "runScoreRefTxt": "",
+    "shpL": null,
+    "shpR": null,
+    "shpWhy": "",
+    "shpState": null,
+    "shpMean": null,
+    "shpAsym": null,
+    "shpTxt": "",
+    "shpWarn": "",
+    "hexL": null,
+    "hexR": null,
+    "hexState": null,
+    "hexMean": null,
+    "hexDiff": null,
+    "hexDiffBig": false,
+    "hexRefA": null,
+    "hexZ": null,
+    "hexTier": null,
+    "hexScore": null,
+    "hexArnotT": null,
+    "hexTxt": "",
+    "hexWarn": "",
+    "prSp": null,
+    "wl": {
+     "하체 가동성": null,
+     "발목 가동성": null,
+     "한발 지지력": null,
+     "좌우 균형": null,
+     "반사적 코어": null,
+     "몸통 안정성": null,
+     "상체 근력": null,
+     "어깨 가동성": null,
+     "한 발 균형": null,
+     "체간 지구력": null,
+     "심폐지구력": null
+    },
+    "wlP": {
+     "하체 가동성": [
+      {
+       "n": "딥 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한발 지지력": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "허들 스텝",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "능동 직립 다리 올리기",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (하체·발목·어깨 평균)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "반사적 코어": [
+      {
+       "n": "회전 안정성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "몸통 안정성": [
+      {
+       "n": "몸통 안정성 푸시업",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "인라인 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 근력": [
+      {
+       "n": "몸통 안정성 푸시업 (추정)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 가동성",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 균형": [
+      {
+       "n": "한 발 서기 (짧은 쪽)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "체간 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기",
+       "t": "",
+       "v": null
+      }
+     ]
+    },
+    "ktT": null,
+    "ktWhy": "",
+    "ktSc": null,
+    "jlPct": null,
+    "jlFlag": null,
+    "ssFlag": null,
+    "mbFlag": null,
+    "ckFlag": null,
+    "at": {
+     "발목 가동성": null,
+     "고관절 가동성": null,
+     "어깨 가동성": null,
+     "스쿼트·정렬": null,
+     "착지 조절": null,
+     "동적 균형": null,
+     "코어 지구력": null,
+     "종아리 지구력": null,
+     "점프력": null,
+     "한 발 순발력": null,
+     "코어 파워": null,
+     "상체 순발력": null,
+     "상체 안정성": null,
+     "측방 민첩성": null,
+     "악력": null,
+     "심폐지구력": null,
+     "좌우 균형": null
+    },
+    "atP": {
+     "발목 가동성": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      }
+     ],
+     "고관절 가동성": [
+      {
+       "n": "토마스 테스트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "고관절 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "어깨 가동성": [
+      {
+       "n": "어깨 내·외회전",
+       "t": "",
+       "v": null
+      }
+     ],
+     "스쿼트·정렬": [
+      {
+       "n": "OH 스쿼트 · 베어 자세",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      }
+     ],
+     "착지 조절": [
+      {
+       "n": "드롭 랜딩",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "LESS 총점",
+       "t": "",
+       "v": null
+      }
+     ],
+     "동적 균형": [
+      {
+       "n": "Y-Balance Composite",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 방향별 리치 (%다리길이, 좌/우)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 지구력": [
+      {
+       "n": "사이드 플랭크 (약한 쪽)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "프론 플랭크",
+       "t": "",
+       "v": null
+      }
+     ],
+     "종아리 지구력": [
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      }
+     ],
+     "점프력": [
+      {
+       "n": "제자리 멀리뛰기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "한 발 순발력": [
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      }
+     ],
+     "코어 파워": [
+      {
+       "n": "무릎 꿇고 오버헤드 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 순발력": [
+      {
+       "n": "앉아서 메디신볼 던지기 (2kg)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "상체 안정성": [
+      {
+       "n": "푸시업 자세 손 터치 (15초)",
+       "t": "",
+       "v": null
+      }
+     ],
+     "측방 민첩성": [
+      {
+       "n": "좌우 왕복 사이드스텝",
+       "t": "",
+       "v": null
+      }
+     ],
+     "악력": [
+      {
+       "n": "악력",
+       "t": "",
+       "v": null
+      }
+     ],
+     "심폐지구력": [
+      {
+       "n": "달리기",
+       "t": "",
+       "v": null
+      }
+     ],
+     "좌우 균형": [
+      {
+       "n": "앵클 런지",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "싱글레그 스쿼트",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 전방",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후내측",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "Y-Balance 후외측 (검증된 기준 없음, 기록만)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 카프레이즈",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "사이드 플랭크",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "한 발 점프 거리",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 좌우 대칭 (가장 큰 차이 60% + 평균 40%)",
+       "t": "",
+       "v": null
+      },
+      {
+       "n": "→ 전체 가동성 (발목·고관절·어깨 평균)",
+       "t": "",
+       "v": null
+      }
+     ]
+    },
+    "axMob": null,
+    "axConn": null,
+    "axEnd": null,
+    "axPow": null,
+    "axHold": null,
+    "flagTotal": null,
+    "flagCount": 0
+   }
+  }
+ ]
+}

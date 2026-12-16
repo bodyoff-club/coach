@@ -1,0 +1,6 @@
+hosting/out/
+functions/node_modules/
+functions/.env.*
+functions/.secret.local
+*.log
+.firebase/

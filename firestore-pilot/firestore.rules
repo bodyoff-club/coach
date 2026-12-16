@@ -1,0 +1,7 @@
+rules_version = '2';
+// 화면(브라우저)에서 Firestore 를 직접 읽고 쓰는 것은 모두 막아요. 읽기·쓰기는 서버(api 함수)만 해요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if false; }
+  }
+}

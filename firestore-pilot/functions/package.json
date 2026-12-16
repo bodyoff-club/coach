@@ -1,0 +1,14 @@
+{
+  "name": "bodyoff-firestore-pilot",
+  "private": true,
+  "description": "BODY OFF Firestore 시험 서버 (Apps Script 코드를 그대로 실행하는 API 유지형)",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.6.0",
+    "firebase-functions": "^7.0.0"
+  }
+}

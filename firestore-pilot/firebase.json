@@ -1,0 +1,14 @@
+{
+  "functions": [
+    { "source": "functions", "codebase": "pilot", "runtime": "nodejs22", "ignore": ["node_modules", ".git", "test", "*.log", ".env.local"] }
+  ],
+  "firestore": { "rules": "firestore.rules" },
+  "hosting": [
+    { "target": "team", "public": "hosting/out/team", "ignore": ["firebase.json", "**/.*"],
+      "headers": [{ "source": "**/*.@(html|js|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }, { "source": "**", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }] },
+    { "target": "club", "public": "hosting/out/club", "ignore": ["firebase.json", "**/.*"],
+      "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "X-Robots-Tag", "value": "noindex" }] }],
+      "redirects": [{ "source": "/preview", "destination": "/", "type": 302 }, { "source": "/preview/", "destination": "/", "type": 302 }] }
+  ],
+  "emulators": { "firestore": { "port": 8085 }, "functions": { "port": 5001 }, "hosting": { "port": 5000 }, "ui": { "enabled": false } }
+}

@@ -1,0 +1,8 @@
+[
+  { "name": "일반 여 35세 · 5분 달리기 + FMS", "r": { "date": "2026-12-01", "sex": "F", "dob": "1991-05-10", "height": 162, "weight": 55, "runTest": "5분", "runDist": 980, "fmsSq": 3, "fmsPu": 2, "fmsAsL": 3, "fmsAsR": 2, "fmsHsL": 2, "fmsHsR": 2, "fmsLuL": 3, "fmsLuR": 2, "fmsShL": 3, "fmsShR": 2, "fmsRsL": 2, "fmsRsR": 2, "ankL": 10, "ankR": 9, "olsL": 30, "olsR": 32, "spL": 40, "spR": 42, "prone": 75 } },
+  { "name": "일반 여 35세 · 낮은 FMS", "r": { "date": "2026-06-01", "sex": "F", "dob": "1991-05-10", "height": 162, "weight": 56, "runTest": "5분", "runDist": 700, "fmsSq": 1, "fmsPu": 1, "fmsAsL": 2, "fmsAsR": 1, "fmsHsL": 1, "fmsHsR": 1, "fmsLuL": 2, "fmsLuR": 1, "fmsShL": 2, "fmsShR": 1, "fmsRsL": 1, "fmsRsR": 1, "ankL": 6, "ankR": 5, "olsL": 14, "olsR": 18, "spL": 22, "spR": 28, "prone": 40 } },
+  { "name": "남 42세 · 12분 달리기", "r": { "date": "2026-11-15", "sex": "M", "dob": "1984-02-01", "height": 176, "weight": 78, "runTest": "12분", "runDist": 1980 } },
+  { "name": "남 42세 · 2.4km 시간", "r": { "date": "2026-11-20", "sex": "M", "dob": "1984-02-01", "height": 176, "weight": 78, "runTest": "2.4km", "runTime": "14:55" } },
+  { "name": "선수 남 16세 · 선수 항목", "r": { "date": "2026-12-10", "sex": "M", "dob": "2010-03-03", "height": 172, "weight": 62, "ankL": 11, "ankR": 10, "ohs": 2, "slsL": 2, "slsR": 1, "spL": 42, "spR": 46, "prone": 71, "crL": 20, "crR": 21, "jlj": 181, "hdL": 141, "hdR": 134, "kot": 4, "mbt": 4.3, "ckN": 21, "ssc": 24 } },
+  { "name": "빈 기록", "r": { "date": "2026-12-16" } }
+]
