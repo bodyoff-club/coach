@@ -12,7 +12,7 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.' };
+  const ERR = { DUP_DATE: '같은 날짜에 다른 수업일지가 있어요. 그 일지를 수정해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   async function rpc(req) {
@@ -61,7 +61,7 @@
     if (!started) {
       const src = document.getElementById('v37src').textContent;
       const s = document.createElement('script'); s.textContent = src; document.body.appendChild(s);   // v37 화면 코드 실행 (샘플 데이터는 아래에서 지워요)
-      started = true; overrides();
+      started = true; overrides(); lessonUi();
     }
     apply(all, team);
     $('nav').hidden = false;
@@ -89,7 +89,7 @@
   const vDayToJs = v => (Number(v) + 1) % 7;
 
   function apply(all, tm) {
-    T.raw = all.data; T.notices = tm.notices || []; T.lessonState = tm.lessonState || {};
+    T.raw = all.data; T.notices = tm.notices || []; T.lessonState = tm.lessonState || {}; T.drafts = tm.lessonDrafts || [];
     T.role = tm.me.role; T.slot = tm.me.slot; T.gen = tm.me.gen;
     // 강사 목록
     T.staff = tm.staff.slice(); T.codes = T.staff.map(s => s.code);
@@ -129,7 +129,7 @@
       people[i] = { _id: cid, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
-      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, by: x.by === 'client' ? '회원' : '코치' })).sort((p, q) => q.d.localeCompare(p.d));
+      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       a.l = (TR[cid] || []).filter(x => x.date).map(x => ({ _id: x._id, d: x.date, name: x.ex || (x.status && x.status !== '진행' ? x.status : ''), sets: x.sets || '', rpe: x.rpe == null ? '' : x.rpe, min: x.mins == null ? '' : x.mins, vas: x.vas == null ? '' : x.vas, area: x.painNote || '', comment: x.coachMemo || '', hours: x.sleepH == null ? null : x.sleepH, sleep: SLEEPQ[x.sleepQ] || null, diet: DIET[x.diet] || null, food: x.dietMemo || null, status: x.status || '', kind: x.kind || '일반 운동기록', use: x.kind ? (x.use || '') : '미차감', salary: x.kind ? (x.salary || '') : '제외' /* kind 없음 = 일반 운동기록 (차감·급여 미반영) */, reason: x.reason || '', coach: x.coach != null ? cI(x.coach) : cI(c.owner || 'admin'), raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       // 통증: 코치가 반영한 기록(pains.hist) + 회원이 알린 확인 전 통증(selfpain)
       (PN[cid] || []).forEach(p => {
@@ -205,18 +205,32 @@
     const cid = cidOf(u), prev = T.prev; T.prev = null;
     if (!cid) return;
     const ops = [];
-    if (z === 'c') {
+    if (z === 'c') {   // 컨디션 + 수면·식단 (강사가 대신 입력·수정하면 by:'coach' / editedBy). 회원이 보낸 값과 합쳐서 저장
+      const old = prev && prev.raw || {}, num = v => v === '' || v == null || isNaN(+v) ? null : +v;
+      const sleepH = num(o.sleepH); if (sleepH != null && (sleepH < 0 || sleepH > 24 || sleepH * 2 % 1)) { alert('수면 시간은 0~24시간, 0.5시간 단위로 적어 주세요.'); return reload(); }
       if (prev && prev._id && prev.d !== o.d) ops.push({ op: 'del', col: 'checkins', id: prev._id });
-      ops.push({ op: 'put', col: 'checkins', id: cid + '_' + o.d, data: { clientId: cid, date: o.d, sleep: +o.x, fatigue: +o.y, stress: +o.z, updatedAt: nowIso() } });
+      const same = prev && prev._id && prev.d === o.d;
+      ops.push({ op: 'put', col: 'checkins', id: cid + '_' + o.d, data: Object.assign({}, same ? old : {}, { clientId: cid, date: o.d, sleep: +o.x, fatigue: +o.y, stress: +o.z, sleepH, diet: DIET[o.diet] ? o.diet : '', dietMemo: String(o.dietMemo || '').trim().slice(0, 300), updatedAt: nowIso() },
+        same && old.by === 'client' ? { editedBy: T.slot, editedAt: nowIso() } : { by: 'coach' }) });
+      delete ops[ops.length - 1].data._id;
     } else if (z === 'l') {
       const old = prev && prev.raw || {}, num = v => v === '' || v == null || isNaN(+v) ? null : +v, on = !o.status || o.status === '진행';
-      if (prev && prev._id && prev.d !== o.d) ops.push({ op: 'del', col: 'training', id: prev._id });
-      const rec = { clientId: cid, name: names[u], date: o.d, sleepH: old.sleepH == null ? null : old.sleepH, sleepQ: old.sleepQ || null, diet: old.diet || '', dietMemo: old.dietMemo || '',
-        ex: on ? String(o.name || '').trim().slice(0, 1000) : '', sets: on ? String(o.sets || '').slice(0, 300) : '', rpe: on ? num(o.rpe) : null, mins: on ? num(o.min) : null, painNote: on ? String(o.area || '').slice(0, 300) : '', vas: on ? num(o.vas) : null, coachMemo: on ? String(o.comment || '').slice(0, 300) : '',
-        status: o.status || '진행', kind: o.kind || '정규 PT', use: o.use || '', salary: o.salary || '', reason: String(o.reason || '').slice(0, 200),
-        coach: old.coach || T.codes[o.coach] || T.slot, gen: old.gen || ((T.staff[o.coach] || {}).gen || 1), updatedAt: nowIso() };
-      if (o.kind === '일반 운동기록') ['status', 'kind', 'use', 'salary', 'reason'].forEach(k => delete rec[k]);   // PC 와 같은 저장: 수업 칸 없음
-      ops.push({ op: 'put', col: 'training', id: cid + '_' + o.d, data: rec });
+      const mode = T.lessonMode || 'done'; T.lessonMode = '';
+      const rec = { clientId: cid, date: o.d, ex: on ? String(o.name || '').trim().slice(0, 1000) : '', sets: on ? String(o.sets || '').slice(0, 300) : '', rpe: on ? num(o.rpe) : null, mins: on ? num(o.min) : null, painNote: on ? String(o.area || '').slice(0, 300) : '', vas: on ? num(o.vas) : null, coachMemo: on ? String(o.comment || '').slice(0, 300) : '',
+        status: o.status || '진행', kind: o.kind || '정규 PT', use: o.use || '', salary: o.salary || '', reason: String(o.reason || '').slice(0, 200) };
+      if (o.kind === '일반 운동기록') {   // 일반 운동기록: 예전처럼 바로 저장 (수업 칸 없음 · 차감·급여·발행 없음)
+        if (old.kind) { alert('완료된 수업은 일반 운동기록으로 바꿀 수 없어요. 수업 유형을 다시 골라 주세요.'); return reload(); }
+        if (prev && prev._id && prev.d !== o.d) ops.push({ op: 'del', col: 'training', id: prev._id });
+        const r2 = Object.assign({}, old, rec, { name: names[u], by: 'coach', updatedAt: nowIso() }); ['status', 'kind', 'use', 'salary', 'reason', '_id'].forEach(k => delete r2[k]);
+        ops.push({ op: 'put', col: 'training', id: cid + '_' + o.d, data: r2 });
+      } else {   // 임시저장 / 수업 완료 및 전송 — 서버가 한 번에 처리 (같은 수업 ID 유지, 중복 차감·중복 발행 없음)
+        const draftId = T.draftId; T.draftId = '';
+        const req = mode === 'draft' ? { op: 'tlesson', act: 'draft', clientId: cid, id: draftId || '', rec } : { op: 'tlesson', act: 'complete', clientId: cid, id: prev && prev._id || '', draftId: draftId || '', rec };
+        T.busy++;
+        teamOp(req, mode === 'draft' ? '임시저장했어요. 회원앱에는 보이지 않아요' : prev && prev._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요')
+          .catch(e => alert(errMsg(e) + (mode === 'draft' ? '' : '\n차감·발행은 되지 않았어요. 다시 눌러 주세요.'))).finally(() => { T.busy--; reload(); });
+        return;
+      }
     } else if (z === 'a') {
       const old = prev && prev.raw || null, id = old ? prev._id : newId();
       const days = String(o.days || '').split('').map(vDayToJs).sort();
@@ -382,7 +396,9 @@
       if (!canPass(i, 'new')) h = h.replace(/<button[^>]*passForm\([^<]*<\/button>/g, '');
       if (!canPass(i, 'hold')) h = h.replace(/<button[^>]*passHold\([^<]*<\/button>/g, '');
       if (p.type === 'migrate') h = h.replace('</small></summary>', ' · 기존 수강권 이관 (기준일 ' + p.from + ', 이관 전 사용 ' + (p.used0.regular + p.used0.service) + '회 · 매출 제외)</small></summary>');
-      h = h.replace(esc(p.method || '수단 미기록'), esc(payText(p)));
+      // 결제금액: 금액(굵게)과 결제수단(작은 회색, 복합결제는 수단별 한 줄)을 두 줄로 · 오른쪽 정렬 · 금액은 줄바꿈 없이
+      const pays = p.payments && p.payments.length ? p.payments.map(x => '<small><span>' + esc(x.method) + '</span> <span class=num>' + won(x.amount) + '</span></small>').join('') : '<small>' + esc(p.method || '수단 미기록') + '</small>';
+      h = h.replace(row('결제금액', won(p.cost) + ' · ' + esc(p.method || '수단 미기록')), '<div class="line payRow"><b class=grow>결제금액</b><div class=payAmt><strong class=num>' + won(p.cost) + '</strong>' + (p.payments && p.payments.length > 1 ? pays : pays.replace(/ <span class=num>[^<]*<\/span>/, '')) + '</div></div>');
       const extra = (admin ? bt('결제금액 수정', 'payEdit(' + i + ')') : '') + bt('변경 이력', 'passLog(' + i + ')');
       return h.replace('<div class="line passActions">', '<div class="line passActions">' + extra);
     };
@@ -548,6 +564,87 @@
   };
   T.newSelfPain = () => ids.filter(i => own(i) === me() && data[i].p.some(x => x.state === '대기'));
   window.newSelfPain = T.newSelfPain;
+
+  /* ── 1차 검수: 수면·식단은 컨디션에서, 수업일지는 임시저장 / 수업 완료 및 전송 ── */
+  function lessonUi() {
+    const W = window;
+    if (!document.getElementById('teamFix1')) document.head.insertAdjacentHTML('beforeend', '<style id=teamFix1>' +
+      '.payRow{align-items:flex-start}.payAmt{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:2px;min-width:0}.payAmt strong{font-size:16px;font-weight:800;white-space:nowrap}.payAmt small{color:#8a877f;font-size:12.5px;white-space:nowrap;display:flex;gap:6px;justify-content:flex-end}.payAmt .num,.payRow .num{white-space:nowrap;font-variant-numeric:tabular-nums}' +
+      '.lessonBar{display:flex;gap:8px;margin-top:14px;align-items:stretch}.lessonBar button{margin:0;border-radius:15px;font-weight:800;padding:15px 12px;font-size:15px}.lessonBar .draftBtn{flex:0 0 auto;background:#fff;color:#3a3a3d;border:1px solid #d9d5c8;font-weight:700}.lessonBar .doneBtn{flex:1;background:#ffe17a;color:#232326}.lessonBar .plainBtn{flex:1;background:#272729;color:#ffe582}' +
+      '.lessonBar[data-plain="1"] .draftBtn,.lessonBar[data-plain="1"] .doneBtn,.lessonBar[data-plain="0"] .plainBtn{display:none}' +
+      '.condDay summary{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;list-style:none;padding:6px 0}.condDay summary::-webkit-details-marker{display:none}.condDay summary::before{display:none}.condDay summary span::before{content:"＋ "}.condDay[open] summary span::before{content:"− "}.condDay summary small{color:#8a877f;font-weight:600;padding-left:18px}.condDay+.condDay{border-top:1px solid #eeece6}.condDay dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:6px 0 10px;font-size:14px}.condDay dt{color:#8a877f}.condDay dd{margin:0;text-align:right;overflow-wrap:anywhere}' +
+      '.dietPick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}.dietPick label{flex:1 1 30%;margin:0}.dietPick input{position:absolute;opacity:0}.dietPick span{display:block;text-align:center;padding:10px 6px;border:1px solid #d9d5c8;border-radius:12px;background:#fff;font-size:13px;font-weight:650}.dietPick input:checked+span{background:#272729;color:#ffe582;border-color:#272729}' +
+      '.draftCard{border:1px dashed #d9c77a;background:#fffbea}.draftTag{display:inline-block;padding:2px 8px;border-radius:99px;background:#ffe17a;color:#232326;font-size:12px;font-weight:800}</style>');
+    const DIETS = Object.keys(DIET);
+    const origFields = W.fields, origSave = W.saveForm, origSync = W.syncLesson;
+    W.fields = z => {
+      let h = origFields(z);
+      const tail = '<button class=btn>저장</button></form>';
+      if (z === 'c') {   // 컨디션 + 수면 시간·식단 관리·식단 메모 (회원 메모는 회원이 쓴 그대로 보여 줘요)
+        const o = m.c[idx] || {}, d = o.d || day, msg = (T.raw.msgs || []).find(x => x.clientId === cidOf(u) && x.date === d);
+        const extra = '<label>수면 시간 (시간)<input name=sleepH type=number inputmode=decimal min=0 max=24 step=0.5 placeholder="예: 7" value="' + esc(o.sleepH ?? '') + '"></label>' +
+          '<div><b>식단 관리</b><div class=dietPick>' + ['', ...DIETS].map(k => '<label><input type=radio name=diet value="' + k + '"' + ((o.diet || '') === k ? ' checked' : '') + '><span>' + (k ? DIET[k] : '선택 안 함') + '</span></label>').join('') + '</div></div>' +
+          '<label>식단 메모<textarea name=dietMemo maxlength=300 placeholder="예: 저녁 야식, 단백질 챙김">' + esc(o.dietMemo || '') + '</textarea></label>' +
+          (msg && msg.text ? '<p class=muted><small>회원 메모</small><br>' + esc(msg.text) + '</p>' : '') +
+          '<p class=muted><small>회원이 직접 보내지 못한 날은 강사가 대신 입력·수정할 수 있어요. 수강권 차감·급여와는 상관없어요.</small></p>';
+        return h.replace(tail, extra + tail);
+      }
+      if (z === 'l') {   // 수업일지: 수면·식단 입력 없음. 하단 버튼 = 임시저장 / 수업 완료 및 전송 (일반 운동기록은 기록 저장)
+        const o = m.l[idx] || {}, done = !!(o.raw && o.raw.kind), plain = (o.kind || '정규 PT') === '일반 운동기록';
+        h = h.replace(/<details><summary>이전 코치 입력 기록<\/summary>[\s\S]*?<\/details>/, '');
+        const bar = '<div class=lessonBar data-plain="' + (plain ? 1 : 0) + '">' + (done ? '' : '<button class=draftBtn name=mode value=draft>임시저장</button>') +
+          '<button class=doneBtn name=mode value=done>' + (done ? '수정 완료 및 전송' : '수업 완료 및 전송') + '</button><button class=plainBtn name=mode value=plain>기록 저장</button></div>' +
+          (T.draftId ? '<p class=muted><small><span class=draftTag>임시저장</span> 이어서 작성 중이에요. 회원앱에는 아직 보이지 않아요.</small></p>' : done ? '' : '<p class=muted><small>수업 완료 및 전송을 누르면 수강권 차감·급여·수업 횟수에 반영되고 회원앱에 자동으로 보내져요.</small></p>');
+        return h.replace(tail, bar + '</form>');
+      }
+      return h;
+    };
+    W.saveForm = e => { if (edit === 'l') T.lessonMode = (e.submitter && e.submitter.value) || 'done'; return origSave(e); };
+    W.syncLesson = f => { origSync(f); const bar = f.querySelector('.lessonBar'); if (bar) bar.dataset.plain = f.elements.kind.value === '일반 운동기록' ? 1 : 0; };
+    // 컨디션 탭: 그래프 그대로 + 날짜별 기록을 펼치면 수면 시간·식단·회원 메모까지
+    const origCond = W.cond;
+    W.cond = () => {
+      if (edit) return origCond();
+      const cid = cidOf(u), msgs = {}; (T.raw.msgs || []).forEach(x => { if (x.clientId === cid) msgs[x.date] = x; });
+      const legacy = {}; m.l.forEach(x => { if (x.hours != null || x.sleep || x.diet || x.food) legacy[x.d] = x; });
+      const days = [...new Set(m.c.map(x => x.d).concat(Object.keys(legacy)))].sort((p, q) => q.localeCompare(p));
+      const dd = (l, v) => v === '' || v == null ? '' : '<dt>' + l + '</dt><dd>' + v + '</dd>';
+      const list = days.map(d => {
+        const j = m.c.findIndex(x => x.d === d), c = m.c[j], g = legacy[d], ms = msgs[d];
+        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + '</small></summary><dl>' +
+          (c ? dd('수면 시간', c.sleepH !== '' ? c.sleepH + '시간' : '–') + dd('수면의 질', c.x) + dd('근육 피로도', c.y) + dd('스트레스', c.z) + dd('식단 관리', c.diet ? esc(DIET[c.diet]) : '–') + dd('식단 메모', esc(c.dietMemo)) : '') +
+          dd('회원 메모', ms && ms.text ? esc(ms.text) : '') +
+          (g ? dd('예전 수업일지 수면·식단', [g.hours != null ? g.hours + '시간' : '', g.sleep, g.diet, g.food].filter(Boolean).map(esc).join(' · ')) : '') + '</dl>' +
+          (j >= 0 ? change('c', j) : bt('이 날짜 컨디션 입력', "start('c');datePick('" + d + "')")) + '</details>';
+      }).join('');
+      const h = origCond();
+      return h.replace(/<details><summary>날짜별 전체 기록[\s\S]*?<\/details>/, fold('날짜별 전체 기록 · ' + days.length + '일', list || empty));
+    };
+    // 수업일지 탭: 임시저장 목록(이어서 작성·삭제) + 수업 카드에서 수면·식단 접힘 제거 (컨디션 탭에서 봐요)
+    const origLogs = W.logs;
+    W.logs = () => {
+      let h = origLogs().replace(/<details><summary>(이전 수면 · 식단 기록|회원이 보낸 수면 · 식단)<\/summary>[\s\S]*?<\/details>/g, '');
+      if (edit) return h;
+      const ds = T.drafts.filter(d => d.clientId === cidOf(u)).sort((p, q) => q.date.localeCompare(p.date));
+      if (!ds.length) return h;
+      const cards = ds.map(d => '<section class="box pad draftCard">' + row('<span class=draftTag>임시저장</span> ' + md(d.date) + ' · ' + esc(d.rec.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : d.rec.kind || ''), bt('이어서 작성', "lessonDraftOpen('" + d._id + "')", 'mini hot') + bt('삭제', "lessonDraftDel('" + d._id + "')")) +
+        '<p>' + esc(d.rec.ex || '') + '</p><small>' + esc(d.byName || '') + ' · ' + esc(String(d.at || '').slice(0, 10)) + ' 저장 · 회원앱 미공개 · 차감·급여 미반영</small></section>').join('');
+      const mark = title('누적 기록');
+      return h.includes(mark) ? h.replace(mark, title('임시저장 ' + ds.length + '건') + cards + mark) : cards + h;
+    };
+    W.lessonDraftOpen = id => {
+      const d = T.drafts.find(x => x._id === id); if (!d) return;
+      W.start('l'); idx = -1; day = d.date; T.draftId = id; W.show();
+      const f = document.querySelector('main form'); if (!f) return; const a = f.elements, r = d.rec, put = (k, v) => { if (a[k] != null && v != null) a[k].value = v; };
+      put('d', r.date); put('status', r.status || '진행'); put('kind', r.kind || '정규 PT'); W.syncLesson(f);
+      put('use', r.use); put('salary', r.salary); put('reason', r.reason); put('name', r.ex); put('sets', r.sets); put('rpe', r.rpe); put('min', r.mins); put('vas', r.vas); put('area', r.painNote); put('comment', r.coachMemo);
+    };
+    W.lessonDraftDel = async id => {
+      const d = T.drafts.find(x => x._id === id); if (!d || !confirm('임시저장한 일지를 지울까요?')) return;
+      try { await teamOp({ op: 'tlesson', act: 'undraft', clientId: d.clientId, id }, '임시저장을 지웠어요'); } catch (e) { alert(errMsg(e)); }
+      reload();
+    };
+  }
 
   /* ── 시작 ── */
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started && T.pass && !T.busy) reload(); });

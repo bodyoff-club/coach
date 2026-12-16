@@ -1183,11 +1183,13 @@ function applyAll(r) {
 }
 /* ── TEAM 공통 기능 (수업 확인) ── 서버에 TeamApp.gs 가 있을 때만 켜져요. 없으면(BAD_OP) 조용히 꺼져요.
    확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 서버(TeamApp lessonStatus_)가 계산해요. 모바일과 같은 데이터예요. */
-const TEAMX = { off: false, ls: {}, busy: false };
+const TEAMX = { off: false, ls: {}, drafts: [], busy: false };
+let trBusy = false;
+const TR_ERR = { DUP_DATE: '같은 날짜에 다른 수업일지가 있어요. 그 일지를 수정해 주세요.', DONE: '이미 완료된 수업이에요. 수정 완료 및 전송을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.' };
 async function teamLoad() {
   if (TEAMX.off || TEAMX.busy || !PASS) return;
   TEAMX.busy = true;
-  try { const r = await rpc({ op: 'tall' }); TEAMX.ls = r.lessonState || {}; softRender(); }
+  try { const r = await rpc({ op: 'tall' }); TEAMX.ls = r.lessonState || {}; TEAMX.drafts = r.lessonDrafts || []; softRender(); }
   catch (e) { if (e.message === 'BAD_OP') TEAMX.off = true; }
   finally { TEAMX.busy = false; }
 }
@@ -1347,7 +1349,7 @@ const PARTS_ALL = PART_ORDER.concat(['기타']);
 const musclesAll = () => { const ex = getEx(), ms = Array.from(new Set(ex.map(e => e.muscle))), pi = m => PARTS_ALL.indexOf(partOf(ex.find(e => e.muscle === m))); return ms.map((m, i) => [m, i]).sort((a, b) => pi(a[0]) - pi(b[0]) || a[1] - b[1]).map(x => x[0]); };
 const partOfMuscle = m => partOf(getEx().find(e => e.muscle === m) || {});
 const cur = () => D.clients.find(c => c._id === selId) || null;
-function condDraft() { if (!drafts.cond) drafts.cond = { date: todayISO(), sleep: 5, fatigue: 5, stress: 5 }; return drafts.cond; }
+function condDraft() { if (!drafts.cond) { const ex = D.checkins.find(x => x.clientId === selId && x.date === todayISO()); drafts.cond = ex ? { date: ex.date, sleep: ex.sleep, fatigue: ex.fatigue, stress: ex.stress } : { date: todayISO(), sleep: 5, fatigue: 5, stress: 5 }; } return drafts.cond; }   // 이미 있는 날은 그 값으로 시작 (회원 값 덮어쓰기 방지)
 
 /* ───────── 렌더 ───────── */
 const VIEWS = [['list', '고객 목록'], ['lib', '운동 라이브러리'], ['set', '설정']];
@@ -1493,15 +1495,29 @@ function tCond(c, s) {
   const d = condDraft();
   const asc = s.cs.slice(0, 14).reverse();
   const exists = s.cs.find(x => x.date === d.date);
-  const list = s.cs.slice(0, 7).map(x => `<tr><td>${md(x.date)}${x.by === 'client' ? ' <span class="muted small">고객 입력</span>' : ''}</td><td>${val(x.sleep, toneSleep(x.sleep))}</td><td>${val(x.fatigue, toneBad(x.fatigue))}</td><td>${val(x.stress, toneBad(x.stress))}</td><td><button class="btn small" data-act="delCheckin" data-id="${esc(x._id)}">삭제</button></td></tr>`).join('');
+  const pick = k => d[k] !== undefined ? d[k] : exists && exists[k] != null ? String(exists[k]) : '';
+  const msgs = {}; D.msgs.filter(x => x.clientId === c._id).forEach(x => { msgs[x.date] = x; });
+  const legacy = {}; D.training.filter(x => x.clientId === c._id && (x.sleepH != null || x.sleepQ || x.diet || x.dietMemo)).forEach(x => { legacy[x.date] = x; });
+  const days = [...new Set(s.cs.map(x => x.date).concat(Object.keys(legacy)))].sort((p, q) => q.localeCompare(p)).slice(0, 30);
+  const dd = (l, v) => v === '' || v == null ? '' : `<div class="bar" style="margin:2px 0"><span class="muted small" style="min-width:110px">${l}</span><span class="grow" style="text-align:right">${v}</span></div>`;
+  const list = days.map(day => {
+    const x = s.cs.find(y => y.date === day), g = legacy[day], ms = msgs[day];
+    return `<details style="border-top:1px solid var(--line,#eee);padding:6px 0"><summary class="bar" style="margin:0;cursor:pointer"><b>${md(day)}</b>${x ? (x.by === 'client' ? ` <span class="muted small">고객 입력${x.editedBy ? ' · 코치 수정' : ''}</span>` : ' <span class="muted small">코치 입력</span>') : ' <span class="muted small">예전 트레이닝 기록</span>'}<span class="grow"></span>${x ? `${val(x.sleep, toneSleep(x.sleep))} ${val(x.fatigue, toneBad(x.fatigue))} ${val(x.stress, toneBad(x.stress))}${x.sleepH != null ? ` <span class="chip none">${x.sleepH}시간</span>` : ''}${x.diet ? ` <span class="chip none">식단 · ${TR_DIET[x.diet] || ''}</span>` : ''}` : ''}</summary>
+      <div style="padding:6px 4px 4px">${x ? dd('수면 시간', x.sleepH != null ? x.sleepH + '시간' : '-') + dd('수면의 질', x.sleep) + dd('근육 피로도', x.fatigue) + dd('스트레스', x.stress) + dd('식단 관리', x.diet ? esc(TR_DIET[x.diet] || '') : '-') + dd('식단 메모', esc(x.dietMemo || '')) : ''}${dd('회원 메모', ms && ms.text ? esc(ms.text) : '')}${g ? dd('예전 트레이닝 기록 수면·식단', [g.sleepH != null ? g.sleepH + '시간' : '', g.sleepQ ? '수면 ' + (TR_SLEEPQ[g.sleepQ] || '') : '', g.diet ? TR_DIET[g.diet] : '', g.dietMemo].filter(Boolean).map(esc).join(' · ')) : ''}
+      <div class="bar" style="margin:6px 0 0"><span class="grow"></span><button class="btn small" data-act="condEdit" data-id="${esc(day)}">${x ? '수정' : '이 날짜 입력'}</button>${x ? `<button class="btn small danger" data-act="delCheckin" data-id="${esc(x._id)}">삭제</button>` : ''}</div></div></details>`;
+  }).join('');
+  const dietSel = `<div style="margin:10px 0"><div class="small muted" style="margin-bottom:4px">🥗 식단 관리</div><div class="bar" style="margin:0;gap:6px;flex-wrap:wrap">${[['', '선택 안 함']].concat(Object.entries(TR_DIET)).map(([k, n]) => `<button class="btn small${pick('diet') === k ? ' primary' : ''}" data-act="condDiet" data-id="${k}">${n}</button>`).join('')}</div></div>`;
   return `<div class="two"><div class="panel"><h3>컨디션 입력</h3>
     <div class="in" style="margin-bottom:12px"><label class="small muted">날짜 <input type="date" data-d="cond.date" value="${esc(d.date)}"></label></div>
     ${slider('😴 수면의 질', 'sleep', d.sleep, true, '못 잤어요', '푹 잤어요')}${slider('💪 근육 피로도', 'fatigue', d.fatigue, false, '가뿐해요', '많이 지쳤어요')}${slider('🧠 스트레스', 'stress', d.stress, false, '편안해요', '많이 받아요')}
-    <button class="btn primary" data-act="saveCond"${canWrite ? '' : ' disabled'}>${exists ? '이 날짜 기록 덮어쓰기' : '저장'}</button>
-    <p class="muted small">고객이 알려준 값을 코치가 입력해요. 같은 날짜는 1건만 저장돼요.</p></div>
+    <div class="fgrid in"><label>🛌 수면 시간(시간)<input type="number" min="0" max="24" step="0.5" inputmode="decimal" data-d="cond.sleepH" value="${esc(pick('sleepH'))}" placeholder="예: 7"></label></div>
+    ${dietSel}<div class="fgrid in"><label style="grid-column:1/-1">식단 메모<input data-d="cond.dietMemo" maxlength="300" value="${esc(pick('dietMemo'))}" placeholder="예: 저녁 야식, 단백질 챙김"></label></div>
+    ${msgs[d.date] && msgs[d.date].text ? `<p class="small" style="margin:8px 0">회원 메모 · ${esc(msgs[d.date].text)}</p>` : ''}
+    <button class="btn primary" data-act="saveCond"${canWrite ? '' : ' disabled'}>${exists ? '이 날짜 기록 수정' : '저장'}</button>
+    <p class="muted small">회원이 직접 보내지 못한 날은 코치가 대신 입력·수정해요. 같은 날짜는 1건만 저장돼요. 컨디션 입력은 수강권 차감·급여와 상관없어요.</p></div>
     <div class="panel"><h3>최근 14회 추이</h3>${lineSVG(asc)}</div></div>
     ${msgPanel(c)}
-    ${s.cs.length ? `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>날짜</th><th>수면의 질</th><th>피로</th><th>스트레스</th><th></th></tr></thead><tbody>${list}</tbody></table></div>` : ''}`;
+    ${days.length ? `<div class="panel"><h3>날짜별 기록 <span class="muted small">(펼치면 수면 시간·식단·회원 메모)</span></h3>${list}</div>` : ''}`;
 }
 
 
@@ -1516,7 +1532,7 @@ const TR_STATUS = ['진행', '당일 취소·노쇼'], TR_KIND = ['정규 PT', '
 const trLessonDefault = (kind, status) => ({ use: kind === '체험 PT' ? '미차감' : '차감', salary: status === '진행' && kind !== '서비스' ? '인정' : '제외' });
 const trBlank = d => ({ date: d || todayISO(), sleepH: '', sleepQ: '', diet: '', dietMemo: '', ex: '', sets: '', rpe: '', mins: TR_MINS, painNote: '', vas: '', coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' });
 function trDraft(c) { if (!drafts.tr) { const ex = trOf(c._id).find(x => x.date === todayISO()); drafts.tr = ex ? trFrom(ex) : trBlank(); } return drafts.tr; }
-const trFrom = r => { const d = trBlank(r.date); Object.keys(d).forEach(k => { if (k !== 'date' && r[k] != null) d[k] = String(r[k]); }); if (!r.kind) Object.assign(d, { status: '', kind: '', use: '', salary: '' }); return d; };   // 예전 기록은 수업 칸 '미지정' 그대로
+const trFrom = r => { const d = trBlank(r.date); d._id = r._id; Object.keys(d).forEach(k => { if (k !== 'date' && r[k] != null) d[k] = String(r[k]); }); if (!r.kind) Object.assign(d, { status: '', kind: '', use: '', salary: '' }); return d; };   // 예전 기록은 수업 칸 '미지정' 그대로
 function trNum(v, lo, hi) { if (v === '' || v == null) return null; const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : NaN; }
 // 수업 칸 입력 (상태·유형·수강권 차감·급여 정산·처리 메모)
 // 수업 구분 (한 칸) ↔ 저장 값 kind·status. 일반 운동기록 = kind 없음 (차감·급여 미반영)
@@ -1528,23 +1544,30 @@ function trLessonFields(d) {
   return type + (!d.kind ? '<p class="muted small" style="grid-column:1/-1;margin:0">일반 운동기록은 수강권 차감과 급여 정산에 들어가지 않아요. 수면·식단·컨디션만 적으면 자동으로 일반 운동기록이 돼요.</p>' :
     sel('수강권', 'use', TR_USE) + sel('급여 정산', 'salary', TR_PAY) + `<label>처리 메모 (선택)<input data-d="tr.reason" maxlength="200" value="${esc(d.reason)}" placeholder="예: 당일 취소, 서비스 제공"></label>`);
 }
+// 하단 버튼: 수업 = 임시저장 / 수업 완료 및 전송 (완료된 수업 수정은 '수정 완료 및 전송'), 일반 운동기록 = 저장
+function trButtons(d, editRow) {
+  const dis = canWrite ? '' : ' disabled', done = !!(editRow && editRow.kind);
+  if (!d.kind || TEAMX.off) return `<div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="trSave"${dis}>${editRow ? '수정 저장' : '저장'}</button>${drafts.tr && (editRow || d.draftId) ? '<button class="btn" data-act="trNew">새 기록으로 비우기</button>' : ''}</div>`;
+  return `<div class="bar" style="margin:12px 0 0;gap:8px">${done ? '' : `<button class="btn" data-act="trDraftSave" style="background:#fff;border:1px solid #d9d5c8"${dis}>임시저장</button>`}<button class="btn" data-act="trDone" style="flex:1;background:#ffe17a;color:#232326;border-color:#ffe17a;font-weight:800"${dis}>${done ? '수정 완료 및 전송' : '수업 완료 및 전송'}</button>${drafts.tr && (editRow || d.draftId) ? '<button class="btn" data-act="trNew">새 기록으로 비우기</button>' : ''}</div>${d.draftId ? '<p class="small" style="margin:6px 0 0"><span class="chip warn">임시저장</span> 이어서 작성 중이에요. 회원앱에는 아직 보이지 않아요.</p>' : ''}`;
+}
 const trCaption = r => !r.kind ? '일반 운동기록' : `${r.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : r.kind} · ${r.status || '진행'} · ${r.use || (r.kind === '체험 PT' ? '미차감' : '차감')} · 정산 ${r.salary || '인정'}`;
 // 입력값 → 저장 문서 (잘못된 값이 있으면 문구를 돌려줘요)
 function trBuild(c, d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '') || d.date > todayISO()) return { err: '날짜를 오늘이나 지난 날짜로 골라 주세요' };
-  const sleepH = trNum(d.sleepH, 0, 24), sleepQ = TR_SLEEPQ[d.sleepQ] ? d.sleepQ : null, rpe = trNum(d.rpe, 1, 10), mins = trNum(d.mins, 0, 600), vas = trNum(d.vas, 0, 10);
-  if ([sleepH, sleepQ, rpe, mins, vas].some(x => Number.isNaN(x))) return { err: '숫자 범위를 확인해 주세요 (수면 0~24시간, RPE 1~10, 운동 0~600분, 통증 0~10)' };
+  const rpe = trNum(d.rpe, 1, 10), mins = trNum(d.mins, 0, 600), vas = trNum(d.vas, 0, 10);
+  if ([rpe, mins, vas].some(x => Number.isNaN(x))) return { err: '숫자 범위를 확인해 주세요 (RPE 1~10, 운동 0~600분, 통증 0~10)' };
   const t = (k, n) => String(d[k] || '').trim().slice(0, n || 300);
-  const rec = { clientId: c._id, name: c.name, date: d.date, sleepH, sleepQ, diet: TR_DIET[d.diet] ? d.diet : '', dietMemo: t('dietMemo'), ex: t('ex', 1000), sets: t('sets'), rpe, mins, painNote: t('painNote'), vas, coachMemo: t('coachMemo'), by: 'coach', updatedAt: new Date().toISOString() };
+  const keep = d._id ? D.training.find(x => x._id === d._id) || {} : D.training.find(x => x.clientId === c._id && x.date === d.date) || {};   // 예전 수면·식단 값은 그대로 보존 (입력은 컨디션 탭)
+  const rec = { clientId: c._id, name: c.name, date: d.date, sleepH: keep.sleepH ?? null, sleepQ: keep.sleepQ ?? null, diet: keep.diet || '', dietMemo: keep.dietMemo || '', ex: t('ex', 1000), sets: t('sets'), rpe, mins, painNote: t('painNote'), vas, coachMemo: t('coachMemo'), by: 'coach', updatedAt: new Date().toISOString() };
   const lesson = rec.ex || rec.sets || rec.rpe != null || rec.painNote || rec.vas != null || rec.coachMemo;
-  if (d.kind && d.status === '진행' && !lesson) d = Object.assign({}, d, { kind: '' });   // 수면·식단·컨디션만 적은 날은 일반 운동기록 (차감 안 됨)
+  if (d.kind && d.status === '진행' && !rec.ex) return { err: '운동 종목·내용을 적어 주세요' };
   if (d.kind) {   // 수업 칸 (일반 운동기록이면 넣지 않아요)
     if (!TR_KIND.includes(d.kind) || !TR_STATUS.includes(d.status) || !TR_USE.includes(d.use) || !TR_PAY.includes(d.salary)) return { err: '수업 상태·유형·차감·급여 정산을 골라 주세요' };
-    const old = D.training.find(x => x._id === c._id + '_' + d.date) || {};
+    const old = (d._id && D.training.find(x => x._id === d._id)) || D.training.find(x => x._id === c._id + '_' + d.date) || {};
     Object.assign(rec, { status: d.status, kind: d.kind, use: d.use, salary: d.salary, reason: String(d.reason || '').trim().slice(0, 200), coach: old.coach || c.owner || 'admin' });
     if (old.gen) rec.gen = old.gen;
   }
-  if (rec.sleepH == null && rec.sleepQ == null && !rec.diet && !rec.dietMemo && !rec.ex && !rec.sets && rec.rpe == null && !rec.painNote && rec.vas == null && !rec.coachMemo && !rec.kind) return { err: '기록할 내용을 하나 이상 적어 주세요' };
+  if (!rec.ex && !rec.sets && rec.rpe == null && !rec.painNote && rec.vas == null && !rec.coachMemo && !rec.kind) return { err: '기록할 내용을 하나 이상 적어 주세요' };
   return { rec };
 }
 // 두 줄 추이 그래프 (RPE = 운동 강도, VAS = 통증). recs: 오래된 날짜부터
@@ -1559,17 +1582,13 @@ function trChart(recs) {
     <div class="small muted" style="display:flex;gap:14px;margin-top:4px"><span><b style="color:#0e7c66">●</b> 운동 강도(RPE)</span><span><b style="color:#c4314b">●</b> 통증(VAS)</span></div>`;
 }
 function tTrain(c, s) {
-  const d = trDraft(c), all = trOf(c._id), exists = all.find(x => x.date === d.date), td = todayISO();
+  const d = trDraft(c), all = trOf(c._id), editRow = d._id ? all.find(x => x._id === d._id) : null, exists = editRow || all.find(x => x.date === d.date), td = todayISO();
   const w = all.filter(x => x.date > addDays(td, -7)), rp = w.filter(x => x.rpe != null), vs = all.filter(x => x.date > addDays(td, -7) && x.vas != null);
   const sum = `<div class="pills"><div class="pill none">최근 7일 운동<b>${w.filter(x => x.ex || x.rpe != null).length}일</b></div><div class="pill none">평균 RPE<b>${rp.length ? (rp.reduce((a, x) => a + Number(x.rpe), 0) / rp.length).toFixed(1) : '-'}</b></div><div class="pill ${vs.length && Math.max(...vs.map(x => Number(x.vas))) >= 4 ? 'warn' : 'none'}">최고 통증<b>${vs.length ? Math.max(...vs.map(x => Number(x.vas))) : '-'}</b></div></div>`;
   const opt = (lo, hi, v, ph) => `<option value="">${ph}</option>` + Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => `<option value="${n}"${String(v) === String(n) ? ' selected' : ''}>${n}</option>`).join('');
   const form = `<div class="panel"><h3>${exists ? '트레이닝 기록 수정' : '트레이닝 기록 입력'}</h3>
     <div class="fgrid in"><label>날짜<input type="date" max="${td}" data-d="tr.date" value="${esc(d.date)}"></label>
       ${trLessonFields(d)}
-      <label>수면 시간(시간)<input type="number" min="0" max="24" step="0.5" inputmode="decimal" data-d="tr.sleepH" value="${esc(d.sleepH)}" placeholder="예: 7"></label>
-      <label>수면의 질<select data-d="tr.sleepQ"><option value="">선택 안 함</option>${Object.keys(TR_SLEEPQ).map(k => `<option value="${k}"${d.sleepQ === k ? ' selected' : ''}>${TR_SLEEPQ[k]}</option>`).join('')}</select></label>
-      <label>평소 식단 관리<select data-d="tr.diet"><option value="">선택 안 함</option>${Object.keys(TR_DIET).map(k => `<option value="${k}"${d.diet === k ? ' selected' : ''}>${TR_DIET[k]}</option>`).join('')}</select></label>
-      <label style="grid-column:1/-1">식단 메모<input data-d="tr.dietMemo" maxlength="300" value="${esc(d.dietMemo)}" placeholder="예: 평소 야식이 잦음, 단백질은 챙기려고 노력 중"></label>
       <label style="grid-column:1/-1">운동 종목·내용<textarea data-d="tr.ex" rows="4" maxlength="1000" style="min-height:104px;resize:vertical" placeholder="예: 스쿼트, 풀업, 조깅 등 오늘 한 운동을 길게 적어도 돼요">${esc(d.ex)}</textarea></label>
       <label style="grid-column:1/-1">세트·횟수 메모<input data-d="tr.sets" maxlength="300" value="${esc(d.sets)}" placeholder="예: 스쿼트 3×10 40kg"></label>
       <label>운동 강도 RPE (1~10)<select data-d="tr.rpe">${opt(1, 10, d.rpe, '선택 안 함')}</select></label>
@@ -1577,8 +1596,8 @@ function tTrain(c, s) {
       <label style="grid-column:1/-1">통증 부위 메모<input data-d="tr.painNote" maxlength="300" value="${esc(d.painNote)}" placeholder="예: 오른쪽 무릎 안쪽, 계단 내릴 때"></label>
       <label>통증 VAS (0~10)<select data-d="tr.vas">${opt(0, 10, d.vas, '선택 안 함')}</select></label>
       <label style="grid-column:1/-1">코치 한마디 (고객 화면에 보여요)<input data-d="tr.coachMemo" maxlength="300" value="${esc(d.coachMemo)}" placeholder="예: 오늘 강도 좋았어요. 내일은 가볍게"></label></div>
-    <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="trSave"${canWrite ? '' : ' disabled'}>${exists ? '이 날짜 기록 덮어쓰기' : '저장'}</button>${drafts.tr && exists ? '<button class="btn" data-act="trNew">새 기록으로 비우기</button>' : ''}</div>
-    <p class="muted small" style="margin:8px 0 0">같은 날짜는 1건만 저장돼요. 저장하면 고객 링크의 "내 트레이닝 차트"에 바로 보여요. 고객은 조회만 할 수 있어요.</p></div>`;
+    ${trButtons(d, editRow)}
+    <p class="muted small" style="margin:8px 0 0">${!d.kind ? '같은 날짜는 1건만 저장돼요. 일반 운동기록은 수강권 차감·급여에 들어가지 않고 회원 발행도 없어요.' : TEAMX.off ? '같은 날짜는 1건만 저장돼요.' : '임시저장은 회원앱에 보이지 않고 차감·급여에도 들어가지 않아요. 수업 완료 및 전송을 누르면 수강권 차감·급여·수업 횟수에 반영되고 회원앱에 자동으로 보내져요.'} 수면·식단은 컨디션 탭에서 입력해요.</p></div>`;
   const chart = `<div class="panel"><h3>최근 14회 추이</h3>${all.length ? trChart(all.slice(0, 14).reverse()) : '<p class="muted">기록이 쌓이면 운동 강도와 통증 그래프가 보여요.</p>'}</div>`;
   const list = all.slice(0, 30).map(r => {
     const ck = s.cs.find(x => x.date === r.date), pa = D.pains.filter(p => p.clientId === c._id).map(p => { const e = painHist(p).find(h => h.d === r.date); return e ? { r: p.regionId, v: e.v } : null; }).filter(Boolean);
@@ -1588,7 +1607,9 @@ function tTrain(c, s) {
       <div class="small muted" style="margin-top:2px">${esc(trCaption(r))}${r.reason ? ' · ' + esc(r.reason) : ''}</div>${trLessonLine(r)}${r.ex || r.sets ? `<div style="margin-top:4px;white-space:pre-line"><b>${esc(r.ex || '')}</b>${r.sets ? ' <span class="muted">' + esc(r.sets) + '</span>' : ''}</div>` : ''}<div style="margin-top:6px">${bits}</div>
       ${r.dietMemo ? `<div class="small" style="margin-top:4px">식단: ${esc(r.dietMemo)}</div>` : ''}${r.painNote ? `<div class="small" style="margin-top:4px">통증: ${esc(r.painNote)}</div>` : ''}${r.coachMemo ? `<div class="small" style="margin-top:4px">코치 한마디: ${esc(r.coachMemo)}</div>` : ''}${ref}</div>`;
   }).join('');
-  return `${sum}<div class="two">${form}${chart}</div>${all.length ? `<div class="panel"><h3>누적 기록 <span class="muted small">(최근 30건)</span></h3>${list}</div>` : ''}`;
+  const dl = TEAMX.drafts.filter(x => x.clientId === c._id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const dpanel = dl.length ? `<div class="panel" style="border:1px dashed #d9c77a;background:#fffbea"><h3>임시저장 <span class="muted small">${dl.length}건 · 회원앱 미공개 · 차감·급여 미반영</span></h3>${dl.map(x => `<div class="lib-i" style="display:block"><div class="bar" style="margin:0"><b>${md(x.date)}</b> <span class="small">${esc(x.rec.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : x.rec.kind || '')}</span><span class="grow small muted">${esc(x.byName || '')} · ${lsDay(x.at)} 저장</span><button class="btn small primary" data-act="trDraftOpen" data-id="${esc(x._id)}">이어서 작성</button><button class="btn small danger" data-act="trDraftDel" data-id="${esc(x._id)}">삭제</button></div>${x.rec.ex ? `<div class="small" style="margin-top:4px;white-space:pre-line">${esc(x.rec.ex)}</div>` : ''}</div>`).join('')}</div>` : '';
+  return `${sum}${dpanel}<div class="two">${form}${chart}</div>${all.length ? `<div class="panel"><h3>누적 기록 <span class="muted small">(최근 30건)</span></h3>${list}</div>` : ''}`;
 }
 
 /* ── 통증 ── */
@@ -2893,7 +2914,8 @@ document.addEventListener('input', e => {
     if (t.type === 'range') { const v = t.closest('.slide').querySelector('.val'); if (v) v.textContent = t.value; }
     if (dn === 'newC' && k === 'type') renderAll();
     if (dn === 'tr' && k === 'type') { const tr = drafts.tr, [kind, status] = String(t.value).split('|'); Object.assign(tr, kind ? Object.assign({ kind, status }, trLessonDefault(kind, status)) : { kind: '', status: '', use: '', salary: '' }); renderAll(); }
-    if (dn === 'tr' && k === 'date') { const cc = cur(), ex = cc && trOf(cc._id).find(x => x.date === t.value); drafts.tr = ex ? trFrom(ex) : Object.assign(trBlank(t.value), { date: t.value }); renderAll(); }
+    if (dn === 'tr' && k === 'date' && drafts.tr && (drafts.tr._id || drafts.tr.draftId)) { drafts.tr.date = t.value; renderAll(); }   // 수정·이어 쓰기 중에는 같은 수업 ID 로 날짜만 바꿔요
+    else if (dn === 'tr' && k === 'date') { const cc = cur(), ex = cc && trOf(cc._id).find(x => x.date === t.value); drafts.tr = ex ? trFrom(ex) : Object.assign(trBlank(t.value), { date: t.value }); renderAll(); }
     if (dn === 'as') updateAsLive();
     if (dn === 'rep') updateRep();
   }
@@ -2905,7 +2927,7 @@ document.addEventListener('change', e => {
   if (t.id === 'listType') { listType = t.value; renderAll(); return; }
   if (t.id === 'listDateIn') { if (t.value) { listDate = t.value; renderAll(); } return; }
   if (t.id === 'taskLib') { const e = getEx().find(x => x._id === t.value); if (e) { drafts.task.name = e.name; drafts.task.how = e.how || ''; drafts.task.feel = e.feel || ''; drafts.task.stop = e.stop || ''; drafts.task.video = e.video || ''; drafts.task.dose = e.dose || ''; if (e.dsets) drafts.task.sets = e.dsets; } renderAll(); return; }
-  if (t.dataset.d === 'cond.date') { const ex = D.checkins.find(x => x.clientId === selId && x.date === t.value); if (ex) Object.assign(drafts.cond, { sleep: ex.sleep, fatigue: ex.fatigue, stress: ex.stress }); renderAll(); return; }
+  if (t.dataset.d === 'cond.date') { const ex = D.checkins.find(x => x.clientId === selId && x.date === t.value); if (ex) Object.assign(drafts.cond, { sleep: ex.sleep, fatigue: ex.fatigue, stress: ex.stress }); delete drafts.cond.sleepH; delete drafts.cond.diet; delete drafts.cond.dietMemo; renderAll(); return; }
   if (t.dataset.rx) { const [i, f] = t.dataset.rx.split('.'); if (f === 'muscle') { drafts.rx[+i].muscle = t.value; drafts.rx[+i].exercise = ''; rxDirty = true; renderAll(); } else if (f === 'exercise') { const r = drafts.rx[+i], ex = getEx().find(x => x.muscle === r.muscle && x.name === r.exercise); if (ex && ex.dose && r.auto !== false) { r.reps = ex.dose; if (ex.dsets) r.sets = ex.dsets; } rxDirty = true; renderAll(); } }
 });
 // 파이어폭스: 날짜 칸 아무 곳이나 눌러도 달력 열기 (막히는 환경에서는 조용히 무시)
@@ -2937,15 +2959,37 @@ document.addEventListener('click', async e => {
         ops.push({ op: 'del', col: 'clients', id: cid });
         await batch(ops); busy = false; confirmDel = false; selId = null; view = 'list'; toast('삭제했어요'); renderAll(); break;
       }
-      case 'saveCond': {
-        const d = condDraft();
-        await put('checkins', c._id + '_' + d.date, { clientId: c._id, date: d.date, sleep: d.sleep, fatigue: d.fatigue, stress: d.stress, updatedAt: new Date().toISOString() });
+      case 'condDiet': { const d = condDraft(); d.diet = id || ''; renderAll(); break; }
+      case 'condEdit': { const x = D.checkins.find(y => y.clientId === c._id && y.date === id); drafts.cond = x ? { date: id, sleep: x.sleep, fatigue: x.fatigue, stress: x.stress } : { date: id, sleep: 5, fatigue: 5, stress: 5 }; renderAll(); window.scrollTo(0, 0); break; }
+      case 'saveCond': {   // 수면 시간·식단도 컨디션에 (회원이 보낸 값과 합쳐 저장 · 차감·급여와 무관)
+        const d = condDraft(), ex = D.checkins.find(y => y.clientId === c._id && y.date === d.date) || null;
+        const pk = k => d[k] !== undefined ? d[k] : ex && ex[k] != null ? String(ex[k]) : '';
+        const sh = pk('sleepH') === '' ? null : Number(pk('sleepH'));
+        if (sh != null && !(sh >= 0 && sh <= 24 && sh * 2 % 1 === 0)) { toast('수면 시간은 0~24시간, 0.5시간 단위로 적어 주세요'); break; }
+        const base = Object.assign({}, ex || {}); delete base._id;
+        await put('checkins', c._id + '_' + d.date, Object.assign(base, { clientId: c._id, date: d.date, sleep: d.sleep, fatigue: d.fatigue, stress: d.stress, sleepH: sh, diet: TR_DIET[pk('diet')] ? pk('diet') : '', dietMemo: String(pk('dietMemo')).trim().slice(0, 300), updatedAt: new Date().toISOString() }, ex && ex.by === 'client' ? { editedBy: (ME && ME.slot) || 'coach', editedAt: new Date().toISOString() } : { by: 'coach' }));
         toast('저장했어요'); drafts.cond = null; renderAll(); break;
       }
-      case 'trSave': {
-        const b = trBuild(c, trDraft(c)); if (b.err) { toast(b.err); break; }
-        await put('training', c._id + '_' + b.rec.date, b.rec); toast('저장했어요'); drafts.tr = null; renderAll(); break;
+      case 'trSave': {   // 일반 운동기록 (또는 TEAM 서버가 아닐 때)
+        const d0 = trDraft(c), b = trBuild(c, d0); if (b.err) { toast(b.err); break; }
+        const ed = d0._id && D.training.find(x => x._id === d0._id);
+        if (ed && ed.kind && !b.rec.kind && !TEAMX.off) { toast('완료된 수업은 일반 운동기록으로 바꿀 수 없어요'); break; }
+        const sid = c._id + '_' + b.rec.date, ops = [{ op: 'put', col: 'training', id: sid, data: b.rec }];
+        if (ed && ed._id !== sid) ops.unshift({ op: 'del', col: 'training', id: ed._id });
+        await batch(ops); toast('저장했어요'); drafts.tr = null; renderAll(); break;
       }
+      case 'trDraftSave': case 'trDone': {   // 임시저장 / 수업 완료 및 전송 — 서버가 한 번에 처리 (같은 수업 ID 유지, 중복 차감·발행 없음)
+        const d0 = trDraft(c), b = trBuild(c, d0); if (b.err) { toast(b.err); break; }
+        const req = a === 'trDraftSave' ? { op: 'tlesson', act: 'draft', clientId: c._id, id: d0.draftId || '', rec: b.rec } : { op: 'tlesson', act: 'complete', clientId: c._id, id: d0._id || '', draftId: d0.draftId || '', rec: b.rec };
+        if (trBusy) break; trBusy = true; t.disabled = true;
+        try { await rpc(req); toast(a === 'trDraftSave' ? '임시저장했어요. 회원앱에는 보이지 않아요' : d0._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요'); drafts.tr = null; }
+        catch (e) { toast((TR_ERR[e.message] || werr(e)) + (a === 'trDone' ? ' 차감·발행은 되지 않았어요.' : '')); }
+        finally { trBusy = false; }
+        try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 반영돼요 */ }
+        await teamLoad(); renderAll(); break;
+      }
+      case 'trDraftOpen': { const x = TEAMX.drafts.find(y => y._id === id); if (x) { const d = trBlank(x.date); Object.keys(d).forEach(k => { if (x.rec[k] != null && k !== 'date') d[k] = String(x.rec[k]); }); d.draftId = x._id; delete d._id; drafts.tr = d; renderAll(); window.scrollTo(0, 0); } break; }
+      case 'trDraftDel': { const x = TEAMX.drafts.find(y => y._id === id); if (x && confirm('임시저장한 일지를 지울까요?')) { await teamOp({ op: 'tlesson', act: 'undraft', clientId: x.clientId, id }, '임시저장을 지웠어요'); if (drafts.tr && drafts.tr.draftId === id) drafts.tr = null; renderAll(); } break; }
       case 'trEdit': { const r = D.training.find(x => x._id === id); if (r) { drafts.tr = trFrom(r); renderAll(); window.scrollTo(0, 0); } break; }
       case 'runCmp': runPubCmp = !runPubCmp; renderAll(); break;
       case 'runPub': {

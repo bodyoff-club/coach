@@ -46,7 +46,7 @@ function seedTeam() {
 function clearTeamTest() {
   teamTestGuard_();
   ['clients', 'checkins', 'training'].forEach(function (col) { const ops = rows_(col).filter(function (r) { return /^tm\d\d/.test(r._id); }).map(function (r) { return { op: 'del', id: r._id }; }); if (ops.length) applyOps_(col, ops); });
-  ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks'].forEach(function (col) { const ops = rows_(col).map(function (r) { return { op: 'del', id: r._id }; }); if (ops.length) applyOps_(col, ops); });
+  ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts'].forEach(function (col) { const ops = rows_(col).map(function (r) { return { op: 'del', id: r._id }; }); if (ops.length) applyOps_(col, ops); });
   bumpCols_(['clients', 'checkins', 'training', 'staff', 'leads', 'notices', 'passes']);
   Logger.log('지웠어요');
 }
