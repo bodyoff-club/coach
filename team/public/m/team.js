@@ -23,12 +23,21 @@
     if (write && T.vers && T.lastAll) req.vers = T.vers;   // 저장 응답에 바뀐 탭만 함께 받아요 (저장 뒤 전체를 다시 받지 않게)
     let r; const t0 = performance.now(), op = req.op + (req.act ? ':' + req.act : '') + (req.full ? (req.vers ? ':부분' : ':full') : '');
     if (write) busyPill(1);
+    T.inflight = (T.inflight || 0) + 1;
     try {
-      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' });
-      r = await res.json();
-    } catch (e) { T.time(op, t0, null, false); throw new Error('NO_SERVER'); }
-    finally { if (write) busyPill(-1); }
-    T.time(op, t0, r && r.t, !!(r && r.ok));
+      for (let tries = 0; ; tries++) {
+        // 실패 원인을 나눠서 기록해요: 네트워크(요청이 서버에 못 감) / 응답 형식(구글 오류 화면 등 JSON 아님) / 서버가 보낸 오류 코드
+        let why = '', res = null;
+        try { res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' }); }
+        catch (e) { why = '네트워크' + (navigator.onLine === false ? '(오프라인)' : ''); }
+        if (res) { const txt = await res.text().catch(() => ''); try { r = JSON.parse(txt); } catch (e) { why = '응답 형식 HTTP ' + res.status + (/<title>([^<]{1,60})/i.exec(txt) ? ' ' + /<title>([^<]{1,60})/i.exec(txt)[1] : ''); } }
+        if (!why) break;
+        T.time(op, t0, null, false, why);
+        if (write || tries >= 1) throw new Error('NO_SERVER');   // 조회만 1초 뒤 한 번 더 시도해요 (저장은 중복될 수 있어 자동 재시도 안 함)
+        await new Promise(ok => setTimeout(ok, 1000));
+      }
+    } finally { if (write) busyPill(-1); T.inflight--; }
+    T.time(op, t0, r && r.t, !!(r && r.ok), r && !r.ok ? String(r.error || 'ERR') : '');
     if (r && r.ok && r.sync && r.sync.ok) { T.pendingSync = r.sync; T.pendingAt = Date.now(); }
     if (r && r.ok) return r;
     const err = new Error((r && r.error) || 'ERR'); err.r = r; throw err;
@@ -36,7 +45,7 @@
   T.rpc = rpc;
   // 응답 속도 기록 (설정 → 응답 속도에서 확인). 서버 처리 시간(t)이 오면 함께 남겨요
   T.timings = [];
-  T.time = (op, t0, st, ok) => { const ms = Math.round(performance.now() - t0); T.timings.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, at: new Date().toTimeString().slice(0, 8) }); T.timings.length = Math.min(T.timings.length, 40); console.info('[team] ' + op + ' ' + ms + 'ms' + (st && st.total != null ? ' (서버 ' + st.total + 'ms)' : '')); };
+  T.time = (op, t0, st, ok, why) => { const ms = Math.round(performance.now() - t0); T.timings.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, why: why || '', at: new Date().toTimeString().slice(0, 8) }); if (!ok) console.warn('[team] 실패 ' + op + ' ' + (why || '')); T.timings.length = Math.min(T.timings.length, 40); console.info('[team] ' + op + ' ' + ms + 'ms' + (st && st.total != null ? ' (서버 ' + st.total + 'ms)' : '')); };
   // 처리 중 표시 (저장·전송 요청이 서버에 가 있는 동안 화면 위에 작게)
   let busyN = 0;
   function busyPill(d) {
@@ -552,7 +561,7 @@
     W.unreadManagerNotices = () => admin ? managerNotices.filter(n => !n.read).length : 0;
     W.readManagerNotice = j => { const n = managerNotices[j]; if (!admin || !n) return; n.read = true; draw(); alertBox(); if (n.id) teamOp({ op: 'tread', ids: [n.id] }).catch(() => {}); };
     const origSettings = W.settings;
-    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패'), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '<small>걸린 시간 = 버튼을 누른 뒤 서버 응답까지. 서버 처리 = 그중 Apps Script 안에서 데이터를 읽고 계산한 시간이에요.</small></details>'); };
+    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '<small>걸린 시간 = 버튼을 누른 뒤 서버 응답까지. 서버 처리 = 그중 Apps Script 안에서 데이터를 읽고 계산한 시간이에요.</small></details>'); };
     // 상담 회원
     W.saveLead = async (form, i) => {
       const f = Object.fromEntries(new FormData(form));
@@ -892,7 +901,13 @@
   }
 
   /* ── 시작 ── */
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started && T.pass && !T.busy) reload(); });
+  // 앱으로 돌아왔을 때: 휴대폰이 깨어난 직전에는 네트워크가 아직 안 붙어 실패하기 쉬워서 1.5초 뒤에, 30초 이상 떠나 있었고 진행 중인 요청이 없을 때만 다시 받아요
+  let hiddenAt = 0, visT = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); clearTimeout(visT); return; }
+    if (!started || !T.pass || Date.now() - hiddenAt < 30000) return;
+    clearTimeout(visT); visT = setTimeout(() => { if (document.visibilityState === 'visible' && !T.busy && !T.inflight) reload(); }, 1500);
+  });
   let saved = ''; try { saved = localStorage.getItem(PASS_KEY) || ''; } catch (e) { /* 무시 */ }
   if (!API) loginView('서버 주소가 설정되지 않았어요 (config.js).');
   else if (saved) enter(saved, true); else loginView('');

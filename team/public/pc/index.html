@@ -1158,7 +1158,7 @@ const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).s
 let writeQ = Promise.resolve();
 // 응답 속도 기록 (설정 화면 아래에서 확인). t = 서버(Apps Script) 안에서 걸린 시간
 const PERF = [];
-function perfLog(op, t0, st, ok) { const ms = Math.round(performance.now() - t0); PERF.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, at: new Date().toTimeString().slice(0, 8) }); PERF.length = Math.min(PERF.length, 40); console.info('[bog] ' + op + ' ' + ms + 'ms'); }
+function perfLog(op, t0, st, ok, why) { const ms = Math.round(performance.now() - t0); PERF.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, why: why || '', at: new Date().toTimeString().slice(0, 8) }); PERF.length = Math.min(PERF.length, 40); console.info('[bog] ' + op + ' ' + ms + 'ms' + (ok ? '' : ' 실패 ' + (why || ''))); }
 const READ_OPS = { all: 1, ver: 1, tall: 1, tsales: 1 };
 let TVERS = null, TSYNC = null;   // TVERS = 받은 탭 버전 (부분 갱신용), TSYNC = 방금 저장 응답에 함께 온 바뀐 탭
 async function rpc(req) {
@@ -1169,10 +1169,19 @@ async function rpc(req) {
   const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 45000) : 0;
   let r;
   try {
-    const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ac ? ac.signal : undefined });
-    r = await res.json();
-  } catch (e) { perfLog(op, t0, null, false); throw new Error('NO_SERVER'); } finally { if (tm) clearTimeout(tm); }
-  perfLog(op, t0, r && r.t, !!(r && r.ok));
+    for (let tries = 0; ; tries++) {
+      // 실패 원인 구분: 네트워크 / 시간 초과 / 응답 형식(구글 오류 화면 등) / 서버 오류 코드
+      let why = '', res = null;
+      try { res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ac ? ac.signal : undefined }); }
+      catch (e) { why = e && e.name === 'AbortError' ? '시간 초과 45초' : '네트워크' + (navigator.onLine === false ? '(오프라인)' : ''); }
+      if (res) { const txt = await res.text().catch(() => ''); try { r = JSON.parse(txt); } catch (e) { const ti = /<title>([^<]{1,60})/i.exec(txt); why = '응답 형식 HTTP ' + res.status + (ti ? ' ' + ti[1] : ''); } }
+      if (!why) break;
+      perfLog(op, t0, null, false, why);
+      if (!READ_OPS[req.op] || tries >= 1 || /시간 초과/.test(why)) throw new Error('NO_SERVER');   // 조회만 1초 뒤 한 번 더 (저장은 자동 재시도 안 함)
+      await new Promise(ok => setTimeout(ok, 1000));
+    }
+  } finally { if (tm) clearTimeout(tm); }
+  perfLog(op, t0, r && r.t, !!(r && r.ok), r && !r.ok ? String(r.error || 'ERR') : '');
   if (r && r.ok && r.sync && r.sync.ok) TSYNC = r.sync;
   if (r && r.ok) return r;
   throw new Error((r && r.error) || 'ERR');
@@ -2924,7 +2933,7 @@ function vSet() {
   return `<h2>설정</h2><p class="lead">고객 상태 색(🔴🟠🟢)을 나누는 기준이에요. 제가 정한 시작값이라 고객들을 보면서 조정하세요.</p>
     <div class="panel"><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${TH_LABELS.map(t => `<label>${t[1]}<input type="number" min="0" max="10" data-d="th.${t[0]}" value="${esc(drafts.th[t[0]])}"></label>`).join('')}</div>
     <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveTh"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="resetTh">기본값으로</button></div></div>
-    <div class="panel"><h3>응답 속도 기록 <span class="muted small">(최근 ${PERF.length}건 · 걸린 시간 = 요청부터 응답까지, 서버 처리 = Apps Script 안에서 걸린 시간)</span></h3>${PERF.length ? `<table class="grid"><thead><tr><th>시각</th><th>요청</th><th>걸린 시간</th><th>서버 처리</th></tr></thead><tbody>${PERF.map(x => `<tr><td>${x.at}</td><td>${esc(x.op)}</td><td>${x.ms}ms${x.ok ? '' : ' · 실패'}</td><td>${x.server == null ? '-' : x.server + 'ms'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">아직 기록이 없어요.</p>'}</div>`;
+    <div class="panel"><h3>응답 속도 기록 <span class="muted small">(최근 ${PERF.length}건 · 걸린 시간 = 요청부터 응답까지, 서버 처리 = Apps Script 안에서 걸린 시간)</span></h3>${PERF.length ? `<table class="grid"><thead><tr><th>시각</th><th>요청</th><th>걸린 시간</th><th>서버 처리</th></tr></thead><tbody>${PERF.map(x => `<tr><td>${x.at}</td><td>${esc(x.op)}</td><td>${x.ms}ms${x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')}</td><td>${x.server == null ? '-' : x.server + 'ms'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">아직 기록이 없어요.</p>'}</div>`;
 }
 
 /* ───────── 파일 저장 ───────── */
