@@ -338,11 +338,17 @@ function passOp_(req, who) {
 }
 
 /* ── 수업 확인 (자필서명 대체) ──────────────────────────────────────
-   강사가 수업일지를 회원에게 발행(lessonpub) → 회원앱에 '확인 대기' → 회원이 [수업 내용 확인했어요] 를 눌러야 확인 완료.
-   확인·문의 기록(lessonacks)은 지우지 않고 쌓아요: 회원 ID, 수업 ID, 일시, 그때의 수업 내용·차감 내역.
-   수업의 주요 정보(날짜·유형·상태·차감·내용·시간·강사)가 바뀌면 key 가 달라져서 다시 '확인 대기'(재확인 요청).
-   차감·급여는 확인과 상관없이 기존 기준으로 처리해요. 수업일지 문서(training)는 건드리지 않아요(PC·모바일 저장이 덮어써도 안전). */
-const LESSON_KEYS_ = ['date', 'kind', 'status', 'use', 'ex', 'mins', 'coach'];
+   강사가 수업일지를 회원에게 발행(lessonpub) → 회원앱에서 [수업 내용 확인했어요] 를 눌러야 확인 완료.
+   확인 상태와 문의 상태는 따로 관리해요.
+     확인 상태: 확인 대기 / 확인 완료 / 재확인 필요   (마지막 확인 뒤 주요 정보가 바뀌면 재확인 필요)
+     문의 상태: 없음 / 문의 접수 / 답변 완료          (문의·답변은 확인 상태와 확인 기록을 바꾸지 않아요)
+   주요 정보 = 수업 날짜, 수업 유형(노쇼 포함), 차감 횟수·차감 구분, 담당 강사. 운동 내용·시간만 고치면 재확인하지 않아요.
+   기록(lessonacks)은 지우거나 고치지 않고 쌓기만 해요: 확인(state '확인', snap=그때 내용, changes=직전 확인과 달라진 점),
+   문의(state '문의', cat '일반'|'차감', text), 답변(state '답변', qid=문의 기록 ID, text, by).
+   차감·급여는 확인과 상관없이 기존 기준으로 처리해요. 수업일지 문서(training)는 건드리지 않아요. */
+const LESSON_KEYS_ = ['date', 'kind', 'status', 'use', 'ex', 'sets', 'mins', 'coach'];   // 화면을 연 뒤 내용이 바뀌었는지 확인하는 용도(모든 항목)
+const LESSON_MAJOR_ = [['date', '수업 날짜'], ['kind', '수업 유형'], ['debit', '차감 횟수'], ['debitFrom', '차감 구분'], ['coachSlot', '담당 강사']];
+const LESSON_QCATS_ = ['일반', '차감'];
 function lessonKey_(r) { return hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, LESSON_KEYS_.map(function (k) { return String(r[k] == null ? '' : r[k]); }).join('|'), Utilities.Charset.UTF_8)).slice(0, 16); }
 function lessonDetail_(r) {   // 회원에게 보여 주고, 확인할 때 그대로 남기는 내용
   const passes = crow_('passes').filter(function (p) { return p.clientId === r.clientId && p.start <= r.date && r.date <= p.end && (!p.stop || r.date <= p.stop.date); });
@@ -353,28 +359,50 @@ function lessonDetail_(r) {   // 회원에게 보여 주고, 확인할 때 그�
     leftAfter = passUsage_(Object.assign({}, p, { end: r.date < p.end ? r.date : p.end }), logs).left;
   }
   const coach = String(r.coach || '');
-  return { lessonId: r._id, date: r.date, coach: coach ? staffRow_(coach).alias : '', kind: r.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : r.kind === '서비스' ? '서비스 수업' : r.kind === '정규 PT' ? '정규 수업' : String(r.kind || ''),
+  return { lessonId: r._id, date: r.date, coach: coach ? staffRow_(coach).alias : '', coachSlot: coach, kind: r.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : r.kind === '서비스' ? '서비스 수업' : r.kind === '정규 PT' ? '정규 수업' : String(r.kind || ''),
     ex: String(r.ex || ''), sets: String(r.sets || ''), mins: r.mins == null ? null : Number(r.mins), noShow: r.status === '당일 취소·노쇼',
     debit: debit ? 1 : 0, debitFrom: debit ? (r.kind === '서비스' ? '서비스' : '유료') : '', leftAfter: leftAfter, key: lessonKey_(r) };
 }
-function lessonStatus_(r, pub, acks) {   // 확인 대기 / 확인 완료 / 문의 접수
-  const key = lessonKey_(r), last = acks[acks.length - 1], ok = acks.filter(function (a) { return a.state === '확인'; }).pop();
-  if (last && last.state === '문의' && (!ok || last.at > ok.at) && last.key === key) return { state: '문의 접수', at: last.at, text: last.text || '' };
-  if (ok && ok.key === key) return { state: '확인 완료', at: ok.at };
-  return { state: '확인 대기', changed: !!ok, pubAt: pub.at, reqAt: pub.reqAt || pub.at };
+function lessonChanges_(before, after) {   // 주요 정보에서 달라진 항목 (변경 전 → 후)
+  if (!before) return [];
+  return LESSON_MAJOR_.filter(function (f) { return String(before[f[0]] == null ? '' : before[f[0]]) !== String(after[f[0]] == null ? '' : after[f[0]]); }).map(function (f) {
+    const show = function (d) { return f[0] === 'coachSlot' ? String(d.coach || d.coachSlot || '') : f[0] === 'debit' ? (Number(d.debit) || 0) + '회' : String(d[f[0]] == null ? '' : d[f[0]]); };
+    return { field: f[0] === 'coachSlot' ? 'coach' : f[0], label: f[1], before: show(before), after: show(after) };
+  });
+}
+function lessonStatus_(d, pub, acks) {   // d = lessonDetail_(r), acks = 이 수업의 기록(시간순)
+  const oks = acks.filter(function (a) { return a.state === '확인'; }), last = oks[oks.length - 1];
+  const changes = last ? lessonChanges_(last.snap, d) : [];
+  const confirm = !last ? '확인 대기' : changes.length ? '재확인 필요' : '확인 완료';
+  const answers = {}; acks.forEach(function (a) { if (a.state === '답변' && a.qid) answers[a.qid] = { text: a.text || '', at: a.at, by: a.byName || '' }; });
+  const inquiries = acks.filter(function (a) { return a.state === '문의'; }).map(function (a) { return { id: a._id, at: a.at, cat: a.cat === '차감' ? '차감' : '일반', text: a.text || '', answer: answers[a._id] || null }; });
+  const inquiry = !inquiries.length ? '없음' : inquiries.some(function (q) { return !q.answer; }) ? '문의 접수' : '답변 완료';
+  return {
+    confirm: confirm, state: confirm,   // state 는 예전 화면 호환용(= confirm)
+    firstAt: oks.length ? oks[0].at : '', confirmAt: last ? last.at : '',
+    confirms: oks.map(function (a) { return { at: a.at, changes: a.changes || [] }; }),
+    changes: changes, inquiry: inquiry, inquiries: inquiries,
+    debitQ: inquiries.some(function (q) { return q.cat === '차감' && !q.answer; }),
+    pubAt: pub.at, reqAt: pub.reqAt || pub.at
+  };
+}
+function lessonAcks_(filter) {
+  const acks = {}; crow_('lessonacks').forEach(function (a) { if (!filter || filter(a)) (acks[a.lessonId] = acks[a.lessonId] || []).push(a); });
+  Object.keys(acks).forEach(function (k) { acks[k].sort(function (x, y) { return String(x.at).localeCompare(String(y.at)); }); });
+  return acks;
 }
 function lessonStates_(visible) {
   const tr = {}; crow_('training').forEach(function (r) { tr[r._id] = r; });
-  const acks = {}; crow_('lessonacks').forEach(function (a) { (acks[a.lessonId] = acks[a.lessonId] || []).push(a); });
-  const out = {};
+  const acks = lessonAcks_(), out = {};
   crow_('lessonpub').forEach(function (p) {
     const r = tr[p._id]; if (!r || !visible(r.clientId)) return;
-    const list = (acks[p._id] || []).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
-    out[p._id] = Object.assign({ clientId: r.clientId, date: r.date }, lessonStatus_(r, p, list));
+    const d = lessonDetail_(r);
+    out[p._id] = Object.assign({ clientId: r.clientId, date: r.date, kind: d.kind, debit: d.debit, coach: d.coach }, lessonStatus_(d, p, acks[p._id] || []));
   });
   return out;
 }
-function lessonPublish_(req, who) {   // act: 'publish' (발행·재확인 요청) | 'unpublish'
+function lessonPublish_(req, who) {   // act: 'publish' (발행·다시 알림) | 'unpublish' | 'answer' (문의 답변)
+  if (req.act === 'answer') return lessonAnswer_(req, who);
   const ids = (Array.isArray(req.ids) ? req.ids : []).map(String).slice(0, 200); if (!ids.length) throw new Error('BAD_REQ');
   const tr = {}; crow_('training').forEach(function (r) { tr[r._id] = r; });
   const owned = {}; rows_('clients').forEach(function (c) { if (who.role === 'admin' || ownerOf_(c) === who.slot) owned[c._id] = true; });
@@ -386,22 +414,34 @@ function lessonPublish_(req, who) {   // act: 'publish' (발행·재확인 요�
     if (!r.kind) throw new Error('NOT_LESSON');   // 일반 운동기록은 확인 대상이 아니에요
     const cur = pubs[id];
     if (req.act === 'unpublish') { if (cur) ops.push({ op: 'del', id: id }); return; }
-    const log = (cur && cur.log || []).concat([{ at: now, by: who.slot, act: cur ? '재확인 요청' : '발행' }]).slice(-30);
+    const log = (cur && cur.log || []).concat([{ at: now, by: who.slot, act: cur ? '다시 알림' : '발행' }]).slice(-30);
     ops.push({ op: 'put', id: id, data: { clientId: r.clientId, at: cur ? cur.at : now, by: cur ? cur.by : who.slot, reqAt: now, log: log } });
   });
   if (ops.length) { applyOps_('lessonpub', ops); bumpCols_(['lessonpub']); }
   return { ok: true, n: ops.length };
 }
+function lessonAnswer_(req, who) {   // 담당 강사·대표가 문의에 답변 (확인 기록은 그대로)
+  const id = String(req.id || ''), qid = String(req.qid || ''), text = String(req.text || '').trim().slice(0, 500);
+  if (!id || !qid || !text) throw new Error('BAD_REQ');
+  const r = crow_('training').filter(function (x) { return x._id === id; })[0]; if (!r) throw new Error('NOT_FOUND');
+  const c = rows_('clients').filter(function (x) { return x._id === r.clientId; })[0];
+  if (!c || (who.role !== 'admin' && ownerOf_(c) !== who.slot)) throw new Error('FORBIDDEN');
+  const list = lessonAcks_(function (a) { return a.lessonId === id; })[id] || [];
+  if (!list.some(function (a) { return a._id === qid && a.state === '문의'; })) throw new Error('NOT_FOUND');
+  if (list.some(function (a) { return a.state === '답변' && a.qid === qid; })) throw new Error('ANSWERED');
+  const at = new Date().toISOString(), aid = 'A' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+  teamSave_('lessonacks', aid, { clientId: r.clientId, lessonId: id, state: '답변', qid: qid, at: at, text: text, by: who.slot, byName: staffRow_(who.slot).alias });
+  return { ok: true, inquiry: lessonStatus_(lessonDetail_(r), {}, list.concat([{ _id: aid, state: '답변', qid: qid, at: at, text: text }])).inquiry, at: at };
+}
 /* 회원앱 요청 (Code.gs capi 에서 로그인 확인 뒤 들어와요) */
 function teamMemberOp_(c, req, today) {
-  if (req.op === 'tlessons') {   // 발행된 수업일지 + 확인 상태 (최근 180일)
+  if (req.op === 'tlessons') {   // 발행된 수업일지 + 확인 상태 + 문의 (최근 180일)
     const from = addDays_(today, -180), tr = {}; crow_('training').forEach(function (r) { if (r.clientId === c._id) tr[r._id] = r; });
-    const acks = {}; crow_('lessonacks').forEach(function (a) { if (a.clientId === c._id) (acks[a.lessonId] = acks[a.lessonId] || []).push(a); });
+    const acks = lessonAcks_(function (a) { return a.clientId === c._id; });
     const list = crow_('lessonpub').filter(function (p) { return p.clientId === c._id && tr[p._id] && tr[p._id].date >= from; }).map(function (p) {
-      const r = tr[p._id], a = (acks[p._id] || []).sort(function (x, y) { return String(x.at).localeCompare(String(y.at)); });
-      return Object.assign(lessonDetail_(r), lessonStatus_(r, p, a), { reqAt: p.reqAt || p.at });
+      const d = lessonDetail_(tr[p._id]); return Object.assign(d, lessonStatus_(d, p, acks[p._id] || []));
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-    return { ok: true, lessons: list, waiting: list.filter(function (x) { return x.state === '확인 대기'; }).length };
+    return { ok: true, lessons: list, waiting: list.filter(function (x) { return x.confirm !== '확인 완료'; }).length, qcats: LESSON_QCATS_ };
   }
   const id = String(req.id || ''), r = crow_('training').filter(function (x) { return x._id === id && x.clientId === c._id; })[0];
   const pub = crow_('lessonpub').filter(function (p) { return p._id === id; })[0];
@@ -410,14 +450,19 @@ function teamMemberOp_(c, req, today) {
   if (String(req.key || '') !== d.key) throw new Error('CHANGED');   // 화면을 연 뒤 수업 내용이 바뀌었으면 다시 보여 줘요
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
+    const list = lessonAcks_(function (a) { return a.lessonId === id && a.clientId === c._id; })[id] || [];
+    const st = lessonStatus_(d, pub, list);
     const at = new Date().toISOString(), aid = 'A' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
     if (req.op === 'tlack') {
-      teamSave_('lessonacks', aid, { clientId: c._id, lessonId: id, state: '확인', at: at, key: d.key, snap: d });
-      return { ok: true, state: '확인 완료', at: at };
+      if (st.confirm === '확인 완료') return { ok: true, confirm: '확인 완료', state: '확인 완료', at: st.confirmAt, firstAt: st.firstAt, already: true };
+      teamSave_('lessonacks', aid, { clientId: c._id, lessonId: id, state: '확인', at: at, key: d.key, snap: d, changes: st.changes, re: st.confirm === '재확인 필요' });
+      return { ok: true, confirm: '확인 완료', state: '확인 완료', at: at, firstAt: st.firstAt || at };
     }
+    // tlask: 문의는 확인 상태를 바꾸지 않아요
     const text = String(req.text || '').trim().slice(0, 500); if (!text) throw new Error('BAD_REQ');
-    teamSave_('lessonacks', aid, { clientId: c._id, lessonId: id, state: '문의', at: at, key: d.key, text: text, snap: d });
-    notice_('수업 문의', { member: c.name, clientId: c._id, slot: ownerOf_(c), coach: staffRow_(ownerOf_(c)).alias, by: 'member', detail: r.date + ' · ' + text.slice(0, 80) });
-    return { ok: true, state: '문의 접수', at: at };
+    const cat = req.cat === '차감' ? '차감' : '일반';
+    teamSave_('lessonacks', aid, { clientId: c._id, lessonId: id, state: '문의', cat: cat, at: at, key: d.key, text: text, snap: d });
+    notice_(cat === '차감' ? '차감 문의' : '수업 문의', { member: c.name, clientId: c._id, lessonId: id, slot: ownerOf_(c), coach: staffRow_(ownerOf_(c)).alias, by: 'member', detail: r.date + ' · ' + text.slice(0, 80) });
+    return { ok: true, confirm: st.confirm, state: st.confirm, inquiry: '문의 접수', id: aid, at: at };
   } finally { lock.releaseLock(); }
 }

@@ -1179,6 +1179,32 @@ function applyAll(r) {
   if (r.t) console.info('[bog] all ms', r.t);   // 점검용: 서버가 읽는 데 걸린 시간
   if (ME && !slotTab) slotTab = 'admin';             // 처음 들어오면 "내 회원" 탭
   lastVer = r.ver; online = true;
+  setTimeout(teamLoad, 0);   // 수업 확인 상태 (TEAM 서버일 때만)
+}
+/* ── TEAM 공통 기능 (수업 확인) ── 서버에 TeamApp.gs 가 있을 때만 켜져요. 없으면(BAD_OP) 조용히 꺼져요.
+   확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 서버(TeamApp lessonStatus_)가 계산해요. 모바일과 같은 데이터예요. */
+const TEAMX = { off: false, ls: {}, busy: false };
+async function teamLoad() {
+  if (TEAMX.off || TEAMX.busy || !PASS) return;
+  TEAMX.busy = true;
+  try { const r = await rpc({ op: 'tall' }); TEAMX.ls = r.lessonState || {}; softRender(); }
+  catch (e) { if (e.message === 'BAD_OP') TEAMX.off = true; }
+  finally { TEAMX.busy = false; }
+}
+async function teamOp(req, msg) { await rpc(req); toast(msg); await teamLoad(); renderAll(); }
+const LS_TONE = { '확인 대기': 'none', '확인 완료': 'ok', '재확인 필요': 'warn', '문의 접수': 'warn', '답변 완료': 'ok' };
+const lsDay = t => { const d = new Date(t); if (!t || isNaN(d)) return ''; const l = new Date(d - d.getTimezoneOffset() * 6e4).toISOString(); return md(l.slice(0, 10)) + ' ' + l.slice(11, 16); };   // 서버 시각(UTC) → 이 기기 시간
+const lsChanges = ch => (ch || []).map(c => `${esc(c.label)} ${esc(c.before || '없음')} → ${esc(c.after || '없음')}`).join(' · ');
+function trLessonLine(r) {
+  if (TEAMX.off || !r.kind || !canWrite) return '';
+  const st = TEAMX.ls[r._id];
+  if (!st) return `<div class="bar" style="margin:6px 0 0"><button class="btn small" data-act="lsPub" data-id="${esc(r._id)}">회원에게 발행</button><span class="small muted">발행하면 회원앱에서 수업 내용을 확인해요 (서명 대신)</span></div>`;
+  const qs = (st.inquiries || []).map(q => `<div class="small" style="margin-top:4px">${lsDay(q.at)} · ${q.cat === '차감' ? '<b>차감 문의</b>' : '수업 문의'}: ${esc(q.text)}${q.answer ? `<div class="muted">답변 ${lsDay(q.answer.at)} · ${esc(q.answer.by)} · ${esc(q.answer.text)}</div>` : `<div class="bar" style="margin:4px 0 0"><input id="lsA_${esc(q.id)}" maxlength="500" placeholder="답변을 입력하세요" style="flex:1"><button class="btn small primary" data-act="lsAns" data-id="${esc(r._id)}" data-q="${esc(q.id)}">답변 보내기</button></div>`}</div>`).join('');
+  const hist = (st.confirms || []).map((c, k) => `${k ? '재확인' : '확인'} ${lsDay(c.at)}${c.changes && c.changes.length ? ' (' + lsChanges(c.changes) + ')' : ''}`).join(' · ');
+  return `<div style="margin-top:6px;padding:6px 8px;border:1px solid var(--line,#e5e5e5);border-radius:8px"><div class="bar" style="margin:0">${chip(LS_TONE[st.confirm] || 'none', '회원 ' + st.confirm)}${st.inquiry !== '없음' ? chip(LS_TONE[st.inquiry] || 'none', (st.debitQ ? '차감 ' : '') + st.inquiry) : ''}<span class="grow small muted">${st.confirm === '재확인 필요' ? '바뀐 내용: ' + lsChanges(st.changes) : st.firstAt ? '최초 확인 ' + lsDay(st.firstAt) : '요청 ' + lsDay(st.reqAt)}</span>${st.confirm !== '확인 완료' ? `<button class="btn small" data-act="lsPub" data-id="${esc(r._id)}">다시 알림</button>` : ''}</div>${hist ? `<div class="small muted" style="margin-top:2px">${hist}</div>` : ''}${qs}</div>`;
+}
+function lsWaiting() {   // 확인이 끝나지 않았거나 답변하지 않은 문의가 있는 수업 (서버가 권한에 맞게 보낸 것만)
+  return Object.keys(TEAMX.ls).map(id => Object.assign({ id }, TEAMX.ls[id])).filter(x => x.confirm !== '확인 완료' || x.inquiry === '문의 접수').sort((a, b) => (b.debitQ - a.debitQ) || String(a.date).localeCompare(String(b.date)));
 }
 function softRender() {                  // 입력 중이면 끝날 때까지 화면 갱신을 미뤄요
   const a = document.activeElement;
@@ -1351,6 +1377,8 @@ function vList() {
   const up = D.notes.filter(n => visIds.has(n.clientId) && n.match && n.date >= td && n.date <= addDays(td, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const banner = up.length ? `<div class="banner">🏆 7일 안에 시합 ${up.length}건 · ${up.map(n => { const cl = D.clients.find(x => x._id === n.clientId); return cl ? `<b>${esc(cl.name)}</b> ${md(n.date)}${n.matchTitle ? ' ' + esc(n.matchTitle) : ''}` : ''; }).filter(Boolean).join(' / ')}</div>` : '';
   const dues = vis.map(c => ({ c, d: taskDue(c._id) })).filter(x => x.d).sort((a, b) => (a.d.kind === 'over' ? -1 : 0) - (b.d.kind === 'over' ? -1 : 0) || (a.d.days || 0) - (b.d.days || 0));
+  const lw = TEAMX.off ? [] : lsWaiting().filter(x => visIds.has(x.clientId));
+  const lsBanner = lw.length ? `<div class="banner" style="background:#fffbe6;border-color:#f0e08a;color:#5c4b00">회원 확인·문의가 필요한 수업 ${lw.length}건 · ${lw.map(x => { const cl = D.clients.find(y => y._id === x.clientId); return `<button class="btn small" style="margin:2px 4px 2px 0" data-act="lsGo" data-id="${esc(x.id)}">${esc(cl ? cl.name : '')} ${md(x.date)} · ${x.inquiry === '문의 접수' ? (x.debitQ ? '차감 문의' : '문의') : x.confirm}</button>`; }).join('')}${lw.some(x => x.confirm !== '확인 완료') ? '<button class="btn small" data-act="lsPubAll">확인 안 된 수업 모두 다시 알림</button>' : ''}</div>` : '';
   const dueBanner = dues.length ? `<div class="banner" style="background:#fff7e8;border-color:#f0d19b;color:#7a4a00">과제 업데이트 필요 ${dues.length}명 · ${dues.map(x => `<button class="btn small" style="margin:2px 4px 2px 0" data-act="openTask" data-id="${esc(x.c._id)}">${esc(x.c.name)} ${x.d.kind === 'over' ? '종료' : x.d.days === 0 ? '오늘 종료' : 'D-' + x.d.days}</button>`).join('')}</div>` : '';
   const add = showAdd ? `<div class="panel"><h3>새 고객</h3><div class="fgrid in">
       <label>이름 *<input data-d="newC.name" value="${esc(drafts.newC.name || '')}"></label>
@@ -1375,7 +1403,7 @@ function vList() {
     <td class="num">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td>${chip(s.k, s.label)}</td></tr>`;
   }).join('');
   const tabsUi = isAdminView() ? `<nav class="tabs slottabs" role="tablist" aria-label="담당자별 회원" style="margin:0 0 14px;border-bottom:1px solid var(--line)">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span class="muted small">${D.clients.filter(c => tabOf(c) === t.code).length}</span></button>`).join('')}</nav>` : '';
-  return `${tabsUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${alert}${dueBanner}${banner}
+  return `${tabsUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${alert}${dueBanner}${lsBanner}${banner}
     <div class="sum"><div><span class="muted small">🔴 주의</span><b>${cnt('danger')}</b></div><div><span class="muted small">🟠 관찰</span><b>${cnt('warn')}</b></div><div><span class="muted small">🟢 양호</span><b>${cnt('ok')}</b></div><div><span class="muted small">⚪ 미입력</span><b>${cnt('none')}</b></div></div>
     <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 안내</button>` : ''}<span class="grow"></span><label class="small muted">구분 <select id="listType"><option value="">전체</option><option value="선수"${listType === '선수' ? ' selected' : ''}>선수</option><option value="웰니스러버"${listType === '웰니스러버' ? ' selected' : ''}>웰니스러버</option></select></label></div>${add}${sendPanel}
     <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
@@ -1557,7 +1585,7 @@ function tTrain(c, s) {
     const ref = (ck || pa.length) ? `<div class="muted small" style="margin-top:4px">그날 앱 기록 · ${ck ? `수면의 질 ${ck.sleep ?? '-'} · 피로 ${ck.fatigue ?? '-'} · 스트레스 ${ck.stress ?? '-'}` : ''}${ck && pa.length ? ' · ' : ''}${pa.map(p => `${esc(RLABEL(p.r))} ${p.v}점`).join(', ')}</div>` : '';
     const bits = [r.rpe != null ? chip(toneBad(r.rpe), 'RPE ' + r.rpe) : '', r.vas != null ? chip(tonePain(r.vas), '통증 ' + r.vas) : '', r.diet ? `<span class="chip none">식단 관리 · ${TR_DIET[r.diet]}</span>` : '', (r.sleepH != null || r.sleepQ) ? `<span class="chip none">수면 ${r.sleepH != null ? r.sleepH + '시간' : ''}${r.sleepH != null && r.sleepQ ? ' · ' : ''}${r.sleepQ ? '질 ' + (TR_SLEEPQ[r.sleepQ] || '') : ''}</span>` : '', r.mins != null ? `<span class="chip none">${r.mins}분</span>` : ''].filter(Boolean).join(' ');
     return `<div class="lib-i" style="display:block"><div class="bar" style="margin:0"><b>${md(r.date)}</b><span class="grow"></span>${trDelId === r._id ? `<span class="small muted">지울까요?</span><button class="btn small danger" data-act="trDelYes" data-id="${esc(r._id)}">삭제</button><button class="btn small" data-act="trDelNo">취소</button>` : `<button class="btn small" data-act="trEdit" data-id="${esc(r._id)}">수정</button><button class="btn small danger" data-act="trDelAsk" data-id="${esc(r._id)}">삭제</button>`}</div>
-      <div class="small muted" style="margin-top:2px">${esc(trCaption(r))}${r.reason ? ' · ' + esc(r.reason) : ''}</div>${r.ex || r.sets ? `<div style="margin-top:4px;white-space:pre-line"><b>${esc(r.ex || '')}</b>${r.sets ? ' <span class="muted">' + esc(r.sets) + '</span>' : ''}</div>` : ''}<div style="margin-top:6px">${bits}</div>
+      <div class="small muted" style="margin-top:2px">${esc(trCaption(r))}${r.reason ? ' · ' + esc(r.reason) : ''}</div>${trLessonLine(r)}${r.ex || r.sets ? `<div style="margin-top:4px;white-space:pre-line"><b>${esc(r.ex || '')}</b>${r.sets ? ' <span class="muted">' + esc(r.sets) + '</span>' : ''}</div>` : ''}<div style="margin-top:6px">${bits}</div>
       ${r.dietMemo ? `<div class="small" style="margin-top:4px">식단: ${esc(r.dietMemo)}</div>` : ''}${r.painNote ? `<div class="small" style="margin-top:4px">통증: ${esc(r.painNote)}</div>` : ''}${r.coachMemo ? `<div class="small" style="margin-top:4px">코치 한마디: ${esc(r.coachMemo)}</div>` : ''}${ref}</div>`;
   }).join('');
   return `${sum}<div class="two">${form}${chart}</div>${all.length ? `<div class="panel"><h3>누적 기록 <span class="muted small">(최근 30건)</span></h3>${list}</div>` : ''}`;
@@ -2952,6 +2980,10 @@ document.addEventListener('click', async e => {
       case 'runUnpub': await del('results', c._id); toast('공개를 중지했어요'); break;
       case 'trNew': drafts.tr = trBlank(); renderAll(); break;
       case 'trDelAsk': trDelId = id; renderAll(); break;
+      case 'lsPub': await teamOp({ op: 'tlesson', act: 'publish', ids: [id] }, TEAMX.ls[id] ? '회원에게 다시 알렸어요' : '회원에게 발행했어요'); break;
+      case 'lsPubAll': { const ids = lsWaiting().filter(x => x.confirm !== '확인 완료').map(x => x.id); if (ids.length) await teamOp({ op: 'tlesson', act: 'publish', ids }, ids.length + '건을 다시 알렸어요'); break; }
+      case 'lsAns': { const q = t.dataset.q, inp = $('lsA_' + q), v = inp ? inp.value.trim() : ''; if (!v) { if (inp) inp.focus(); break; } await teamOp({ op: 'tlesson', act: 'answer', id, qid: q, text: v }, '답변을 보냈어요'); break; }
+      case 'lsGo': { const x = TEAMX.ls[id]; if (x) { selId = x.clientId; view = 'detail'; dtab = 'train'; drafts.tr = null; trDelId = null; renderAll(); window.scrollTo(0, 0); } break; }
       case 'trDelNo': trDelId = null; renderAll(); break;
       case 'trDelYes': { trDelId = null; await batch([{ op: 'del', col: 'training', id }]); toast('지웠어요'); drafts.tr = null; renderAll(); break; }
       case 'spSeen': { await batch([{ op: 'patch', col: 'selfpain', id, data: { seen: true } }]); renderAll(); break; }

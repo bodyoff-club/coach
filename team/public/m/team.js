@@ -248,7 +248,7 @@
     W.nextCard = i => people[i] && people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '';
     W.calendarPage = () => '<h1 class=schedhead>스케줄</h1>' + box('<p class=muted>스케줄·월별 현황·정산은 다음 단계에서 연결해요.</p>');
     W.exams = () => '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabs(['기능검사', '심폐지구력', '리포트'], s, 'sub', 'memberAssessmentTabs') + (s === 2 ? reportComingSoon() : box('<p class=muted>기존 검사 세트와 계산식(Calc)을 그대로 쓰는 입력 화면을 다음 단계에서 연결해요. 지금은 PC 화면에서 입력·발행해 주세요.</p>')) + '</div>';
-    W.alerts = () => (T.waitingLessons().length ? bt('회원 확인이 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
+    W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
     W.salesTab = () => soon('매출현황'); 
     W.booking = () => soon('예약'); W.offPanel = () => soon('휴무'); W.meetingForm = () => soon('회의'); W.openings = () => soon('빈 시간 찾기'); W.commonMeetingTimes = () => soon('공통 빈 시간');
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
@@ -500,21 +500,51 @@
     return list.length ? list.map(x => '<small>' + md(x.date) + ' · 회원</small><p>' + esc(x.text) + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : '답장 대기') + '</p>').join('<hr>') : '<p class=muted>메모 기록이 없어요.</p>';
   };
   /* ── 수업 확인 (자필서명 대체) ── */
-  const LS_CLS = { '확인 대기': 'stage', '확인 완료': 'done', '문의 접수': 'warn' };
+  // 확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 따로예요. 서버 TeamApp lessonStatus_ 참고.
+  const LS_CLS = { '확인 대기': 'stage', '확인 완료': 'done', '재확인 필요': 'warn', '문의 접수': 'warn', '답변 완료': 'done' };
+  const lsLocal = t => { const d = new Date(t); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 6e4).toISOString(); };   // 서버 시각(UTC) → 이 기기 시간
+  const lsDay = t => { const l = lsLocal(t); return l ? md(l.slice(0, 10)) : ''; }, lsTime = t => lsLocal(t).slice(11, 16);
+  const lsChanges = ch => (ch || []).map(c => esc(c.label) + ' ' + esc(c.before || '없음') + ' → ' + esc(c.after || '없음')).join(' · ');
   T.lessonBadge = o => {
     if (!o || !o._id || o.kind === '일반 운동기록') return '';
     const st = T.lessonState[o._id], mine = admin || own(u) === me();
     if (!st) return mine ? '<div class=line>' + bt('회원에게 발행', "lessonPub(['" + o._id + "'])", 'mini hot') + '<small class=grow>발행하면 회원앱에서 수업 내용을 확인해요</small></div>' : '';
-    return '<div class=line><span class="' + (LS_CLS[st.state] || 'stage') + '">회원 ' + st.state + (st.changed ? ' · 수정됨' : '') + '</span><small class=grow>' + (st.state === '확인 완료' ? md(String(st.at).slice(0, 10)) + ' 확인' : st.state === '문의 접수' ? esc(st.text) : '요청 ' + md(String(st.reqAt || '').slice(0, 10))) + '</small>' + (mine && st.state !== '확인 완료' ? bt('재확인 요청', "lessonPub(['" + o._id + "'])", 'mini') : '') + '</div>';
+    const open = (st.inquiries || []).filter(q => !q.answer).length;
+    return '<div class=line><span class="' + (LS_CLS[st.confirm] || 'stage') + '">회원 ' + st.confirm + '</span>' + (st.inquiry !== '없음' ? '<span class="' + (LS_CLS[st.inquiry] || 'stage') + '">' + (st.debitQ ? '차감 ' : '') + st.inquiry + '</span>' : '') +
+      '<small class=grow>' + (st.confirm === '확인 완료' ? '최초 ' + lsDay(st.firstAt) + ' 확인' : st.confirm === '재확인 필요' ? lsChanges(st.changes) : '요청 ' + lsDay(st.reqAt)) + '</small>' +
+      (mine && st.confirm !== '확인 완료' ? bt('다시 알림', "lessonPub(['" + o._id + "'])", 'mini') : '') + bt(open ? '문의 ' + open + '건 보기' : '확인 기록', "lessonView('" + o._id + "')", 'mini') + '</div>';
   };
   window.lessonPub = async list => {
-    try { const r = await teamOp({ op: 'tlesson', act: 'publish', ids: list }, list.length > 1 ? list.length + '건을 회원에게 다시 요청했어요' : '회원에게 발행했어요'); await reload(); return r; } catch (e) { alert(errMsg(e)); }
+    try { const r = await teamOp({ op: 'tlesson', act: 'publish', ids: list }, list.length > 1 ? list.length + '건을 회원에게 다시 알렸어요' : '회원에게 알렸어요'); await reload(); return r; } catch (e) { alert(errMsg(e)); }
   };
-  T.waitingLessons = () => Object.keys(T.lessonState).map(id => Object.assign({ id }, T.lessonState[id])).filter(x => x.state !== '확인 완료' && (admin || own(T.cIdx[x.clientId]) === me()));
+  window.lessonView = id => {   // 확인 이력·문의·답변 (기록은 지우지 않아요)
+    const st = T.lessonState[id]; if (!st) return;
+    const i = T.cIdx[st.clientId], mine = admin || own(i) === me();
+    panel(esc(names[i] || '') + ' · ' + md(st.date) + ' 수업 확인',
+      box(row('수업 확인', '<span class="' + (LS_CLS[st.confirm] || 'stage') + '">' + st.confirm + '</span>') +
+        (st.firstAt ? '<small>최초 확인 ' + lsDay(st.firstAt) + ' ' + lsTime(st.firstAt) + '</small>' : '<small>발행 ' + lsDay(st.pubAt) + ' · 요청 ' + lsDay(st.reqAt) + '</small>') +
+        (st.confirm === '재확인 필요' ? '<p>바뀐 내용: ' + lsChanges(st.changes) + '</p>' : '') +
+        (st.confirms || []).map((c, k) => '<small>' + (k ? '재확인' : '확인') + ' ' + lsDay(c.at) + ' ' + lsTime(c.at) + (c.changes && c.changes.length ? ' · ' + lsChanges(c.changes) : '') + '</small>').join('<br>') +
+        (mine && st.confirm !== '확인 완료' ? '<div class=line>' + bt('다시 알림', "lessonPub(['" + id + "']).then(()=>lessonView('" + id + "'))", 'mini') + '</div>' : '')) +
+      box(row('문의', '<span class="' + (LS_CLS[st.inquiry] || 'stage') + '">' + st.inquiry + '</span>') +
+        ((st.inquiries || []).map(q => '<hr><small>' + lsDay(q.at) + ' · ' + (q.cat === '차감' ? '<b>차감 문의</b>' : '수업 문의') + '</small><p>' + esc(q.text) + '</p>' +
+          (q.answer ? '<p class=muted>답변 ' + lsDay(q.answer.at) + ' · ' + esc(q.answer.by) + ' · ' + esc(q.answer.text) + '</p>' :
+            mine ? '<textarea aria-label="답변" placeholder="답변을 입력하세요" rows=2 maxlength=500></textarea><button class=btn onclick="lessonAnswer(\'' + id + "','" + q.id + '\',this)">답변 보내기</button>' : '<p class=muted>답변 대기</p>')).join('') || '<p class=muted>문의가 없어요.</p>')) +
+      bt('수업일지 보기', 'sheet.close();go(1);openMember(' + i + ');tab(1)', 'btn'));
+  };
+  window.lessonAnswer = async (id, qid, b) => {
+    const t = b.previousElementSibling, v = t.value.trim(); if (!v) return t.focus(); b.disabled = true;
+    try { await teamOp({ op: 'tlesson', act: 'answer', id, qid, text: v }, '답변을 보냈어요'); await reload(); lessonView(id); } catch (e) { b.disabled = false; alert(errMsg(e)); }
+  };
+  // 할 일: 확인이 끝나지 않은 수업 + 답변 안 한 문의. 대표는 모든 회원(차감 문의 포함), 강사는 담당 회원
+  T.waitingLessons = () => Object.keys(T.lessonState).map(id => Object.assign({ id }, T.lessonState[id])).filter(x => (x.confirm !== '확인 완료' || x.inquiry === '문의 접수') && (admin || own(T.cIdx[x.clientId]) === me()));
   window.lessonInbox = () => {
-    const list = T.waitingLessons().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    panel('회원 확인이 필요한 수업', (list.length ? bt('확인 대기 ' + list.filter(x => x.state === '확인 대기').length + '건 모두 다시 요청', 'lessonPub(' + JSON.stringify(list.filter(x => x.state === '확인 대기').map(x => x.id)).replaceAll('"', "'") + ').then(lessonInbox)', 'btn') : '') +
-      (list.map(x => { const i = T.cIdx[x.clientId]; return box(row(esc(names[i] || '') + ' · ' + md(x.date), '<span class="' + (LS_CLS[x.state] || 'stage') + '">' + x.state + '</span>') + (x.state === '문의 접수' ? '<p>' + esc(x.text) + '</p>' : '<small>요청 ' + md(String(x.reqAt || '').slice(0, 10)) + (x.changed ? ' · 수정 후 재확인 필요' : '') + '</small>') + '<div class=line>' + bt('수업일지 보기', 'sheet.close();go(1);openMember(' + i + ');tab(1)', 'mini') + bt('다시 요청', "lessonPub(['" + x.id + "']).then(lessonInbox)", 'mini') + '</div>'); }).join('') || '<p class=muted>확인을 기다리는 수업이 없어요.</p>'));
+    const list = T.waitingLessons().sort((a, b) => (b.debitQ - a.debitQ) || String(a.date).localeCompare(String(b.date)));
+    const resend = list.filter(x => x.confirm !== '확인 완료').map(x => x.id);
+    panel('회원 확인·문의가 필요한 수업', (resend.length ? bt('확인 안 된 ' + resend.length + '건 모두 다시 알림', 'lessonPub(' + JSON.stringify(resend).replaceAll('"', "'") + ').then(lessonInbox)', 'btn') : '') +
+      (list.map(x => { const i = T.cIdx[x.clientId], q = (x.inquiries || []).filter(q => !q.answer).pop(); return box(row(esc(names[i] || '') + ' · ' + md(x.date), '<span class="' + (LS_CLS[x.confirm] || 'stage') + '">' + x.confirm + '</span>' + (x.inquiry === '문의 접수' ? ' <span class=warn>' + (x.debitQ ? '차감 ' : '') + '문의 접수</span>' : '')) +
+        (q ? '<p>' + esc(q.text) + '</p>' : x.confirm === '재확인 필요' ? '<small>' + lsChanges(x.changes) + '</small>' : '<small>요청 ' + lsDay(x.reqAt) + '</small>') +
+        '<div class=line>' + bt(q ? '답변하기' : '확인 기록', "lessonView('" + x.id + "')", 'mini') + (x.confirm !== '확인 완료' ? bt('다시 알림', "lessonPub(['" + x.id + "']).then(lessonInbox)", 'mini') : '') + '</div>'); }).join('') || '<p class=muted>확인·답변을 기다리는 수업이 없어요.</p>'));
   };
   T.newSelfPain = () => ids.filter(i => own(i) === me() && data[i].p.some(x => x.state === '대기'));
   window.newSelfPain = T.newSelfPain;
