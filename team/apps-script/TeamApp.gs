@@ -713,6 +713,8 @@ function lessonComplete_(req, who) {
     const sim = trainingNow_().filter(function (r) { return r.clientId === cid && r._id !== id; }).concat([Object.assign({}, doc, { _id: id })]);
     const pl = passPlan_(passesNow_().filter(function (p) { return p.clientId === cid; }), sim, today_());
     if (!pl.assign[id] && pl.miss[id] === 'hold') throw new Error('ON_HOLD_LESSON');
+    const as0 = pl.assign[id], pp = as0 && passesNow_().filter(function (p) { return p._id === as0.passId; })[0];
+    if (pp) { doc.passId = pp._id; doc.basis = passBasis_(pp, as0.from, doc); }   // 저장할 때 한 번에 (따로 고쳐 쓰지 않게)
   }
   applyOps_('training', [{ op: 'put', id: id, data: doc }]);
   if (typeof mirrorTraining_ === 'function') mirrorTraining_([{ op: 'put', id: id }]);   // 코치 화면 batch 저장과 같이 트레이닝 시트 보기용 칸도 맞춰요
