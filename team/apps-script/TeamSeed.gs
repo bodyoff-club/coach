@@ -35,13 +35,18 @@ function seedTeam() {
     { op: 'put', id: 'Ptest2', data: { clientId: 'tm02', type: 'new', regular: 10, service: 1, cost: 900000, payments: [{ method: '현금', amount: 400000 }, { method: '계좌이체', amount: 500000 }], method: '현금+계좌이체', paid: dd(-1), start: dd(-1), end: dd(60), from: dd(-1), used0: { regular: 0, service: 0 }, coach: 'admin', gen: 1, by: 'admin', createdAt: new Date().toISOString() } }
   ]);
   bumpCols_(['clients', 'checkins', 'staff', 'leads', 'training', 'passes']);
+  // 회원앱 수업 확인 검수용: tm03 회원번호 발급(없을 때만) + 기준일 뒤 수업 발행. 비밀번호는 이 실행 로그에만 보여요
+  if (!rows_('creds').some(function (r) { return r._id === 'tm03'; })) { const cr = cred_({ clientId: 'tm03', act: 'issue' }, null); Logger.log('회원앱 테스트 로그인 (가상 회원 셋) 회원번호 ' + cr.memberNo + ' · 비밀번호 ' + cr.pin); }
+  else Logger.log('가상 회원 셋(tm03)은 이미 회원번호가 있어요. 비밀번호를 잊었으면 TEAM 회원 정보에서 재발급하세요.');
+  applyOps_('lessonpub', [{ op: 'put', id: 'tm03_' + dd(-2), data: { clientId: 'tm03', at: new Date().toISOString(), by: 'step1', reqAt: new Date().toISOString(), log: [{ at: new Date().toISOString(), by: 'step1', act: '발행' }] } }]);
+  bumpCols_(['lessonpub']);
   Logger.log('TEAM 테스트 데이터 준비 완료: ' + ss_().getUrl());
 }
 /** 테스트 데이터 지우기 (tm·Ltest 로 시작하는 것과 staff·leads·notices·passes 탭 전체). */
 function clearTeamTest() {
   teamTestGuard_();
   ['clients', 'checkins', 'training'].forEach(function (col) { const ops = rows_(col).filter(function (r) { return /^tm\d\d/.test(r._id); }).map(function (r) { return { op: 'del', id: r._id }; }); if (ops.length) applyOps_(col, ops); });
-  ['staff', 'leads', 'notices', 'passes'].forEach(function (col) { const ops = rows_(col).map(function (r) { return { op: 'del', id: r._id }; }); if (ops.length) applyOps_(col, ops); });
+  ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks'].forEach(function (col) { const ops = rows_(col).map(function (r) { return { op: 'del', id: r._id }; }); if (ops.length) applyOps_(col, ops); });
   bumpCols_(['clients', 'checkins', 'training', 'staff', 'leads', 'notices', 'passes']);
   Logger.log('지웠어요');
 }
