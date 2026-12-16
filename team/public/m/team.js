@@ -12,21 +12,31 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { DUP_DATE: '같은 날짜에 다른 수업일지가 있어요. 그 일지를 수정해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.' };
+  const ERR = { ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   async function rpc(req) {
     if (!API) throw new Error('NO_SERVER');
-    req.as = 'coach'; req.pass = T.pass;
-    let r;
+    req.as = 'coach'; req.pass = req._pass || T.pass; delete req._pass;
+    let r; const t0 = performance.now(), op = req.op + (req.act ? ':' + req.act : '') + (req.full ? ':full' : '');
     try {
       const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' });
       r = await res.json();
-    } catch (e) { throw new Error('NO_SERVER'); }
+    } catch (e) { T.time(op, t0, null, false); throw new Error('NO_SERVER'); }
+    T.time(op, t0, r && r.t, !!(r && r.ok));
     if (r && r.ok) return r;
     const err = new Error((r && r.error) || 'ERR'); err.r = r; throw err;
   }
   T.rpc = rpc;
+  // 응답 속도 기록 (설정 → 응답 속도에서 확인). 서버 처리 시간(t)이 오면 함께 남겨요
+  T.timings = [];
+  T.time = (op, t0, st, ok) => { const ms = Math.round(performance.now() - t0); T.timings.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, at: new Date().toTimeString().slice(0, 8) }); T.timings.length = Math.min(T.timings.length, 40); console.info('[team] ' + op + ' ' + ms + 'ms' + (st && st.total != null ? ' (서버 ' + st.total + 'ms)' : '')); };
+  // 한 번의 요청으로 전체 데이터 (all + tall). 서버가 예전 버전이면 두 번 나눠 받아요
+  async function fetchAll() {
+    try { const r = await rpc({ op: 'tall', full: true }); if (r.all) return [r.all, r]; }
+    catch (e) { if (e.message !== 'BAD_OP') throw e; }
+    return Promise.all([rpc({ op: 'all' }), rpc({ op: 'tall' })]);
+  }
 
   /* ── 로그인 화면 ── */
   function loginView(msg) {
@@ -43,7 +53,7 @@
   async function enter(pw, silent) {
     T.pass = pw; loading();
     try {
-      const [all, team] = await Promise.all([rpc({ op: 'all' }), rpc({ op: 'tall' })]);
+      const [all, team] = await fetchAll();
       try { localStorage.setItem(PASS_KEY, pw); } catch (e) { /* 무시 */ }
       start(all, team);
     } catch (e) {
@@ -89,7 +99,8 @@
   const vDayToJs = v => (Number(v) + 1) % 7;
 
   function apply(all, tm) {
-    T.raw = all.data; T.notices = tm.notices || []; T.lessonState = tm.lessonState || {}; T.drafts = tm.lessonDrafts || [];
+    T.lastAll = all; T.lastTm = tm;
+    T.raw = all.data; T.notices = tm.notices || []; T.lessonState = tm.lessonState || {}; T.drafts = tm.lessonDrafts || []; T.methods = tm.methods || ['현금', '카드', '계좌이체'];
     T.role = tm.me.role; T.slot = tm.me.slot; T.gen = tm.me.gen;
     // 강사 목록
     T.staff = tm.staff.slice(); T.codes = T.staff.map(s => s.code);
@@ -160,7 +171,8 @@
     // 수강권 (TeamApp passes) → v37 passes Map (회원 인덱스별, 시작일 순)
     (tm.passes || []).slice().sort((p, q) => String(p.start).localeCompare(String(q.start))).forEach(p => {
       const i = keep[p.clientId]; if (i == null || !people[i] || people[i].gone) return;
-      const o = { _id: p._id, type: p.type, coachName: crew[cI(p.coach)] || '', start: p.start, end: p.end, from: p.from || p.start, used0: p.used0 || { regular: 0, service: 0 }, paid: p.paid, cost: p.cost, method: p.method, payments: p.payments || [], log: p.log || [], usage: p.usage || null, regular: +p.regular, service: +p.service, hold: p.hold || undefined, holdReason: p.holdReason || '' };
+      const o = { _id: p._id, type: p.type, coachName: crew[cI(p.coach)] || '', start: p.start, end: p.end, from: p.from || p.start, used0: p.used0 || { regular: 0, service: 0 }, paid: p.paid, cost: p.cost, method: p.method, payments: p.payments || [], log: p.log || [], usage: p.usage || null, regular: +p.regular, service: +p.service, hold: p.hold || undefined, holdReason: p.holdReason || '', closedBy: p.closedBy || '' };
+      if (p.stop) { o.stop = Object.assign({ i, coachName: crew[cI(p.stop.coach || p.coach)] || '', saleDate: p.paid, passId: p._id }, p.stop); refunds.push(o.stop); }   // 중단·환불 (서버 TeamApp tpass stop/refund)
       passes.set(i, (passes.get(i) || []).concat([o]));
     });
     // 상담 회원 (아직 전환 전)
@@ -172,20 +184,29 @@
     });
     if (typeof u === 'number' && data[u]) m = data[u];   // 열려 있는 회원 화면도 새 데이터로
     // 대표 알림 (TeamApp notices)
-    (T.notices || []).slice().reverse().forEach(n => managerNotices.push({ id: n._id, kind: n.kind, i: -1, member: n.member || '', coach: n.coach || '', date: n.date, detail: n.detail || '', ref: null, read: n.read !== false || !n.by || n.by === 'admin' }));
+    (T.notices || []).slice().reverse().forEach(n => managerNotices.push({ id: n._id, kind: n.kind, i: -1, member: n.member || '', coach: n.coach || '', date: n.date, detail: n.detail || '', ref: n.kind === '환불 요청' ? { status: ((tm.passes || []).find(p => p._id === n.passId) || {}).stop ? (tm.passes.find(p => p._id === n.passId).stop.status) : '완료' } : n.kind === '이관 요청' ? { state: '완료' } : null, read: n.read !== false || !n.by || n.by === 'admin' }));
   }
 
   async function reload() {
-    try { const [all, tm] = await Promise.all([rpc({ op: 'all' }), rpc({ op: 'tall' })]); apply(all, tm); draw(); }
-    catch (e) { if (e.message === 'BAD_PASS') return logout(true); }
+    try { const [all, tm] = await fetchAll(); apply(all, tm); draw(); return true; }
+    catch (e) { if (e.message === 'BAD_PASS') return logout(true); toast('최신 기록을 불러오지 못했어요. 잠시 후 화면을 당겨 새로고침해 주세요.'); console.warn('[team] reload', e); return false; }
   }
   T.reload = reload;
-  async function save(ops, okMsg) {   // 기존 형식 그대로 batch 저장 → 서버 값으로 다시 그리기
+  async function save(ops, okMsg) {   // 기존 형식 그대로 batch 저장 → 성공하면 받은 데이터에 바로 반영해서 다시 그려요 (전체를 다시 받지 않음)
     T.busy++;
-    try { await rpc({ op: 'batch', ops }); toast(okMsg || '저장했어요'); }
-    catch (e) { alert(errMsg(e)); if (e.message === 'BAD_PASS') return logout(true); }
+    let ok = false;
+    try { await rpc({ op: 'batch', ops }); ok = true; toast(okMsg || '저장했어요'); }
+    catch (e) { alert(errMsg(e)); if (e.message === 'BAD_PASS') { T.busy--; return logout(true); } }
     finally { T.busy--; }
-    await reload();
+    if (ok && T.lastAll && T.lastTm) { ops.forEach(localApply); try { apply(T.lastAll, T.lastTm); draw(); if (ops.some(o => o.col === 'training' || o.col === 'clients')) reload();   /* 수강권 잔여·담당 등 서버 계산 값은 뒤에서 한 번 더 받아요 (화면은 이미 바뀐 상태) */ return; } catch (e) { console.warn('[team] local apply', e); } }
+    await reload();   // 실패했거나 반영할 수 없으면 서버 값으로 되돌려요
+  }
+  function localApply(o) {   // PC 화면과 같은 방식: put/patch/del 을 받은 데이터에 그대로 적용
+    const D0 = T.lastAll.data; if (!D0[o.col]) D0[o.col] = [];
+    const arr = D0[o.col], i = arr.findIndex(x => x._id === o.id);
+    if (o.op === 'del') { if (i >= 0) arr.splice(i, 1); return; }
+    if (o.op === 'patch') { if (i >= 0) { const d = Object.assign({}, arr[i]); Object.keys(o.data).forEach(k => { if (o.data[k] === null) delete d[k]; else d[k] = o.data[k]; }); arr[i] = d; } return; }
+    const doc = Object.assign({ _id: o.id }, o.data); if (i >= 0) arr[i] = doc; else arr.push(doc);
   }
   async function teamOp(req, okMsg) {
     T.busy++;
@@ -225,10 +246,12 @@
         ops.push({ op: 'put', col: 'training', id: cid + '_' + o.d, data: r2 });
       } else {   // 임시저장 / 수업 완료 및 전송 — 서버가 한 번에 처리 (같은 수업 ID 유지, 중복 차감·중복 발행 없음)
         const draftId = T.draftId; T.draftId = '';
-        const req = mode === 'draft' ? { op: 'tlesson', act: 'draft', clientId: cid, id: draftId || '', rec } : { op: 'tlesson', act: 'complete', clientId: cid, id: prev && prev._id || '', draftId: draftId || '', rec };
+        T.reqId = T.reqId || ('q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));   // 같은 요청을 다시 보내도 한 번만 저장·차감
+        const req = mode === 'draft' ? { op: 'tlesson', act: 'draft', clientId: cid, id: draftId || '', rec } : { op: 'tlesson', act: 'complete', clientId: cid, id: prev && prev._id || '', draftId: draftId || '', reqId: T.reqId, rec };
         T.busy++;
         teamOp(req, mode === 'draft' ? '임시저장했어요. 회원앱에는 보이지 않아요' : prev && prev._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요')
-          .catch(e => alert(errMsg(e) + (mode === 'draft' ? '' : '\n차감·발행은 되지 않았어요. 다시 눌러 주세요.'))).finally(() => { T.busy--; reload(); });
+          .then(async r => { T.reqId = ''; T.busy--; T.busy++; const ok = await reload(); if (ok && mode !== 'draft' && r && r.id && !m.l.some(x => x._id === r.id)) alert('서버에는 저장됐지만 화면에 아직 보이지 않아요. 잠시 뒤 새로고침해 주세요.'); })
+          .catch(e => { if (e.message === 'DUP_DATE' || e.message === 'DONE') T.reqId = ''; alert(errMsg(e) + (mode === 'draft' ? '' : '\n차감·발행은 되지 않았어요. 다시 눌러 주세요.')); return reload(); }).finally(() => { T.busy--; });
         return;
       }
     } else if (z === 'a') {
@@ -263,7 +286,7 @@
     W.calendarPage = () => '<h1 class=schedhead>스케줄</h1>' + box('<p class=muted>스케줄·월별 현황·정산은 다음 단계에서 연결해요.</p>');
     W.exams = () => '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabs(['기능검사', '심폐지구력', '리포트'], s, 'sub', 'memberAssessmentTabs') + (s === 2 ? reportComingSoon() : box('<p class=muted>기존 검사 세트와 계산식(Calc)을 그대로 쓰는 입력 화면을 다음 단계에서 연결해요. 지금은 PC 화면에서 입력·발행해 주세요.</p>')) + '</div>';
     W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
-    W.salesTab = () => soon('매출현황'); 
+ 
     W.booking = () => soon('예약'); W.offPanel = () => soon('휴무'); W.meetingForm = () => soon('회의'); W.openings = () => soon('빈 시간 찾기'); W.commonMeetingTimes = () => soon('공통 빈 시간');
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
@@ -488,7 +511,7 @@
     W.unreadManagerNotices = () => admin ? managerNotices.filter(n => !n.read).length : 0;
     W.readManagerNotice = j => { const n = managerNotices[j]; if (!admin || !n) return; n.read = true; draw(); alertBox(); if (n.id) teamOp({ op: 'tread', ids: [n.id] }).catch(() => {}); };
     const origSettings = W.settings;
-    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); };
+    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패'), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '<small>걸린 시간 = 버튼을 누른 뒤 서버 응답까지. 서버 처리 = 그중 Apps Script 안에서 데이터를 읽고 계산한 시간이에요.</small></details>'); };
     // 상담 회원
     W.saveLead = async (form, i) => {
       const f = Object.fromEntries(new FormData(form));
@@ -599,7 +622,7 @@
       }
       return h;
     };
-    W.saveForm = e => { if (edit === 'l') T.lessonMode = (e.submitter && e.submitter.value) || 'done'; return origSave(e); };
+    W.saveForm = e => { if (T.saving) { e.preventDefault(); return; } if (edit === 'l') T.lessonMode = (e.submitter && e.submitter.value) || 'done'; e.target.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (e.submitter) e.submitter.textContent = '저장하는 중…'; T.saving = true; setTimeout(() => { T.saving = false; }, 1500); return origSave(e); };   // 저장 중 표시 · 중복 클릭 막기
     W.syncLesson = f => { origSync(f); const bar = f.querySelector('.lessonBar'); if (bar) bar.dataset.plain = f.elements.kind.value === '일반 운동기록' ? 1 : 0; };
     // 컨디션 탭: 그래프 그대로 + 날짜별 기록을 펼치면 수면 시간·식단·회원 메모까지
     const origCond = W.cond;
@@ -639,6 +662,75 @@
       put('d', r.date); put('status', r.status || '진행'); put('kind', r.kind || '정규 PT'); W.syncLesson(f);
       put('use', r.use); put('salary', r.salary); put('reason', r.reason); put('name', r.ex); put('sets', r.sets); put('rpe', r.rpe); put('min', r.mins); put('vas', r.vas); put('area', r.painNote); put('comment', r.coachMemo);
     };
+    // ＋ 일지 기록은 항상 새 기록으로 열어요 (오늘 기록이 있으면 저장할 때 '같은 날짜' 안내 · 덮어쓰지 않음)
+    const origStart = W.start;
+    W.start = (z, j = -1) => { origStart(z, j); if (z === 'l' && j < 0 && idx >= 0) { idx = -1; T.reqId = ''; W.show(); } else if (z === 'l') T.reqId = ''; };
+    W.passOn = (i, date = D) => passes.get(i)?.find(p => p.start <= date && date <= p.end && (!p.stop || date <= p.stop.date));
+    /* 수강 중단 · 환불 (서버 TeamApp tpass stop/refund/unstop) — 담당 강사·대표 요청, 실제 환불 완료는 대표 */
+    W.stopActions = i => {
+      const p = lastPass(i); if (!p) return '';
+      const mine = admin || own(i) === me();
+      if (p.stop) {
+        const st = p.stop, tag = st.status === '완료' ? '환불 완료' : st.status === '대기' ? '환불 대기 · 대표 확인' : '수강 중단';
+        return box(row('수강 중단', '<span class=stage>' + tag + '</span>') + '<p>' + esc(st.reason) + '</p><small>' + st.date + ' 중단' + (st.amount ? ' · 환불 요청 ' + won(st.amount) : '') + (st.status === '완료' ? ' · 실제 환불 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + st.completed + ')' : '') + '</small>' +
+          (admin && st.status !== '완료' ? '<div class=line>' + (st.status === '대기' ? bt('환불 완료 기록', 'refundInbox()', 'mini hot') : '') + bt('중단 취소', "unstopPass('" + st.passId + "'," + i + ')') + '</div>' : ''));
+      }
+      if (!passOn(i) || !mine) return '';
+      return box(row('수강권 관리', bt('중단 · 환불 요청', 'stopForm(' + i + ')')));
+    };
+    W.stopForm = i => {
+      const p = passOn(i); if (!p || (!admin && own(i) !== me())) return;
+      panel('수강 중단 · 환불 요청', '<form onsubmit="event.preventDefault();requestRefund(' + i + ',this)"><p>' + esc(names[i]) + ' · ' + (p.type === 'migrate' ? '이관 수강권 · ' : '') + '결제 ' + won(p.cost) + '</p><label>중단일<input type=date name=date value="' + D + '" min="' + p.start + '" max="' + D + '" required></label><label>중단 사유<textarea name=reason required maxlength=200></textarea></label><label>환불 요청액 (원) · 환불 없이 중단이면 0<input type=number name=amount min=0 max="' + p.cost + '" step=1 value=0 required></label><p class=muted><small>중단일까지의 수업만 차감되고, 그 뒤로는 차감되지 않아요. 환불 요청액이 있으면 대표 알림에 환불 요청으로 남아요. 실제 환불 완료는 대표가 기록해요.</small></p><button class=btn>중단하고 대표에게 전달</button></form>');
+    };
+    W.requestRefund = async (i, form) => {
+      const p = passOn(i), f = Object.fromEntries(new FormData(form)), amount = Number(f.amount);
+      if (!p || !String(f.reason || '').trim() || !Number.isSafeInteger(amount) || amount < 0 || amount > p.cost) return alert('중단 사유와 환불 요청액을 확인해 주세요.');
+      if (!confirm(amount > 0 ? '수강권을 중단하고 환불 요청 ' + won(amount) + '을 대표에게 전달할까요?' : '환불 없이 수강권을 중단할까요?')) return;
+      try { await teamOp({ op: 'tpass', act: 'stop', clientId: cidOf(i), id: p._id, date: f.date, reason: f.reason, amount }, amount > 0 ? '수강권을 중단하고 대표에게 환불 요청을 남겼어요' : '수강권을 중단했어요'); sheet.close(); await reload(); info(i); }
+      catch (e) { alert(errMsg(e)); }
+    };
+    W.unstopPass = async (id, i) => {
+      const p = (passes.get(i) || []).find(x => x._id === id); if (!p || !confirm('수강 중단을 취소할까요? 중단 기록은 이력에 남아요.')) return;
+      try { await teamOp({ op: 'tpass', act: 'unstop', clientId: cidOf(i), id }, '중단을 취소했어요'); sheet.close(); await reload(); info(i); } catch (e) { alert(errMsg(e)); }
+    };
+    W.refundInbox = () => {
+      if (!admin) return;
+      const list = refunds.filter(r => r.status === '대기').concat(refunds.filter(r => r.status === '완료').slice(-10));
+      panel('환불 요청', list.map(r => box(row(esc(names[r.i]), '<span class=stage>' + (r.status === '대기' ? '대기' : '완료') + '</span>') + '<p>요청 ' + won(r.amount) + ' · ' + r.date + ' 중단</p><p class=keep>' + esc(r.reason) + '</p><small>담당 강사 ' + esc(r.coachName) + '</small>' +
+        (r.status === '대기' ? '<form onsubmit="event.preventDefault();finishRefund(\'' + r.passId + '\',' + r.i + ',this)"><label>실제 환불액 (원)<input type=number min=0 step=1 max="' + lastRefundLimit(r) + '" name=amount value="' + r.amount + '" required></label><label>실제 환불일<input type=date name=refundedOn min="' + r.saleDate + '" max="' + D + '" value="' + D + '" required></label><fieldset class=payChoices><legend>환불 수단</legend>' + T.methods.map((name, j) => '<label><input type=radio name=method value="' + name + '"' + (j ? '' : ' required') + '><span>' + name + '</span></label>').join('') + '</fieldset><button class=btn>실제 환불 완료 기록</button></form>' : '<p>실제 환불 ' + esc(r.method || '') + ' ' + won(r.actual) + ' · ' + r.completed + '</p>'))).join('') || empty);
+    };
+    W.lastRefundLimit = r => ((passes.get(r.i) || []).find(p => p._id === r.passId) || {}).cost || 0;
+    W.finishRefund = async (id, i, form) => {
+      const v = Object.fromEntries(new FormData(form)), amount = Number(v.amount);
+      if (!v.method || !Number.isSafeInteger(amount) || amount < 0) return alert('환불액과 환불 수단을 확인해 주세요.');
+      if (!confirm('별도로 처리한 환불 ' + won(amount) + '(' + v.method + ')을 완료로 기록할까요? 매출현황에 ' + v.refundedOn + ' 환불로 반영돼요.')) return;
+      try { await teamOp({ op: 'tpass', act: 'refund', clientId: cidOf(i), id, actual: amount, refundedOn: v.refundedOn, method: v.method }, '환불 완료를 기록했어요'); await reload(); W.refundInbox(); } catch (e) { alert(errMsg(e)); }
+    };
+    /* 매출현황: 대표만, 열 때마다 대표 비밀번호를 다시 확인 (서버 tsales) */
+    let salesKey = '', salesM = T.today.slice(0, 7);
+    W.salesTab = () => {
+      if (!admin) return;
+      if (salesKey) return W.salesPanel();
+      panel('대표 전용 매출현황', '<form onsubmit="event.preventDefault();unlockSales(this)"><label>대표 비밀번호 다시 입력<input name=pin type=password autocomplete=current-password required></label><p id=pinError role=alert></p><button class=btn>열기</button></form>');
+    };
+    W.unlockSales = async form => {
+      const pin = new FormData(form).get('pin');
+      try { T.sales = await rpc({ op: 'tsales', month: salesM, _pass: pin }); salesKey = pin; W.salesPanel(true); }
+      catch (e) { const el = $('#pinError'); if (el) el.textContent = e.message === 'BAD_PASS' || e.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요.' : errMsg(e); }
+    };
+    W.salesPanel = async fresh => {
+      if (!admin || !salesKey) return;
+      if (!fresh) { try { T.sales = await rpc({ op: 'tsales', month: salesM, _pass: salesKey }); } catch (e) { salesKey = ''; return W.salesTab(); } }
+      const S = T.sales, by = S.byMethod || {};
+      panel('대표 전용 매출현황', '<label>조회 월<input type=month value="' + salesM + '" onchange="if(this.value){setSalesMonth(this.value)}"></label>' +
+        box(row('결제 합계', won(S.gross)) + Object.keys(by).map(k => row(k, '<span class=num>' + won(by[k].paid) + (by[k].refund ? ' · 환불 −' + won(by[k].refund) : '') + '</span>')).join('') + row('완료된 환불', '−' + won(S.returned)) + row('환불 반영 매출', '<b>' + won(S.net) + '</b>') + '<small>신규 결제는 결제일, 환불은 실제 환불일 기준이에요. 기존 수강권 이관은 결제에 넣지 않아요.</small>') +
+        (S.pending.length ? title('환불 대기 · ' + S.pending.length + '건') + table(['중단일', '회원 / 강사', '요청액'], S.pending.map(x => [md(x.date), esc(x.member) + '<small class=salesCoach>' + esc(x.coach) + '</small>', won(x.amount)])) + bt('환불 처리', 'refundInbox()', 'btn') : '') +
+        title('결제 · ' + S.payments.length + '건') + (S.payments.length ? table(['결제일', '회원 / 강사', '결제수단', '금액'], S.payments.map(x => [md(x.date), esc(x.member) + '<small class=salesCoach>' + esc(x.coach) + '</small>', x.methods.map(y => esc(y.method) + (x.methods.length > 1 ? ' ' + won(y.amount) : '')).join('<br>'), won(x.amount)])) : empty) +
+        title('완료 환불 · ' + S.refunds.length + '건') + (S.refunds.length ? table(['환불일', '회원 / 강사', '수단', '환불액'], S.refunds.map(x => [md(x.date), esc(x.member) + (x.migrate ? ' (이관)' : '') + '<small class=salesCoach>' + esc(x.coach) + '</small>', esc(x.method), won(x.amount)])) : empty) +
+        bt('잠그기', "lockSales()", 'btn'));
+    };
+    W.setSalesMonth = v => { salesM = v; W.salesPanel(); };
+    W.lockSales = () => { salesKey = ''; T.sales = null; sheet.close(); };
     W.lessonDraftDel = async id => {
       const d = T.drafts.find(x => x._id === id); if (!d || !confirm('임시저장한 일지를 지울까요?')) return;
       try { await teamOp({ op: 'tlesson', act: 'undraft', clientId: d.clientId, id }, '임시저장을 지웠어요'); } catch (e) { alert(errMsg(e)); }

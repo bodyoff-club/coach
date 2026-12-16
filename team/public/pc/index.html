@@ -1156,15 +1156,20 @@ let authState = GRUN ? 'checking' : 'ok', loginMsg = '', PASS = '', lastVer = nu
 let writing = 0, writeSeq = 0, syncBusy = false, pendingRender = false, pollTimer = null;
 const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 let writeQ = Promise.resolve();
+// 응답 속도 기록 (설정 화면 아래에서 확인). t = 서버(Apps Script) 안에서 걸린 시간
+const PERF = [];
+function perfLog(op, t0, st, ok) { const ms = Math.round(performance.now() - t0); PERF.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, at: new Date().toTimeString().slice(0, 8) }); PERF.length = Math.min(PERF.length, 40); console.info('[bog] ' + op + ' ' + ms + 'ms'); }
 async function rpc(req) {
   if (!API) throw new Error('NO_SERVER');
   req.pass = PASS; req.as = 'coach';
+  const t0 = performance.now(), op = req.op + (req.act ? ':' + req.act : '') + (req.full ? ':full' : '');
   const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 45000) : 0;
   let r;
   try {
     const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ac ? ac.signal : undefined });
     r = await res.json();
-  } catch (e) { throw new Error('NO_SERVER'); } finally { if (tm) clearTimeout(tm); }
+  } catch (e) { perfLog(op, t0, null, false); throw new Error('NO_SERVER'); } finally { if (tm) clearTimeout(tm); }
+  perfLog(op, t0, r && r.t, !!(r && r.ok));
   if (r && r.ok) return r;
   throw new Error((r && r.error) || 'ERR');
 }
@@ -1179,7 +1184,7 @@ function applyAll(r) {
   if (r.t) console.info('[bog] all ms', r.t);   // 점검용: 서버가 읽는 데 걸린 시간
   if (ME && !slotTab) slotTab = 'admin';             // 처음 들어오면 "내 회원" 탭
   lastVer = r.ver; online = true;
-  setTimeout(teamLoad, 0);   // 수업 확인 상태 (TEAM 서버일 때만)
+  if (!TEAMX.skip) setTimeout(teamLoad, 0);   // 수업 확인 상태 (TEAM 서버일 때만)
 }
 /* ── TEAM 공통 기능 (수업 확인) ── 서버에 TeamApp.gs 가 있을 때만 켜져요. 없으면(BAD_OP) 조용히 꺼져요.
    확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 서버(TeamApp lessonStatus_)가 계산해요. 모바일과 같은 데이터예요. */
@@ -1194,6 +1199,12 @@ async function teamLoad() {
   finally { TEAMX.busy = false; }
 }
 async function teamOp(req, msg) { await rpc(req); toast(msg); await teamLoad(); renderAll(); }
+// 저장 뒤 코치 데이터 + 수업 확인 상태를 한 번의 요청으로 (예전 서버면 두 번)
+async function teamFull() {
+  if (TEAMX.off) { try { applyAll(await rpc({ op: 'all' })); } catch (e) { /* 다음 갱신 때 */ } return; }
+  try { const r = await rpc({ op: 'tall', full: true }); TEAMX.skip = true; applyAll(r.all); TEAMX.skip = false; TEAMX.ls = r.lessonState || {}; TEAMX.drafts = r.lessonDrafts || []; }
+  catch (e) { try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 */ } }
+}
 const LS_TONE = { '확인 대기': 'none', '확인 완료': 'ok', '재확인 필요': 'warn', '문의 접수': 'warn', '답변 완료': 'ok' };
 const lsDay = t => { const d = new Date(t); if (!t || isNaN(d)) return ''; const l = new Date(d - d.getTimezoneOffset() * 6e4).toISOString(); return md(l.slice(0, 10)) + ' ' + l.slice(11, 16); };   // 서버 시각(UTC) → 이 기기 시간
 const lsChanges = ch => (ch || []).map(c => `${esc(c.label)} ${esc(c.before || '없음')} → ${esc(c.after || '없음')}`).join(' · ');
@@ -1254,8 +1265,10 @@ async function poll() {
   try {
     const v = await rpc({ op: 'ver' });
     if (v.ver !== lastVer) {
-      const r = await rpc({ op: 'all' });
-      if (seq === writeSeq && !writing) { applyAll(r); softRender(); }
+      let r, tm = null;   // TEAM 서버면 코치 데이터와 수업 확인 상태를 한 번에 받아요
+      if (!TEAMX.off) { try { tm = await rpc({ op: 'tall', full: true }); r = tm.all; } catch (e) { if (e.message === 'BAD_PASS') throw e; tm = null; } }
+      if (!r) r = await rpc({ op: 'all' });
+      if (seq === writeSeq && !writing) { TEAMX.skip = !!tm; applyAll(r); TEAMX.skip = false; if (tm) { TEAMX.ls = tm.lessonState || {}; TEAMX.drafts = tm.lessonDrafts || []; } softRender(); }
     } else if (!online) { online = true; softRender(); }
   } catch (e) {
     if (e.message === 'BAD_PASS') { doLogout('비밀번호가 바뀌었어요. 다시 입력해 주세요.'); }
@@ -1531,7 +1544,7 @@ const trOf = cid => D.training.filter(x => x.clientId === cid && x.date).sort((a
 const TR_STATUS = ['진행', '당일 취소·노쇼'], TR_KIND = ['정규 PT', '서비스', '체험 PT'], TR_USE = ['차감', '미차감'], TR_PAY = ['인정', '제외'];
 const trLessonDefault = (kind, status) => ({ use: kind === '체험 PT' ? '미차감' : '차감', salary: status === '진행' && kind !== '서비스' ? '인정' : '제외' });
 const trBlank = d => ({ date: d || todayISO(), sleepH: '', sleepQ: '', diet: '', dietMemo: '', ex: '', sets: '', rpe: '', mins: TR_MINS, painNote: '', vas: '', coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' });
-function trDraft(c) { if (!drafts.tr) { const ex = trOf(c._id).find(x => x.date === todayISO()); drafts.tr = ex ? trFrom(ex) : trBlank(); } return drafts.tr; }
+function trDraft(c) { if (!drafts.tr) drafts.tr = trBlank(); if (!drafts.tr.reqId) drafts.tr.reqId = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); return drafts.tr; }   // 새 기록은 항상 빈 양식 (같은 날짜 기록은 누적 기록에서 [수정])
 const trFrom = r => { const d = trBlank(r.date); d._id = r._id; Object.keys(d).forEach(k => { if (k !== 'date' && r[k] != null) d[k] = String(r[k]); }); if (!r.kind) Object.assign(d, { status: '', kind: '', use: '', salary: '' }); return d; };   // 예전 기록은 수업 칸 '미지정' 그대로
 function trNum(v, lo, hi) { if (v === '' || v == null) return null; const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : NaN; }
 // 수업 칸 입력 (상태·유형·수강권 차감·급여 정산·처리 메모)
@@ -1586,7 +1599,8 @@ function tTrain(c, s) {
   const w = all.filter(x => x.date > addDays(td, -7)), rp = w.filter(x => x.rpe != null), vs = all.filter(x => x.date > addDays(td, -7) && x.vas != null);
   const sum = `<div class="pills"><div class="pill none">최근 7일 운동<b>${w.filter(x => x.ex || x.rpe != null).length}일</b></div><div class="pill none">평균 RPE<b>${rp.length ? (rp.reduce((a, x) => a + Number(x.rpe), 0) / rp.length).toFixed(1) : '-'}</b></div><div class="pill ${vs.length && Math.max(...vs.map(x => Number(x.vas))) >= 4 ? 'warn' : 'none'}">최고 통증<b>${vs.length ? Math.max(...vs.map(x => Number(x.vas))) : '-'}</b></div></div>`;
   const opt = (lo, hi, v, ph) => `<option value="">${ph}</option>` + Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => `<option value="${n}"${String(v) === String(n) ? ' selected' : ''}>${n}</option>`).join('');
-  const form = `<div class="panel"><h3>${exists ? '트레이닝 기록 수정' : '트레이닝 기록 입력'}</h3>
+  const dupWarn = !editRow && !d.draftId && exists ? `<p class="small" style="margin:0 0 8px;color:#a15c00">이 날짜(${md(d.date)})에는 이미 기록이 있어요. 새로 저장할 수 없으니 아래 누적 기록에서 [수정]을 눌러 주세요.</p>` : '';
+  const form = `<div class="panel"><h3>${editRow ? '트레이닝 기록 수정' : '트레이닝 기록 입력'}</h3>${dupWarn}
     <div class="fgrid in"><label>날짜<input type="date" max="${td}" data-d="tr.date" value="${esc(d.date)}"></label>
       ${trLessonFields(d)}
       <label style="grid-column:1/-1">운동 종목·내용<textarea data-d="tr.ex" rows="4" maxlength="1000" style="min-height:104px;resize:vertical" placeholder="예: 스쿼트, 풀업, 조깅 등 오늘 한 운동을 길게 적어도 돼요">${esc(d.ex)}</textarea></label>
@@ -2882,7 +2896,8 @@ function vSet() {
   if (!drafts.th) drafts.th = Object.assign({}, TH);
   return `<h2>설정</h2><p class="lead">고객 상태 색(🔴🟠🟢)을 나누는 기준이에요. 제가 정한 시작값이라 고객들을 보면서 조정하세요.</p>
     <div class="panel"><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${TH_LABELS.map(t => `<label>${t[1]}<input type="number" min="0" max="10" data-d="th.${t[0]}" value="${esc(drafts.th[t[0]])}"></label>`).join('')}</div>
-    <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveTh"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="resetTh">기본값으로</button></div></div>`;
+    <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveTh"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="resetTh">기본값으로</button></div></div>
+    <div class="panel"><h3>응답 속도 기록 <span class="muted small">(최근 ${PERF.length}건 · 걸린 시간 = 요청부터 응답까지, 서버 처리 = Apps Script 안에서 걸린 시간)</span></h3>${PERF.length ? `<table class="grid"><thead><tr><th>시각</th><th>요청</th><th>걸린 시간</th><th>서버 처리</th></tr></thead><tbody>${PERF.map(x => `<tr><td>${x.at}</td><td>${esc(x.op)}</td><td>${x.ms}ms${x.ok ? '' : ' · 실패'}</td><td>${x.server == null ? '-' : x.server + 'ms'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">아직 기록이 없어요.</p>'}</div>`;
 }
 
 /* ───────── 파일 저장 ───────── */
@@ -2915,7 +2930,7 @@ document.addEventListener('input', e => {
     if (dn === 'newC' && k === 'type') renderAll();
     if (dn === 'tr' && k === 'type') { const tr = drafts.tr, [kind, status] = String(t.value).split('|'); Object.assign(tr, kind ? Object.assign({ kind, status }, trLessonDefault(kind, status)) : { kind: '', status: '', use: '', salary: '' }); renderAll(); }
     if (dn === 'tr' && k === 'date' && drafts.tr && (drafts.tr._id || drafts.tr.draftId)) { drafts.tr.date = t.value; renderAll(); }   // 수정·이어 쓰기 중에는 같은 수업 ID 로 날짜만 바꿔요
-    else if (dn === 'tr' && k === 'date') { const cc = cur(), ex = cc && trOf(cc._id).find(x => x.date === t.value); drafts.tr = ex ? trFrom(ex) : Object.assign(trBlank(t.value), { date: t.value }); renderAll(); }
+    else if (dn === 'tr' && k === 'date') { if (drafts.tr) drafts.tr.date = t.value; renderAll(); }
     if (dn === 'as') updateAsLive();
     if (dn === 'rep') updateRep();
   }
@@ -2974,19 +2989,20 @@ document.addEventListener('click', async e => {
         const d0 = trDraft(c), b = trBuild(c, d0); if (b.err) { toast(b.err); break; }
         const ed = d0._id && D.training.find(x => x._id === d0._id);
         if (ed && ed.kind && !b.rec.kind && !TEAMX.off) { toast('완료된 수업은 일반 운동기록으로 바꿀 수 없어요'); break; }
+        if (!ed && D.training.some(x => x.clientId === c._id && x.date === b.rec.date)) { toast('이 날짜에는 이미 기록이 있어요. 누적 기록에서 [수정]해 주세요'); break; }
         const sid = c._id + '_' + b.rec.date, ops = [{ op: 'put', col: 'training', id: sid, data: b.rec }];
         if (ed && ed._id !== sid) ops.unshift({ op: 'del', col: 'training', id: ed._id });
         await batch(ops); toast('저장했어요'); drafts.tr = null; renderAll(); break;
       }
       case 'trDraftSave': case 'trDone': {   // 임시저장 / 수업 완료 및 전송 — 서버가 한 번에 처리 (같은 수업 ID 유지, 중복 차감·발행 없음)
         const d0 = trDraft(c), b = trBuild(c, d0); if (b.err) { toast(b.err); break; }
-        const req = a === 'trDraftSave' ? { op: 'tlesson', act: 'draft', clientId: c._id, id: d0.draftId || '', rec: b.rec } : { op: 'tlesson', act: 'complete', clientId: c._id, id: d0._id || '', draftId: d0.draftId || '', rec: b.rec };
+        const req = a === 'trDraftSave' ? { op: 'tlesson', act: 'draft', clientId: c._id, id: d0.draftId || '', rec: b.rec } : { op: 'tlesson', act: 'complete', clientId: c._id, id: d0._id || '', draftId: d0.draftId || '', reqId: d0.reqId || '', rec: b.rec };
         if (trBusy) break; trBusy = true; t.disabled = true;
+        if (a === 'trDone' && !d0._id && D.training.some(x => x.clientId === c._id && x.date === b.rec.date)) { trBusy = false; toast('이 날짜에는 이미 기록이 있어요. 누적 기록에서 [수정]해 주세요'); break; }
         try { await rpc(req); toast(a === 'trDraftSave' ? '임시저장했어요. 회원앱에는 보이지 않아요' : d0._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요'); drafts.tr = null; }
         catch (e) { toast((TR_ERR[e.message] || werr(e)) + (a === 'trDone' ? ' 차감·발행은 되지 않았어요.' : '')); }
         finally { trBusy = false; }
-        try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 반영돼요 */ }
-        await teamLoad(); renderAll(); break;
+        await teamFull(); renderAll(); break;
       }
       case 'trDraftOpen': { const x = TEAMX.drafts.find(y => y._id === id); if (x) { const d = trBlank(x.date); Object.keys(d).forEach(k => { if (x.rec[k] != null && k !== 'date') d[k] = String(x.rec[k]); }); d.draftId = x._id; delete d._id; drafts.tr = d; renderAll(); window.scrollTo(0, 0); } break; }
       case 'trDraftDel': { const x = TEAMX.drafts.find(y => y._id === id); if (x && confirm('임시저장한 일지를 지울까요?')) { await teamOp({ op: 'tlesson', act: 'undraft', clientId: x.clientId, id }, '임시저장을 지웠어요'); if (drafts.tr && drafts.tr.draftId === id) drafts.tr = null; renderAll(); } break; }
@@ -3022,7 +3038,7 @@ document.addEventListener('click', async e => {
       }
       case 'repUnpub': { const r = repRecord(); if (r) { await del('reports', r._id); toast('발행을 취소했어요'); } break; }
       case 'runUnpub': await del('results', c._id); toast('공개를 중지했어요'); break;
-      case 'trNew': drafts.tr = trBlank(); renderAll(); break;
+      case 'trNew': drafts.tr = null; renderAll(); break;
       case 'trDelAsk': trDelId = id; renderAll(); break;
       case 'lsPub': await teamOp({ op: 'tlesson', act: 'publish', ids: [id] }, TEAMX.ls[id] ? '회원에게 다시 알렸어요' : '회원에게 발행했어요'); break;
       case 'lsPubAll': { const ids = lsWaiting().filter(x => x.confirm !== '확인 완료').map(x => x.id); if (ids.length) await teamOp({ op: 'tlesson', act: 'publish', ids }, ids.length + '건을 다시 알렸어요'); break; }
