@@ -1,0 +1,391 @@
+/* BODY OFF TEAM 모바일 — v37 화면을 실제 서버(Apps Script) 데이터에 연결하는 부분.
+   v37 원본 스크립트는 로그인 후 실행하고, 시안용 샘플 데이터를 지운 뒤 서버 데이터로 채워요.
+   저장은 기존 탭·형식(checkins, msgs, training, tasks, tlogs, pains, selfpain, clients, creds) 그대로,
+   강사 설정·이관·상담은 TeamApp.gs 요청(t…)으로 보내요. */
+(function () {
+  'use strict';
+  const API = String(window.TEAM_API || '');
+  const PASS_KEY = 'teamPass';
+  const T = window.TEAM = { api: API, today: '', role: '', slot: '', gen: 1, adminIdx: 0, siteUrl: '', staff: [], codes: [], cIdx: {}, raw: null, prev: null, busy: 0 };
+  const $ = s => document.querySelector(s);
+  const esc = t => String(t == null ? '' : t).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const nowIso = () => new Date().toISOString();
+  const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const ERR = { BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.' };
+  const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
+
+  async function rpc(req) {
+    if (!API) throw new Error('NO_SERVER');
+    req.as = 'coach'; req.pass = T.pass;
+    let r;
+    try {
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' });
+      r = await res.json();
+    } catch (e) { throw new Error('NO_SERVER'); }
+    if (r && r.ok) return r;
+    const err = new Error((r && r.error) || 'ERR'); err.r = r; throw err;
+  }
+  T.rpc = rpc;
+
+  /* ── 로그인 화면 ── */
+  function loginView(msg) {
+    $('nav').hidden = true;
+    $('header').innerHTML = '<span class=logo>BODY OFF GYM</span>';
+    $('main').innerHTML = '<section class="box pad"><h1>BODY OFF TEAM</h1><p class=muted>강사용 앱' + (/test|테스트/i.test(window.TEAM_ENV || '') ? ' · 테스트 서버' : '') + '</p>' +
+      '<form id=loginForm><label>비밀번호<input id=teamPw type=password autocomplete=current-password required></label>' +
+      (msg ? '<p class=warn role=alert>' + esc(msg) + '</p>' : '') + '<button class=btn>로그인</button></form></section>';
+    $('#loginForm').onsubmit = e => { e.preventDefault(); enter($('#teamPw').value, false); };
+    setTimeout(() => { const p = $('#teamPw'); if (p) p.focus(); }, 50);
+  }
+  function loading(t) { $('nav').hidden = true; $('main').innerHTML = '<section class="box pad"><p class=muted>' + esc(t || '불러오는 중이에요…') + '</p></section>'; }
+
+  async function enter(pw, silent) {
+    T.pass = pw; loading();
+    try {
+      const [all, team] = await Promise.all([rpc({ op: 'all' }), rpc({ op: 'tall' })]);
+      try { localStorage.setItem(PASS_KEY, pw); } catch (e) { /* 무시 */ }
+      start(all, team);
+    } catch (e) {
+      if (e.message === 'BAD_PASS') { try { localStorage.removeItem(PASS_KEY); } catch (e2) { /* 무시 */ } }
+      loginView(e.message === 'BAD_PASS' && silent ? '다시 로그인해 주세요.' : (ERR[e.message] || ERR.NO_SERVER));
+    }
+  }
+
+  let started = false;
+  function start(all, team) {
+    T.today = team.today || kstToday();
+    const d = new Date(T.today + 'T00:00:00Z');
+    T.dateLabel = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + '일월화수목금토'[d.getUTCDay()] + '요일';
+    T.siteUrl = team.siteUrl || all.siteUrl || '';
+    if (!started) {
+      const src = document.getElementById('v37src').textContent;
+      const s = document.createElement('script'); s.textContent = src; document.body.appendChild(s);   // v37 화면 코드 실행 (샘플 데이터는 아래에서 지워요)
+      started = true; overrides();
+    }
+    apply(all, team);
+    $('nav').hidden = false;
+    go(0);
+  }
+
+  /* ── 서버 데이터 → v37 구조 ── */
+  const SPAIN = { head: 'head', 'head-back': 'head', 'neck-front': 'neck', 'neck-back': 'neck', chest: 'chest', abdomen: 'abdomen', 'upper-back': 'upper_back', 'lower-back': 'low_back', 'shoulder-front': 'shoulder', 'shoulder-back': 'shoulder', 'elbow-front': 'elbow', 'elbow-back': 'elbow', 'wrist-front': 'wrist', 'wrist-back': 'wrist', 'hip-front': 'hip', glute: 'glute', 'thigh-front': 'thigh', hamstring: 'hamstring', 'knee-front': 'knee', 'knee-back': 'knee', shin: 'shin', calf: 'calf', 'ankle-front': 'ankle', 'ankle-back': 'ankle' };
+  function regionOfPoint(id) {   // v37 몸 그림 점 → 기존 부위 ID (knee-front-right → knee_r)
+    const m = /^(.*?)(?:-(right|left))?$/.exec(id), base = SPAIN[m[1]];
+    if (!base) return '';
+    return m[2] ? base + (m[2] === 'right' ? '_r' : '_l') : base;
+  }
+  function pointOfRegion(r) {     // 기존 부위 ID → v37 점 (앞쪽 우선). foot 은 '발목·발'
+    const side = /_r$/.test(r) ? 'right' : /_l$/.test(r) ? 'left' : '', base = r.replace(/_[rl]$/, '').replace(/^foot$/, 'ankle');
+    for (const view of ['front', 'back']) {
+      const p = painPointsByView[view].find(x => regionOfPoint(x.id) === (base === r.replace(/_[rl]$/, '') ? r : (side ? base + (side === 'right' ? '_r' : '_l') : base)) || (r.startsWith('foot') && regionOfPoint(x.id) === 'ankle' + r.slice(4)));
+      if (p) return p;
+    }
+    return null;
+  }
+  const labelOf = (r, pt) => (pt && painPoints.get(pt) ? painPoints.get(pt).label : (pointOfRegion(r) || {}).label) || r;
+  const SLEEPQ = { g: '좋음', m: '보통', b: '나쁨' }, DIET = { o: '관리하고 있어요', p: '신경 쓰며 노력 중', x: '관리 안 하고 있어요' };
+  const jsDayToV = js => (js + 6) % 7;              // 기존 과제 요일(0=일) → v37(0=월)
+  const vDayToJs = v => (Number(v) + 1) % 7;
+
+  function apply(all, tm) {
+    T.raw = all.data; T.notices = tm.notices || [];
+    T.role = tm.me.role; T.slot = tm.me.slot; T.gen = tm.me.gen;
+    // 강사 목록
+    T.staff = tm.staff.slice(); T.codes = T.staff.map(s => s.code);
+    const cI = c => { const k = T.codes.indexOf(c); return k < 0 ? T.codes.indexOf('admin') : k; };
+    T.cI = cI; T.adminIdx = T.codes.indexOf('admin');
+    crew.splice(0, crew.length, ...T.staff.map(s => s.code === 'admin' ? '대표' : s.alias));
+    defaults.splice(0, defaults.length, ...T.staff.map(s => s.defName));
+    live.splice(0, live.length, ...T.staff.map(s => s.code === 'admin' || s.active));
+    T.palette = tm.palette || [];
+    const pal = c => staffPalette.find(p => p[1] === c) || staffPalette[T.palette.indexOf(c)] || null;   // 서버 색 목록은 v37 순서와 같아요
+    paint.splice(0, paint.length, ...T.staff.map((s, k) => (pal(s.color) || staffPalette[k % staffPalette.length])[1]));
+    tints.splice(0, tints.length, ...T.staff.map((s, k) => (pal(s.color) || staffPalette[k % staffPalette.length])[2]));
+    admin = T.role === 'admin'; acting = cI(T.slot);
+    refreshNames(); selected.clear(); crew.forEach((_, k) => selected.add(k));
+    payrollRates.clear(); T.staff.forEach((s, k) => { if (s.pay) payrollRates.set(k, s.pay); });
+    accounts.splice(0, accounts.length, ...(T.notices || []).filter(n => /권한|이관/.test(n.kind)).slice(-30).reverse().map(n => n.date + ' · ' + n.kind + ' · ' + (n.detail || n.coach || '')));
+    // 샘플 비우기
+    [slots, refunds, managerNotices, transferRequests, breaks, meetings, audit, recent].forEach(a => a.splice(0, a.length));
+    [passes, payrollRecords, payrollAccount].forEach(m => m.clear()); closed.clear();
+    [msgs, answers, tasks, reasons, draft, sessionLogs, approved].forEach(o => Object.keys(o).forEach(k => delete o[k]));
+    Object.keys(data).forEach(k => delete data[k]);
+    // 회원 (인덱스는 다시 불러와도 그대로 유지)
+    const D0 = all.data, keep = T.cIdx;
+    names.length = 0; people.length = 0; ids.length = 0;
+    const creds = {}; (D0.creds || []).forEach(c => { creds[c._id] = c; });
+    const order = D0.clients.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+    order.forEach(c => { if (keep[c._id] == null) keep[c._id] = Object.keys(keep).length; });
+    T.byIdx = []; Object.keys(keep).forEach(id => { T.byIdx[keep[id]] = id; });
+    const by = col => { const o = {}; (D0[col] || []).forEach(r => { (o[r.clientId] = o[r.clientId] || []).push(r); }); return o; };
+    const CK = by('checkins'), TR = by('training'), PN = by('pains'), SP = by('selfpain'), TK = by('tasks'), TL = by('tlogs'), MS = by('msgs');
+    const leadOf = {}; (tm.leads || []).forEach(l => { if (l.clientId) leadOf[l.clientId] = l; });
+    T.byIdx.forEach((cid, i) => {
+      const c = D0.clients.find(x => x._id === cid);
+      if (!c) { names[i] = ''; people[i] = { name: '', kind: '', coach: -2, gone: true }; data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] }; return; }
+      names[i] = c.name || '';
+      const cr = creds[cid], lead = leadOf[cid];
+      people[i] = { _id: cid, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
+      ids.push(i);
+      const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
+      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, by: x.by === 'client' ? '회원' : '코치' })).sort((p, q) => q.d.localeCompare(p.d));
+      a.l = (TR[cid] || []).filter(x => x.date).map(x => ({ _id: x._id, d: x.date, name: x.ex || (x.status && x.status !== '진행' ? x.status : ''), sets: x.sets || '', rpe: x.rpe == null ? '' : x.rpe, min: x.mins == null ? '' : x.mins, vas: x.vas == null ? '' : x.vas, area: x.painNote || '', comment: x.coachMemo || '', hours: x.sleepH == null ? null : x.sleepH, sleep: SLEEPQ[x.sleepQ] || null, diet: DIET[x.diet] || null, food: x.dietMemo || null, status: x.status || '', kind: x.kind || '정규 PT', use: x.use || '', salary: x.salary || '', reason: x.reason || '', coach: x.coach != null ? cI(x.coach) : cI(c.owner || 'admin'), raw: x })).sort((p, q) => q.d.localeCompare(p.d));
+      // 통증: 코치가 반영한 기록(pains.hist) + 회원이 알린 확인 전 통증(selfpain)
+      (PN[cid] || []).forEach(p => {
+        const h = Array.isArray(p.hist) && p.hist.length ? p.hist : [{ d: p.updatedAt, v: p.vas, m: p.memo }];
+        h.forEach(e => { if (e && e.d) a.p.push({ d: e.d, name: labelOf(p.regionId, e.pt), v: e.v, note: e.m || '', state: '반영', by: e.by === 'client' ? '회원' : '코치', region: p.regionId }); });
+      });
+      (SP[cid] || []).filter(x => !x.seen && !x.none).forEach(x => (x.items || []).forEach(it => {
+        const pt = String(it.d || '').split(',')[0].split(':')[0];
+        a.p.push({ d: x.date, name: labelOf(it.r, painPoints.has(pt) ? pt : ''), v: it.v, note: '회원 직접 입력', state: '대기', by: '회원', region: it.r, sp: x._id });
+      }));
+      a.p.sort((p, q) => q.d.localeCompare(p.d) || (p.state === '대기' ? -1 : 1));
+      // 과제
+      const logs = TL[cid] || [];
+      a.a = (TK[cid] || []).slice().sort((p, q) => (p.order || 0) - (q.order || 0)).map(t => {
+        const log = {}; logs.filter(l => l.taskId === t._id).forEach(l => { log[l.date] = l.setsDone == null ? true : l.setsDone >= Math.max(1, Math.min(6, Math.round(+t.sets) || 1)); });
+        return { _id: t._id, name: t.name || '', d: t.start || '', end: t.end || '', sets: t.sets || 1, reps: t.dose || '', days: (Array.isArray(t.days) && t.days.length ? t.days : [0, 1, 2, 3, 4, 5, 6]).map(jsDayToV).sort().join(''), note: t.how || '', feel: t.feel || '', stop: t.stop || '', video: t.video || '', log, raw: t };
+      });
+      // 메모 (최근 14일, 최신 1건)
+      const ms = (MS[cid] || []).filter(x => x.text && x.date >= add(T.today, -14)).sort((p, q) => q.date.localeCompare(p.date));
+      if (ms[0]) { msgs[i] = esc(ms[0].text); T.msgOf = T.msgOf || {}; T.msgOf[i] = ms[0]; if (ms[0].reply) answers[i] = ms[0].reply; }
+      // 오늘 상태 문구 · 과제 종료 알림
+      const today = a.c.find(x => x.d === T.today), tp = a.p.filter(x => x.d === T.today).sort((p, q) => q.v - p.v)[0];
+      if (tp) reasons[i] = tp.name + ' 통증 ' + tp.v + '점'; else if (today) reasons[i] = '수면 ' + today.x + ' · 피로 ' + today.y + ' · 스트레스 ' + today.z;
+      const ends = a.a.map(t => t.end).filter(Boolean);
+      if (ends.includes(T.today)) tasks[i] = '오늘 종료'; else if (ends.includes(add(T.today, 1))) tasks[i] = '내일 종료';
+      else if (a.a.length && ends.length === a.a.length && ends.every(e => e < T.today) && ends.some(e => e >= add(T.today, -7))) tasks[i] = '과제 종료';
+    });
+    // 상담 회원 (아직 전환 전)
+    T.leads = tm.leads || [];
+    T.leads.filter(l => !l.clientId).forEach(l => {
+      const i = names.length; names.push(l.name);
+      people.push({ name: l.name, coach: cI(l.owner), kind: l.kind || '웰니스러버', goal: '', sex: '', age: '', note: '', number: '', history: (l.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })), prospect: true, leadId: l._id });
+      data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
+    });
+    if (typeof u === 'number' && data[u]) m = data[u];   // 열려 있는 회원 화면도 새 데이터로
+    // 대표 알림 (TeamApp notices)
+    (T.notices || []).slice().reverse().forEach(n => managerNotices.push({ kind: n.kind, i: -1, member: n.member || '', coach: n.coach || '', date: n.date, detail: n.detail || '', ref: null, read: true }));
+  }
+
+  async function reload() {
+    try { const [all, tm] = await Promise.all([rpc({ op: 'all' }), rpc({ op: 'tall' })]); apply(all, tm); draw(); }
+    catch (e) { if (e.message === 'BAD_PASS') return logout(true); }
+  }
+  T.reload = reload;
+  async function save(ops, okMsg) {   // 기존 형식 그대로 batch 저장 → 서버 값으로 다시 그리기
+    T.busy++;
+    try { await rpc({ op: 'batch', ops }); toast(okMsg || '저장했어요'); }
+    catch (e) { alert(errMsg(e)); if (e.message === 'BAD_PASS') return logout(true); }
+    finally { T.busy--; }
+    await reload();
+  }
+  async function teamOp(req, okMsg) {
+    T.busy++;
+    try { const r = await rpc(req); if (okMsg) toast(okMsg); return r; }
+    catch (e) { if (e.message === 'BAD_PASS') { logout(true); throw e; } throw e; }
+    finally { T.busy--; }
+  }
+  function toast(msg) { const t = $('#toast'); if (!t) return; t.textContent = msg; clearTimeout(T.tt); T.tt = setTimeout(() => { t.textContent = ''; }, 2000); }
+  function logout(expired) {
+    try { localStorage.removeItem(PASS_KEY); } catch (e) { /* 무시 */ }
+    T.pass = ''; if (sheet && sheet.open) sheet.close(); loginView(expired ? '다시 로그인해 주세요.' : '');
+  }
+  const cidOf = i => people[i] && people[i]._id;
+
+  /* ── saveForm 이 로컬에 넣은 기록을 서버에 저장 ── */
+  T.persist = function (z, o, u) {
+    const cid = cidOf(u), prev = T.prev; T.prev = null;
+    if (!cid) return;
+    const ops = [];
+    if (z === 'c') {
+      if (prev && prev._id && prev.d !== o.d) ops.push({ op: 'del', col: 'checkins', id: prev._id });
+      ops.push({ op: 'put', col: 'checkins', id: cid + '_' + o.d, data: { clientId: cid, date: o.d, sleep: +o.x, fatigue: +o.y, stress: +o.z, updatedAt: nowIso() } });
+    } else if (z === 'l') {
+      const old = prev && prev.raw || {}, num = v => v === '' || v == null || isNaN(+v) ? null : +v, on = !o.status || o.status === '진행';
+      if (prev && prev._id && prev.d !== o.d) ops.push({ op: 'del', col: 'training', id: prev._id });
+      const rec = { clientId: cid, name: names[u], date: o.d, sleepH: old.sleepH == null ? null : old.sleepH, sleepQ: old.sleepQ || null, diet: old.diet || '', dietMemo: old.dietMemo || '',
+        ex: on ? String(o.name || '').trim().slice(0, 1000) : '', sets: on ? String(o.sets || '').slice(0, 300) : '', rpe: on ? num(o.rpe) : null, mins: on ? num(o.min) : null, painNote: on ? String(o.area || '').slice(0, 300) : '', vas: on ? num(o.vas) : null, coachMemo: on ? String(o.comment || '').slice(0, 300) : '',
+        status: o.status || '진행', kind: o.kind || '정규 PT', use: o.use || '', salary: o.salary || '', reason: String(o.reason || '').slice(0, 200),
+        coach: old.coach || T.codes[o.coach] || T.slot, gen: old.gen || ((T.staff[o.coach] || {}).gen || 1), updatedAt: nowIso() };
+      ops.push({ op: 'put', col: 'training', id: cid + '_' + o.d, data: rec });
+    } else if (z === 'a') {
+      const old = prev && prev.raw || null, id = old ? prev._id : newId();
+      const days = String(o.days || '').split('').map(vDayToJs).sort();
+      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').trim(), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.length }) });
+      delete ops[0].data._id;
+    } else if (z === 'p') {
+      const pt = (painPointsByView.front.concat(painPointsByView.back)).find(p => p.label === o.name);
+      const region = pt ? regionOfPoint(pt.id) : '';
+      if (!region) { alert('몸 그림에서 부위를 골라 주세요.'); return reload(); }
+      const ex = (T.raw.pains || []).find(p => p.clientId === cid && p.regionId === region);
+      const hist = ex ? (Array.isArray(ex.hist) && ex.hist.length ? ex.hist.slice() : [{ d: ex.updatedAt, v: ex.vas, s: ex.symptoms || [], m: ex.memo || '' }]) : [];
+      const nh = hist.filter(e => !(e.d === o.d && (e.pt || '') === pt.id) && !(e.d === o.d && !e.pt)).concat([{ d: o.d, v: +o.v, s: [], m: String(o.note || '').trim(), by: 'coach', pt: pt.id }]).sort((p, q) => p.d.localeCompare(q.d)).slice(-150);
+      const l = nh[nh.length - 1];
+      ops.push({ op: 'put', col: 'pains', id: cid + '_' + region, data: { clientId: cid, regionId: region, vas: l.v, symptoms: l.s || [], memo: l.m || '', updatedAt: l.d, hist: nh } });
+    } else {
+      alert('운동검사 입력은 다음 단계에서 연결해요. 지금은 PC 화면에서 입력해 주세요.'); return reload();
+    }
+    save(ops);
+  };
+
+  /* ── v37 함수 덮어쓰기 ── */
+  function soon(what) { toast((what || '이 기능') + '은 다음 단계에서 연결해요.'); }
+  function overrides() {
+    const W = window;
+    W.modeBar = () => T.role === 'admin' && !admin ? '<div class=mode>' + bt('대표 화면으로 돌아가기', 'switchCoachView(true)', 'active') + '</div>' : '';
+    W.payReminder = () => ''; W.passNotices = () => ''; W.passCard = () => ''; W.passTag = () => ''; W.passMemberTabs = (members) => '';
+    W.stopActions = () => ''; W.dailyCard = () => '';
+    W.passChange = log => (passes.get(u) || []).length ? { message: '' } : { message: '수강권 연결은 다음 단계예요. 수업 기록만 저장돼요.' };
+    W.upcoming = () => '<small>예약 연결은 다음 단계예요.</small>';
+    W.nextCard = i => people[i] && people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '';
+    W.calendarPage = () => '<h1 class=schedhead>스케줄</h1>' + box('<p class=muted>스케줄·월별 현황·정산은 다음 단계에서 연결해요.</p>');
+    W.exams = () => '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabs(['기능검사', '심폐지구력', '리포트'], s, 'sub', 'memberAssessmentTabs') + (s === 2 ? reportComingSoon() : box('<p class=muted>기존 검사 세트와 계산식(Calc)을 그대로 쓰는 입력 화면을 다음 단계에서 연결해요. 지금은 PC 화면에서 입력·발행해 주세요.</p>')) + '</div>';
+    W.alerts = () => (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
+    W.unreadManagerNotices = () => 0;
+    W.salesTab = () => soon('매출현황'); W.passForm = (i) => people[i] && people[i].prospect ? convertForm(i) : soon('수강권'); W.passHold = () => soon('홀딩');
+    W.booking = () => soon('예약'); W.offPanel = () => soon('휴무'); W.meetingForm = () => soon('회의'); W.openings = () => soon('빈 시간 찾기'); W.commonMeetingTimes = () => soon('공통 빈 시간');
+    W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
+    W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
+    W.invitation = i => '[바디오프짐] ' + names[i] + ' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n' + T.siteUrl + '\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.';
+    W.memo = i => { const x = (T.msgOf || {})[i]; return '<section class="box pad"><div class=line><b class=grow>' + esc(names[i]) + '</b><small>' + (x ? md(x.date) : '') + ' · ' + (answers[i] ? '답장 완료' : '새 메모') + '</small></div><p>' + msgs[i] + '</p>' + (answers[i] ? '<p class=muted>내 답장 · ' + esc(answers[i]) + '</p>' : '<textarea aria-label="답장" placeholder="답장을 입력하세요" rows=2 maxlength=500></textarea><button class=btn onclick="reply(' + i + ',this)">답장 보내기</button>') + '</section>'; };
+    W.reply = (i, b) => { const t = b.previousElementSibling, v = t.value.trim(), x = (T.msgOf || {})[i]; if (!v) return t.focus(); if (!x) return; b.disabled = true; save([{ op: 'patch', col: 'msgs', id: x._id, data: { reply: v, replyAt: nowIso(), read: true } }], '답장을 보냈어요'); };
+    W.reflect = (j, v) => {
+      const x = m.p[j], cid = cidOf(u); if (!x || !x.sp) return;
+      const ops = [{ op: 'patch', col: 'selfpain', id: x.sp, data: v ? { seen: true, imported: true } : { seen: true } }];
+      if (v) {   // 기존 PC 화면의 '통증 기록에 반영'과 같은 방식
+        const sp = (T.raw.selfpain || []).find(y => y._id === x.sp);
+        (sp && sp.items || []).forEach(it => {
+          const ex = (T.raw.pains || []).find(p => p.clientId === cid && p.regionId === it.r);
+          const hist = ex ? (Array.isArray(ex.hist) && ex.hist.length ? ex.hist.slice() : [{ d: ex.updatedAt, v: ex.vas, s: ex.symptoms || [], m: ex.memo || '' }]) : [];
+          const same = hist.find(e => e.d === sp.date); if (same && same.by !== 'client') return;
+          const nh = hist.filter(e => e.d !== sp.date).concat([{ d: sp.date, v: it.v, s: [], m: '고객 직접 입력', by: 'client' }]).sort((p, q) => p.d.localeCompare(q.d)).slice(-150), l = nh[nh.length - 1];
+          ops.push({ op: 'put', col: 'pains', id: cid + '_' + it.r, data: { clientId: cid, regionId: it.r, vas: l.v, symptoms: l.s || [], memo: l.m || '', updatedAt: l.d, hist: nh } });
+        });
+      }
+      save(ops, v ? '통증 기록에 반영했어요' : '확인했어요');
+    };
+    W.tick = (j, n) => {
+      const a = m.a[j], d = add(D, w * 7 - (new Date(D).getUTCDay() + 6) % 7 + n), cid = cidOf(u); if (!a || !a._id || d > D) return;
+      const id = a._id + '_' + d;
+      save([a.log[d] ? { op: 'del', col: 'tlogs', id } : { op: 'put', col: 'tlogs', id, data: { clientId: cid, taskId: a._id, date: d, setsDone: Math.max(1, Math.min(6, Math.round(+a.sets) || 1)), done: true, by: 'coach', at: nowIso() } }], a.log[d] ? '체크를 해제했어요' : '체크했어요');
+    };
+    W.action = (j, n) => {
+      const a = m.a[j]; if (!a || !a._id) return;
+      if (n === 1) return save([{ op: 'patch', col: 'tasks', id: a._id, data: { end: add(a.end && a.end > D ? a.end : D, 14) } }], '2주 연장했어요');
+      if (n === 2 && confirm('오늘부터 종료할까요?')) return save([{ op: 'patch', col: 'tasks', id: a._id, data: { end: add(D, -1) } }], '종료했어요');
+      if (n === 3 && confirm('과제와 수행 기록을 삭제할까요?')) {
+        const ls = (T.raw.tlogs || []).filter(l => l.taskId === a._id).map(l => ({ op: 'del', col: 'tlogs', id: l._id }));
+        return save([{ op: 'del', col: 'tasks', id: a._id }].concat(ls), '삭제했어요');
+      }
+    };
+    W.deleteEntry = j => { const o = m.l[j]; if (o && o._id && confirm('수업 기록을 삭제할까요?')) save([{ op: 'del', col: 'training', id: o._id }], '삭제했어요'); };
+    W.saveShort = i => { const v = $('#shortNote').value.trim(); sheet.close(); save([{ op: 'patch', col: 'clients', id: cidOf(i), data: { note: v } }], '메모를 저장했어요').then(() => info(i)); };
+    W.saveInfo = (e, i) => {
+      e.preventDefault(); const p = Object.fromEntries(new FormData(e.target)); p.name = String(p.name || '').trim(); if (!p.name) return e.target.elements.name.focus();
+      const d = { name: p.name, type: p.kind === '선수' ? '선수' : '웰니스러버', sport: String(p.goal || '').trim(), sex: p.sex || '', note: String(p.note || '').trim(), dob: p.dob || '' };
+      if (i < 0) {
+        const id = newId(); Object.assign(d, { age: null, createdAt: D }); if (admin) d.owner = T.codes[Number(p.coach)] || 'admin';
+        sheet.close(); save([{ op: 'put', col: 'clients', id, data: d }], '회원을 추가했어요');
+      } else { sheet.close(); save([{ op: 'patch', col: 'clients', id: cidOf(i), data: d }], '저장했어요').then(() => info(i)); }
+    };
+    W.issue = i => {
+      const p = people[i], renew = !!p.number;
+      panel(renew ? '비밀번호 재발급' : '회원번호 발급', box('<b>' + esc(p.name) + '</b><p>' + (renew ? '회원번호는 유지하고 비밀번호만 다시 발급해요. 회원 앱에 로그인된 기기는 다시 로그인해야 해요.' : '회원번호와 비밀번호를 한 번에 발급해요.') + '</p>') + bt(renew ? '재발급' : '발급', 'finishIssue(' + i + ')', 'btn') + bt('취소', 'info(' + i + ')', 'btn'));
+    };
+    W.finishIssue = async i => {
+      const p = people[i];
+      try {
+        const r = await teamOp({ op: 'cred', act: p.number ? 'reset' : 'issue', clientId: cidOf(i) });
+        await reload();
+        panel('회원 앱 안내', box('<b>' + esc(p.name) + '</b><p>회원번호 <b>' + esc(r.memberNo) + '</b> · 비밀번호 <b>' + esc(r.pin) + '</b></p><small>비밀번호는 지금 한 번만 보여요. 아래 안내문을 회원에게 보내 주세요.</small>') +
+          '<textarea id=invite rows=8 readonly>' + esc(invitation(i) + '\n\n회원번호: ' + r.memberNo + '\n비밀번호: ' + r.pin) + '</textarea>' + bt('안내문 복사', 'copyInvite(false)', 'mini hot') + '<small id=copyResult role=status></small>' + bt('회원 정보로', 'info(' + i + ')', 'btn'));
+      } catch (e) { alert(errMsg(e)); }
+    };
+    const origInfo = W.info;
+    W.info = (i, done, editingNote) => {
+      origInfo(i, false, editingNote);
+      // 시안 문구·수강권 칸 정리
+      sheet.querySelectorAll('.account small').forEach(sm => { if (/시안/.test(sm.textContent)) sm.textContent = sm.textContent.replace(' · 시안', ''); });
+      [...sheet.querySelectorAll('section.box')].forEach(b => { if (/수강권 등록/.test(b.textContent)) b.remove(); });
+    };
+    const origEdit = W.editInfo;
+    W.editInfo = (i, f) => { origEdit(i, f); const sm = sheet.querySelector('form small'); if (sm && /가상 회원/.test(sm.textContent)) sm.remove(); };
+    // 담당 이관 (대표)
+    W.applyMemberTransfer = () => {};
+    W.submitTransfer = async (i, form) => {
+      const f = Object.fromEntries(new FormData(form)), dest = f.dest === '' ? null : Number(f.dest);
+      if (!admin) return soon('이관 요청');
+      if (dest == null || !live[dest] || dest === own(i)) return alert('다른 활성 강사를 선택해 주세요.');
+      try { await teamOp({ op: 'ttransfer', ids: [cidOf(i)], to: T.codes[dest], note: String(f.note || '').trim() }, '회원 담당을 변경했어요'); await reload(); info(i); } catch (e) { alert(errMsg(e)); }
+    };
+    W.submitBulkTransfer = async (c, form) => {
+      const v = new FormData(form).get('dest'); if (v === '') return;
+      const dest = Number(v), list = ids.filter(i => own(i) === c).map(cidOf), leads = T.leads.filter(l => !l.clientId && l.owner === T.codes[c]).map(l => l._id);
+      if (!confirm(list.length + '명을 ' + crew[dest] + ' 강사에게 이관할까요?')) return;
+      try { await teamOp({ op: 'ttransfer', ids: list, leadIds: leads, to: T.codes[dest], note: '일괄 이관' }, '담당 강사를 변경했어요'); await reload(); settings(); } catch (e) { alert(errMsg(e)); }
+    };
+    W.transferActions = i => admin ? box(row('담당 강사 이관', bt('회원 이관', 'transferForm(' + i + ')'))) : '';
+    // 강사 설정
+    W.saveAlias = async e => {
+      e.preventDefault(); const v = e.target.elements.alias.value.trim();
+      try { await teamOp({ op: 'talias', alias: v }, '닉네임을 변경했어요'); sheet.close(); await reload(); } catch (er) { $('#aliasWarn').textContent = errMsg(er); }
+    };
+    W.savePayrollSettings = async (event, c, fromStaff) => {
+      event.preventDefault();
+      const values = payrollInputs(event.target), color = values && staffPalette[values.staffColor];
+      if (!values || !color) { $('#packageError').textContent = '입력값과 색상을 확인해 주세요.'; return; }
+      const pay = values.mode === 'pct' ? { base: values.base, mode: 'pct', rules: readPackageRules(event.target) } : { base: values.base, mode: 'fixed', rate: values.rate };
+      try { await teamOp({ op: 'tstaff', code: T.codes[c], color: T.palette[values.staffColor] || color[1], pay }, '강사 설정을 저장했어요'); await reload(); fromStaff ? settings() : sheet.close(); }
+      catch (e) { $('#packageError').textContent = errMsg(e); }
+    };
+    W.stopDemo = async (e, c) => {
+      e.preventDefault(); const v = e.target.elements.dest ? e.target.elements.dest.value : '-1', dest = Number(v === '' ? -1 : v);
+      const list = ids.filter(i => own(i) === c).map(cidOf), leads = T.leads.filter(l => !l.clientId && l.owner === T.codes[c]).map(l => l._id);
+      try {
+        if (live[c]) { if (!confirm(crew[c] + ' 강사의 권한을 중지할까요? 다음 요청부터 바로 로그인 화면으로 돌아가요.')) return; await teamOp({ op: 'tstop', code: T.codes[c] }); }
+        if (dest >= 0 && (list.length || leads.length)) await teamOp({ op: 'ttransfer', ids: list, leadIds: leads, to: T.codes[dest], note: '강사 권한 중지에 따른 이관' });
+        toast('처리했어요'); await reload(); settings();
+      } catch (er) { alert(errMsg(er)); }
+    };
+    W.grantDemo = async c => {
+      if (!confirm(defaults[c] + ' 슬롯을 새 강사에게 발급할까요? 이전 강사의 기록·급여와는 분리돼요.')) return;
+      try { await teamOp({ op: 'tgrant', code: T.codes[c] }, '권한을 발급했어요'); await reload(); settings(); } catch (e) { alert(errMsg(e)); }
+    };
+    W.addStaffForm = () => {
+      const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
+      panel('강사 추가', free.length ? '<p>중지된 슬롯을 새 강사에게 발급해요.</p>' + free.map(([s, k]) => bt(esc(s.defName) + ' 발급 〉', 'grantDemo(' + k + ')', 'row')).join('') : '<p class=muted>비어 있는 강사 슬롯이 없어요. 슬롯을 늘리려면 Code.gs 의 SLOTS 에 추가하고 다시 배포해야 해요.</p>');
+    };
+    const origSettings = W.settings;
+    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); };
+    // 상담 회원
+    W.saveLead = async (form, i) => {
+      const f = Object.fromEntries(new FormData(form));
+      if (!String(f.body || '').trim() || i < 0 && !String(f.full || '').trim()) return alert('이름과 상담 내용을 확인해 주세요.');
+      const p = people[i], req = { op: 'tlead', id: p && p.leadId || undefined, name: i < 0 ? f.full.trim() : undefined, entry: { date: f.date, stage: f.stage, body: f.body.trim() }, reqId: newId() };
+      if (i < 0 && admin && f.coach != null) req.owner = T.codes[Number(f.coach)];
+      try { await teamOp(req, '상담 기록을 저장했어요'); sheet.close(); await reload(); } catch (e) { alert(errMsg(e)); }
+    };
+    W.convertForm = i => {
+      const p = people[i]; if (!p || !p.prospect) return;
+      panel(esc(p.name) + ' · 수강 회원 전환', '<form onsubmit="event.preventDefault();doConvert(' + i + ',this)"><label>담당 강사<select name=coach required>' + crew.map((n, c) => live[c] ? '<option value="' + c + '" ' + (c === p.coach ? 'selected' : '') + '>' + esc(staffCaption(c)) + '</option>' : '').join('') + '</select></label><p>상담 기록은 전환 뒤에도 회원 정보에서 볼 수 있어요. 수강권 등록은 다음 단계에서 연결해요.</p><button class=btn>수강 회원으로 전환</button></form>');
+    };
+    W.doConvert = async (i, form, force) => {
+      const p = people[i], c = Number(new FormData(form).get('coach'));
+      try {
+        const r = await T.rpc({ op: 'tconvert', id: p.leadId, owner: T.codes[c], force: !!force }).catch(e => e.r || Promise.reject(e));
+        if (r && r.error === 'DUP_NAME') { if (confirm('같은 이름의 회원이 ' + r.count + '명 있어요. 다른 사람이 맞으면 새 회원으로 만들까요?')) return W.doConvert(i, form, true); return; }
+        toast('수강 회원으로 전환했어요'); sheet.close(); consulting = 0; await reload();
+      } catch (e) { alert(errMsg(e)); }
+    };
+  }
+  T.newSelfPain = () => ids.filter(i => own(i) === me() && data[i].p.some(x => x.state === '대기'));
+  window.newSelfPain = T.newSelfPain;
+
+  /* ── 시작 ── */
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started && T.pass && !T.busy) reload(); });
+  let saved = ''; try { saved = localStorage.getItem(PASS_KEY) || ''; } catch (e) { /* 무시 */ }
+  if (!API) loginView('서버 주소가 설정되지 않았어요 (config.js).');
+  else if (saved) enter(saved, true); else loginView('');
+})();

@@ -6,7 +6,7 @@
 
 const TEAM_OPS_ = { tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true };
 const TEAM_COLS_ = ['staff', 'leads', 'notices'];
-const TEAM_PALETTE_ = ['#F4B6B6', '#F7C99B', '#F5E19A', '#C9E4A6', '#A8DCC8', '#A9D3EE', '#B9C2F0', '#D3B8EE', '#F0B8D8', '#D9CBB8'];   // 파스텔 10색 (v37 순서와 맞출 것)
+const TEAM_PALETTE_ = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];   // v37 강사 색 10가지 (라벤더·민트·피치·스카이블루·버터 옐로·로즈·세이지·샌드·더스티 블루·살구) — 순서 그대로
 const TEAM_RESERVED_ = ['나', '전체', '관리자'];
 const LEAD_STAGES_ = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
 

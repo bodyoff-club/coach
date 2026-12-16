@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""v37 시안(m-src/v37-original.html)에서 실제 모바일 화면(public/m/index.html)을 만들어요.
+
+- 디자인(CSS·마크업)은 그대로 두고, 시안 전용 요소(배경 비교 막대, 시안 안내 줄·창)만 빼요.
+- v37 스크립트는 바로 실행하지 않고 <script type="text/plain" id="v37src"> 에 넣어 두었다가
+  로그인 뒤 team.js 가 실행해요. 샘플 데이터는 team.js 가 지우고 서버 데이터로 채워요.
+- 고정 날짜(2026-12-15)·'대표=3번' 같은 시안 값은 서버 값(TEAM.today, TEAM.adminIdx)으로 바꿔요.
+사용: python3 build_m.py <public/m 폴더> <Apps Script exec 주소> <test|prod>
+"""
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+out_dir = Path(sys.argv[1])
+api = sys.argv[2]
+env = sys.argv[3] if len(sys.argv) > 3 else 'test'
+
+html = (HERE / 'v37-original.html').read_text(encoding='utf-8')
+
+
+def sub1(old, new, text, count=1):
+    n = text.count(old)
+    if n != count:
+        raise SystemExit(f'변환 실패: {old[:60]!r} 가 {n}번 있어요 (예상 {count})')
+    return text.replace(old, new)
+
+
+# ── 마크업: 시안 전용 요소 제거 ──
+html = re.sub(r'<div id=compare>.*?</div>', '', html, count=1, flags=re.S)
+html = sub1('<div class=foot>가상 회원 시안 · 새로고침 시 초기화 · 실제 전송 없음</div>', '', html)
+html = re.sub(r'<dialog><h2>코치 시안</h2>.*?</dialog>', '', html, count=1, flags=re.S)
+
+# ── 스크립트 분리 ──
+start = html.index('<script>')
+end = html.rindex('</script>')
+js = html[start + len('<script>'):end]
+head, tail = html[:start], html[end + len('</script>'):]
+
+# 맨 앞 const → let (team.js 가 값을 바꿀 수 있게)
+js = re.sub(r'(?m)^const ', 'let ', js)
+js = sub1("let D='2026-12-15',", 'let D=TEAM.today,', js)
+js = sub1("<span class=grow>12월 15일 화요일</span>", "<span class=grow>'+TEAM.dateLabel+'</span>", js)
+js = sub1("'<p class=demoNote>시안 · 2026.12.15 기준 · 새로고침하면 초기화</p>'+", '', js)
+js = sub1('me=()=>admin?3:acting', 'me=()=>admin?TEAM.adminIdx:acting', js)
+js = sub1('filter(index=>index!==3)', 'filter(index=>index!==TEAM.adminIdx)', js)
+js = sub1('if(!admin||c===3)return', 'if(!admin||c===TEAM.adminIdx)return', js, 2)
+js = sub1("c===3?'대표 직속'", "c===TEAM.adminIdx?'대표 직속'", js)
+js = sub1('scheduleView(admin?3:1)', 'scheduleView(admin?TEAM.adminIdx:1)', js)
+# 저장 훅: 로컬 배열에 넣기 전 값을 기억하고, 넣은 뒤 서버에 기존 형식으로 저장
+js = sub1("o.by='코치';if(idx>=0)a[idx]=o;else a.push(o)", "o.by='코치';TEAM.prev=idx>=0?a[idx]:null;if(idx>=0)a[idx]=o;else a.push(o)", js)
+js = sub1("edit='';idx=-1;show('시안에 저장했어요')}", "TEAM.persist(z,o,u);edit='';idx=-1;show('저장하는 중이에요…')}", js)
+# 과제 주간표: 시안은 오늘(12/15)이 화요일이라 '오늘-1일'을 월요일로 썼어요 → 실제 이번 주 월요일
+js = sub1('let dates=seq(7).map(j=>add(D,w*7-1+j))', 'let dates=seq(7).map(j=>add(D,w*7-(new Date(D).getUTCDay()+6)%7+j))', js)
+# 회원 안내 주소 = 서버 CUSTOMER_SITE
+js = sub1('let memberURL=location.origin+location.pathname', 'let memberURL=TEAM.siteUrl', js)
+# 시안 마지막 데모 줄 + 첫 그리기(로그인 뒤 team.js 가 그려요)
+js = sub1("people[0].dob='1989-12-15';\nlastPass(0).method='카드';lastPass(1).method='현금';\ndraw()\n", '', js)
+if '</script' in js:
+    raise SystemExit('스크립트 안에 </script 가 있어요')
+
+title = 'BODY OFF TEAM' + (' · 테스트' if env == 'test' else '')
+head = head.replace('BODY OFF TEAM · 강사용 시안', 'BODY OFF TEAM · 강사용').replace('회원 수강권, 수업일지, 스케줄과 정산을 샘플 데이터로 체험해 보세요.', '바디오프짐 강사용 앱')
+head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head, count=1, flags=re.S) if '<title>' in head else head
+page = (head + '<script type="text/plain" id="v37src">' + js + '</script>'
+        + '<script src="config.js"></script><script src="team.js"></script>' + tail)
+
+out_dir.mkdir(parents=True, exist_ok=True)
+(out_dir / 'index.html').write_text(page, encoding='utf-8')
+(out_dir / 'team.js').write_text((HERE / 'team.js').read_text(encoding='utf-8'), encoding='utf-8')
+(out_dir / 'config.js').write_text(
+    '/* 서버 주소 (빌드할 때 정해져요) */\n'
+    f"window.TEAM_API = '{api}';\nwindow.TEAM_ENV = '{env}';\n", encoding='utf-8')
+print(f'public/m 준비 완료 ({env})')
