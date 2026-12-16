@@ -17,6 +17,29 @@ Firestore: t_<탭이름>/<id> = { id, j: JSON, u: 저장 시각 }, meta/props = 
 - 저장: Firestore 트랜잭션. 그 사이 같은 탭이 바뀌었으면 최신 내용으로 처음부터 다시 실행해요 (Apps Script 스크립트 잠금 대신).
 - 응답의 `t.total` = 서버 전체 처리 시간(ms). 화면의 '설정 → 응답 속도 기록'의 '서버 처리'에 그대로 나와요.
 
+## 멀티센터 구조 (2026-12-17~, gasrt/platform.js + gasrt/engine2.js)
+```
+platform/config                  서비스명·웹앱 주소(urls)·기본 센터·도메인→센터·옛 주소 안내(moved)
+platform/config/lib_exercises/*  공통 운동 라이브러리 (센터 화면에 pub~ID 로, 읽기 전용)
+platform/private                 플랫폼 총관리자 비밀번호 해시
+centers/{centerId}               센터명·상태·브랜드(로고·캐릭터·색상)·센터 주소·강사 자리
+centers/{centerId}/private/auth  강사·대표 비밀번호 해시 (원문 저장 안 함)
+centers/{centerId}/meta/props    탭 버전·회원별 버전(mv)·SECRET
+centers/{centerId}/g_<탭>/*      센터 공통 탭 (clients, staff, creds, leads, notices, exercises …)
+centers/{centerId}/members/{회원}         회원 묶음 1문서 (수강권 + 최근 수업 기간 + 최근 90일 기록 + 과제·검사)
+centers/{centerId}/members/{회원}/recs/*  회원 기록 원본 전체 (누적 기록 조회용)
+centers/{centerId}/usage/{YYYY-MM}        센터별 요청·읽기·쓰기 수
+```
+- 모든 문서에 `c: centerId`. 엔진은 센터마다 따로 만들어져서 다른 센터 경로를 읽지 않아요.
+- 권한: 플랫폼 총관리자(센터 목록·상태·사용량만) / 대표(admin 자리) / 강사(담당 회원만) / 회원(센터별 비밀 키로 서명된 세션).
+- 새 센터: `node tools/center.js <프로젝트ID> create <센터ID> slots.json 센터명` (코드 배포 없음).
+- 서비스명·센터명·로고·색상·주소: `tools/center.js config|brand`. 회원 안내문 주소(CUSTOMER_SITE)도 이 설정에서 들어가요. `{op:'brand'}` 로 화면이 읽을 수 있어요.
+- 수업 기록 기간: 사용 중이거나 끝난 지 90일 안 된 수강권의 시작일부터 (최소 120일, 최대 730일). 컨디션·메시지 등 기록은 90일. 그 이전은 `{op:'tmember', clientId}` 누적 조회.
+- 저장 요청은 서버 안에서 한 줄로 처리하고, 다른 서버와 겹치면 트랜잭션이 막고 다시 실행해요.
+
+## 규모별 측정
+`FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node --expose-gc functions/bench/run.js 50 100 300 1000` → `functions/bench/result-<날짜>.json`
+
 ## 계산 엔진(Calc.gs)만 바꾸기
 1. 외부 전문가가 Apps Script 에서 고친 Calc.gs 를 폴더에 저장
 2. `sh tools/sync-gas.sh <폴더> calc` (Calc.gs 만 복사)
@@ -34,7 +57,7 @@ Apps Script 전용 기능(시트·캐시 등)을 쓰지 않아야 해요. 서버
 firebase emulators:start --only firestore --project demo-bodyoff   # 다른 창
 cd functions && FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 npm test
 ```
-회원 목록·상세 / 수강권 등록 / 수업일지 저장·차감(중복·같은 날짜·권한) / 회원앱 발행·확인 / 동시 저장 / Calc 약속·기준 결과.
+회원 목록·상세 / 수강권 등록 / 수업일지 저장·차감(중복·같은 날짜·권한) / 회원앱 발행·확인 / 동시 저장·중복 차감(서버 3대, 30건 몰림) / 멀티센터 차단·권한·공통 라이브러리·사용량·설정 / Calc 약속·기준 결과.
 
 ## 배포 (진우님 맥)
 처음 한 번: 프로젝트 생성 → Blaze → Firestore(서울) → `firebase functions:secrets:set SLOT_PASSES --project <ID>`

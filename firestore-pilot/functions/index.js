@@ -7,28 +7,31 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const { Engine } = require('./gasrt/engine');
+const fs = require('fs');
+const crypto = require('crypto');
+const { Platform } = require('./gasrt/platform');   // 센터별 엔진(Engine2)으로 나눠 보내는 플랫폼 층
 
 initializeApp();
 const SLOT_PASSES = defineSecret('SLOT_PASSES');                 // {"admin":"…","step1":"…",…} 테스트 비밀번호 (저장소에 넣지 않아요)
 const CUSTOMER_SITE = defineString('CUSTOMER_SITE', { default: '' });   // 회원앱 주소 (회원 안내문에 들어가요)
 const COACH_SITE = defineString('COACH_SITE', { default: '' });
-const BUILD = '[Firestore 시험] 2026-12-16 1차';
+const BUILD = '[Firestore 시험] 2026-12-17 멀티센터·회원별 읽기';
+const CALC_SRC = fs.readFileSync(path.join(__dirname, 'gas', 'Calc.gs'), 'utf8');
+const CALC = { ver: (CALC_SRC.match(/BOG_CALC_VERSION_\s*=\s*'([^']*)'/) || [])[1] || '', hash: crypto.createHash('sha256').update(CALC_SRC).digest('hex').slice(0, 12) };
 
-let engine = null;
-function getEngine() {
-  if (engine) return engine;
-  let slots = {};
-  try { slots = JSON.parse(SLOT_PASSES.value() || '{}'); } catch (e) { slots = {}; }
-  engine = new Engine(getFirestore(), {
+let platform = null;
+function getPlatform() {
+  if (platform) return platform;
+  let slots = null;
+  try { slots = JSON.parse(SLOT_PASSES.value() || 'null'); } catch (e) { slots = null; }
+  platform = new Platform(getFirestore(), {
     gasDir: path.join(__dirname, 'gas'),
-    slotPasses: slots,
-    customerSite: CUSTOMER_SITE.value(),
-    coachSite: COACH_SITE.value(),
     build: BUILD,
-    extra: [path.join(__dirname, 'gasrt', 'seed-pilot.js')]
+    extra: [path.join(__dirname, 'gasrt', 'seed-pilot.js')],
+    legacySlots: slots,   // 첫 센터를 아직 문서로 등록하지 않았을 때만 써요 (tools/center.js 로 등록하면 해시 비밀번호로 바뀌어요)
+    defaultUrls: { team: COACH_SITE.value(), club: CUSTOMER_SITE.value() }   // 주소 기본값. platform/config.urls·센터 urls 가 있으면 그게 우선
   });
-  return engine;
+  return platform;
 }
 
 const started = Date.now();
@@ -40,15 +43,15 @@ function tooMany(ip) {
   return ++r.n > RATE_MAX;
 }
 // 실제 서버에서 켜질 때 바로 데이터를 받아 둬요 (배포할 때 함수 목록을 읽는 단계에서는 하지 않아요)
-if (process.env.K_SERVICE && !process.env.FUNCTIONS_EMULATOR) { try { getEngine().warm(); } catch (e) { /* 첫 요청 때 다시 해요 */ } }
+if (process.env.K_SERVICE && !process.env.FUNCTIONS_EMULATOR) { try { getPlatform().config().catch(() => {}); } catch (e) { /* 첫 요청 때 다시 해요 */ } }
 exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', cpu: 1, maxInstances: 1, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.set('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
-  const eng = getEngine();
-  if (req.method === 'GET') {   // 점검용: 주소를 열면 버전이 보여요 (비밀번호는 보이지 않아요)
-    res.json({ ok: true, build: BUILD, calc: eng.src.calcVer, calcHash: eng.src.calcHash, slots: Object.keys(eng.opts.slotPasses || {}), upSec: Math.round((Date.now() - started) / 1000), loads: eng.stats });
+  const pf = getPlatform();
+  if (req.method === 'GET') {   // 점검용: 주소를 열면 버전이 보여요 (비밀번호·센터 데이터는 보이지 않아요)
+    res.json({ ok: true, build: BUILD, calc: CALC.ver, calcHash: CALC.hash, centersLoaded: pf.cache.size, upSec: Math.round((Date.now() - started) / 1000) });
     return;
   }
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
@@ -59,14 +62,12 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
     if (body.length > 200000) throw new Error('TOO_BIG');
     let parsed = null; try { parsed = JSON.parse(body); } catch (e) { parsed = null; }
     if (!parsed || typeof parsed !== 'object') { res.json({ ok: false, error: 'BAD_REQ' }); return; }
-    // 비용 보호 ②: 강사 비밀번호가 틀린 요청은 Firestore 를 읽지 않고 바로 거절해요
-    const passes = Object.values(eng.opts.slotPasses || {});
-    if ((parsed.as === 'coach' || parsed.op === 'pilotSeed') && passes.indexOf(String(parsed.pass || '')) < 0) { res.json({ ok: false, error: 'BAD_PASS' }); return; }
-    let r;
-    if (parsed && parsed.op === 'pilotSeed') r = await eng.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [parsed] }).catch(e => ({ result: { ok: false, error: String(e.message || e) }, t: {} }));
-    else r = await eng.handle(body);
+    // 비용 보호 ②: 강사 비밀번호는 센터 설정(30초 기억)의 해시로 확인해요. 틀리면 센터 데이터를 읽기 전에 거절, 10분 20회 넘으면 잠시 잠금
+    // 센터 찾기: 요청의 center → 화면 주소(도메인) → 기본 센터(바디오프짐)
+    let host = ''; try { host = new URL(String(req.headers.origin || '')).hostname; } catch (e) { host = ''; }
+    const r = await pf.handle(body, { host }).catch(e => ({ result: { ok: false, error: /^[A-Z_]+$/.test(String(e.message)) ? e.message : 'SERVER' }, t: {} }));
     out = typeof r.result === 'string' ? JSON.parse(r.result) : r.result;
-    if (out && typeof out === 'object') out.t = Object.assign({}, out.t || {}, { gasTotal: out.t && out.t.total, total: r.t.total, db: r.t.db, gas: r.t.gas, tries: r.t.tries });   // total = 서버 전체 처리 시간 (화면의 '서버 처리')
+    if (out && typeof out === 'object' && r.t && r.t.total != null) out.t = Object.assign({}, out.t || {}, { gasTotal: out.t && out.t.total, total: r.t.total, db: r.t.db, gas: r.t.gas, tries: r.t.tries });   // total = 서버 전체 처리 시간 (화면의 '서버 처리')
   } catch (e) {
     out = { ok: false, error: e && e.message === 'BUSY' ? 'BUSY' : 'SERVER', detail: String(e && e.message || e).slice(0, 200) };
     console.error(e);

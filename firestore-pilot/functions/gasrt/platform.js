@@ -41,6 +41,8 @@ class Platform {
     if (this.cfg && Date.now() - this.cfgAt < TTL) return this.cfg;
     const s = await this.cfgRef.get(); this.cfgAt = Date.now();
     this.cfg = Object.assign({ serviceName: 'BODY OFF', urls: {}, defaultCenter: 'bodyoff', hosts: {}, moved: {}, v: '0' }, s.exists ? s.data() : {});
+    const du = {}; Object.keys(this.opts.defaultUrls || {}).forEach(k => { if (this.opts.defaultUrls[k]) du[k] = this.opts.defaultUrls[k]; });
+    this.cfg.urls = Object.assign(du, this.cfg.urls || {});   // 주소는 코드가 아니라 설정에서 (플랫폼 기본 → 센터별 덮어쓰기)
     if (this.libV !== (this.cfg.libV || '0')) {   // 공통 라이브러리는 버전이 바뀔 때만 다시 받아요
       const q = await this.cfgRef.collection('lib_exercises').get();
       const m = new Map(); q.forEach(d => { const x = d.data(); m.set('pub~' + x.id, x.j); });
