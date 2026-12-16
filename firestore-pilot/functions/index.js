@@ -34,7 +34,7 @@ function getEngine() {
 const started = Date.now();
 // 실제 서버에서 켜질 때 바로 데이터를 받아 둬요 (배포할 때 함수 목록을 읽는 단계에서는 하지 않아요)
 if (process.env.K_SERVICE && !process.env.FUNCTIONS_EMULATOR) { try { getEngine().warm(); } catch (e) { /* 첫 요청 때 다시 해요 */ } }
-exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', maxInstances: 2, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
+exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', cpu: 1, maxInstances: 2, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.set('Access-Control-Allow-Headers', 'Content-Type');
