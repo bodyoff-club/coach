@@ -12,7 +12,7 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.' };
+  const ERR = { BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   async function rpc(req) {
@@ -157,6 +157,12 @@
       if (ends.includes(T.today)) tasks[i] = '오늘 종료'; else if (ends.includes(add(T.today, 1))) tasks[i] = '내일 종료';
       else if (a.a.length && ends.length === a.a.length && ends.every(e => e < T.today) && ends.some(e => e >= add(T.today, -7))) tasks[i] = '과제 종료';
     });
+    // 수강권 (TeamApp passes) → v37 passes Map (회원 인덱스별, 시작일 순)
+    (tm.passes || []).slice().sort((p, q) => String(p.start).localeCompare(String(q.start))).forEach(p => {
+      const i = keep[p.clientId]; if (i == null || !people[i] || people[i].gone) return;
+      const o = { _id: p._id, type: p.type, coachName: crew[cI(p.coach)] || '', start: p.start, end: p.end, from: p.from || p.start, used0: p.used0 || { regular: 0, service: 0 }, paid: p.paid, cost: p.cost, method: p.method, payments: p.payments || [], log: p.log || [], regular: +p.regular, service: +p.service, hold: p.hold || undefined, holdReason: p.holdReason || '' };
+      passes.set(i, (passes.get(i) || []).concat([o]));
+    });
     // 상담 회원 (아직 전환 전)
     T.leads = tm.leads || [];
     T.leads.filter(l => !l.clientId).forEach(l => {
@@ -166,7 +172,7 @@
     });
     if (typeof u === 'number' && data[u]) m = data[u];   // 열려 있는 회원 화면도 새 데이터로
     // 대표 알림 (TeamApp notices)
-    (T.notices || []).slice().reverse().forEach(n => managerNotices.push({ kind: n.kind, i: -1, member: n.member || '', coach: n.coach || '', date: n.date, detail: n.detail || '', ref: null, read: true }));
+    (T.notices || []).slice().reverse().forEach(n => managerNotices.push({ id: n._id, kind: n.kind, i: -1, member: n.member || '', coach: n.coach || '', date: n.date, detail: n.detail || '', ref: null, read: n.read !== false || !n.by || n.by === 'admin' }));
   }
 
   async function reload() {
@@ -235,16 +241,14 @@
   function overrides() {
     const W = window;
     W.modeBar = () => T.role === 'admin' && !admin ? '<div class=mode>' + bt('대표 화면으로 돌아가기', 'switchCoachView(true)', 'active') + '</div>' : '';
-    W.payReminder = () => ''; W.passNotices = () => ''; W.passCard = () => ''; W.passTag = () => ''; W.passMemberTabs = (members) => '';
+    W.payReminder = () => '';   // 정산 마감 알림은 정산 단계에서 연결
     W.stopActions = () => ''; W.dailyCard = () => '';
-    W.passChange = log => (passes.get(u) || []).length ? { message: '' } : { message: '수강권 연결은 다음 단계예요. 수업 기록만 저장돼요.' };
     W.upcoming = () => '<small>예약 연결은 다음 단계예요.</small>';
     W.nextCard = i => people[i] && people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '';
     W.calendarPage = () => '<h1 class=schedhead>스케줄</h1>' + box('<p class=muted>스케줄·월별 현황·정산은 다음 단계에서 연결해요.</p>');
     W.exams = () => '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabs(['기능검사', '심폐지구력', '리포트'], s, 'sub', 'memberAssessmentTabs') + (s === 2 ? reportComingSoon() : box('<p class=muted>기존 검사 세트와 계산식(Calc)을 그대로 쓰는 입력 화면을 다음 단계에서 연결해요. 지금은 PC 화면에서 입력·발행해 주세요.</p>')) + '</div>';
     W.alerts = () => (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
-    W.unreadManagerNotices = () => 0;
-    W.salesTab = () => soon('매출현황'); W.passForm = (i) => people[i] && people[i].prospect ? convertForm(i) : soon('수강권'); W.passHold = () => soon('홀딩');
+    W.salesTab = () => soon('매출현황'); 
     W.booking = () => soon('예약'); W.offPanel = () => soon('휴무'); W.meetingForm = () => soon('회의'); W.openings = () => soon('빈 시간 찾기'); W.commonMeetingTimes = () => soon('공통 빈 시간');
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
@@ -308,7 +312,7 @@
       origInfo(i, false, editingNote);
       // 시안 문구·수강권 칸 정리
       sheet.querySelectorAll('.account small').forEach(sm => { if (/시안/.test(sm.textContent)) sm.textContent = sm.textContent.replace(' · 시안', ''); });
-      [...sheet.querySelectorAll('section.box')].forEach(b => { if (/수강권 등록/.test(b.textContent)) b.remove(); });
+      if (!canPass(i, "new")) [...sheet.querySelectorAll('section.box')].forEach(b => { const x = b.querySelector('[onclick^="passForm"]'); if (x) x.remove(); });
     };
     const origEdit = W.editInfo;
     W.editInfo = (i, f) => { origEdit(i, f); const sm = sheet.querySelector('form small'); if (sm && /가상 회원/.test(sm.textContent)) sm.remove(); };
@@ -357,6 +361,113 @@
       const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
       panel('강사 추가', free.length ? '<p>중지된 슬롯을 새 강사에게 발급해요.</p>' + free.map(([s, k]) => bt(esc(s.defName) + ' 발급 〉', 'grantDemo(' + k + ')', 'row')).join('') : '<p class=muted>비어 있는 강사 슬롯이 없어요. 슬롯을 늘리려면 Code.gs 의 SLOTS 에 추가하고 다시 배포해야 해요.</p>');
     };
+    // 수강권: 차감 횟수는 수업일지에서 계산. 이관 수강권은 기준일 이후 일지 + 이관 전 사용 횟수(used0)
+    W.usage = (i, pass, omit) => {
+      const from = pass.from || pass.start, u0 = pass.used0 || { regular: 0, service: 0 };
+      const records = data[i].l.filter(log => log !== omit && log.d >= pass.start && log.d >= from && log.d <= pass.end && (!pass.stop || log.d <= pass.stop.date));
+      const used = records.filter(debit), sv = used.filter(log => log.kind === '서비스').length;
+      const service = sv + u0.service, regular = used.length - sv + u0.regular;
+      return { records, service, regular, used: regular + service, left: pass.regular + pass.service - regular - service };
+    };
+    const METHODS = ['현금', '카드', '계좌이체'];
+    const payText = p => (p.payments && p.payments.length ? p.payments.map(x => x.method + ' ' + won(x.amount)).join(' + ') : (p.method || '수단 미기록'));
+    const ACT = { add: '신규 등록', migrate: '기존 수강권 이관', hold: '홀딩', unhold: '홀딩 해제', pay: '결제금액 수정', close: '새 수강권으로 종료' };
+    const whoName = (slot) => { const k = T.codes.indexOf(slot); return k < 0 ? slot : (slot === 'admin' ? '대표' : crew[k]); };
+    const origPassCard = W.passCard;
+    W.passCard = i => {
+      let h = origPassCard(i); const p = passOn(i) || (passes.get(i) || []).at(-1); if (!p) return canPass(i, 'new') ? h : h.replace(/<button[^>]*passForm\([^<]*<\/button>/g, '');
+      if (!canPass(i, 'new')) h = h.replace(/<button[^>]*passForm\([^<]*<\/button>/g, '');
+      if (!canPass(i, 'hold')) h = h.replace(/<button[^>]*passHold\([^<]*<\/button>/g, '');
+      if (p.type === 'migrate') h = h.replace('</small></summary>', ' · 기존 수강권 이관 (기준일 ' + p.from + ', 이관 전 사용 ' + (p.used0.regular + p.used0.service) + '회 · 매출 제외)</small></summary>');
+      h = h.replace(esc(p.method || '수단 미기록'), esc(payText(p)));
+      const extra = (admin ? bt('결제금액 수정', 'payEdit(' + i + ')') : '') + bt('변경 이력', 'passLog(' + i + ')');
+      return h.replace('<div class="line passActions">', '<div class="line passActions">' + extra);
+    };
+    W.passLog = i => {
+      const list = (passes.get(i) || []).slice().reverse();
+      panel('수강권 변경 이력', list.map(p => box('<b>' + p.start + ' ~ ' + p.end + (p.type === 'migrate' ? ' · 이관' : '') + '</b>' + (p.log || []).slice().reverse().map(l => '<p><small>' + esc(String(l.at || '').slice(0, 16).replace('T', ' ')) + ' · ' + esc(whoName(l.by)) + '</small><br>' + esc(ACT[l.act] || l.act) + (l.cost ? ' · ' + won(l.cost[0]) + ' → ' + won(l.cost[1]) : '') + (l.end ? ' · 만료 ' + l.end[0] + ' → ' + l.end[1] : '') + (l.reason ? ' · ' + esc(l.reason) : '') + '</p>').join(''))).join('') || '<p>기록이 없어요.</p>');
+    };
+    // 결제수단: 선택형 박스 + 금액, 수단 추가 버튼(복합결제), 합계 = 결제금액
+    function payRow(k, m, amt) {
+      return '<div class=payRow data-k=' + k + '><fieldset class=payChoices><legend>결제수단 ' + (k + 1) + '</legend>' + METHODS.map(x => '<label><input type=radio name="pm' + k + '" value="' + x + '" ' + (x === m ? 'checked' : '') + '><span>' + x + '</span></label>').join('') + '</fieldset><label>금액 (원)<input name="pa' + k + '" type=number min=0 inputmode=numeric value="' + (amt == null ? '' : amt) + '"></label>' + (k ? bt('삭제', 'payRemove(this)', 'mini') : '') + '</div>';
+    }
+    function payBlock(list) { return '<div id=payRows>' + (list && list.length ? list : [{}]).map((x, k) => payRow(k, x.method, x.amount)).join('') + '</div>' + bt('＋ 결제수단 추가', 'payAdd()', 'mini') + '<p id=paySum class=muted aria-live=polite></p>'; }
+    W.payAdd = () => { const box = $('#payRows'), k = box.children.length ? Math.max(...[...box.children].map(r => +r.dataset.k)) + 1 : 0; box.insertAdjacentHTML('beforeend', payRow(k)); paySum(box.closest('form')); };
+    W.payRemove = b => { const f = b.closest('form'); b.closest('.payRow').remove(); paySum(f); };
+    function readPays(form) { return [...form.querySelectorAll('.payRow')].map(r => { const k = r.dataset.k, m = (form.querySelector('[name="pm' + k + '"]:checked') || {}).value || '', v = form.elements['pa' + k].value; return { method: m, amount: v === '' ? 0 : +v }; }).filter(x => x.method || x.amount); }
+    function paySum(form) {
+      const el = form.querySelector('#paySum'); if (!el) return;
+      const ps = readPays(form), sum = ps.reduce((a, x) => a + x.amount, 0), cost = +form.elements.cost.value || 0;
+      el.textContent = ps.length ? '결제수단 합계 ' + won(sum) + (sum === cost ? ' · 결제금액과 같아요' : ' · 결제금액과 ' + won(Math.abs(cost - sum)) + ' 차이') : '';
+      el.className = ps.length && sum !== cost ? 'warn' : 'muted';
+    }
+    function checkPays(form, required) {
+      const ps = readPays(form), cost = +form.elements.cost.value;
+      if (!ps.length) return required ? (alert('결제수단을 선택해 주세요.'), null) : [];
+      if (ps.some(x => !METHODS.includes(x.method) || !(x.amount > 0))) return alert('결제수단마다 수단과 금액을 입력해 주세요.'), null;
+      if (ps.reduce((a, x) => a + x.amount, 0) !== cost) return alert('결제수단별 금액의 합계가 결제금액과 같아야 해요.'), null;
+      return ps;
+    }
+    W.passForm = (i, fromInfo) => {
+      const p = people[i]; if (!p) return;
+      if (p.prospect) return convertForm(i);
+      if (!canPass(i, 'new')) return alert('본인 담당 회원만 수강권을 등록할 수 있어요.');
+      const f = (label, name, value, type = 'number', extra = '') => '<label>' + label + '<input name=' + name + ' type=' + type + ' value="' + value + '" required ' + (type === 'number' ? 'min=0 inputmode=numeric' : '') + ' ' + extra + '></label>';
+      panel('수강권 등록', '<form onsubmit="event.preventDefault();registerPass(' + i + ',this,' + !!fromInfo + ')"><p>' + esc(names[i]) + ' · 1:1 퍼스널 트레이닝</p>' +
+        (admin ? '<fieldset class=payChoices><legend>등록 방식</legend><label><input type=radio name=type value=new checked><span>신규 결제</span></label><label><input type=radio name=type value=migrate><span>기존 수강권 이관</span></label></fieldset>' : '<input type=hidden name=type value=new>') +
+        '<p id=passTypeNote class=muted>결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.') + '</p>' +
+        '<div class=pair>' + f('최초 유료 횟수', 'regular', 20, 'number', 'min=1') + f('서비스 횟수', 'service', 0) + '</div>' +
+        f('결제금액 (원)', 'cost', '') + '<div id=payWrap>' + payBlock() + '</div>' + f('결제일', 'paid', D, 'date', 'max="' + D + '"') +
+        '<div class=pair>' + f('시작일 (이용기간)', 'start', D, 'date', 'max="' + D + '"') + f('만료일 (유효기간)', 'end', add(D, 90), 'date', 'min="' + D + '"') + '</div>' +
+        '<fieldset name=mig hidden disabled><legend>이관 정보</legend>' + f('이관 기준일', 'from', D, 'date', 'max="' + D + '"') + '<div class=pair>' + f('남은 유료 횟수', 'leftRegular', '') + f('남은 서비스 횟수', 'leftService', 0) + '</div><small>기준일 수업을 차감하기 전 기준으로 입력해 주세요. 기준일 당일 수업부터 차감·급여 집계되고, 그 전 일지는 과거 기록으로만 남아요. 이관 결제금액은 매출에 들어가지 않고, 결제금액 ÷ 최초 유료 횟수가 급여 회당 기준이 돼요. 결제수단은 아는 경우에만 입력해 주세요.</small><p id=migUsed aria-live=polite></p></fieldset>' +
+        '<p>기존 수강권은 새 시작일 전날 종료돼요. 잔여 횟수는 이월되지 않고 이용내역은 보관돼요.</p><button class=btn>등록</button></form>' + (fromInfo ? bt('회원 정보로 돌아가기', 'info(' + i + ')', 'btn') : ''));
+      const form = sheet.querySelector('form'); form.dataset.i = i;
+      form.addEventListener('input', () => passTypeChange(form)); form.addEventListener('change', () => passTypeChange(form)); passTypeChange(form);
+    };
+    W.passTypeChange = form => {
+      const mig = form.elements.type.value === 'migrate', fs = form.querySelector('[name=mig]');
+      fs.hidden = fs.disabled = !mig; paySum(form);
+      $('#passTypeNote').textContent = mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.');
+      if (!mig) return;
+      const i = +form.dataset.i, r = +form.elements.regular.value, s2 = +form.elements.service.value, lr = form.elements.leftRegular.value, ls = form.elements.leftService.value, from = form.elements.from.value, end = form.elements.end.value;
+      if (lr === '') { $('#migUsed').textContent = ''; return; }
+      const logs = data[i].l.filter(o => o.d >= from && o.d <= end && debit(o)), sv = logs.filter(o => o.kind === '서비스').length;   // 기준일부터 이미 쓴 일지 = 차감 예정 (한 번만)
+      $('#migUsed').innerHTML = '기존 사용 횟수 · 유료 ' + (r - lr) + '회 · 서비스 ' + (s2 - ls) + '회' + (logs.length ? '<br><b>기준일부터 이미 작성된 수업일지 ' + logs.length + '건이 차감될 예정이에요.</b> 등록 후 잔여 유료 ' + (lr - (logs.length - sv)) + '회 · 서비스 ' + (ls - sv) + '회 (일지마다 한 번만 차감돼요)' : '<br>기준일부터 작성된 수업일지가 없어요.');
+    };
+    W.registerPass = async (i, form, fromInfo) => {
+      const f = Object.fromEntries(new FormData(form)), mig = f.type === 'migrate';
+      const ps = checkPays(form, !mig && +f.cost > 0); if (!ps) return;
+      const d = { type: mig ? 'migrate' : 'new', regular: +f.regular, service: +f.service, cost: +f.cost, payments: ps, paid: f.paid, start: f.start, end: f.end };
+      if (mig) { Object.assign(d, { from: f.from, leftRegular: +f.leftRegular, leftService: +f.leftService }); if (d.leftRegular > d.regular || d.leftService > d.service) return alert('남은 횟수가 최초 횟수보다 많아요.'); if (f.from < f.start || f.from > f.end) return alert('이관 기준일은 이용기간 안이어야 해요.'); }
+      const old = (passes.get(i) || []).at(-1);
+      if (old && old.end >= d.start && !confirm('기존 수강권을 ' + add(d.start, -1) + '에 종료하고 새 수강권을 시작할까요?')) return;
+      try { await teamOp({ op: 'tpass', act: 'add', clientId: cidOf(i), data: d, reqId: T.passReq = T.passReq || newId() }, mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요'); T.passReq = null; await reload(); fromInfo ? info(i) : sheet.close(); }
+      catch (e) { if (e.message !== 'NO_SERVER') T.passReq = null; alert(errMsg(e)); }
+    };
+    W.payEdit = i => {
+      const p = passOn(i) || (passes.get(i) || []).at(-1); if (!admin || !p) return;
+      panel('결제금액 수정', '<form onsubmit="event.preventDefault();savePayEdit(' + i + ',this)"><p>' + esc(names[i]) + ' · ' + p.start + ' ~ ' + p.end + (p.type === 'migrate' ? ' · 이관(매출 제외)' : '') + '</p><label>결제금액 (원)<input name=cost type=number min=0 required value="' + p.cost + '"></label>' + payBlock(p.payments) + '<label>결제일<input name=paid type=date required max="' + D + '" value="' + p.paid + '"></label><label>수정 사유<input name=reason required maxlength=200></label><small>변경 전후 금액과 처리자·시각이 이력에 남아요.</small><button class=btn>저장</button></form>');
+      const form = sheet.querySelector('form'); form.addEventListener('input', () => paySum(form)); form.addEventListener('change', () => paySum(form)); paySum(form);
+    };
+    W.savePayEdit = async (i, form) => {
+      const p = passOn(i) || (passes.get(i) || []).at(-1), f = Object.fromEntries(new FormData(form));
+      const ps = checkPays(form, p.type === 'new' && +f.cost > 0); if (!ps) return;
+      try { await teamOp({ op: 'tpass', act: 'pay', clientId: cidOf(i), id: p._id, cost: +f.cost, payments: ps, paid: f.paid, reason: f.reason.trim() }, '결제금액을 수정했어요'); sheet.close(); await reload(); } catch (e) { alert(errMsg(e)); }
+    };
+    const origPassHold = W.passHold;
+    W.passHold = i => {
+      if (!canPass(i, 'hold')) return;
+      const p = passOn(i); if (!p) return;
+      if (passHeld(p)) { if (confirm('오늘부터 홀딩을 해제할까요? 사용하지 않은 홀딩 일수만큼 만료일이 앞당겨져요.')) teamOp({ op: 'tpass', act: 'unhold', clientId: cidOf(i), id: p._id }, '홀딩을 해제했어요').then(reload, e => alert(errMsg(e))); return; }
+      origPassHold(i);
+    };
+    W.applyPassHold = async (i, date, reason) => {
+      const p = passOn(i); if (!p || date < D || !String(reason || '').trim()) return alert('기간과 홀딩 사유를 확인해 주세요.');
+      try { await teamOp({ op: 'tpass', act: 'hold', clientId: cidOf(i), id: p._id, until: date, reason: reason.trim() }, '홀딩을 적용했어요'); sheet.close(); await reload(); } catch (e) { alert(errMsg(e)); }
+    };
+    // 대표 알림: 강사가 등록한 수강권 등은 새 알림, 확인하면 서버에 표시
+    W.unreadManagerNotices = () => admin ? managerNotices.filter(n => !n.read).length : 0;
+    W.readManagerNotice = j => { const n = managerNotices[j]; if (!admin || !n) return; n.read = true; draw(); alertBox(); if (n.id) teamOp({ op: 'tread', ids: [n.id] }).catch(() => {}); };
     const origSettings = W.settings;
     W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); };
     // 상담 회원
@@ -380,6 +491,11 @@
       } catch (e) { alert(errMsg(e)); }
     };
   }
+  function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'migrate' || kind === 'pay') return false; return people[i] && own(i) === me(); }
+  T.memoHistory = i => {   // 회원 메모와 코치 답장 (최근 10건)
+    const cid = cidOf(i), list = (T.raw && T.raw.msgs || []).filter(x => x.clientId === cid && x.text).sort((p, q) => String(q.date).localeCompare(String(p.date))).slice(0, 10);
+    return list.length ? list.map(x => '<small>' + md(x.date) + ' · 회원</small><p>' + esc(x.text) + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : '답장 대기') + '</p>').join('<hr>') : '<p class=muted>메모 기록이 없어요.</p>';
+  };
   T.newSelfPain = () => ids.filter(i => own(i) === me() && data[i].p.some(x => x.state === '대기'));
   window.newSelfPain = T.newSelfPain;
 

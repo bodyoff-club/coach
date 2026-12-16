@@ -52,6 +52,8 @@ js = sub1("o.by='코치';if(idx>=0)a[idx]=o;else a.push(o)", "o.by='코치';TEAM
 js = sub1("edit='';idx=-1;show('시안에 저장했어요')}", "TEAM.persist(z,o,u);edit='';idx=-1;show('저장하는 중이에요…')}", js)
 # 과제 주간표: 시안은 오늘(12/15)이 화요일이라 '오늘-1일'을 월요일로 썼어요 → 실제 이번 주 월요일
 js = sub1('let dates=seq(7).map(j=>add(D,w*7-1+j))', 'let dates=seq(7).map(j=>add(D,w*7-(new Date(D).getUTCDay()+6)%7+j))', js)
+# 컨디션 탭의 '메모 기록': 시안 고정 문구(12/14, 11/22 샘플) → 실제 메모·답장 기록
+js = sub1("box((msgs[u]?'<small>12/14 · 회원</small><p>'+msgs[u]+'</p><p class=muted>'+(answers[u]?'답장 · '+esc(answers[u]):'답장 대기')+'</p><hr>':'')+older(u))", "box(TEAM.memoHistory(u))", js)
 # 회원 안내 주소 = 서버 CUSTOMER_SITE
 js = sub1('let memberURL=location.origin+location.pathname', 'let memberURL=TEAM.siteUrl', js)
 # 시안 마지막 데모 줄 + 첫 그리기(로그인 뒤 team.js 가 그려요)

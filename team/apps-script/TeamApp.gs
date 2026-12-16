@@ -4,8 +4,9 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true };
-const TEAM_COLS_ = ['staff', 'leads', 'notices'];
+const TEAM_OPS_ = { tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true };
+const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes'];
+const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
 const TEAM_PALETTE_ = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];   // v37 강사 색 10가지 (라벤더·민트·피치·스카이블루·버터 옐로·로즈·세이지·샌드·더스티 블루·살구) — 순서 그대로
 const TEAM_RESERVED_ = ['나', '전체', '관리자'];
 const LEAD_STAGES_ = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
@@ -24,6 +25,8 @@ function teamOp_(req, who) {
       case 'ttransfer': adminOnly_(who); return teamTransfer_(req, who);
       case 'tlead': return leadSave_(req, who);
       case 'tconvert': return leadConvert_(req, who);
+      case 'tpass': return passOp_(req, who);
+      case 'tread': adminOnly_(who); return noticeRead_(req);
     }
     throw new Error('BAD_OP');
   });
@@ -66,7 +69,8 @@ function teamAll_(who) {
   const mineIds = {}; if (!isAdmin) rows_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
   const leads = crow_('leads').filter(function (l) { return isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot); });   // 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   const notices = isAdmin ? crow_('notices').slice(-200) : [];
-  return { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color }, staff: staff, leads: leads, notices: notices, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
+  const passes = crow_('passes').filter(function (p) { return isAdmin || !!mineIds[p.clientId]; });   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함)
+  return { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color }, staff: staff, leads: leads, notices: notices, passes: passes, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
 }
 function aliasOk_(code, alias) {
   alias = String(alias || '').trim();
@@ -184,6 +188,13 @@ function notice_(kind, o) {
   teamSave_('notices', id, Object.assign({ kind: kind, date: today_(), at: new Date().toISOString(), read: false }, o));
 }
 
+function noticeRead_(req) {   // 대표 알림 확인 표시
+  const want = {}; (Array.isArray(req.ids) ? req.ids : []).slice(0, 200).forEach(function (i) { want[String(i)] = 1; });
+  const ops = crow_('notices').filter(function (n) { return want[n._id] && !n.read; }).map(function (n) { return { op: 'patch', id: n._id, data: { read: true, readAt: new Date().toISOString() } }; });
+  if (ops.length) { applyOps_('notices', ops); bumpCols_(['notices']); }
+  return { ok: true, n: ops.length };
+}
+
 /* ── 상담 회원 (leads) ── 정식 회원(clients)과 따로 보관. 전환하면 clients 에 새 회원을 만들고 서로 연결해요. */
 function leadSave_(req, who) {
   const isAdmin = who.role === 'admin', id = req.id ? String(req.id) : '';
@@ -225,4 +236,86 @@ function leadConvert_(req, who) {
   bumpCols_(['clients', 'leads']);
   notice_('상담 회원 전환', { member: l.name, clientId: cid, slot: owner, coach: staffRow_(owner).alias, detail: '상담 ' + (l.history || []).length + '건 연결' });
   return { ok: true, clientId: cid };
+}
+
+
+/* ── 수강권 (passes) ──────────────────────────────────────────────
+   type 'new'     = 신규 결제: 결제일 기준 매출, 시작일부터 수업일지로 자동 차감. 대표·담당 강사 등록 (강사 등록 시 대표 알림)
+   type 'migrate' = 기존 수강권 이관(대표만): 매출에 넣지 않음. 기준일(from) 당일 수업부터 차감·급여 집계,
+                    그 전 사용분은 used0 { regular, service } 로 고정 (최초 횟수 − 기준일 수업 차감 전 남은 횟수)
+   차감 횟수는 저장하지 않고 수업일지(training)에서 매번 계산해요 → 같은 일지가 두 번 차감되지 않아요.
+   결제: payments [{ method: 현금|카드|계좌이체, amount }] 합계 = cost (복합결제). 결제금액 수정은 대표만.
+   급여 회당 기준 = cost ÷ regular (이관도 같음). 모든 변경은 log [{ at, by, act, ... }] 에 남겨요.
+   강사 간 회원 이관(ttransfer)과는 별개 기능이에요. */
+function isDate_(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d)); }
+function intIn_(v, lo, hi) { const n = Number(v); if (!Number.isSafeInteger(n) || n < lo || n > hi) throw new Error('BAD_PASS_VALUE'); return n; }
+function addDay_(d, n) { return new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10); }
+function payments_(list, cost, required) {
+  const ps = (Array.isArray(list) ? list : []).map(function (x) { return { method: String(x && x.method || ''), amount: intIn_(x && x.amount, 0, 1e9) }; }).filter(function (x) { return x.amount > 0 || PASS_METHODS_.indexOf(x.method) >= 0; });
+  if (!ps.length) { if (required) throw new Error('BAD_METHOD'); return []; }
+  ps.forEach(function (x) { if (PASS_METHODS_.indexOf(x.method) < 0 || x.amount <= 0) throw new Error('BAD_METHOD'); });
+  if (ps.reduce(function (a, x) { return a + x.amount; }, 0) !== cost) throw new Error('PAY_SUM');
+  return ps;
+}
+function methodText_(ps) { return ps.map(function (x) { return x.method; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).join('+'); }
+function passLog_(who, act, o) { return Object.assign({ at: new Date().toISOString(), by: who.slot, gen: staffRow_(who.slot).gen, act: act }, o || {}); }
+function passOp_(req, who) {
+  const isAdmin = who.role === 'admin';
+  const cid = String(req.clientId || ''), cl = rows_('clients').filter(function (c) { return c._id === cid; })[0];
+  if (!cl) throw new Error('NO_CLIENT');
+  if (!isAdmin && ownerOf_(cl) !== who.slot) throw new Error('FORBIDDEN');   // 강사는 본인 담당 회원만
+  const mine = crow_('passes').filter(function (p) { return p.clientId === cid; }).sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
+  const today = today_();
+  if (req.act === 'add') {
+    if (req.reqId) { const done = mine.filter(function (p) { return p.lastReq === String(req.reqId); })[0]; if (done) return { ok: true, id: done._id, dup: true }; }
+    const q = req.data || {}, type = q.type === 'migrate' ? 'migrate' : 'new';
+    if (type === 'migrate' && !isAdmin) throw new Error('FORBIDDEN');   // 기존 수강권 최초 이관은 대표만
+    const o = { clientId: cid, type: type, regular: intIn_(q.regular, 1, 1000), service: intIn_(q.service, 0, 1000), cost: intIn_(q.cost, 0, 1e9), paid: String(q.paid || ''), start: String(q.start || ''), end: String(q.end || '') };
+    o.payments = payments_(q.payments, o.cost, type === 'new' && o.cost > 0); o.method = methodText_(o.payments);
+    if (![o.paid, o.start, o.end].every(isDate_) || o.paid > today || o.start > o.end || o.end < today) throw new Error('BAD_PASS_DATE');
+    if (type === 'new') {
+      if (o.start > today) throw new Error('BAD_PASS_DATE');
+      o.from = o.start; o.used0 = { regular: 0, service: 0 };
+    } else {
+      o.from = String(q.from || today);   // 기본값 = 등록일, 수정 가능
+      if (!isDate_(o.from) || o.from < o.start || o.from > o.end || o.from > today) throw new Error('BAD_PASS_DATE');
+      const lr = intIn_(q.leftRegular, 0, o.regular), ls = intIn_(q.leftService, 0, o.service);   // 기준일 수업 차감 전 남은 횟수
+      o.used0 = { regular: o.regular - lr, service: o.service - ls };
+    }
+    const prev = mine[mine.length - 1];
+    if (prev && !prev.stop && prev.end >= o.start) {   // v37 과 같이: 새 수강권 시작 전날 기존 수강권 종료 (잔여 이월 없음, 이용내역은 보관)
+      if (prev.start >= o.start) throw new Error('BAD_PASS_DATE');
+      if (prev.hold && prev.hold[0] <= today && today <= prev.hold[1]) throw new Error('ON_HOLD');
+      applyOps_('passes', [{ op: 'patch', id: prev._id, data: { end: addDay_(o.start, -1), closedBy: 'next', log: (prev.log || []).concat([passLog_(who, 'close', { end: [prev.end, addDay_(o.start, -1)] })]) } }]);
+    }
+    Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate')] });
+    const id = 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    teamSave_('passes', id, o);
+    notice_(type === 'new' ? (isAdmin ? '수강권 등록' : '강사 수강권 등록') : '수강권 이관 등록', { member: cl.name, clientId: cid, slot: o.coach, coach: staffRow_(o.coach).alias, by: who.slot, read: isAdmin, detail: o.regular + '회권' + (o.service ? '+서비스 ' + o.service + '회' : '') + ' · ' + String(o.cost).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (o.method ? ' · ' + o.method : '') + (type === 'new' ? '' : ' · 매출 제외 · 기준일 ' + o.from) });
+    return { ok: true, id: id };
+  }
+  const p = mine.filter(function (x) { return x._id === String(req.id || ''); })[0];
+  if (!p) throw new Error('NOT_FOUND');
+  var data;
+  if (req.act === 'hold') {   // v37 홀딩: 오늘부터 마지막 날까지, 그 일수만큼 만료일 연장 (담당 강사도 가능)
+    const until = String(req.until || ''), reason = String(req.reason || '').trim().slice(0, 200);
+    if (!isDate_(until) || until < today || !reason || p.end < today || p.start > today || p.stop) throw new Error('BAD_REQ');
+    if (p.hold && p.hold[0] <= today && today <= p.hold[1]) throw new Error('ON_HOLD');
+    const days = 1 + (Date.parse(until) - Date.parse(today)) / 86400000;
+    data = { hold: [today, until], holdReason: reason, end: addDay_(p.end, days), log: (p.log || []).concat([passLog_(who, 'hold', { hold: [today, until], reason: reason, end: [p.end, addDay_(p.end, days)] })]) };
+  } else if (req.act === 'unhold') {   // 오늘부터 해제: 쓰지 않은 홀딩 일수만큼 만료일을 당겨요
+    if (!p.hold || !(p.hold[0] <= today && today <= p.hold[1])) throw new Error('BAD_REQ');
+    const back = 1 + (Date.parse(p.hold[1]) - Date.parse(today)) / 86400000;
+    data = { end: addDay_(p.end, -back), hold: p.hold[0] === today ? null : [p.hold[0], addDay_(today, -1)] };
+    data.log = (p.log || []).concat([passLog_(who, 'unhold', { end: [p.end, data.end] })]);
+  } else if (req.act === 'pay') {   // 결제금액·결제수단·결제일 수정은 대표만
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    const cost = intIn_(req.cost, 0, 1e9), paid = String(req.paid || p.paid), reason = String(req.reason || '').trim().slice(0, 200);
+    if (!isDate_(paid) || paid > today || !reason) throw new Error('BAD_REQ');
+    const ps = payments_(req.payments, cost, p.type === 'new' && cost > 0);
+    data = { cost: cost, payments: ps, method: methodText_(ps), paid: paid, log: (p.log || []).concat([passLog_(who, 'pay', { cost: [p.cost, cost], method: [p.method || '', methodText_(ps)], paid: [p.paid, paid], reason: reason })]) };
+  } else throw new Error('BAD_OP');
+  applyOps_('passes', [{ op: 'patch', id: p._id, data: data }]);
+  bumpCols_(['passes']);
+  return { ok: true };
 }
