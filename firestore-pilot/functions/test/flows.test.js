@@ -8,11 +8,13 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) { test('에뮬레이터 없음 — 건
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { Engine } = require('../gasrt/engine');
+const { Engine2 } = require('../gasrt/engine2');
+const E = process.env.ENGINE === '1' ? Engine : Engine2;   // 기본 = 조회 구조 개선판
 
 initializeApp({ projectId: 'demo-bodyoff' });
 const db = getFirestore();
 const PASS = { admin: 'adminPW1', step1: 'step1PW1', staff2: 'staff2PW1', staff1: 'staff1PW1' };
-const mk = () => new Engine(db, { gasDir: path.join(__dirname, '..', 'gas'), slotPasses: PASS, customerSite: 'https://club.example/', build: '[Firestore 시험] test', extra: [path.join(__dirname, '..', 'gasrt', 'seed-pilot.js')] });
+const mk = () => new E(db, { center: 'test', gasDir: path.join(__dirname, '..', 'gas'), slotPasses: PASS, customerSite: 'https://club.example/', build: '[Firestore 시험] test', extra: [path.join(__dirname, '..', 'gasrt', 'seed-pilot.js')] });
 const eng = mk();
 const call = async (body, e = eng) => { const r = await e.handle(JSON.stringify(body)); return Object.assign(JSON.parse(r.result), { _t: r.t }); };
 const coach = (slot, o) => call(Object.assign({ as: 'coach', pass: PASS[slot] }, o));
@@ -20,7 +22,7 @@ const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const addD = n => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
 
 async function wipe() {
-  for (const c of await db.listCollections()) { const s = await c.get(); const b = db.batch(); s.forEach(d => b.delete(d.ref)); await b.commit(); }
+  for (const c of await db.listCollections()) await db.recursiveDelete(c);
 }
 let logins;
 test.before(async () => {

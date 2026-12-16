@@ -52,7 +52,7 @@ class Engine {
     const rows = new Map();
     snap.forEach(d => { const x = d.data(); rows.set(x.id, x.j); });
     this.cols.set(col, { ver, rows });
-    this.stats.loads++; this.stats.docsRead += snap.size;
+    this.stats.loads++; this.stats.docsRead += snap.size; this.reads = (this.reads || 0) + Math.max(1, snap.size);
   }
 
   // 서버가 새로 켜질 때 모든 탭을 한 번에 받아 둬요 (첫 요청이 탭마다 다시 실행되지 않게)
@@ -124,14 +124,14 @@ class Engine {
 
   // 요청 하나 처리. 반환: { text, t }
   async handle(body, method = 'POST', params = {}) {
-    const t0 = Date.now();
+    const t0 = Date.now(), r0 = this.reads || 0;
     let dbMs = 0, gasMs = 0, attempts = 0;
     const timed = async p => { const a = Date.now(); try { return await p; } finally { dbMs += Date.now() - a; } };
     if (!this.cols.size) await timed(this.warm());
     for (;;) {
       attempts++;
       if (attempts > 8) throw new Error('BUSY');
-      const snap = await timed(this.propsRef.get());
+      const snap = await timed(this.propsRef.get()); this.reads = (this.reads || 0) + 1;
       const props = (snap.exists && snap.data().p) || {};
       await timed(this.refresh(props));
       const run = { props: Object.assign({}, props), propsDirty: {}, reads: new Set(), writes: new Map(), bumped: new Set(), missing: new Set(), logs: [] };
@@ -143,11 +143,11 @@ class Engine {
       // 처음 쓰는 탭이 있었으면 받아 온 뒤 처음부터 다시 실행해요 (.gs 코드가 오류를 잡아 { ok:false } 로 바꿔도 마찬가지)
       if (run.missing.size) { await timed(Promise.all([...run.missing].map(c => this.loadCol(c, props['V_' + c] || '0')))); attempts--; continue; }
       const hasWrites = [...run.writes.values()].some(m => m.size) || Object.keys(run.propsDirty).length;
-      if (!hasWrites) return { result, t: { total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts }, logs: run.logs };
+      if (!hasWrites) return { result, t: { total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: (this.reads || 0) - r0 }, logs: run.logs };
       let newProps;
       try {
         await timed(this.db.runTransaction(async tx => {
-          const cur = ((await tx.get(this.propsRef)).data() || {}).p || {};
+          const cur = ((await tx.get(this.propsRef)).data() || {}).p || {}; this.reads++;
           const touched = new Set([...run.reads, ...run.writes.keys()]);
           touched.forEach(c => { if ((cur['V_' + c] || '0') !== (props['V_' + c] || '0')) throw new Conflict(); });
           Object.keys(run.propsDirty).forEach(k => { if (!/^(V_|VER$)/.test(k) && (cur[k] || null) !== (props[k] || null)) throw new Conflict(); });
@@ -178,7 +178,7 @@ class Engine {
         m.forEach((j, id) => { if (j === null) c.rows.delete(id); else c.rows.set(id, j); });
         c.ver = newProps['V_' + col] || '0';
       });
-      return { result, t: { total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts }, logs: run.logs };
+      return { result, t: { total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: (this.reads || 0) - r0 }, logs: run.logs };
     }
   }
 }
