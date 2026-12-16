@@ -1159,10 +1159,13 @@ let writeQ = Promise.resolve();
 // 응답 속도 기록 (설정 화면 아래에서 확인). t = 서버(Apps Script) 안에서 걸린 시간
 const PERF = [];
 function perfLog(op, t0, st, ok) { const ms = Math.round(performance.now() - t0); PERF.unshift({ op, ms, server: st && st.total != null ? st.total : null, ok, at: new Date().toTimeString().slice(0, 8) }); PERF.length = Math.min(PERF.length, 40); console.info('[bog] ' + op + ' ' + ms + 'ms'); }
+const READ_OPS = { all: 1, ver: 1, tall: 1, tsales: 1 };
+let TVERS = null, TSYNC = null;   // TVERS = 받은 탭 버전 (부분 갱신용), TSYNC = 방금 저장 응답에 함께 온 바뀐 탭
 async function rpc(req) {
   if (!API) throw new Error('NO_SERVER');
   req.pass = PASS; req.as = 'coach';
-  const t0 = performance.now(), op = req.op + (req.act ? ':' + req.act : '') + (req.full ? ':full' : '');
+  if (!READ_OPS[req.op]) { TSYNC = null; if (TVERS && !TEAMX.off) req.vers = TVERS; }   // 저장 응답에 바뀐 탭만 함께 받아요
+  const t0 = performance.now(), op = req.op + (req.act ? ':' + req.act : '') + (req.full ? (req.vers ? ':부분' : ':full') : '');
   const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 45000) : 0;
   let r;
   try {
@@ -1170,9 +1173,25 @@ async function rpc(req) {
     r = await res.json();
   } catch (e) { perfLog(op, t0, null, false); throw new Error('NO_SERVER'); } finally { if (tm) clearTimeout(tm); }
   perfLog(op, t0, r && r.t, !!(r && r.ok));
+  if (r && r.ok && r.sync && r.sync.ok) TSYNC = r.sync;
   if (r && r.ok) return r;
   throw new Error((r && r.error) || 'ERR');
 }
+// TEAM 응답(tall full · 저장 응답의 sync) 반영: 부분 응답이면 바뀐 탭만 바꿔요
+function applyTeam(tm) {
+  if (!tm || !tm.all) return false;
+  if (!tm.partial || !TVERS) { TEAMX.skip = true; applyAll(tm.all); TEAMX.skip = false; }
+  else {
+    const a = tm.all; Object.keys(a.data || {}).forEach(c => { if (COLS.indexOf(c) >= 0 || c === 'creds') { D[c] = a.data[c]; loaded[c] = true; } });
+    if (a.data && a.data.settings) { const st = a.data.settings, th = st.find(x => x._id === 'th'), ap = st.find(x => x._id === 'app'); TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {}); APP_URL = (a.appFixed ? a.appUrl : ((ap && ap.url) || a.appUrl)) || APP_URL || ''; }
+    SITE_URL = a.siteUrl || SITE_URL; ME = a.me || ME; SLOT_LIST = a.slots || SLOT_LIST; lastVer = a.ver; online = true;
+  }
+  if (tm.lessonState) TEAMX.ls = tm.lessonState;
+  if (tm.lessonDrafts) TEAMX.drafts = tm.lessonDrafts;
+  TVERS = tm.vers || null;
+  return true;
+}
+function takeSync() { const s = TSYNC; TSYNC = null; return s && applyTeam(s); }
 function applyAll(r) {
   COLS.forEach(c => { D[c] = (r.data && r.data[c]) || []; loaded[c] = true; });
   const st = (r.data && r.data.settings) || [], th = st.find(x => x._id === 'th'), ap = st.find(x => x._id === 'app');
@@ -1198,11 +1217,11 @@ async function teamLoad() {
   catch (e) { if (e.message === 'BAD_OP') TEAMX.off = true; }
   finally { TEAMX.busy = false; }
 }
-async function teamOp(req, msg) { await rpc(req); toast(msg); await teamLoad(); renderAll(); }
+async function teamOp(req, msg) { await rpc(req); toast(msg); if (!takeSync()) await teamLoad(); renderAll(); }
 // 저장 뒤 코치 데이터 + 수업 확인 상태를 한 번의 요청으로 (예전 서버면 두 번)
 async function teamFull() {
   if (TEAMX.off) { try { applyAll(await rpc({ op: 'all' })); } catch (e) { /* 다음 갱신 때 */ } return; }
-  try { const r = await rpc({ op: 'tall', full: true }); TEAMX.skip = true; applyAll(r.all); TEAMX.skip = false; TEAMX.ls = r.lessonState || {}; TEAMX.drafts = r.lessonDrafts || []; }
+  try { const r = await rpc({ op: 'tall', full: true, vers: TVERS || undefined }); applyTeam(r); }
   catch (e) { try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 */ } }
 }
 const LS_TONE = { '확인 대기': 'none', '확인 완료': 'ok', '재확인 필요': 'warn', '문의 접수': 'warn', '답변 완료': 'ok' };
@@ -1238,7 +1257,10 @@ async function boot() {
 }
 async function enter(pw, silent) {
   try {
-    PASS = pw; const r = await rpc({ op: 'all' }); applyAll(r); authState = 'ok'; loginMsg = '';
+    PASS = pw; let r = null;
+    try { const tm = await rpc({ op: 'tall', full: true }); if (tm.all) { applyTeam(tm); r = tm.all; } } catch (e) { if (e.message === 'BAD_PASS' || e.message === 'LOCKED' || e.message === 'SETUP') throw e; TEAMX.off = true; }   // TEAM 서버면 한 번에 (예전 서버면 아래 all)
+    if (!r) { r = await rpc({ op: 'all' }); applyAll(r); }
+    authState = 'ok'; loginMsg = '';
     try { localStorage.setItem('coachPass', pw); } catch (e) { /* 무시 */ }
     startPoll(); renderAll();
   } catch (e) {
@@ -1263,6 +1285,11 @@ async function poll() {
   if (authState !== 'ok' || syncBusy || writing || document.hidden) return;
   syncBusy = true; const seq = writeSeq;
   try {
+    if (!TEAMX.off && TVERS) {   // TEAM 서버: 버전 확인과 바뀐 탭 받기를 한 번에 (안 바뀌었으면 거의 빈 응답)
+      const tm = await rpc({ op: 'tall', full: true, vers: TVERS });
+      if (seq === writeSeq && !writing) { const changed = !tm.partial || Object.keys(tm.all.data || {}).length || tm.lessonState || tm.lessonDrafts; applyTeam(tm); if (changed) softRender(); else if (!online) { online = true; softRender(); } }
+      return;
+    }
     const v = await rpc({ op: 'ver' });
     if (v.ver !== lastVer) {
       let r, tm = null;   // TEAM 서버면 코치 데이터와 수업 확인 상태를 한 번에 받아요
@@ -1289,7 +1316,7 @@ async function batch(ops) {            // 화면은 바로 바꾸고, 서버 저
   writing++; writeSeq++;
   const job = writeQ.then(() => rpc({ op: 'batch', ops }));
   writeQ = job.catch(() => { });
-  try { await job; }
+  try { await job; if (writing === 1 && takeSync()) renderAll(); }   // 다른 저장이 이어서 기다리고 있지 않으면, 함께 온 바뀐 탭(수강권 잔여·다른 기기 변경 등)을 바로 반영
   catch (e) { try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 무시 */ } renderAll(); throw e; }
   finally { writing--; }
 }
@@ -3002,7 +3029,7 @@ document.addEventListener('click', async e => {
         try { await rpc(req); toast(a === 'trDraftSave' ? '임시저장했어요. 회원앱에는 보이지 않아요' : d0._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요'); drafts.tr = null; }
         catch (e) { toast((TR_ERR[e.message] || werr(e)) + (a === 'trDone' ? ' 차감·발행은 되지 않았어요.' : '')); }
         finally { trBusy = false; }
-        await teamFull(); renderAll(); break;
+        if (!takeSync()) await teamFull(); renderAll(); break;
       }
       case 'trDraftOpen': { const x = TEAMX.drafts.find(y => y._id === id); if (x) { const d = trBlank(x.date); Object.keys(d).forEach(k => { if (x.rec[k] != null && k !== 'date') d[k] = String(x.rec[k]); }); d.draftId = x._id; delete d._id; drafts.tr = d; renderAll(); window.scrollTo(0, 0); } break; }
       case 'trDraftDel': { const x = TEAMX.drafts.find(y => y._id === id); if (x && confirm('임시저장한 일지를 지울까요?')) { await teamOp({ op: 'tlesson', act: 'undraft', clientId: x.clientId, id }, '임시저장을 지웠어요'); if (drafts.tr && drafts.tr.draftId === id) drafts.tr = null; renderAll(); } break; }
