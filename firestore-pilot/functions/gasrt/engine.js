@@ -25,6 +25,14 @@ function loadSources(dir, opts) {
   const slots = opts.slotPasses || {};
   code = code.replace(/const SLOTS = \{[\s\S]*?\n\};/, block => block.replace(/^(\s*)(\w+)(:\s*\{[^\n]*?pass:\s*)'[^']*'/mg,
     (m, sp, key, mid) => sp + key + mid + JSON.stringify(slots[key] || '여기에-비밀번호-입력')));
+  if (opts.slotDefs) {   // [멀티센터] 센터 설정의 강사 자리로 SLOTS 를 통째로 바꿔요 (센터마다 이름·개수가 달라도 코드 배포 없이)
+    const keys = Object.keys(opts.slotDefs).filter(k => /^[a-z][a-z0-9]{0,15}$/.test(k));
+    if (keys.indexOf('admin') < 0) throw new Error('SLOT_ADMIN');
+    keys.sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : 0));
+    const body = keys.map(k => '  ' + k + ': { name: ' + JSON.stringify(String(opts.slotDefs[k].name || k).slice(0, 20)) + ', pass: ' + JSON.stringify(slots[k] || '여기에-비밀번호-입력') + ', on: ' + (opts.slotDefs[k].on !== false) + ' }').join(',\n');
+    code = code.replace(/const SLOTS = \{[\s\S]*?\n\};/, () => 'const SLOTS = {\n' + body + '\n};');
+    code = code.replace(/const SLOT_ORDER = \[[^\]]*\];/, () => 'const SLOT_ORDER = ' + JSON.stringify(keys) + ';');
+  }
   const setConst = (name, val) => { code = code.replace(new RegExp('const ' + name + " = '[^']*'"), 'const ' + name + ' = ' + JSON.stringify(val)); };
   if (opts.customerSite != null) setConst('CUSTOMER_SITE', opts.customerSite);
   if (opts.coachSite != null) setConst('COACH_SITE', opts.coachSite);

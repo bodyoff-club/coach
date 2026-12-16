@@ -1,0 +1,108 @@
+{
+ "today": "2026-12-17",
+ "sizes": {
+  "100": {
+   "docs": 62918,
+   "before": {
+    "coldAdminTall": {
+     "ms": 1835,
+     "reads": 62937,
+     "kb": 11915,
+     "ok": true,
+     "heapMB": 41.6,
+     "clients": 100,
+     "training": 10400
+    },
+    "warmAdminPartial": {
+     "ms": 19,
+     "reads": 1,
+     "kb": 2.2,
+     "ok": true
+    },
+    "warmLessonComplete": {
+     "ms": 146,
+     "reads": 2,
+     "kb": 1986.7,
+     "ok": true,
+     "leftAfter": 15
+    },
+    "warmPassAdd": {
+     "ms": 228,
+     "reads": 3,
+     "kb": 7967.6,
+     "ok": true
+    },
+    "coldMemberLessons": {
+     "ms": 1135,
+     "reads": 62927,
+     "kb": 27.2,
+     "ok": true,
+     "heapMB": -12.6,
+     "lessons": 53
+    },
+    "coldStaffTall": {
+     "ms": 1418,
+     "reads": 62937,
+     "kb": 2983.6,
+     "ok": true,
+     "heapMB": 5,
+     "clients": 25
+    },
+    "memberYear": {
+     "reads": "(전체 로드에 포함)"
+    }
+   },
+   "after": {
+    "coldAdminTall": {
+     "ms": 459,
+     "reads": 705,
+     "kb": 3968.2,
+     "ok": true,
+     "heapMB": 13.9,
+     "clients": 100,
+     "training": 3429
+    },
+    "warmAdminPartial": {
+     "ms": 13,
+     "reads": 1,
+     "kb": 2.2,
+     "ok": true
+    },
+    "warmLessonComplete": {
+     "ms": 38,
+     "reads": 2,
+     "kb": 701.6,
+     "ok": true,
+     "leftAfter": 15
+    },
+    "warmPassAdd": {
+     "ms": 97,
+     "reads": 2,
+     "kb": 2809.3,
+     "ok": true
+    },
+    "coldMemberLessons": {
+     "ms": 215,
+     "reads": 608,
+     "kb": 18.5,
+     "ok": true,
+     "heapMB": -22.1,
+     "lessons": 36
+    },
+    "coldStaffTall": {
+     "ms": 249,
+     "reads": 632,
+     "kb": 995.7,
+     "ok": true,
+     "heapMB": 3.6,
+     "clients": 25
+    },
+    "memberYear": {
+     "ms": 188,
+     "reads": 597,
+     "records": 596
+    }
+   }
+  }
+ }
+}

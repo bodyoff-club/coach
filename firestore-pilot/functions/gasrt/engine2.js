@@ -21,8 +21,9 @@ const MEMBER_SET = new Set(MEMBER_COLS);
 // 기간을 나눠 읽는 탭: 수업 관련은 '아직 끝나지 않은 수강권 시작일'부터(차감 계산에 필요), 일상 기록은 최근 90일
 const LESSON_COLS = new Set(['training', 'lessonpub', 'lessonacks']);
 const LOG_COLS = new Set(['checkins', 'tlogs', 'msgs', 'notes', 'pains', 'selfpain']);
-const LOG_DAYS = 90, LESSON_MIN_DAYS = 120, LESSON_MAX_DAYS = 730, BUNDLE_MAX = 900000;
+const PASS_GRACE_DAYS = 90, LOG_DAYS = 90, LESSON_MIN_DAYS = 120, LESSON_MAX_DAYS = 730, BUNDLE_MAX = 900000;
 const ALWAYS = '9999-12-31';
+const PUB = 'pub~';
 
 const enc = id => (id === '.' || id === '..' || id.startsWith('__') || id.includes('/') || Buffer.byteLength(id) > 600) ? 'b64.' + Buffer.from(id).toString('base64url') : id;
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -41,13 +42,15 @@ class Conflict extends Error { constructor() { super('CONFLICT'); } }
 class Engine2 {
   constructor(db, opts) {
     this.db = db; this.opts = opts;
-    this.C = opts.center || 'main';
+    this.C = opts.center || 'bodyoff';   // 센터 ID. 이 엔진은 자기 센터 경로 밖은 읽지도 쓰지도 않아요
     this.root = db.collection('centers').doc(this.C);
     this.propsRef = this.root.collection('meta').doc('props');
     this.src = loadSources(opts.gasDir, opts);
     this.g = new Map();   // 공통 탭 → { ver, rows: Map(id → JSON) }
     this.m = new Map();   // 회원 → { v, lf, gf, rows: Map(탭 → Map(id → { j, d })) }
-    this.reads = 0;       // 이 서버가 지금까지 읽은 Firestore 문서 수 (측정용)
+    this.reads = 0;       // 이 서버가 지금까지 읽은 Firestore 문서 수 (측정·센터별 사용량)
+    this.writesN = 0; this.reqs = 0;
+    this.common = opts.common || (() => null);   // 공통 운동 라이브러리 (플랫폼 공용, 읽기 전용)
     this.slotOfPass = {}; Object.keys(opts.slotPasses || {}).forEach(k => { this.slotOfPass[opts.slotPasses[k]] = k; });
   }
 
@@ -65,10 +68,11 @@ class Engine2 {
     })().catch(e => { this._gl = null; throw e; });
     return this._gl;
   }
-  // 회원의 '수업 기록 기간' 시작일: 끝난 지 1년이 넘지 않은 수강권 중 가장 이른 시작일 (최소 120일, 최대 730일 전)
+  // 회원의 '수업 기록 기간' 시작일: 사용 중이거나 끝난 지 90일이 안 된 수강권 중 가장 이른 시작일 (최소 120일, 최대 730일 전)
+  // 그보다 오래된 수업은 누적 기록 조회(memberHistory)로 봐요
   lessonFrom(cid, passRows, today) {
     let lf = addDays(today, -LESSON_MIN_DAYS);
-    const floor = addDays(today, -LESSON_MAX_DAYS), old = addDays(today, -365);
+    const floor = addDays(today, -LESSON_MAX_DAYS), old = addDays(today, -PASS_GRACE_DAYS);
     (passRows || []).forEach(j => { let p; try { p = JSON.parse(j); } catch (e) { return; } if (p.clientId !== cid) return; if (p.end && p.end < old) return; const s = [p.from, p.start, p.paid].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''))).sort()[0]; if (s && s < lf) lf = s; });
     return lf < floor ? floor : lf;
   }
@@ -129,7 +133,12 @@ class Engine2 {
   host(run) {
     const self = this;
     const isM = col => MEMBER_SET.has(col);
-    const gBase = col => { const c = self.g.get(col); return c ? c.rows : new Map(); };
+    const gBase = col => {
+      const c = self.g.get(col), own = c ? c.rows : new Map();
+      const pub = col === 'exercises' ? self.common() : null;   // 공통 라이브러리(pub~) + 센터 자체 라이브러리
+      if (!pub || !pub.size) return own;
+      const m = new Map(pub); own.forEach((j, id) => m.set(id, j)); return m;
+    };
     const memberView = col => {   // 범위 안 회원들의 이 탭 (id → JSON)
       const out = new Map();
       run.scope.forEach(cid => { const mm = self.m.get(cid); const t = mm && mm.rows.get(col); if (t) t.forEach((x, id) => out.set(id, x.j)); });
@@ -150,6 +159,7 @@ class Engine2 {
         if (!run.writes.has(col)) run.writes.set(col, new Map());
         const w = run.writes.get(col);
         ops.forEach(o => {
+          if (col === 'exercises' && String(o.id).startsWith(PUB)) return;   // 공통 라이브러리는 센터에서 바꿀 수 없어요
           const id = String(o.id), hadW = w.has(id), had = hadW ? (w.get(id) && w.get(id).j) : cur.get(id);
           const prevMember = isM(col) && had != null ? memberOf(col, id, JSON.parse(had)) : null;
           let j = null;
@@ -209,12 +219,12 @@ class Engine2 {
   }
 
   async handle(body, method = 'POST', params = {}) {
-    const t0 = Date.now(), r0 = this.reads;
+    const t0 = Date.now(), r0 = this.reads; this.reqs++;
     let dbMs = 0, gasMs = 0, attempts = 0;
     const timed = async p => { const a = Date.now(); try { return await p; } finally { dbMs += Date.now() - a; } };
     let req = null; if (method === 'RUN') req = { __all: true }; else { try { req = JSON.parse(body); } catch (e) { req = null; } }
     for (;;) {
-      if (++attempts > 8) throw new Error('BUSY');
+      if (++attempts > 12) throw new Error('BUSY');
       const snap = await timed(this.propsRef.get()); this.reads++;
       const pd = snap.exists ? snap.data() : {}, props = pd.p || {}, mv = pd.mv || {};
       await timed(this.warmGlobals(props));
@@ -244,7 +254,11 @@ class Engine2 {
           run.members.forEach(c => { if ((cmv[c] || '0') !== (mv[c] || '0')) throw new Conflict(); });
           Object.keys(run.propsDirty).forEach(k => { if (!/^(V_|VER$)/.test(k) && (cp[k] || null) !== (props[k] || null)) throw new Conflict(); });
           const stamp = Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex');
-          const np = Object.assign({}, cp); Object.keys(run.propsDirty).forEach(k => { if (k in run.props) np[k] = run.props[k]; else delete np[k]; });
+          const wrote = c => { const w = run.writes.get(c); return !!(w && w.size); };
+          const np = Object.assign({}, cp); Object.keys(run.propsDirty).forEach(k => {
+            if (/^V_/.test(k) && !wrote(k.slice(2))) return;   // 실제로 바꾸지 않은 탭의 버전은 올리지 않아요 (다른 요청이 괜히 다시 실행되지 않게)
+            if (k in run.props) np[k] = run.props[k]; else delete np[k];
+          });
           let n = 0; const now = new Date().toISOString();
           run.writes.forEach((m, col) => {
             if (!m.size) return;
@@ -253,11 +267,11 @@ class Engine2 {
               if (MEMBER_SET.has(col)) {
                 const mem = x ? x.m : run.delMember.get(col + '\u0001' + id); if (!mem) return;
                 const ref = this.recs(mem).doc(enc(col + '~' + id));
-                if (x === null) tx.delete(ref); else tx.set(ref, { col, id, j: x.j, d: x.d, u: now });
+                if (x === null) tx.delete(ref); else tx.set(ref, { c: this.C, col, id, j: x.j, d: x.d, u: now });
                 const old = run.delMember.get(col + '\u0001' + id); if (x && old && old !== mem) tx.delete(this.recs(old).doc(enc(col + '~' + id)));
               } else {
                 const ref = this.root.collection('g_' + col).doc(enc(id));
-                if (x === null) tx.delete(ref); else tx.set(ref, { id, j: x.j, u: now });
+                if (x === null) tx.delete(ref); else tx.set(ref, { c: this.C, id, j: x.j, u: now });
               }
               n++;
             });
@@ -269,7 +283,7 @@ class Engine2 {
             if (cid === '_none') return;
             const rows = this.overlay(cid, run); run.newRows.set(cid, rows);
             const b = this.bundleOf(cid, today, rows, pr);
-            tx.set(this.root.collection('members').doc(enc(cid)), { j: b.j, lf: b.lf, v: stamp, u: now }); n++;
+            tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: stamp, u: now }); n++;
             nmv[cid] = stamp;
           });
           if (n > 480) throw new Error('TOO_MANY_WRITES');
@@ -278,9 +292,12 @@ class Engine2 {
         }));
       } catch (e) {
         if (e instanceof Conflict) continue;
+        if (e && (e.code === 10 || /ABORTED|contention|lock timeout/i.test(String(e.message)))) {   // 같은 센터 저장이 몰려 잠금 대기가 길어지면 잠깐 쉬고 다시
+          await new Promise(r => setTimeout(r, 30 + Math.random() * 120 * attempts)); continue;
+        }
         throw e;
       }
-      this._commitMem(run, newPd);
+      this._commitMem(run, newPd); this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
       return done({ writes: [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size });
     }
   }
@@ -310,4 +327,4 @@ class Engine2 {
   }
 }
 
-module.exports = { Engine2, MEMBER_COLS, LESSON_COLS, LOG_COLS, dateOf, memberOf, enc, addDays, kstToday };
+module.exports = { PUB, Engine2, MEMBER_COLS, LESSON_COLS, LOG_COLS, dateOf, memberOf, enc, addDays, kstToday };

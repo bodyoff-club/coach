@@ -1,0 +1,79 @@
+'use strict';
+// 개선 전(Engine, 전체 로드) vs 개선 후(Engine2, 필요한 회원·기간만) 비교
+//   사용: FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node --expose-gc bench/run.js 50 100 300 1000
+//   결과: bench/result-<날짜>.json
+const path = require('path'), fs = require('fs');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
+const { Engine } = require('../gasrt/engine');
+const { Engine2, kstToday } = require('../gasrt/engine2');
+const { generate, writeOld, writeNew } = require('./gen');
+if (!process.env.FIRESTORE_EMULATOR_HOST) { console.error('에뮬레이터 주소가 필요해요'); process.exit(1); }
+
+const PASS = { admin: 'adminPW1', step1: 'step1PW1', staff2: 'staff2PW1', staff1: 'staff1PW1', step3: 'step3PW1' };
+const opts = { center: 'main', gasDir: path.join(__dirname, '..', 'gas'), slotPasses: PASS, customerSite: 'https://club.example/', build: '[Firestore 시험] bench' };
+const dbOld = getFirestore(initializeApp({ projectId: 'demo-bench-old' }, 'old'));
+const dbNew = getFirestore(initializeApp({ projectId: 'demo-bench-new' }, 'new'));
+const today = kstToday();
+const heap = () => { global.gc && global.gc(); return process.memoryUsage().heapUsed; };
+const MB = b => Math.round(b / 1048576 * 10) / 10;
+
+async function wipe(db) { for (const c of await db.listCollections()) await db.recursiveDelete(c); }
+
+async function call(e, body) {
+  const r = await e.handle(JSON.stringify(body));
+  const s = typeof r.result === 'string' ? r.result : JSON.stringify(r.result);
+  return { o: JSON.parse(s), t: r.t, kb: Math.round(Buffer.byteLength(s) / 102.4) / 10 };
+}
+const coach = (e, slot, o) => call(e, Object.assign({ as: 'coach', pass: PASS[slot] }, o));
+const row = (x, extra) => Object.assign({ ms: x.t.total, reads: x.t.reads, kb: x.kb, ok: x.o.ok !== false ? true : x.o.error }, extra || {});
+
+async function scenario(E, db, N) {
+  const out = {};
+  const mk = () => new E(db, opts);
+  // 1) 서버가 막 켜진 상태에서 대표 전체 조회
+  let h0 = heap(); let e = mk();
+  let x = await coach(e, 'admin', { op: 'tall', full: true });
+  out.coldAdminTall = row(x, { heapMB: MB(heap() - h0), clients: x.o.all && x.o.all.data.clients.length, training: x.o.all && x.o.all.data.training.length });
+  const vers = x.o.vers;
+  // 2) 켜져 있는 서버에서 다시 조회(바뀐 것만)
+  x = await coach(e, 'admin', { op: 'tall', full: true, vers }); out.warmAdminPartial = row(x);
+  // 3) 수업 완료 및 전송 (담당 강사, 서버 켜진 상태)
+  const rec = { clientId: 'b0002', date: today, ex: '스쿼트 3×10', sets: '', rpe: 7, mins: 50, painNote: '', vas: null, coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' };
+  x = await coach(e, 'step3', { op: 'tlesson', act: 'complete', clientId: 'b0002', id: '', draftId: '', reqId: 'bench-' + N, rec, vers });
+  out.warmLessonComplete = row(x, { leftAfter: x.o.debit && x.o.debit.leftAfter });
+  // 4) 수강권 등록
+  const d = { type: 'new', regular: 10, service: 0, cost: 700000, payments: [{ method: '카드', amount: 700000 }], paid: today, startMode: 'after', days: 60 };
+  x = await coach(e, 'admin', { op: 'tpass', act: 'add', clientId: 'b0003', data: d, reqId: 'benchp-' + N, vers }); out.warmPassAdd = row(x);
+  // 5) 회원번호 발급 후, 막 켜진 서버에서 회원앱 수업일지 목록
+  const cr = (await coach(e, 'admin', { op: 'cred', clientId: 'b0002', act: 'issue' })).o;
+  const lg = (await call(e, { op: 'login', memberNo: cr.memberNo, pw: cr.pin })).o;
+  h0 = heap(); e = mk();
+  x = await call(e, { op: 'tlessons', token: lg.session }); out.coldMemberLessons = row(x, { heapMB: MB(heap() - h0), lessons: x.o.lessons && x.o.lessons.length });
+  // 6) 막 켜진 서버에서 강사(담당 회원만) 전체 조회
+  h0 = heap(); e = mk();
+  x = await coach(e, 'step1', { op: 'tall', full: true }); out.coldStaffTall = row(x, { heapMB: MB(heap() - h0), clients: x.o.all && x.o.all.data.clients.length });
+  // 7) 회원 1명 1년치 누적 기록 (개선 후만)
+  if (e.memberHistory) { const hh = await e.memberHistory({ as: 'coach', pass: PASS.staff2, clientId: 'b0001' }); out.memberYear = hh.ok === false ? { ok: hh.error } : { ms: hh.t.total, reads: hh.t.reads, records: Object.values(hh.data).reduce((a, l) => a + l.length, 0) }; }
+  else out.memberYear = { reads: '(전체 로드에 포함)' };
+  return out;
+}
+
+(async () => {
+  const sizes = process.argv.slice(2).map(Number).filter(Boolean);
+  const res = { today, sizes: {} };
+  for (const N of sizes) {
+    const data = generate(N, today);
+    const recCount = [...data.members.values()].reduce((a, M) => a + Object.values(M).reduce((b, l) => b + l.length, 0), 0) + data.global.passes.length + N;
+    console.log(`\n== 회원 ${N}명, 문서 ${recCount}건`);
+    const R = res.sizes[N] = { docs: recCount };
+    let t = Date.now(); await wipe(dbOld); const nOld = await writeOld(dbOld, data); console.log('개선 전 데이터', nOld, (Date.now() - t) + 'ms');
+    R.before = await scenario(Engine, dbOld, N); console.log('개선 전', JSON.stringify(R.before));
+    await wipe(dbOld);
+    t = Date.now(); await wipe(dbNew); const nNew = await writeNew(dbNew, data, 'main', new Engine2(dbNew, opts), today); console.log('개선 후 데이터', nNew, (Date.now() - t) + 'ms');
+    R.after = await scenario(Engine2, dbNew, N); console.log('개선 후', JSON.stringify(R.after));
+    await wipe(dbNew);
+    fs.writeFileSync(path.join(__dirname, 'result-' + today + '.json'), JSON.stringify(res, null, 1));
+  }
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
