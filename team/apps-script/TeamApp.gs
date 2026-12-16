@@ -1,0 +1,228 @@
+/* ───────── BODY OFF TEAM (강사용 모바일 앱) 서버 ─────────
+   기존 Code.gs 는 2줄만 고쳐요 (README 참고). 기존 탭·요청·회원앱·고객 링크는 그대로예요.
+   새 탭: staff(강사 설정), leads(상담 회원), notices(대표 알림·이관 기록). 기존 COLS 에 넣지 않아서
+   PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
+   요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
+
+const TEAM_OPS_ = { tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true };
+const TEAM_COLS_ = ['staff', 'leads', 'notices'];
+const TEAM_PALETTE_ = ['#F4B6B6', '#F7C99B', '#F5E19A', '#C9E4A6', '#A8DCC8', '#A9D3EE', '#B9C2F0', '#D3B8EE', '#F0B8D8', '#D9CBB8'];   // 파스텔 10색 (v37 순서와 맞출 것)
+const TEAM_RESERVED_ = ['나', '전체', '관리자'];
+const LEAD_STAGES_ = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
+
+function teamOp_(req, who) {
+  switch (req.op) {
+    case 'tall': return teamAll_(who);
+    case 'talias': return teamLocked_(function () { return teamAlias_(who.slot, req.alias, who); });
+  }
+  // 아래는 쓰기 요청이에요. 한 번에 하나씩 처리해서 중복 클릭·동시 저장이 섞이지 않게 해요
+  return teamLocked_(function () {
+    switch (req.op) {
+      case 'tstaff': adminOnly_(who); return teamStaffSave_(req);
+      case 'tstop': adminOnly_(who); return teamStop_(req);
+      case 'tgrant': adminOnly_(who); return teamGrant_(req);
+      case 'ttransfer': adminOnly_(who); return teamTransfer_(req, who);
+      case 'tlead': return leadSave_(req, who);
+      case 'tconvert': return leadConvert_(req, who);
+    }
+    throw new Error('BAD_OP');
+  });
+}
+function teamLocked_(fn) {
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function adminOnly_(who) { if (!who || who.role !== 'admin') throw new Error('FORBIDDEN'); }
+function teamSave_(col, id, data) { applyOps_(col, [{ op: 'put', id: id, data: data }]); bumpCols_([col]); }
+function passPrint_(code) {   // 비밀번호 자체는 저장하지 않고, 바뀌었는지만 알 수 있는 지문(해시)을 남겨요
+  const p = (SLOTS[code] && SLOTS[code].pass) || '';
+  return hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'teamslot|' + code + '|' + p + '|' + secret_(), Utilities.Charset.UTF_8)).slice(0, 24);
+}
+
+/* ── 강사(슬롯) ── 슬롯 코드는 그대로 고유 ID. 같은 슬롯을 새 강사가 쓰면 gen(근무 차수)이 올라가요.
+   수업기록·정산은 slot + gen 으로 묶어서 이전 강사의 기록과 섞이지 않아요. */
+function staffRow_(code) {
+  const r = crow_('staff').filter(function (x) { return x._id === code; })[0] || {};
+  const gen = Number(r.gen) || 1;
+  return {
+    code: code, defName: slotName_(code), alias: r.stopped ? slotName_(code) : (r.alias || slotName_(code)), color: r.color || '',
+    stopped: !!r.stopped, gen: gen, tenures: Array.isArray(r.tenures) && r.tenures.length ? r.tenures : [{ gen: gen, from: '' }],
+    pay: r.pay || null, stopPrint: r.stopPrint || '', stoppedAt: r.stoppedAt || ''
+  };
+}
+function teamStopped_(code) {   // auth_() 에서 매 요청 확인 (대표 슬롯은 중지할 수 없어요)
+  if (code === 'admin') return false;
+  try { return !!(crow_('staff').filter(function (x) { return x._id === code; })[0] || {}).stopped; } catch (e) { return false; }
+}
+function teamCodes_() { return SLOT_ORDER.filter(slotListed_); }
+function publicStaff_(s, full) {
+  const o = { code: s.code, defName: s.defName, alias: s.alias, color: s.color, active: !s.stopped && slotActive_(s.code), stopped: s.stopped, gen: s.gen };
+  if (full) { o.tenures = s.tenures; o.pay = s.pay; o.stoppedAt = s.stoppedAt; }
+  return o;
+}
+function teamAll_(who) {
+  const isAdmin = who.role === 'admin', mine = staffRow_(who.slot);
+  const staff = teamCodes_().map(function (c) { return publicStaff_(staffRow_(c), isAdmin); });   // 강사는 다른 강사의 급여 설정을 받지 않아요
+  const mineIds = {}; if (!isAdmin) rows_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
+  const leads = crow_('leads').filter(function (l) { return isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot); });   // 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
+  const notices = isAdmin ? crow_('notices').slice(-200) : [];
+  return { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color }, staff: staff, leads: leads, notices: notices, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
+}
+function aliasOk_(code, alias) {
+  alias = String(alias || '').trim();
+  if (!/^[가-힣A-Za-z0-9 ]{1,10}$/.test(alias)) throw new Error('BAD_ALIAS');
+  if (TEAM_RESERVED_.indexOf(alias) >= 0) throw new Error('BAD_ALIAS');
+  teamCodes_().forEach(function (c) {
+    if (c === code) return;
+    const s = staffRow_(c);
+    if (s.alias.toLowerCase() === alias.toLowerCase() || s.defName.toLowerCase() === alias.toLowerCase()) throw new Error('DUP_ALIAS');
+  });
+  return alias;
+}
+function colorOk_(code, color) {
+  if (TEAM_PALETTE_.indexOf(color) < 0) throw new Error('BAD_COLOR');
+  const used = teamCodes_().filter(function (c) { return c !== code && !staffRow_(c).stopped; }).map(function (c) { return staffRow_(c).color; });
+  const free = TEAM_PALETTE_.filter(function (x) { return used.indexOf(x) < 0; });
+  if (free.length && used.indexOf(color) >= 0) throw new Error('DUP_COLOR');   // 빈 색이 있는 동안은 겹치지 않게
+  return color;
+}
+function rawStaff_(code) { return crow_('staff').filter(function (x) { return x._id === code; })[0] || {}; }
+function writeStaff_(code, patch) {
+  const cur = rawStaff_(code), o = {};
+  Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });
+  Object.keys(patch).forEach(function (k) { o[k] = patch[k]; });
+  if (!o.gen) o.gen = 1;
+  if (!Array.isArray(o.tenures) || !o.tenures.length) o.tenures = [{ gen: o.gen, from: '' }];
+  teamSave_('staff', code, o);
+}
+function teamAlias_(code, alias, who) {
+  if (staffRow_(code).stopped) throw new Error('BAD_PASS');
+  writeStaff_(code, { alias: aliasOk_(code, alias) });
+  return { ok: true };
+}
+function payOk_(p) {
+  if (p == null) return null;
+  const n = function (v) { v = Number(v); if (!Number.isSafeInteger(v) || v < 0) throw new Error('BAD_PAY'); return v; };
+  const o = { base: n(p.base || 0), mode: p.mode === 'pct' ? 'pct' : 'fixed' };
+  if (o.mode === 'fixed') o.rate = n(p.rate || 0);
+  else {
+    const seen = {};
+    o.rules = (Array.isArray(p.rules) ? p.rules : []).map(function (r) {
+      const count = n(r.count), pct = Number(r.pct);
+      if (count < 1 || seen[count] || !(pct >= 0 && pct <= 100)) throw new Error('BAD_PAY');
+      seen[count] = true; return { count: count, pct: pct };
+    });
+    if (!o.rules.length) throw new Error('BAD_PAY');
+  }
+  return o;
+}
+function teamStaffSave_(req) {
+  const code = String(req.code || '');
+  if (teamCodes_().indexOf(code) < 0) throw new Error('BAD_SLOT');
+  const s = staffRow_(code), patch = {};
+  if (s.stopped) throw new Error('STOPPED');
+  if (req.alias != null) patch.alias = aliasOk_(code, req.alias);
+  if (req.color != null) patch.color = colorOk_(code, req.color);
+  if (req.pay != null) patch.pay = payOk_(req.pay);   // 정산 규칙: 이후 확정되는 달부터 적용 (확정된 달은 확정 당시 규칙을 따로 보관할 예정)
+  writeStaff_(code, patch);
+  return { ok: true };
+}
+function teamStop_(req) {
+  const code = String(req.code || '');
+  if (code === 'admin' || teamCodes_().indexOf(code) < 0) throw new Error('BAD_SLOT');
+  const s = staffRow_(code);
+  if (s.stopped) return { ok: true, already: true };
+  const today = today_(), ten = s.tenures.slice();
+  ten[ten.length - 1] = Object.assign({}, ten[ten.length - 1], { to: today, alias: s.alias });   // 이전 강사의 닉네임을 근무 기록에 남겨요
+  writeStaff_(code, { stopped: true, stoppedAt: today, alias: '', color: '', tenures: ten, stopPrint: passPrint_(code) });   // 닉네임은 기본 이름으로 돌아가요
+  notice_('권한 중지', { coach: s.alias, slot: code, gen: s.gen, detail: '담당 회원 ' + ownedIds_(code).length + '명은 그대로 보류돼요' });
+  return { ok: true, members: ownedIds_(code).length, leads: openLeads_(code).length };
+}
+function teamGrant_(req) {
+  const code = String(req.code || '');
+  if (code === 'admin' || teamCodes_().indexOf(code) < 0) throw new Error('BAD_SLOT');
+  const s = staffRow_(code);
+  if (!s.stopped) throw new Error('NOT_STOPPED');
+  if (s.stopPrint && s.stopPrint === passPrint_(code)) throw new Error('SAME_PASS');   // 이전 강사 비밀번호 그대로면 발급하지 않아요 (Code.gs SLOTS 비밀번호를 바꾸고 재배포 후 다시)
+  if (ownedIds_(code).length || openLeads_(code).length) throw new Error('HAS_MEMBERS');   // 이전 강사의 보류 회원·상담 회원을 먼저 이관해야 새 강사와 섞이지 않아요
+  const gen = s.gen + 1, ten = s.tenures.concat([{ gen: gen, from: today_() }]);
+  const patch = { stopped: false, stoppedAt: '', gen: gen, tenures: ten, pay: null, alias: req.alias != null ? aliasOk_(code, req.alias) : '' };
+  if (req.color != null) patch.color = colorOk_(code, req.color);
+  writeStaff_(code, patch);
+  notice_('권한 발급', { coach: patch.alias || s.defName, slot: code, gen: gen });
+  return { ok: true, gen: gen };
+}
+function openLeads_(code) { return crow_('leads').filter(function (l) { return l.owner === code && !l.clientId; }).map(function (l) { return l._id; }); }
+function ownedIds_(code) { return rows_('clients').filter(function (c) { return ownerOf_(c) === code; }).map(function (c) { return c._id; }); }
+function teamTransfer_(req, who) {
+  const to = String(req.to || ''), ids = Array.isArray(req.ids) ? req.ids.map(String) : [], lids = Array.isArray(req.leadIds) ? req.leadIds.map(String) : [];
+  if ((!ids.length && !lids.length) || ids.length + lids.length > 500) throw new Error('BAD_REQ');
+  if (to !== 'admin' && (teamCodes_().indexOf(to) < 0 || staffRow_(to).stopped || !slotActive_(to))) throw new Error('BAD_OWNER');
+  const all = {}; rows_('clients').forEach(function (c) { all[c._id] = c; });
+  const ops = [], moved = [];
+  ids.forEach(function (id) {
+    const c = all[id]; if (!c) throw new Error('NOT_FOUND');
+    const from = ownerOf_(c); if (from === to) return;
+    ops.push({ op: 'patch', id: id, data: { owner: to } });   // 회원 ID·기록은 그대로, 담당만 바뀌어요
+    moved.push({ id: id, name: c.name || '', from: from, fromGen: staffRow_(from).gen });
+  });
+  if (ops.length) { applyOps_('clients', ops); bumpCols_(['clients']); }
+  if (lids.length) {   // 상담 회원(아직 전환 전)도 같은 방식으로 담당만 바꿔요
+    const lops = [];
+    crow_('leads').forEach(function (l) {
+      if (lids.indexOf(l._id) < 0 || l.clientId || l.owner === to) return;
+      const o = {}; Object.keys(l).forEach(function (k) { if (k !== '_id') o[k] = l[k]; }); o.owner = to;
+      lops.push({ op: 'put', id: l._id, data: o });
+    });
+    if (lops.length) { applyOps_('leads', lops); bumpCols_(['leads']); }
+  }
+  moved.forEach(function (m) { notice_('회원 이관', { member: m.name, clientId: m.id, slot: to, from: m.from, fromGen: m.fromGen, coach: staffRow_(to).alias, detail: staffRow_(m.from).alias + ' → ' + staffRow_(to).alias + (req.note ? ' · ' + String(req.note).slice(0, 200) : '') }); });
+  return { ok: true, moved: moved.length };
+}
+function notice_(kind, o) {
+  const id = 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+  teamSave_('notices', id, Object.assign({ kind: kind, date: today_(), at: new Date().toISOString(), read: false }, o));
+}
+
+/* ── 상담 회원 (leads) ── 정식 회원(clients)과 따로 보관. 전환하면 clients 에 새 회원을 만들고 서로 연결해요. */
+function leadSave_(req, who) {
+  const isAdmin = who.role === 'admin', id = req.id ? String(req.id) : '';
+  if (req.reqId) { const done = crow_('leads').filter(function (l) { return l.lastReq === String(req.reqId); })[0]; if (done) return { ok: true, id: done._id, dup: true }; }   // 같은 저장 버튼을 두 번 눌러도 한 번만
+  const cur = id ? crow_('leads').filter(function (l) { return l._id === id; })[0] : null;
+  if (id && !cur) throw new Error('NOT_FOUND');
+  if (cur && !isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
+  if (cur && cur.clientId) throw new Error('CONVERTED');
+  const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || '');
+  if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today_() || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
+  var owner = cur ? cur.owner : who.slot;
+  if (isAdmin && req.owner != null) { owner = String(req.owner); if (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped) throw new Error('BAD_OWNER'); }
+  const name = cur ? cur.name : String(req.name || '').trim().slice(0, 30);
+  if (!name) throw new Error('BAD_REQ');
+  const hist = (cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen }])
+    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  const nid = id || ('L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36));
+  const o = { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() };
+  if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);
+  teamSave_('leads', nid, o);
+  return { ok: true, id: nid };
+}
+function normName_(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+function leadConvert_(req, who) {
+  const isAdmin = who.role === 'admin', id = String(req.id || '');
+  const l = crow_('leads').filter(function (x) { return x._id === id; })[0];
+  if (!l) throw new Error('NOT_FOUND');
+  if (!isAdmin && l.owner !== who.slot) throw new Error('FORBIDDEN');
+  if (l.clientId) return { ok: true, clientId: l.clientId, already: true };   // 두 번 눌러도 회원은 한 명만
+  const owner = String(req.owner || l.owner);   // 전환할 때 담당 강사 선택 (강사가 다른 강사에게 넘길 수도 있어요)
+  if (owner !== 'admin' && (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped || !slotActive_(owner))) throw new Error('BAD_OWNER');
+  const same = rows_('clients').filter(function (c) { return normName_(c.name) === normName_(l.name); });
+  if (same.length && req.force !== true) return { ok: false, error: 'DUP_NAME', count: same.length };   // 같은 이름 회원이 있으면 한 번 더 확인받아요
+  const cid = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // PC 화면과 같은 회원 ID 형식
+  applyOps_('clients', [{ op: 'put', id: cid, data: { name: l.name, type: l.kind || '웰니스러버', sport: '', sex: '', age: null, note: '', createdAt: today_(), owner: owner, leadId: id } }]);
+  const o = {}; Object.keys(l).forEach(function (k) { if (k !== '_id') o[k] = l[k]; });
+  o.clientId = cid; o.convertedAt = today_(); o.convertedBy = who.slot;
+  applyOps_('leads', [{ op: 'put', id: id, data: o }]);
+  bumpCols_(['clients', 'leads']);
+  notice_('상담 회원 전환', { member: l.name, clientId: cid, slot: owner, coach: staffRow_(owner).alias, detail: '상담 ' + (l.history || []).length + '건 연결' });
+  return { ok: true, clientId: cid };
+}
