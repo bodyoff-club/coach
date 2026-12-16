@@ -2527,12 +2527,12 @@ function tAssess(c) {
   const sn = D.snapshots.filter(x => x.clientId === c._id).sort((a, b) => a.date.localeCompare(b.date));
   if (!drafts.snap) drafts.snap = { date: todayISO() };
   const d = drafts.snap;
-  const tl = rs.map(r => ({ date: r.date, scores: derive(calc(r, PAR), c) })).concat(sn.map(x => ({ date: x.date, scores: x.scores || {} }))).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const tl = rs.map(r => ({ date: r.date, scores: derive(calc(r, PAR), c) })).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const first = tl[0], last = tl[tl.length - 1], two = tl.length > 1;
   const trs = rs.map(r => { const k = calc(r, PAR); const items = flagsFor(c).map(f => `<span style="margin-right:12px;white-space:nowrap">${esc(FL[f])} ${flagChip(k, f)}</span>`).join('');
     return `<tr><td><b>${md(r.date)}</b></td><td>${k.age === null ? '' : fx(k.age, 1) + '세'}</td><td>${isWL(c) ? (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') : esc(k.mstage || '')}</td>${isWL(c) ? `<td colspan="3">${lowAx(c, k)}</td>` : `<td>${pchip(k.axMob)}</td><td>${pchip(k.axConn)}</td><td>${pchip(k.axEnd)}</td><td>${pchip(k.axPow)}</td>`}<td class="num">${obsOf(c, k).replace('/', ' / ')}</td><td><button class="btn small" data-act="asEdit" data-id="${esc(r._id)}">수정</button> <button class="btn small danger" data-act="asDel" data-id="${esc(r._id)}">삭제</button></td></tr>
     <tr><td colspan="8" style="white-space:normal"><details><summary class="muted small" style="cursor:pointer">항목별 결과 보기</summary><div style="padding:8px 0;line-height:2">${items}</div>${obList(c, r).length ? `<div class="small" style="padding:4px 0 8px;line-height:1.7;white-space:normal"><b>관찰소견</b>${obList(c, r).map(o => `<div><span class="muted">${esc(o[0])}</span> ${esc(o[1])}</div>`).join('')}</div>` : ''}</details></td></tr>`; }).join('');
-  const snapRows = sn.slice().reverse().map(x => `<tr><td>${md(x.date)}</td>${axesFor(c).map(k => `<td class="num">${x.scores && x.scores[k] !== undefined ? x.scores[k] : '-'}</td>`).join('')}<td><button class="btn small" data-act="delSnap" data-id="${esc(x._id)}">삭제</button></td></tr>`).join('');
+  const snapRows = sn.slice().reverse().map(x => `<tr><td>${md(x.date)}</td>${axesFor(c).map(k => `<td class="num">${x.scores && x.scores[k] !== undefined ? x.scores[k] : '-'}</td>`).join('')}</tr>`).join('');
   return `<div class="bar"><button class="btn primary" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 새 상세 검사 입력</button><span class="muted small">${isWL(c) ? 'FMS 7동작 + 앵클 런지를 입력하고 자동 판정해요 (한 발 서기·플랭크는 선택, 두발 카프레이즈는 참고 기록)' : '상세 검사를 입력하면 기준에 따라 "관찰" 표시를 자동으로 달아요'}</span></div>
     <div class="two"><div class="panel"><h3>기능평가 비교${two ? ` · ${md(first.date)} → ${md(last.date)}` : ''}</h3>${last ? keyRadarBlock(c, two ? first : null, last) : '<div class="empty" style="padding:20px">검사를 입력하면 레이더가 나타나요</div>'}
       ${two ? '<div class="legend"><span><i style="background:var(--muted)"></i>첫 평가</span><span><i style="background:var(--accent)"></i>최근 평가</span></div>' : ''}
@@ -2545,9 +2545,7 @@ function tAssess(c) {
     ${runPanel(c, rs)}
     ${hexPanel(c, rs)}${shpPanel(c, rs)}
     ${rs.length ? euroPanel(c, rs[0], rs[1]) : ''}${rs.length ? wlNormPanel(c, rs[0], rs[1]) : ''}
-    <details class="panel"><summary style="cursor:pointer;font-weight:700">요약 점수 직접 입력 (선택)</summary><p class="muted small">다른 곳에서 측정한 결과를 영역별 0~100점으로만 남길 때 쓰세요.</p>
-    <div class="fgrid in" style="margin-bottom:12px"><label>평가일<input type="date" data-d="snap.date" value="${esc(d.date)}"></label>${axesFor(c).map(k => `<label>${k}<input type="number" min="0" max="100" inputmode="decimal" data-d="snap.${k}" value="${esc(d[k] === undefined ? '' : d[k])}"></label>`).join('')}</div>
-    <button class="btn primary" data-act="saveSnap"${canWrite ? '' : ' disabled'}>저장</button>${sn.length ? `<div class="scroll" style="margin-top:12px"><table class="grid"><thead><tr><th>평가일</th>${axesFor(c).map(k => `<th class="num">${k}</th>`).join('')}<th></th></tr></thead><tbody>${snapRows}</tbody></table></div>` : ''}</details>`;
+    ${sn.length ? `<details class="panel"><summary style="cursor:pointer;font-weight:700">예전 요약 점수 기록 (보존 · ${sn.length}건)</summary><p class="muted small">예전에 직접 입력한 영역별 점수예요. 새로 입력하지 않고, 기능평가 비교·추이·회원앱 발행 결과에는 넣지 않아요. 기능평가 점수는 실제 검사값으로 자동 계산해요.</p><div class="scroll"><table class="grid"><thead><tr><th>평가일</th>${axesFor(c).map(k => `<th class="num">${k}</th>`).join('')}</tr></thead><tbody>${snapRows}</tbody></table></div></details>` : ''}`;
 }
 
 const PT = [
@@ -3012,12 +3010,8 @@ document.addEventListener('click', async e => {
         if (h.length) await put('pains', painKey(c._id, id), painDoc(c._id, id, h)); else { await del('pains', painKey(c._id, id)); histRegion = null; }
         toast('삭제했어요'); renderAll(); break;
       }
-      case 'saveSnap': {
-        const d = drafts.snap, scores = {}; axesFor(c).forEach(k => { const v = num(d[k]); if (v !== null) scores[k] = Math.max(0, Math.min(100, v)); });
-        if (!Object.keys(scores).length) { toast('점수를 한 개 이상 입력해 주세요'); break; }
-        await put('snapshots', null, { clientId: c._id, date: d.date || todayISO(), scores }); drafts.snap = null; toast('저장했어요'); renderAll(); break;
-      }
-      case 'delSnap': await del('snapshots', id); toast('삭제했어요'); break;
+      case 'saveSnap': toast('요약 점수 직접 입력은 종료됐어요'); break;
+      case 'delSnap': toast('예전 요약 점수 기록은 보존해요'); break;
       case 'asNew': { const pv = D.assessments.filter(x => x.clientId === c._id && x.dob).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; drafts.as = { date: todayISO(), sex: c.sex || '', dob: pv ? pv.dob : '' }; } asEditId = null; asMode = 'form'; renderAll(); updateAsLive(); window.scrollTo(0, 0); break;
       case 'asEdit': { const r = D.assessments.find(x => x._id === id); if (r) { drafts.as = Object.assign({}, r); drafts.as.shIR = shLeg(r.shIR, r.hand); drafts.as.shER = shLeg(r.shER, r.hand); asEditId = id; asMode = 'form'; renderAll(); updateAsLive(); window.scrollTo(0, 0); } break; }
       case 'asSet': drafts.as._set = t.dataset.v === 'all' ? 'all' : 'core'; renderAll(); updateAsLive(); break;

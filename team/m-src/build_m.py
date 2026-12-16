@@ -57,6 +57,8 @@ js = sub1("box((msgs[u]?'<small>12/14 · 회원</small><p>'+msgs[u]+'</p><p clas
 # 수업 유형에 '일반 운동기록'(차감·급여 미반영) 추가 — PC 와 같은 4가지 구분
 js = sub1("options('수업 유형','kind',['정규 PT','서비스','체험 PT'],o.kind||'정규 PT',true)", "options('수업 유형','kind',['정규 PT','서비스','체험 PT','일반 운동기록'],o.kind||'정규 PT',true)", js)
 js = sub1("a.use.value=off?'':a.kind.value==='체험 PT'?'미차감':'차감';a.salary.value=off||a.kind.value==='서비스'?'':'인정'}", "a.use.value=off?'':a.kind.value==='체험 PT'||a.kind.value==='일반 운동기록'?'미차감':'차감';a.salary.value=a.kind.value==='일반 운동기록'?'제외':off||a.kind.value==='서비스'?'':'인정'}", js)
+# 수업일지마다 회원 확인 상태(확인 대기·확인 완료·문의 접수)와 발행·재확인 요청 버튼
+js = sub1("'))+'<p><b>'+esc(o.name)+'</b> '+esc(o.sets)+'</p><small>'", "'))+TEAM.lessonBadge(o)+'<p><b>'+esc(o.name)+'</b> '+esc(o.sets)+'</p><small>'", js)
 # 회원 안내 주소 = 서버 CUSTOMER_SITE
 js = sub1('let memberURL=location.origin+location.pathname', 'let memberURL=TEAM.siteUrl', js)
 # 시안 마지막 데모 줄 + 첫 그리기(로그인 뒤 team.js 가 그려요)
