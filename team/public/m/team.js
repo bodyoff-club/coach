@@ -130,7 +130,7 @@
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
       a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, by: x.by === 'client' ? '회원' : '코치' })).sort((p, q) => q.d.localeCompare(p.d));
-      a.l = (TR[cid] || []).filter(x => x.date).map(x => ({ _id: x._id, d: x.date, name: x.ex || (x.status && x.status !== '진행' ? x.status : ''), sets: x.sets || '', rpe: x.rpe == null ? '' : x.rpe, min: x.mins == null ? '' : x.mins, vas: x.vas == null ? '' : x.vas, area: x.painNote || '', comment: x.coachMemo || '', hours: x.sleepH == null ? null : x.sleepH, sleep: SLEEPQ[x.sleepQ] || null, diet: DIET[x.diet] || null, food: x.dietMemo || null, status: x.status || '', kind: x.kind || '정규 PT', use: x.use || (x.kind ? '' : '미차감'), salary: x.salary || (x.kind ? '' : '제외'), pcOnly: !x.kind /* PC 화면 트레이닝 기록(kind 없음)은 운동 기록으로만: 차감·급여 제외 (진우님 결정 대기, 추천안) */, reason: x.reason || '', coach: x.coach != null ? cI(x.coach) : cI(c.owner || 'admin'), raw: x })).sort((p, q) => q.d.localeCompare(p.d));
+      a.l = (TR[cid] || []).filter(x => x.date).map(x => ({ _id: x._id, d: x.date, name: x.ex || (x.status && x.status !== '진행' ? x.status : ''), sets: x.sets || '', rpe: x.rpe == null ? '' : x.rpe, min: x.mins == null ? '' : x.mins, vas: x.vas == null ? '' : x.vas, area: x.painNote || '', comment: x.coachMemo || '', hours: x.sleepH == null ? null : x.sleepH, sleep: SLEEPQ[x.sleepQ] || null, diet: DIET[x.diet] || null, food: x.dietMemo || null, status: x.status || '', kind: x.kind || '일반 운동기록', use: x.kind ? (x.use || '') : '미차감', salary: x.kind ? (x.salary || '') : '제외' /* kind 없음 = 일반 운동기록 (차감·급여 미반영) */, reason: x.reason || '', coach: x.coach != null ? cI(x.coach) : cI(c.owner || 'admin'), raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       // 통증: 코치가 반영한 기록(pains.hist) + 회원이 알린 확인 전 통증(selfpain)
       (PN[cid] || []).forEach(p => {
         const h = Array.isArray(p.hist) && p.hist.length ? p.hist : [{ d: p.updatedAt, v: p.vas, m: p.memo }];
@@ -215,6 +215,7 @@
         ex: on ? String(o.name || '').trim().slice(0, 1000) : '', sets: on ? String(o.sets || '').slice(0, 300) : '', rpe: on ? num(o.rpe) : null, mins: on ? num(o.min) : null, painNote: on ? String(o.area || '').slice(0, 300) : '', vas: on ? num(o.vas) : null, coachMemo: on ? String(o.comment || '').slice(0, 300) : '',
         status: o.status || '진행', kind: o.kind || '정규 PT', use: o.use || '', salary: o.salary || '', reason: String(o.reason || '').slice(0, 200),
         coach: old.coach || T.codes[o.coach] || T.slot, gen: old.gen || ((T.staff[o.coach] || {}).gen || 1), updatedAt: nowIso() };
+      if (o.kind === '일반 운동기록') ['status', 'kind', 'use', 'salary', 'reason'].forEach(k => delete rec[k]);   // PC 와 같은 저장: 수업 칸 없음
       ops.push({ op: 'put', col: 'training', id: cid + '_' + o.d, data: rec });
     } else if (z === 'a') {
       const old = prev && prev.raw || null, id = old ? prev._id : newId();

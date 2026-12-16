@@ -54,6 +54,9 @@ js = sub1("edit='';idx=-1;show('시안에 저장했어요')}", "TEAM.persist(z,o
 js = sub1('let dates=seq(7).map(j=>add(D,w*7-1+j))', 'let dates=seq(7).map(j=>add(D,w*7-(new Date(D).getUTCDay()+6)%7+j))', js)
 # 컨디션 탭의 '메모 기록': 시안 고정 문구(12/14, 11/22 샘플) → 실제 메모·답장 기록
 js = sub1("box((msgs[u]?'<small>12/14 · 회원</small><p>'+msgs[u]+'</p><p class=muted>'+(answers[u]?'답장 · '+esc(answers[u]):'답장 대기')+'</p><hr>':'')+older(u))", "box(TEAM.memoHistory(u))", js)
+# 수업 유형에 '일반 운동기록'(차감·급여 미반영) 추가 — PC 와 같은 4가지 구분
+js = sub1("options('수업 유형','kind',['정규 PT','서비스','체험 PT'],o.kind||'정규 PT',true)", "options('수업 유형','kind',['정규 PT','서비스','체험 PT','일반 운동기록'],o.kind||'정규 PT',true)", js)
+js = sub1("a.use.value=off?'':a.kind.value==='체험 PT'?'미차감':'차감';a.salary.value=off||a.kind.value==='서비스'?'':'인정'}", "a.use.value=off?'':a.kind.value==='체험 PT'||a.kind.value==='일반 운동기록'?'미차감':'차감';a.salary.value=a.kind.value==='일반 운동기록'?'제외':off||a.kind.value==='서비스'?'':'인정'}", js)
 # 회원 안내 주소 = 서버 CUSTOMER_SITE
 js = sub1('let memberURL=location.origin+location.pathname', 'let memberURL=TEAM.siteUrl', js)
 # 시안 마지막 데모 줄 + 첫 그리기(로그인 뒤 team.js 가 그려요)

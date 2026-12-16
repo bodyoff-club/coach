@@ -1491,13 +1491,16 @@ function trDraft(c) { if (!drafts.tr) { const ex = trOf(c._id).find(x => x.date 
 const trFrom = r => { const d = trBlank(r.date); Object.keys(d).forEach(k => { if (k !== 'date' && r[k] != null) d[k] = String(r[k]); }); if (!r.kind) Object.assign(d, { status: '', kind: '', use: '', salary: '' }); return d; };   // 예전 기록은 수업 칸 '미지정' 그대로
 function trNum(v, lo, hi) { if (v === '' || v == null) return null; const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : NaN; }
 // 수업 칸 입력 (상태·유형·수강권 차감·급여 정산·처리 메모)
+// 수업 구분 (한 칸) ↔ 저장 값 kind·status. 일반 운동기록 = kind 없음 (차감·급여 미반영)
+const TR_TYPES = [['', '일반 운동기록 (차감·급여 미반영)'], ['정규 PT|진행', '정규 수업'], ['서비스|진행', '서비스 수업'], ['체험 PT|진행', '체험 PT'], ['정규 PT|당일 취소·노쇼', '당일 취소 (노쇼)']];
+const trTypeOf = d => !d.kind ? '' : d.status === '당일 취소·노쇼' ? '정규 PT|당일 취소·노쇼' : d.kind + '|진행';
 function trLessonFields(d) {
-  const sel = (label, k, list, blank) => `<label>${label}<select data-d="tr.${k}">${blank ? `<option value=""${d[k] ? '' : ' selected'}>${blank}</option>` : ''}${list.map(v => `<option value="${v}"${d[k] === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
-  const legacy = !d.kind;
-  return sel('수업 유형', 'kind', TR_KIND, legacy ? '미지정 (과거 운동 기록)' : '') + (legacy ? '<p class="muted small" style="grid-column:1/-1;margin:0">수업 유형이 미지정이면 수강권 차감과 급여 정산에 들어가지 않아요.</p>' :
-    sel('수업 상태', 'status', TR_STATUS) + sel('수강권', 'use', TR_USE) + sel('급여 정산', 'salary', TR_PAY) + `<label>처리 메모 (선택)<input data-d="tr.reason" maxlength="200" value="${esc(d.reason)}" placeholder="예: 당일 취소, 서비스 제공"></label>`);
+  const sel = (label, k, list) => `<label>${label}<select data-d="tr.${k}">${list.map(v => `<option value="${v}"${d[k] === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`, ty = trTypeOf(d);
+  const type = `<label>수업 구분<select data-d="tr.type">${TR_TYPES.map(([v, n]) => `<option value="${v}"${ty === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  return type + (!d.kind ? '<p class="muted small" style="grid-column:1/-1;margin:0">일반 운동기록은 수강권 차감과 급여 정산에 들어가지 않아요. 수면·식단·컨디션만 적으면 자동으로 일반 운동기록이 돼요.</p>' :
+    sel('수강권', 'use', TR_USE) + sel('급여 정산', 'salary', TR_PAY) + `<label>처리 메모 (선택)<input data-d="tr.reason" maxlength="200" value="${esc(d.reason)}" placeholder="예: 당일 취소, 서비스 제공"></label>`);
 }
-const trCaption = r => r.kind ? `${r.kind} · ${r.status || '진행'} · ${r.use || (r.kind === '체험 PT' ? '미차감' : '차감')} · 정산 ${r.salary || '인정'}` : '';
+const trCaption = r => !r.kind ? '일반 운동기록' : `${r.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : r.kind} · ${r.status || '진행'} · ${r.use || (r.kind === '체험 PT' ? '미차감' : '차감')} · 정산 ${r.salary || '인정'}`;
 // 입력값 → 저장 문서 (잘못된 값이 있으면 문구를 돌려줘요)
 function trBuild(c, d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '') || d.date > todayISO()) return { err: '날짜를 오늘이나 지난 날짜로 골라 주세요' };
@@ -1505,10 +1508,12 @@ function trBuild(c, d) {
   if ([sleepH, sleepQ, rpe, mins, vas].some(x => Number.isNaN(x))) return { err: '숫자 범위를 확인해 주세요 (수면 0~24시간, RPE 1~10, 운동 0~600분, 통증 0~10)' };
   const t = (k, n) => String(d[k] || '').trim().slice(0, n || 300);
   const rec = { clientId: c._id, name: c.name, date: d.date, sleepH, sleepQ, diet: TR_DIET[d.diet] ? d.diet : '', dietMemo: t('dietMemo'), ex: t('ex', 1000), sets: t('sets'), rpe, mins, painNote: t('painNote'), vas, coachMemo: t('coachMemo'), by: 'coach', updatedAt: new Date().toISOString() };
-  if (d.kind) {   // 수업 칸 (미지정이면 넣지 않아요 → 과거 운동 기록)
+  const lesson = rec.ex || rec.sets || rec.rpe != null || rec.painNote || rec.vas != null || rec.coachMemo;
+  if (d.kind && d.status === '진행' && !lesson) d = Object.assign({}, d, { kind: '' });   // 수면·식단·컨디션만 적은 날은 일반 운동기록 (차감 안 됨)
+  if (d.kind) {   // 수업 칸 (일반 운동기록이면 넣지 않아요)
     if (!TR_KIND.includes(d.kind) || !TR_STATUS.includes(d.status) || !TR_USE.includes(d.use) || !TR_PAY.includes(d.salary)) return { err: '수업 상태·유형·차감·급여 정산을 골라 주세요' };
     const old = D.training.find(x => x._id === c._id + '_' + d.date) || {};
-    Object.assign(rec, { status: d.status, kind: d.kind, use: d.use, salary: d.salary, reason: t('reason', 200), coach: old.coach || c.owner || 'admin' });
+    Object.assign(rec, { status: d.status, kind: d.kind, use: d.use, salary: d.salary, reason: String(d.reason || '').trim().slice(0, 200), coach: old.coach || c.owner || 'admin' });
     if (old.gen) rec.gen = old.gen;
   }
   if (rec.sleepH == null && rec.sleepQ == null && !rec.diet && !rec.dietMemo && !rec.ex && !rec.sets && rec.rpe == null && !rec.painNote && rec.vas == null && !rec.coachMemo && !rec.kind) return { err: '기록할 내용을 하나 이상 적어 주세요' };
@@ -1552,7 +1557,7 @@ function tTrain(c, s) {
     const ref = (ck || pa.length) ? `<div class="muted small" style="margin-top:4px">그날 앱 기록 · ${ck ? `수면의 질 ${ck.sleep ?? '-'} · 피로 ${ck.fatigue ?? '-'} · 스트레스 ${ck.stress ?? '-'}` : ''}${ck && pa.length ? ' · ' : ''}${pa.map(p => `${esc(RLABEL(p.r))} ${p.v}점`).join(', ')}</div>` : '';
     const bits = [r.rpe != null ? chip(toneBad(r.rpe), 'RPE ' + r.rpe) : '', r.vas != null ? chip(tonePain(r.vas), '통증 ' + r.vas) : '', r.diet ? `<span class="chip none">식단 관리 · ${TR_DIET[r.diet]}</span>` : '', (r.sleepH != null || r.sleepQ) ? `<span class="chip none">수면 ${r.sleepH != null ? r.sleepH + '시간' : ''}${r.sleepH != null && r.sleepQ ? ' · ' : ''}${r.sleepQ ? '질 ' + (TR_SLEEPQ[r.sleepQ] || '') : ''}</span>` : '', r.mins != null ? `<span class="chip none">${r.mins}분</span>` : ''].filter(Boolean).join(' ');
     return `<div class="lib-i" style="display:block"><div class="bar" style="margin:0"><b>${md(r.date)}</b><span class="grow"></span>${trDelId === r._id ? `<span class="small muted">지울까요?</span><button class="btn small danger" data-act="trDelYes" data-id="${esc(r._id)}">삭제</button><button class="btn small" data-act="trDelNo">취소</button>` : `<button class="btn small" data-act="trEdit" data-id="${esc(r._id)}">수정</button><button class="btn small danger" data-act="trDelAsk" data-id="${esc(r._id)}">삭제</button>`}</div>
-      ${r.kind ? `<div class="small muted" style="margin-top:2px">${esc(trCaption(r))}${r.reason ? ' · ' + esc(r.reason) : ''}</div>` : ''}${r.ex || r.sets ? `<div style="margin-top:4px;white-space:pre-line"><b>${esc(r.ex || '')}</b>${r.sets ? ' <span class="muted">' + esc(r.sets) + '</span>' : ''}</div>` : ''}<div style="margin-top:6px">${bits}</div>
+      <div class="small muted" style="margin-top:2px">${esc(trCaption(r))}${r.reason ? ' · ' + esc(r.reason) : ''}</div>${r.ex || r.sets ? `<div style="margin-top:4px;white-space:pre-line"><b>${esc(r.ex || '')}</b>${r.sets ? ' <span class="muted">' + esc(r.sets) + '</span>' : ''}</div>` : ''}<div style="margin-top:6px">${bits}</div>
       ${r.dietMemo ? `<div class="small" style="margin-top:4px">식단: ${esc(r.dietMemo)}</div>` : ''}${r.painNote ? `<div class="small" style="margin-top:4px">통증: ${esc(r.painNote)}</div>` : ''}${r.coachMemo ? `<div class="small" style="margin-top:4px">코치 한마디: ${esc(r.coachMemo)}</div>` : ''}${ref}</div>`;
   }).join('');
   return `${sum}<div class="two">${form}${chart}</div>${all.length ? `<div class="panel"><h3>누적 기록 <span class="muted small">(최근 30건)</span></h3>${list}</div>` : ''}`;
@@ -2861,7 +2866,7 @@ document.addEventListener('input', e => {
     if (dn === 'ns' && k === 'match') renderAll();
     if (t.type === 'range') { const v = t.closest('.slide').querySelector('.val'); if (v) v.textContent = t.value; }
     if (dn === 'newC' && k === 'type') renderAll();
-    if (dn === 'tr' && (k === 'kind' || k === 'status')) { const tr = drafts.tr; if (!tr.status) tr.status = '진행'; if (tr.kind) Object.assign(tr, trLessonDefault(tr.kind, tr.status)); else Object.assign(tr, { status: '', use: '', salary: '' }); renderAll(); }
+    if (dn === 'tr' && k === 'type') { const tr = drafts.tr, [kind, status] = String(t.value).split('|'); Object.assign(tr, kind ? Object.assign({ kind, status }, trLessonDefault(kind, status)) : { kind: '', status: '', use: '', salary: '' }); renderAll(); }
     if (dn === 'tr' && k === 'date') { const cc = cur(), ex = cc && trOf(cc._id).find(x => x.date === t.value); drafts.tr = ex ? trFrom(ex) : Object.assign(trBlank(t.value), { date: t.value }); renderAll(); }
     if (dn === 'as') updateAsLive();
     if (dn === 'rep') updateRep();
