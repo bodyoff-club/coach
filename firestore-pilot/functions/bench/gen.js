@@ -70,8 +70,10 @@ async function writeOld(db, data) {
 async function writeNew(db, data, center, eng, today) {
   const { dateOf } = require('../gasrt/engine2');
   const root = db.collection('centers').doc(center), bw = db.bulkWriter({ throttling: false }); let n = 0; const u = new Date().toISOString();
-  Object.entries(data.global).forEach(([col, rows]) => rows.forEach(([id, o]) => { bw.set(root.collection('g_' + col).doc(id), { c: center, id, j: JSON.stringify(o), u }); n++; }));
-  const passRows = data.global.passes.map(([, o]) => JSON.stringify(o)), mv = {};
+  // 개선 후: 수강권은 회원별 기록 (회원 묶음에 같이 들어가요)
+  Object.entries(data.global).forEach(([col, rows]) => { if (col !== 'passes') rows.forEach(([id, o]) => { bw.set(root.collection('g_' + col).doc(id), { c: center, id, j: JSON.stringify(o), u }); n++; }); });
+  const mv = {};
+  data.global.passes.forEach(([id, o]) => { const M = data.members.get(o.clientId); (M.passes = M.passes || []).push([id, o]); });
   data.members.forEach((M, cid) => {
     const rows = new Map();
     Object.entries(M).forEach(([col, list]) => list.forEach(([id, o]) => {
@@ -79,7 +81,7 @@ async function writeNew(db, data, center, eng, today) {
       bw.set(root.collection('members').doc(cid).collection('recs').doc(col + '~' + id), { c: center, col, id, j, d, u }); n++;
       if (!rows.has(col)) rows.set(col, new Map()); rows.get(col).set(id, { j, d });
     }));
-    const b = eng.bundleOf(cid, today, rows, passRows);
+    const b = eng.bundleOf(cid, today, rows);
     bw.set(root.collection('members').doc(cid), { c: center, j: b.j, lf: b.lf, v: '0', u }); n++;
   });
   bw.set(root.collection('meta').doc('props'), { p: {}, mv }); n++;

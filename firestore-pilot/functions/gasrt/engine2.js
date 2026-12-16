@@ -16,7 +16,7 @@ const vm = require('vm');
 const { makeGlobals } = require('./shims');
 
 // 회원별로 나누는 탭 (나머지는 센터 공통)
-const MEMBER_COLS = ['training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
+const MEMBER_COLS = ['passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
 const MEMBER_SET = new Set(MEMBER_COLS);
 // 기간을 나눠 읽는 탭: 수업 관련은 '아직 끝나지 않은 수강권 시작일'부터(차감 계산에 필요), 일상 기록은 최근 90일
 const LESSON_COLS = new Set(['training', 'lessonpub', 'lessonacks']);
@@ -76,28 +76,33 @@ class Engine2 {
     (passRows || []).forEach(j => { let p; try { p = JSON.parse(j); } catch (e) { return; } if (p.clientId !== cid) return; if (p.end && p.end < old) return; const s = [p.from, p.start, p.paid].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''))).sort()[0]; if (s && s < lf) lf = s; });
     return lf < floor ? floor : lf;
   }
-  passRowsOf() { const g = this.g.get('passes'); return g ? [...g.rows.values()] : []; }
+  passRowsIn(rows) { const t = rows && rows.get('passes'); return t ? [...t.values()].map(x => x.j) : []; }   // 수강권은 회원 묶음 안에 있어요
   // 회원 묶음 읽기 (여러 명 한 번에). 묶음이 너무 크거나 기간이 더 필요하면 원본을 기간으로 조회해요
   async loadMembers(cids, mv, today) {
     const need = cids.filter(c => { const x = this.m.get(c); return !x || x.v !== (mv[c] || '0'); });
-    const passRows = this.passRowsOf(), logFrom = addDays(today, -LOG_DAYS);
+    const logFrom = addDays(today, -LOG_DAYS);
     for (let i = 0; i < need.length; i += 300) {
       const part = need.slice(i, i + 300), refs = part.map(c => this.root.collection('members').doc(enc(c)));
       const snaps = refs.length ? await this.db.getAll(...refs) : []; this.reads += snaps.length;
       await Promise.all(snaps.map(async (s, k) => {
-        const cid = part[k], b = s.exists ? s.data() : null, lf = this.lessonFrom(cid, passRows, today);
-        const rows = new Map();
+        const cid = part[k], b = s.exists ? s.data() : null;
+        const rows = new Map(); let lf;
         const put = (col, id, j, d) => { if (!rows.has(col)) rows.set(col, new Map()); rows.get(col).set(id, { j, d }); };
         if (b && b.j != null) {
           const o = JSON.parse(b.j); Object.keys(o).forEach(col => Object.keys(o[col]).forEach(id => put(col, id, o[col][id][0], o[col][id][1])));
+          lf = this.lessonFrom(cid, this.passRowsIn(rows), today);
           if (lf < b.lf) {   // 더 이른 수강권이 생겨서 수업 기록이 더 필요해요
             const q = await this.recs(cid).where('d', '>=', lf).where('d', '<', b.lf).get(); this.reads += q.size;
             q.forEach(d => { const x = d.data(); if (LESSON_COLS.has(x.col)) put(x.col, x.id, x.j, x.d); });
           }
-        } else if (b) {   // 묶음이 커서 원본에서 기간으로 읽어요
+        } else if (b) {   // 묶음이 커서 원본에서 기간으로 읽어요 (수강권 먼저 → 수업 기간 계산)
+          const pq = await this.recs(cid).where('col', '==', 'passes').get(); this.reads += pq.size;
+          pq.forEach(d => { const x = d.data(); put(x.col, x.id, x.j, x.d); });
+          lf = this.lessonFrom(cid, this.passRowsIn(rows), today);
           const q = await this.recs(cid).where('d', '>=', lf < logFrom ? lf : logFrom).get(); this.reads += q.size;
           q.forEach(d => { const x = d.data(); if (LOG_COLS.has(x.col) && x.d < logFrom) return; if (LESSON_COLS.has(x.col) && x.d < lf) return; put(x.col, x.id, x.j, x.d); });
         }
+        if (!lf) lf = this.lessonFrom(cid, [], today);
         this.m.set(cid, { v: mv[cid] || '0', lf: b && b.lf && b.lf < lf ? b.lf : lf, rows });
       }));
     }
@@ -201,14 +206,9 @@ class Engine2 {
     });
     return rows;
   }
-  passRowsWith(run) {
-    const base = new Map((this.g.get('passes') || { rows: new Map() }).rows), w = run.writes.get('passes');
-    if (w) w.forEach((x, id) => { if (x === null) base.delete(id); else base.set(id, x.j); });
-    return [...base.values()];
-  }
   // 회원 묶음 다시 만들기 (기간 안의 것만)
-  bundleOf(cid, today, rows, passRows) {
-    const o = {}, logFrom = addDays(today, -LOG_DAYS), lf = this.lessonFrom(cid, passRows, today);
+  bundleOf(cid, today, rows) {
+    const o = {}, logFrom = addDays(today, -LOG_DAYS), lf = this.lessonFrom(cid, this.passRowsIn(rows), today);
     rows.forEach((t, col) => t.forEach((x, id) => {
       if (LOG_COLS.has(col) && x.d < logFrom) return;
       if (LESSON_COLS.has(col) && x.d < lf) return;
@@ -223,7 +223,8 @@ class Engine2 {
     let dbMs = 0, gasMs = 0, attempts = 0;
     const timed = async p => { const a = Date.now(); try { return await p; } finally { dbMs += Date.now() - a; } };
     let req = null; if (method === 'RUN') req = { __all: true }; else { try { req = JSON.parse(body); } catch (e) { req = null; } }
-    for (;;) {
+    let release = null, waitMs = 0;   // 저장하는 요청은 이 서버 안에서 한 줄로 (조회는 기다리지 않아요)
+    try { for (;;) {
       if (++attempts > 12) throw new Error('BUSY');
       const snap = await timed(this.propsRef.get()); this.reads++;
       const pd = snap.exists ? snap.data() : {}, props = pd.p || {}, mv = pd.mv || {};
@@ -240,6 +241,7 @@ class Engine2 {
       const hasWrites = [...run.writes.values()].some(m => m.size) || Object.keys(run.propsDirty).length;
       const done = extra => ({ result, t: Object.assign({ total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: this.reads - r0, scope: scope.length }, extra || {}), logs: run.logs });
       if (!hasWrites) return done();
+      if (!release) { const a = Date.now(); release = await this.writeLock(); waitMs = Date.now() - a; attempts--; continue; }   // 차례가 오면 최신 상태로 한 번 더 실행해서 저장
       // 범위 밖 회원에게 쓴 경우(예: 가상 데이터 넣기) 그 회원 묶음을 먼저 읽어 둬요
       const outside = [...run.members].filter(c => c !== '_none' && !this.m.has(c));
       if (outside.length) await timed(this.loadMembers(outside, mv, today));
@@ -277,12 +279,12 @@ class Engine2 {
             });
           });
           // 회원 묶음 다시 쓰기 (회원당 문서 1개)
-          const nmv = Object.assign({}, cmv), pr = this.passRowsWith(run);
+          const nmv = Object.assign({}, cmv);
           run.newRows = new Map();
           run.members.forEach(cid => {
             if (cid === '_none') return;
             const rows = this.overlay(cid, run); run.newRows.set(cid, rows);
-            const b = this.bundleOf(cid, today, rows, pr);
+            const b = this.bundleOf(cid, today, rows);
             tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: stamp, u: now }); n++;
             nmv[cid] = stamp;
           });
@@ -298,8 +300,13 @@ class Engine2 {
         throw e;
       }
       this._commitMem(run, newPd); this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
-      return done({ writes: [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size });
-    }
+      return done({ writes: [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size, wait: waitMs });
+    } } finally { if (release) release(); }
+  }
+  writeLock() {
+    let rel; const mine = new Promise(r => { rel = r; });
+    const prev = this._wq || Promise.resolve(); this._wq = prev.then(() => mine);
+    return prev.then(() => rel);
   }
 
   _commitMem(run, pd) {
