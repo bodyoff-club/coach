@@ -105,7 +105,7 @@
     if (!started) {
       const src = document.getElementById('v37src').textContent;
       const s = document.createElement('script'); s.textContent = src; document.body.appendChild(s);   // v37 화면 코드 실행 (샘플 데이터는 아래에서 지워요)
-      started = true; overrides(); lessonUi();
+      started = true; overrides(); lessonUi(); schedUi();
     }
     apply(all, team);
     $('nav').hidden = false;
@@ -212,6 +212,19 @@
       if (p.stop) { o.stop = Object.assign({ i, coachName: crew[cI(p.stop.coach || p.coach)] || '', saleDate: p.paid, passId: p._id }, p.stop); refunds.push(o.stop); }   // 중단·환불 (서버 TeamApp tpass stop/refund)
       passes.set(i, (passes.get(i) || []).concat([o]));
     });
+    // 스케줄 (TeamApp bookings·agenda) → v37 slots·breaks·meetings. 화면 번호(id)는 그릴 때마다 새로, 서버 ID 는 _id
+    const SC = tm.sched || { bookings: [], agenda: [], hours: null };
+    T.hours = SC.hours || { wk: ['08:00', '22:00'], we: ['08:00', '22:00'] };
+    let sn = 0;
+    (SC.bookings || []).forEach(b => {
+      const i = keep[b.clientId], st = T.staff.find(x => x.code === b.coach);
+      slots.push({ id: ++sn, _id: b._id, coach: cI(b.coach), i: i == null ? -1 : i, name: b.name || (i != null ? names[i] : ''), d: b.date, time: b.time, len: Number(b.len) || 50, note: (b.adjust ? ADJ : '') + (b.note || ''), series: b.series || null, adjust: b.adjust || '', past: !!(st && b.gen && Number(st.gen) !== Number(b.gen)) });
+    });
+    serial = sn;
+    (SC.agenda || []).forEach(x => {
+      if (x.kind === 'off') breaks.push({ _id: x._id, c: x.c === 'all' ? -1 : cI(x.c), start: x.start, end: x.end, label: x.label || '' });
+      else if (x.kind === 'meet') meetings.push({ _id: x._id, d: x.date, time: x.time, len: Number(x.len) || 60, label: x.label || '' });
+    });
     // 상담 회원 (아직 전환 전)
     T.leads = tm.leads || [];
     T.leads.filter(l => !l.clientId).forEach(l => {
@@ -314,6 +327,103 @@
     save(ops);
   };
 
+  /* ── 스케줄 (v37 화면 그대로, 저장은 서버 TeamApp tsched) ── */
+  const ADJ = '일정 조정 필요 · ';   // 담당 이관 뒤 새 강사 일정과 겹친 예약 (목록에 그대로 보여요, 수정하면 사라져요)
+  const toMin = t => Number(String(t).slice(0, 2)) * 60 + Number(String(t).slice(3, 5));
+  const hoursOf = d => { const h = T.hours || { wk: ['08:00', '22:00'], we: ['08:00', '22:00'] }, w = new Date((d || T.today) + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 ? h.we : h.wk; };
+  T.hs = d => toMin(hoursOf(d)[0]); T.he = d => toMin(hoursOf(d)[1]);
+  T.hoursLabel = () => { const h = T.hours || {}; return h.wk && h.we && h.wk.join() !== h.we.join() ? '평일 ' + h.wk.join('–') + ' · 주말 ' + h.we.join('–') : (h.wk || ['08:00', '22:00']).join('–'); };
+  const SERR = { CONFLICT: '다른 일정과 겹쳐요.', ALL_OFF: '선택한 날짜가 모두 휴무예요.', OFF_OVERLAP: '이미 등록된 휴무와 겹쳐요.', LOGGED_IN_SERIES: '일지를 저장한 수업이 있어서 이후 전체를 함께 바꿀 수 없어요. 하나씩 바꿔 주세요.', CLOSED: '정산 마감된 달이에요.', BAD_TIME: '시간을 확인해 주세요. 하루 안에 끝나야 해요.', BAD_DATE: '날짜를 확인해 주세요. 휴무·회의는 오늘 이후로 잡아요.', BAD_DAYS: '반복할 요일을 선택해 주세요.', TOO_MANY: '한 번에 200회까지 등록할 수 있어요. 종료일을 앞당겨 주세요.', OUT_OF_HOURS: '센터 운영 시간 안에서 골라 주세요.' };
+  const sErr = e => SERR[e && e.message] || errMsg(e);
+  async function schedCall(req, okMsg) {   // 저장 → 응답에 함께 온 바뀐 스케줄로 다시 그려요
+    const r = await teamOp(Object.assign({ op: 'tsched' }, req));
+    await reload(); if (okMsg) toast(okMsg);
+    return r;
+  }
+  function schedUi() {
+    const W = window;
+    // 기록 완료 = 그 날짜에 수업일지(수업 유형 있는 기록)가 있음. 다른 강사 회원(i=-1)은 화면에 기록이 없어요
+    logged = b => b.i >= 0 && !!data[b.i] && data[b.i].l.some(x => x.d === b.d && !!x.kind);
+    W.overlayRows = d => slots.filter(b => b.d === d && !b.past).map(b => Object.assign({}, b, { name: b.i >= 0 ? names[b.i] : b.name })).filter(b => selected.has(b.coach)).map(b => Object.assign({}, b, { a: toMin(b.time), end: toMin(b.time) + b.len })).sort((a, b) => a.a - b.a || a.coach - b.coach);
+    // 회원 고르기: 강사 = 본인 담당 회원, 대표 = 모든 회원 (대신 등록하면 처리자로 남아요)
+    W.optionsFor = (v = '', sel = -1) => '<option value="">회원 선택</option>' + (admin ? ids : staffIds()).filter(i => people[i] && !people[i].gone && !people[i].prospect && names[i].includes(String(v).trim())).map(i => '<option value="' + i + '" ' + (sel === i ? 'selected' : '') + '>' + esc(names[i]) + ' · ' + (admin && people[i].coach !== me() ? crew[people[i].coach] + ' · ' : '') + people[i].kind + ' ' + (people[i].number || '') + '</option>').join('');
+    // 대표: 스케줄 도구에 '운영 시간'
+    const cal = W.calendarPage;
+    W.calendarPage = () => { const h = cal(); return admin ? h.replace('＋ 센터 회의</button>', '＋ 센터 회의</button>' + bt('운영 시간', 'TEAM.hoursPanel()')) : h; };
+    W.saveBooking = async (e, id) => {
+      e.preventDefault();
+      const form = e.target, f = Object.fromEntries(new FormData(form)), warn = $('#conflict'), prev = id ? findSlot(id) : null, btn = form.querySelector('button.btn');
+      const i = f.member === '' ? -1 : Number(f.member);
+      if (!people[i] || !cidOf(i)) { warn.textContent = '회원을 선택해 주세요.'; return; }
+      let req;
+      if (prev) req = { act: 'edit', id: prev._id, scope: f.scope === 'future' ? 'future' : 'one', clientId: cidOf(i), date: f.d, time: f.time, len: Number(f.len), note: String(f.note || '').replace(ADJ, '') };
+      else {
+        req = { act: 'add', clientId: cidOf(i), date: f.d, time: f.time, len: Number(f.len), note: f.note || '', mode: f.mode === 'weekly' ? 'weekly' : 'single' };
+        if (req.mode === 'weekly') {
+          const days = selectedWeekdays(form), dates = repeatDates(f.d, f.until, days);
+          if (!dates.length) { warn.textContent = '해당 기간에 선택한 요일이 없어요. 기간과 요일을 확인해 주세요.'; return; }
+          const offs = dates.filter(d => dayOff(people[i].coach, d));
+          if (offs.length === dates.length) { warn.textContent = '선택한 날짜가 모두 휴무예요.'; return; }
+          if (offs.length && !confirm('휴무 ' + offs.length + '회를 건너뛰고 ' + (dates.length - offs.length) + '회 등록할까요?')) return;
+          Object.assign(req, { until: f.until, days });
+        }
+      }
+      if (prev && prev.series && req.scope === 'future' && !confirm('이번 포함 이후 반복 일정을 함께 바꿀까요?')) return;
+      if (toMin(f.time) + Number(f.len) > 1440) { warn.textContent = '하루 안에 수업이 끝나도록 시간을 조정해 주세요.'; return; }
+      btn.disabled = true; warn.textContent = '';
+      try {
+        const r = await schedCall(req);
+        sheet.close(); chosen = r.dates ? r.dates[0] : f.d; draw();
+        toast(prev ? (r.n > 1 ? r.n + '회 수정했어요' : '수업 일정을 수정했어요.') : '수업 ' + r.dates.length + '회를 등록했어요.' + (r.skipped && r.skipped.length ? ' (휴무 ' + r.skipped.length + '회 건너뜀)' : ''));
+        if (r.warn) setTimeout(() => alert('예약은 저장했어요.\n참고: ' + r.warn + '\n(예약은 횟수를 차감하지 않아요. 차감은 수업일지 기준이에요.)'), 50);
+      } catch (err) {
+        btn.disabled = false;
+        const c = err.r && err.r.conflicts;
+        warn.textContent = c ? c.slice(0, 4).join(' / ') + (err.r.n > 4 ? ' 외 ' + (err.r.n - 4) + '건' : '') + ' — 날짜나 시간을 조정해 주세요.' : sErr(err);
+      }
+    };
+    W.removeBooking = async id => {
+      const b = findSlot(id); if (!b || !confirm('예약을 삭제할까요? 저장한 수업 일지는 유지됩니다.')) return;
+      try { await schedCall({ act: 'del', id: b._id, scope: 'one' }, '예약을 삭제했어요'); sheet.close(); draw(); } catch (e) { alert(sErr(e)); }
+    };
+    W.deleteGroup = async id => {
+      const b = findSlot(id); if (!b) return;
+      const n = seriesRows(b).length; if (!confirm('이번 포함 ' + n + '회 예약을 삭제할까요?')) return;
+      try { const r = await schedCall({ act: 'del', id: b._id, scope: 'future' }); sheet.close(); draw(); toast(r.n + '회 예약을 삭제했어요'); } catch (e) { alert(sErr(e)); }
+    };
+    W.saveBreak = async form => {
+      const x = Object.fromEntries(new FormData(form)); x.c = Number(x.c);
+      if (x.c !== me() && !(admin && x.c === -1)) return;
+      if (x.start > x.end || x.start < D) return alert('오늘 이후의 기간을 확인해 주세요.');
+      const hit = slots.filter(b => !b.past && (x.c < 0 || x.c === b.coach) && x.start <= b.d && b.d <= x.end && !logged(b)).length;
+      if (hit && !confirm('기존 예약 ' + hit + '건이 있어요. 예약은 지우지 않고 "일정 조정 필요"로 표시해요. 등록할까요?')) return;
+      try { await schedCall({ act: 'offAdd', c: x.c < 0 ? 'all' : 'me', start: x.start, end: x.end, label: x.label || '' }, '휴무를 등록했어요.'); chosen = x.start; sheet.close(); draw(); } catch (e) { alert(sErr(e)); }
+    };
+    W.restoreDay = async j => {
+      const x = breaks[j]; if (!x || !(admin || x.c === me()) || !confirm('이 기간의 휴무를 해제할까요?')) return;
+      try { await schedCall({ act: 'agendaDel', id: x._id }, '휴무를 해제했어요'); draw(); offPanel(); } catch (e) { alert(sErr(e)); }
+    };
+    W.saveMeeting = async form => {
+      if (!admin) return;
+      const f = Object.fromEntries(new FormData(form)), err = $('#meetingError');
+      try { await schedCall({ act: 'meetAdd', date: f.d, time: f.time, len: Number(f.len), label: f.label }, '전체 코치 일정에 회의를 추가했어요.'); chosen = f.d; sheet.close(); draw(); }
+      catch (e) { err.textContent = e.r && e.r.busy ? '이 시간에 일정이 있어요: ' + e.r.busy.join(', ') + ' · 모든 코치가 가능한 시간을 골라 주세요.' : sErr(e); }
+    };
+    W.removeMeeting = async j => {
+      const x = meetings[j]; if (!admin || !x || !confirm('전체 코치 일정에서 이 회의를 삭제할까요?')) return;
+      try { await schedCall({ act: 'agendaDel', id: x._id }, '회의를 삭제했어요.'); draw(); } catch (e) { alert(sErr(e)); }
+    };
+    // 월별 현황·정산관리 = 급여 정산 단계에서 연결
+    W.monthlyPage = () => box('<p class=muted>월별 현황(수업 횟수·일지 미작성)은 급여 정산 단계에서 연결해요.</p>');
+    W.payPage = () => box('<p class=muted>정산관리는 급여 정산 단계에서 연결해요.</p>');
+    // 대표: 센터 운영 시간 (설정 화면 아래)
+    T.hoursPanel = () => panel('센터 운영 시간', '<form onsubmit="event.preventDefault();TEAM.saveHours(this)"><p class=muted>빈 시간 찾기와 센터 회의가 이 시간 안에서 계산돼요.</p><div class=pair><label>평일 시작<input type=time name=ws value="' + T.hours.wk[0] + '" required></label><label>평일 끝<input type=time name=we value="' + T.hours.wk[1] + '" required></label></div><div class=pair><label>주말 시작<input type=time name=ss value="' + T.hours.we[0] + '" required></label><label>주말 끝<input type=time name=se value="' + T.hours.we[1] + '" required></label></div><button class=btn>저장</button></form>');
+    T.saveHours = async form => {
+      const f = Object.fromEntries(new FormData(form));
+      try { await schedCall({ act: 'hours', wk: [f.ws, f.we], we: [f.ss, f.se] }, '운영 시간을 저장했어요'); sheet.close(); draw(); } catch (e) { alert(sErr(e)); }
+    };
+  }
+
   /* ── v37 함수 덮어쓰기 ── */
   function soon(what) { toast((what || '이 기능') + '은 다음 단계에서 연결해요.'); }
   function overrides() {
@@ -321,13 +431,10 @@
     W.modeBar = () => T.role === 'admin' && !admin ? '<div class=mode>' + bt('대표 화면으로 돌아가기', 'switchCoachView(true)', 'active') + '</div>' : '';
     W.payReminder = () => '';   // 정산 마감 알림은 정산 단계에서 연결
     W.stopActions = () => ''; W.dailyCard = () => '';
-    W.upcoming = () => '<small>예약 연결은 다음 단계예요.</small>';
-    W.nextCard = i => people[i] && people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '';
-    W.calendarPage = () => '<h1 class=schedhead>스케줄</h1>' + box('<p class=muted>스케줄·월별 현황·정산은 다음 단계에서 연결해요.</p>');
+    W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
     W.exams = () => '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabs(['기능검사', '심폐지구력', '리포트'], s, 'sub', 'memberAssessmentTabs') + (s === 2 ? reportComingSoon() : box('<p class=muted>기존 검사 세트와 계산식(Calc)을 그대로 쓰는 입력 화면을 다음 단계에서 연결해요. 지금은 PC 화면에서 입력·발행해 주세요.</p>')) + '</div>';
     W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
  
-    W.booking = () => soon('예약'); W.offPanel = () => soon('휴무'); W.meetingForm = () => soon('회의'); W.openings = () => soon('빈 시간 찾기'); W.commonMeetingTimes = () => soon('공통 빈 시간');
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
     W.invitation = i => '[바디오프짐] ' + names[i] + ' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n' + T.siteUrl + '\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.';

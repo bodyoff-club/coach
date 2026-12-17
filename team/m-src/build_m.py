@@ -63,6 +63,13 @@ js = sub1("'))+'<p><b>'+esc(o.name)+'</b> '+esc(o.sets)+'</p><small>'", "'))+TEA
 js = sub1('let memberURL=location.origin+location.pathname', 'let memberURL=TEAM.siteUrl', js)
 # 시안 마지막 데모 줄 + 첫 그리기(로그인 뒤 team.js 가 그려요)
 js = sub1("people[0].dob='1989-12-15';\nlastPass(0).method='카드';lastPass(1).method='현금';\ndraw()\n", '', js)
+# 스케줄: 운영 시간(08:00–22:00 고정) → 대표가 정한 센터 운영 시간 (평일·주말)
+js = sub1('start=Math.floor(Math.min(480,...rows.map(x=>x.a))/60)*60,end=Math.ceil(Math.max(1320,', 'start=Math.floor(Math.min(TEAM.hs(chosen),...rows.map(x=>x.a))/60)*60,end=Math.ceil(Math.max(TEAM.he(chosen),', js)
+js = sub1('ranges=freeTimes(busyTimes(me(),d),480,1320)', 'ranges=freeTimes(busyTimes(me(),d),TEAM.hs(d),TEAM.he(d))', js)
+js = sub1('ranges.filter(([a,b])=>Math.min(1320,b)-a>=50).map(([a,b])=>bt(clock(a)+\'–\'+clock(Math.min(b,1320))', 'ranges.filter(([a,b])=>Math.min(TEAM.he(d),b)-a>=50).map(([a,b])=>bt(clock(a)+\'–\'+clock(Math.min(b,TEAM.he(d)))', js)
+js = sub1('const free=freeTimes(busy,480,1320).map(([a,b])=>[a,Math.min(b,1320)])', 'const free=freeTimes(busy,TEAM.hs(d),TEAM.he(d)).map(([a,b])=>[a,Math.min(b,TEAM.he(d))])', js)
+js = sub1("<p>내 스케줄 · 7일간 · 08:00–22:00<br>", "<p>내 스케줄 · 7일간 · '+TEAM.hoursLabel()+'<br>", js)
+js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코치 전원 · 7일 · '+TEAM.hoursLabel()+'</p>", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 

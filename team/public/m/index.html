@@ -710,7 +710,7 @@ function newFree(a,b){
 if(!selected.has(me()))return
 booking();let f=sheet.querySelector('form');f.elements.time.value=clock(a);f.elements.len.value=Math.min(50,b-a)}
 function sharedBoard(){
-let rows=overlayRows(chosen),cols=[...selected].sort((a,b)=>a-b),width=100/cols.length,start=Math.floor(Math.min(480,...rows.map(x=>x.a))/60)*60,end=Math.ceil(Math.max(1320,...rows.map(x=>x.end))/60)*60,free=cols.some(c=>dayOff(c,chosen))?[]:freeTimes([...rows,...meetingRows(chosen).map(b=>({a:mins(b.time),end:mins(b.time)+b.len}))].sort((a,b)=>a.a-b.a),start,end),scale=1.1
+let rows=overlayRows(chosen),cols=[...selected].sort((a,b)=>a-b),width=100/cols.length,start=Math.floor(Math.min(TEAM.hs(chosen),...rows.map(x=>x.a))/60)*60,end=Math.ceil(Math.max(TEAM.he(chosen),...rows.map(x=>x.end))/60)*60,free=cols.some(c=>dayOff(c,chosen))?[]:freeTimes([...rows,...meetingRows(chosen).map(b=>({a:mins(b.time),end:mins(b.time)+b.len}))].sort((a,b)=>a.a-b.a),start,end),scale=1.1
 let chips=[-1,...seq(team.length)].map(i=>'<button style="'+(i<0?'--c:#28282c;--tint:#eae9e5':tone(i))+'" aria-pressed="'+(i<0?cols.length===team.length:cols.length<team.length&&selected.has(i))+'" onclick="toggleCoach('+i+')">'+(i<0?'모두':'<i></i>'+team[i])+'</button>').join('')
 let spans=free.filter(([a,b])=>b-a>=50).map(([a,b])=>bt(clock(a)+' – '+clock(b)+'<small>'+(b-a)+'분'+(admin?' · 회의 추가':selected.has(me())?' · + 내 수업':' · 위치 보기')+'</small>',admin?'meetingFromGap('+a+','+b+')':selected.has(me())?'newFree('+a+','+b+')':"document.getElementById('free"+a+"').scrollIntoView({block:'center'})",'')).join('')
 let grid=seq((end-start)/30+1).map(j=>'<div class="hour '+(j%2?'half':'')+'" style="top:'+j*30*scale+'px">'+(j%2?'':'<time>'+clock(start+j*30)+'</time>')+'</div>').join('')
@@ -1500,9 +1500,9 @@ function offNotice(){
 }
 function openings(){
  let from=chosen<D?D:chosen
- panel('빈 시간 찾기','<p>내 스케줄 · 7일간 · 08:00–22:00<br>50분 이상 빈 구간을 누르면 수업을 추가할 수 있어요.</p>'+seq(7).map(j=>{
- let d=add(from,j),ranges=freeTimes(busyTimes(me(),d),480,1320)
- return '<div class=entry><b>'+md(d)+' '+weekdays[(new Date(d).getUTCDay()+6)%7]+'</b><div class=tools>'+(dayOff(me(),d)?'휴무':closed.has(d.slice(0,7))?'마감':ranges.filter(([a,b])=>Math.min(1320,b)-a>=50).map(([a,b])=>bt(clock(a)+'–'+clock(Math.min(b,1320)),'fillSlot('+j+','+a+')')).join('')||'빈 시간 없음')+'</div></div>'
+ panel('빈 시간 찾기','<p>내 스케줄 · 7일간 · '+TEAM.hoursLabel()+'<br>50분 이상 빈 구간을 누르면 수업을 추가할 수 있어요.</p>'+seq(7).map(j=>{
+ let d=add(from,j),ranges=freeTimes(busyTimes(me(),d),TEAM.hs(d),TEAM.he(d))
+ return '<div class=entry><b>'+md(d)+' '+weekdays[(new Date(d).getUTCDay()+6)%7]+'</b><div class=tools>'+(dayOff(me(),d)?'휴무':closed.has(d.slice(0,7))?'마감':ranges.filter(([a,b])=>Math.min(TEAM.he(d),b)-a>=50).map(([a,b])=>bt(clock(a)+'–'+clock(Math.min(b,TEAM.he(d))),'fillSlot('+j+','+a+')')).join('')||'빈 시간 없음')+'</div></div>'
  }).join(''))
 }
 function fillSlot(j,a){chosen=add(chosen<D?D:chosen,j);draw();booking();sheet.querySelector('form').elements.time.value=clock(a)}
@@ -1872,10 +1872,10 @@ function commonMeetingTimes() {
     const d=add(chosen<D?D:chosen,j);
     if(active.some(c=>dayOff(c,d)))return '<div class=entry>'+md(d)+' · 휴무</div>';
     const busy=active.flatMap(c=>busyTimes(c,d)).sort((a,b)=>a.a-b.a);
-    const free=freeTimes(busy,480,1320).map(([a,b])=>[a,Math.min(b,1320)]).filter(([a,b])=>b-a>=30);
+    const free=freeTimes(busy,TEAM.hs(d),TEAM.he(d)).map(([a,b])=>[a,Math.min(b,TEAM.he(d))]).filter(([a,b])=>b-a>=30);
     return '<div class=entry><b>'+md(d)+'</b><div class=tools>'+(free.map(([a,b])=>bt(clock(a)+'–'+clock(b),"meetingForm('"+d+"','"+clock(a)+"',"+Math.min(60,b-a)+")")).join('')||'30분 이상 공통 빈 시간 없음')+'</div></div>';
   }).join('');
-  panel('전체 코치 공통 빈 시간','<p>활성 코치 전원 · 7일 · 08:00–22:00</p>'+ranges);
+  panel('전체 코치 공통 빈 시간','<p>활성 코치 전원 · 7일 · '+TEAM.hoursLabel()+'</p>'+ranges);
 }
 function meetingFromGap(a,b){meetingForm(chosen,clock(a),Math.min(60,b-a));}
 function meetingForm(d=chosen,time='10:00',len=60) {
