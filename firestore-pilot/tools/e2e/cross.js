@@ -69,7 +69,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await c.screenshot({ path: '/tmp/e2e/club-history.png' }); console.log('     acks', await c.evaluate(() => [...document.querySelectorAll('[data-lesson-ack]')].map(b => b.dataset.lessonAck + ':' + (b.offsetParent ? 'vis' : 'hid'))));
   ok(await btn.count() > 0, '회원앱에 수업 확인 버튼이 보임');
   const memCard = await btn.first().evaluate(b => { let n = b; for (let k = 0; k < 4 && n.parentElement; k++) n = n.parentElement; return n.innerText.replace(/\s+/g, ' '); });
-  ok(/차감/.test(memCard) && /잔여|남은/.test(memCard), '회원앱 수업 카드에 차감·잔여 표시');
+  ok(!/차감 내역|남은 횟수|잔여/.test(memCard) && /담당 강사/.test(memCard) && /수업 유형/.test(memCard) && /수업 내용/.test(memCard), '회원앱 수업 카드: 날짜·강사·유형·시간·내용만 (차감·잔여 숨김, 12-17)');
   console.log('     회원앱 카드:', memCard.slice(0, 220));
   await btn.first().scrollIntoViewIfNeeded().catch(() => {}); await btn.first().click({ timeout: 8000 }); await c.waitForTimeout(2000);
   const toastTxt = await c.evaluate(() => document.body.innerText.includes('수업 확인을 저장했어요'));

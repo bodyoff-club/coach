@@ -928,6 +928,8 @@ body:has(#lessonPop[open]) { overflow: hidden; }
 .lesson-card dl { margin: 8px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .lesson-card dl div { display: grid; gap: 2px; padding: 6px 7px; border-radius: 8px; background: #f3eee2; overflow-wrap: anywhere; }
 .lesson-card dl div.wide { grid-column: 1 / -1; }
+.grace-note { margin: 0 0 12px; padding: 13px 15px; border-radius: 14px; background: #fff4d6; color: #5a4300; font-size: 14px; line-height: 1.55; }
+body.app-limited #conditionPanel form button[type="submit"], body.app-limited #conditionPanel .condition-action { opacity: .45; }
 .lesson-card dt { color: #6a6050; font-size: 11px; }
 .lesson-card dd { margin: 0; color: #2f2b22; font-size: 12.5px; font-weight: 650; }
 .lesson-card .lesson-note { margin-top: 8px; font-size: 12px; line-height: 1.5; color: #554f43; }
@@ -1591,6 +1593,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
       </header>
       <div id="homePanel">
       <div class="load-error" id="loadError" hidden><span id="loadErrorText"></span><br><button type="button" id="reloadBtn">다시 불러오기</button></div>
+      <p class="grace-note" id="graceNote" role="status" hidden></p>
       <div class="home-intro">
       <div class="calendar-wrap">
         <section class="calendar" aria-label="주간 날짜 선택">
@@ -2054,7 +2057,22 @@ async function capi(req) {
     r = await res.json();
   } catch (e) { throw new Error('NO_SERVER'); } finally { if (tm) clearTimeout(tm); }
   if (r && r.ok) return r;
-  throw new Error((r && r.error) || 'ERR');
+  const code = (r && r.error) || 'ERR';
+  if (code === 'APP_STOPPED' && req.op !== 'login') setTimeout(appStopped, 0);   // 회원앱 이용 종료: 어떤 화면에서든 안내 화면으로
+  if (code === 'APP_GRACE') toast(GRACE_TOAST);
+  throw new Error(code);
+}
+/* 회원앱 이용 상태 (서버가 판단, 12-17 정책): 유예 중 = 기존 기록 조회·마지막 수업 확인만 / 정지 = 로그인·조회 모두 안 돼요 */
+const STOP_MSG = '현재 회원앱 이용이 종료되었습니다. 이용 관련 문의는 센터로 연락해 주세요.';
+const GRACE_TOAST = '수강이 종료되어 새 기록은 남길 수 없어요. 기존 기록은 계속 볼 수 있어요.';
+let stopping = false;
+function appStopped() { if (stopping || !TOKEN) return; stopping = true; try { TOKEN = ''; ls.del(SKEY); ls.del(CKEY); resetState(); showLogin(STOP_MSG); } finally { stopping = false; } }
+function renderGrace() {
+  const a = S && S.app, on = !!(a && a.limited), el = $('graceNote');
+  document.body.classList.toggle('app-limited', on);
+  if (!el) return;
+  el.hidden = !on;
+  if (on) el.textContent = '수강이 종료되었어요. ' + (a.graceEnd ? korDate(a.graceEnd) + '까지 ' : '') + '기존 운동 기록을 확인하실 수 있어요. 다시 함께하는 날을 기다릴게요 💛';
 }
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
 
@@ -2069,11 +2087,12 @@ const slotsOn = d => tasksOn(d).reduce((a, t) => a + setsOf(t), 0);
 const doneOn = d => tasksOn(d).reduce((a, t) => a + Math.min(nOf(t, d), setsOf(t)), 0);
 const allDone = d => { const c = slotsOn(d); return c > 0 && doneOn(d) === c; };
 const hasHow = t => !!(String(t.how || '').trim() || t.video || String(t.feel || '').trim() || String(t.stop || '').trim());
-const PERM = ['DATE_RANGE', 'BAD_TOKEN', 'NO_TASK', 'NOT_SCHEDULED', 'BAD_DATE', 'BAD_VALUE', 'NO_REPORT'];
+const PERM = ['DATE_RANGE', 'BAD_TOKEN', 'NO_TASK', 'NOT_SCHEDULED', 'BAD_DATE', 'BAD_VALUE', 'NO_REPORT', 'APP_GRACE', 'APP_STOPPED'];
 
 // 끝낸 세트 수를 n으로 바꿔요. 화면을 먼저 바꾸고 서버에 저장해요. 저장이 안 되면 되돌려요. 요청은 순서대로 하나씩 보내서 마지막 값이 서버에 남아요
 function setN(taskId, date, n) {
   const t = S && S.tasks.find(x => x.id === taskId); if (!t || !can(t, date)) return;
+  if (S.app && S.app.limited) { toast(GRACE_TOAST); return; }   // 유예 중: 과제 수행 기록은 새로 남기지 않아요
   const S0 = setsOf(t), key = taskId + '_' + date, prev = nOf(t, date), wasDone = allDone(date);
   n = Math.max(0, Math.min(S0, n)); if (n === prev) return;
   const apply = v => { logs.delete(key); delete part[key]; if (v >= S0) logs.add(key); else if (v > 0) part[key] = v; };
@@ -2089,6 +2108,7 @@ function setN(taskId, date, n) {
     pending--;
     if (e.message === 'BAD_TOKEN') { endSession('로그인이 끝났어요. 다시 로그인해 주세요.'); return; }
     apply(prev); cacheSave();
+    if (e.message === 'APP_GRACE' || e.message === 'APP_STOPPED') { renderHome(); return; }
     toast(e.message === 'DATE_RANGE' ? '오늘부터 이틀 전까지만 체크할 수 있어요' : '저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요');
     renderHome();
     if (e.message !== 'DATE_RANGE') load(false);
@@ -2389,6 +2409,7 @@ let condEditing = false;
 conditionForm.addEventListener('submit', async e => {
   e.preventDefault();
   if ($('conditionSend').disabled || !S || condSending) return;
+  if (S.app && S.app.limited) { toast(GRACE_TOAST); return; }   // 유예 중: 새 컨디션·메시지는 보내지 않아요
   const req = { op: 'cond', date: S.today, memo: String(conditionForm.elements.note.value || '').trim() };
   for (const input of conditionRanges) req[input.name] = conditionAnswers.get(input.name);
   const detail = {};
@@ -2418,6 +2439,7 @@ conditionForm.addEventListener('submit', async e => {
   } catch (x) {
     condSending = false; updateConditionReady();
     if (x.message === 'BAD_TOKEN') { endSession('로그인이 끝났어요. 다시 로그인해 주세요.'); return; }
+    if (x.message === 'APP_GRACE' || x.message === 'APP_STOPPED') return;
     toast(x.message === 'TOO_LONG' ? '코치님께 전할 말은 500자, 식단 메모는 300자까지 보낼 수 있어요' : x.message === 'DATE_RANGE' ? '날짜가 바뀌었어요. 화면을 새로 불러왔어요. 다시 보내 주세요' : '보내지 못했어요. 입력한 내용은 그대로 있어요. 다시 눌러 주세요');
     if (x.message === 'DATE_RANGE') load(false);
   }
@@ -2908,9 +2930,9 @@ function maybeLessonPop() {
   if ($('homePanel').hidden) return;
   lessonPopDone = true;
   const l = lw[0], re = lessonConfirm(l) === '재확인 필요', many = lw.length > 1;
-  $('lessonPopTitle').textContent = re ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역이 도착했어요' : '오늘도 수고 많으셨어요!';
-  $('lessonPopText').innerHTML = re ? '코치님이 수업일지를 고쳤어요.<br>바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역이에요.<br>내용을 보고 확인 버튼을 눌러 주세요.' : '수업일지가 도착했어요.<br>내용을 확인하고 확인 버튼을 눌러 주세요.';
-  $('lessonPopSum').innerHTML = '<small>' + esc(lessonDayTxt(l.date)) + '</small><b>' + [l.coach ? esc(l.coach) + ' 코치' : '', esc(l.kind || '수업') + (l.debit ? ' 1회' : '')].filter(Boolean).join(' · ') + '</b>';
+  $('lessonPopTitle').textContent = re ? '수업 내용이 바뀌었어요' : l.noShow ? '당일 취소 내역이 도착했어요' : '오늘도 수고 많으셨어요!';
+  $('lessonPopText').innerHTML = re ? '코치님이 수업일지를 고쳤어요.<br>바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 내역이에요.<br>내용을 보고 확인 버튼을 눌러 주세요.' : '수업일지가 도착했어요.<br>내용을 확인하고 확인 버튼을 눌러 주세요.';
+  $('lessonPopSum').innerHTML = '<small>' + esc(lessonDayTxt(l.date)) + '</small><b>' + [l.coach ? esc(l.coach) + ' 코치' : '', esc(l.kind || '수업'), l.mins && !l.noShow ? l.mins + '분' : ''].filter(Boolean).join(' · ') + '</b>';
   $('lessonPopGo').textContent = many ? '확인할 수업일지 ' + lw.length + '건 보기' : '수업일지 확인하기';
   $('lessonPopGo').dataset.go = many ? '' : l.lessonId;
   $('lessonPop').showModal(); $('lessonPopGo').focus();
@@ -2925,17 +2947,15 @@ $('lessonPopClose').addEventListener('click', () => $('lessonPop').close());
 function renderLessonWait() {
   const lw = waitingLessons();
   $('lessonWait').hidden = !lw.length;
-  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌어 다시 확인이 필요해요' : l.noShow ? '차감 내역 확인 대기' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
+  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌어 다시 확인이 필요해요' : l.noShow ? '당일 취소 내역 확인 대기' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
 }
 function lessonCard(l) {
   const id = esc(l.lessonId), cf = lessonConfirm(l), iq = l.inquiry || (l.state === '문의 접수' ? '문의 접수' : '없음'), busy = lessonBusy === l.lessonId;
   const cfCls = cf === '확인 완료' ? 'ok' : cf === '재확인 필요' ? 're' : 'wait', iqCls = iq === '답변 완료' ? 'done' : 'ask';
-  const debit = l.debit ? (l.noShow ? '당일 취소(노쇼)로 ' : '') + (l.debitFrom || '유료') + ' 1회 차감' : '차감 없음';
+  // 12-17: 회원 화면에는 차감 횟수·수업 후 잔여·수강권 정보를 보여 주지 않아요 (서버 데이터·TEAM 화면은 그대로)
   const rows = [['날짜', korDate(l.date)], ['담당 강사', l.coach || '–'], ['수업 유형', l.kind || '–'], ['시간', l.mins == null || l.noShow ? '–' : l.mins + '분'],
-    ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1], ['차감 내역', debit], ['이 수업 직후 남은 횟수', l.leftAfter == null ? '–' : l.leftAfter + '회']];
-  const lp = (PASSES || []).find(x => Array.isArray(x.usage) && x.usage.some(u => String(u.lessonId) === String(l.lessonId)));
-  if (lp && passN(lp.left) != null) rows.push(['지금 남은 횟수', lp.left + '회' + (passN(lp.leftService) ? ' (+ 서비스 ' + lp.leftService + '회)' : '')]);
-  const chg = Array.isArray(l.changes) ? l.changes : [];
+    ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1]];
+  const chg = (Array.isArray(l.changes) ? l.changes : []).filter(c => c.field !== 'debit' && c.field !== 'debitFrom');
   const fmtV = (f, v) => f === 'debitFrom' && (v == null || v === '') ? '미차감' : v == null || v === '' ? '없음' : f === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? korDate(String(v)) : f === 'debit' ? (/^0\s*회?$/.test(String(v).trim()) ? '차감 없음' : String(v).trim() + (/회$/.test(String(v).trim()) ? '' : '회') + ' 차감') : f === 'debitFrom' && !v ? '미차감' : String(v);
   let note;
   if (cf === '확인 완료') {
@@ -2944,12 +2964,12 @@ function lessonCard(l) {
   } else if (cf === '재확인 필요') {
     note = '<p class="lesson-note warn">확인한 뒤 수업의 주요 정보가 바뀌었어요. 바뀐 내용을 보고 다시 확인해 주세요.' + (l.firstAt ? ' (처음 확인 ' + esc(lessonAt(l.firstAt)) + ')' : '') + '</p>' +
       (chg.length ? '<ul class="lesson-changes">' + chg.map(c => '<li>' + esc(c.label || c.field) + ': ' + esc(fmtV(c.field, c.before)) + ' → ' + esc(fmtV(c.field, c.after)) + '</li>').join('') + '</ul>' : '');
-  } else note = '<p class="lesson-note">' + (l.noShow ? '차감 내역이 맞으면' : '내용이 맞으면') + ' 아래 버튼을 눌러 주세요. 버튼을 눌러야 확인이 끝나요.</p>';
+  } else note = '<p class="lesson-note">' + (l.noShow ? '내역이 맞으면' : '내용이 맞으면') + ' 아래 버튼을 눌러 주세요. 버튼을 눌러야 확인이 끝나요.</p>';
   const qs = (Array.isArray(l.inquiries) ? l.inquiries : []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
   const qHtml = qs.map(q => '<div class="lesson-q"><small>' + (q.cat === '차감' ? '차감 문의' : '문의') + ' · ' + esc(lessonAt(q.at)) + '</small>' + esc(q.text || '') +
     (q.answer && q.answer.text ? '<div class="lesson-a"><small>' + esc(q.answer.by || '코치님') + ' 답변 · ' + esc(lessonAt(q.answer.at)) + '</small>' + esc(q.answer.text) + '</div>' : '<div class="lesson-a"><small>답변 기다리는 중' + (q.cat === '차감' ? ' · 차감 문의는 대표님도 함께 확인해요' : '') + '</small></div>') + '</div>').join('');
   const asking = lessonAsking.has(l.lessonId), cat = lessonCat[l.lessonId] || LESSON_QCATS[0] || '일반';
-  const ack = cf !== '확인 완료' ? '<button type="button" class="condition-action" data-lesson-ack="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장하는 중…' : l.noShow ? '차감 내역 확인했어요' : cf === '재확인 필요' ? '바뀐 내용 확인했어요' : '수업 내용 확인했어요') + '</button>' : '<span></span>';
+  const ack = cf !== '확인 완료' ? '<button type="button" class="condition-action" data-lesson-ack="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장하는 중…' : l.noShow ? '내역 확인했어요' : cf === '재확인 필요' ? '바뀐 내용 확인했어요' : '수업 내용 확인했어요') + '</button>' : '<span></span>';
   const catName = c => c === '차감' ? '차감 횟수 문의' : c === '일반' ? '수업 내용 문의' : c;
   const actions = asking
     ? '<div class="lesson-ask-box"><span class="condition-text-label">무엇에 대한 문의인가요?</span><div class="lesson-cat" role="radiogroup" aria-label="문의 종류">' +
@@ -3255,6 +3275,7 @@ function cacheLoad() { try { const c = JSON.parse(ls.get(CKEY) || 'null'); if (c
 function renderAll() {
   if (!S) return;
   showScreen('app');
+  renderGrace();
   renderHome(); renderFortuneIcon(); renderAlert(); renderCondition(); renderReplies(); renderHistory(); renderAssessmentRadar(); renderAssessmentCardio(); renderReports();
   if (!$('homeSettings').hidden) renderSettings();
   $('loadError').hidden = !err; $('loadErrorText').textContent = err;
@@ -3298,7 +3319,7 @@ function showLogin(msg) {
   $('show-password').textContent = '보기'; $('login-message').textContent = msg || '';
   $('loginSubmit').disabled = false; $('loginSubmit').textContent = '로그인';
 }
-const LG_ERR = { BAD_LOGIN: '회원번호 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.', LOCKED: '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 하거나 코치님께 말씀해 주세요.', NO_SERVER: '인터넷 연결을 확인하고 다시 눌러 주세요.', NO_API: '앱 설정이 비어 있어요. 코치님께 알려 주세요.' };
+const LG_ERR = { APP_STOPPED: STOP_MSG, BAD_LOGIN: '회원번호 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.', LOCKED: '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 하거나 코치님께 말씀해 주세요.', NO_SERVER: '인터넷 연결을 확인하고 다시 눌러 주세요.', NO_API: '앱 설정이 비어 있어요. 코치님께 알려 주세요.' };
 let loginBusy = false;
 $('member-login').addEventListener('submit', async e => {
   e.preventDefault(); if (loginBusy) return;

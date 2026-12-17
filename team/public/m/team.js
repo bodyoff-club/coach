@@ -19,7 +19,7 @@
   async function rpc(req) {
     if (!API) throw new Error('NO_SERVER');
     req.as = 'coach'; req.pass = req._pass || T.pass; delete req._pass;
-    const write = !READS[req.op];
+    const write = !READS[req.op] && !((req.op === 'tapp' || req.op === 'tnotify') && req.act !== 'set');   // 회원앱 관리·알림 설정 조회는 저장이 아니에요
     if (write && T.vers && T.lastAll) req.vers = T.vers;   // 저장 응답에 바뀐 탭만 함께 받아요 (저장 뒤 전체를 다시 받지 않게)
     let r; const t0 = performance.now(), op = req.op + (req.act ? ':' + req.act : '') + (req.full ? (req.vers ? ':부분' : ':full') : '');
     if (write) busyPill(1);
@@ -600,10 +600,56 @@
     const origInfo = W.info;
     W.info = (i, done, editingNote) => {
       origInfo(i, false, editingNote);
+      appLine(i);
       // 시안 문구·수강권 칸 정리
       sheet.querySelectorAll('.account small').forEach(sm => { if (/시안/.test(sm.textContent)) sm.textContent = sm.textContent.replace(' · 시안', ''); });
       if (!canPass(i, "new")) [...sheet.querySelectorAll('section.box')].forEach(b => { const x = b.querySelector('[onclick^="passForm"]'); if (x) x.remove(); });
     };
+    /* 회원앱 관리 (새 서버 전용): 회원 앱 로그인 칸 안에 한 줄. 상태는 서버가 판단해요 (예전 서버는 BAD_OP → 한 줄을 숨겨요) */
+    const APP_TONE = { active: '', upcoming: '', nopass: '', allowed: '', hold: '', lead: 'warn', grace: 'warn', expired: 'stop', refunded: 'stop', manual: 'stop' };
+    const APP_NAME = { active: '이용 중', upcoming: '이용 예정', nopass: '수강권 없음', allowed: '대표 허용', lead: '상담 회원', hold: '홀딩', grace: '유예', expired: '정지(유예 종료)', refunded: '정지(환불)', manual: '정지(대표)' };
+    const ymd = d => d ? Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8, 10)) + '일' : '';
+    async function appLine(i) {
+      const acc = sheet.querySelector('.account'); if (!acc || !cidOf(i)) return;
+      acc.insertAdjacentHTML('beforeend', '<button class=appLine onclick="appMgr(' + i + ')"><span>회원앱 관리</span><b id=appSt>확인 중</b></button>');
+      let r; try { r = await rpc({ op: 'tapp', clientId: cidOf(i) }); } catch (e) { const b = acc.querySelector('.appLine'); if (b) b.remove(); return; }
+      const st = document.getElementById('appSt'); if (!st || !r || !r.ok) return;
+      st.className = APP_TONE[r.st] || ''; st.textContent = r.label + (r.st === 'grace' && r.graceEnd ? ' ~' + ymd(r.graceEnd) : '') + (r.notify ? '' : ' · 알림 끔');
+    }
+    W.appMgr = async (i, msg) => {
+      let r; try { r = await rpc({ op: 'tapp', clientId: cidOf(i) }); } catch (e) { return alert(errMsg(e)); }
+      const p = people[i], kv = (k, v) => '<div class=line style="justify-content:space-between;padding:6px 0"><small>' + k + '</small><span>' + v + '</span></div>';
+      const info = box('<div style="padding:12px 0">' + row(esc(p.name), '<span class="stage ' + (APP_TONE[r.st] || '') + '">' + esc(r.label) + '</span>') +
+        kv('회원번호', r.memberNo ? esc(r.memberNo) : '미발급') +
+        (r.end ? kv('수강 종료일', esc(r.end)) : '') +
+        (r.st === 'grace' ? kv('유예 종료', r.refundWait ? '환불 처리 후 결정' : esc(r.graceEnd) + ' 23:59') : '') +
+        kv('앱 알림 받는 기기', r.pushDevices ? r.pushDevices + '대' : '없음') +
+        (r.stop ? kv('정지 사유', esc(r.stop.why)) : '') + '</div>');
+      const note = r.st === 'grace' ? '<small>유예 중에는 기록 조회·마지막 수업 확인만 돼요. 새 컨디션·과제 입력과 정기 알림은 멈춰요.</small>' : r.blocked ? '<small>회원앱 로그인과 모든 알림이 멈춘 상태예요. 회원번호와 기록은 그대로 있어요.</small>' : '';
+      const notif = '<label class=line style="justify-content:space-between"><span>정기 알림 (과제·컨디션·수업 전날)</span><input type=checkbox ' + (r.notify ? 'checked' : '') + ' onchange="appSet(' + i + ',{notify:this.checked})"></label>';
+      let adm = '';
+      if (r.admin) {
+        adm = '<details class=appAdmin><summary>대표 관리</summary>' +
+          (r.stop ? '<p>대표가 정지한 회원이에요. 재등록해도 해제 전까지 정지가 유지돼요.</p><button class=btn onclick="appStop(' + i + ',false)">정지 해제</button>'
+            : '<form onsubmit="appStop(' + i + ',true,event)"><input name=why maxlength=100 placeholder="정지 사유 (필수)" required><button class=btn>회원앱 이용 정지</button></form>') +
+          (r.st === 'grace' && !r.refundWait ? '<form onsubmit="appGrace(' + i + ',event)" style="margin-top:12px"><label>유예 연장 (마지막 날)<input type=date name=d min="' + kstToday() + '" value="' + esc(r.graceUntil || r.graceEnd) + '"></label><button class="mini hot">연장 저장</button>' + (r.graceUntil ? ' <button type=button class=mini onclick="appSet(' + i + ',{graceUntil:\'\'})">연장 취소</button>' : '') + '</form>' : '') +
+          (['grace', 'expired', 'lead', 'allowed'].includes(r.st) || r.allow ? '<label class=line style="justify-content:space-between;margin-top:12px"><span>' + (r.st === 'lead' ? '상담 회원 회원앱 이용 승인' : '수강권 없이 이용 허용') + '</span><input type=checkbox ' + (r.allow ? 'checked' : '') + ' onchange="appSet(' + i + ',{allow:this.checked})"></label>' : '') +
+          '</details>';
+      }
+      const log = (r.log || []).length ? '<details><summary>변경 이력 (' + r.log.length + ')</summary>' + r.log.slice(0, 20).map(x => '<div class=logrow><span class=grow>' + esc(x.why || '') + '<small>' + esc(String(x.at || '').slice(0, 16).replace('T', ' ')) + ' · ' + esc(x.by === 'auto' ? '자동' : (crew[T.cI(x.by)] || x.by)) + (x.from !== x.to ? ' · ' + esc(APP_NAME[x.from] || '처음') + ' → ' + esc(APP_NAME[x.to] || x.to) : '') + '</small></span></div>').join('') + '</details>' : '';
+      panel('회원앱 관리', (msg ? '<p class=warn>' + esc(msg) + '</p>' : '') + info + note + box('<div style="padding:4px 0">' + notif + '</div>') + adm + log + bt('회원 정보로', 'info(' + i + ')', 'btn'));
+    };
+    W.appSet = async (i, o) => {
+      try { const r = await teamOp(Object.assign({ op: 'tapp', act: 'set', clientId: cidOf(i) }, o), '저장했어요'); if (!r.ok) throw new Error(r.error); W.appMgr(i); }
+      catch (e) { W.appMgr(i, errMsg(e)); }
+    };
+    W.appStop = (i, on, e) => {
+      if (e) e.preventDefault();
+      const why = on ? e.target.elements.why.value.trim() : '';
+      if (on && !confirm(people[i].name + ' 회원의 회원앱 이용을 정지할까요? 바로 로그인과 알림이 멈춰요.')) return;
+      W.appSet(i, { stop: { on, why } });
+    };
+    W.appGrace = (i, e) => { e.preventDefault(); W.appSet(i, { graceUntil: e.target.elements.d.value }); };
     const origEdit = W.editInfo;
     W.editInfo = (i, f) => { origEdit(i, f); const sm = sheet.querySelector('form small'); if (sm && /가상 회원/.test(sm.textContent)) sm.remove(); };
     // 담당 이관 (대표)
@@ -654,16 +700,18 @@
       const box = document.getElementById('notifyBox'); if (!box) return;
       let r; try { r = await rpc({ op: 'tnotify' }); } catch (e) { box.remove(); return; }
       const hours = h => Array.from({ length: 24 }, (_, i) => '<option value=' + i + (i === h ? ' selected' : '') + '>' + (i < 12 ? '오전 ' : '오후 ') + (i % 12 || 12) + '시</option>').join('');
-      box.innerHTML = '<details class=notifySet><summary>회원앱 알림 설정</summary><form onsubmit="notifySave(event)" style="display:grid;gap:8px;margin-top:8px">' +
+      box.innerHTML = '<details class=notifySet><summary>회원앱 운영 설정</summary><form onsubmit="notifySave(event)" style="display:grid;gap:8px;margin-top:8px">' +
+        '<b>수강 종료 후 유예기간</b><label style="display:flex;gap:8px;align-items:center;margin:0"><span style="flex:1">종료 다음 날부터, 기록 조회만 가능<br><small class=muted>지나면 회원앱 이용이 자동으로 정지돼요</small></span><select name=grace style="width:auto;flex:none">' + [0, 3, 7, 14, 30].map(d => '<option value=' + d + ((r.cfg.grace == null ? 7 : r.cfg.grace) === d ? ' selected' : '') + '>' + (d ? d + '일' : '없음') + '</option>').join('') + '</select></label>' +
         (r.push && !r.push.ready ? '<p class=muted>앱 푸시가 아직 준비되지 않았어요 (' + esc(r.push.why || '') + '). 알림함에는 기록돼요.</p>' : '') +
         '<b>정기 알림 (한국 시간)</b>' + NOTI.filter(x => x[3]).map(x => '<label style="display:flex;gap:8px;align-items:center"><input type=checkbox name=' + x[0] + '_on' + (r.cfg[x[0]].on ? ' checked' : '') + '><span style="flex:1">' + x[1] + '<br><small class=muted>' + x[2] + '</small></span><select name=' + x[0] + '_hour style="width:auto;flex:none">' + hours(r.cfg[x[0]].hour) + '</select></label>').join('') +
         '<b>즉시 알림</b>' + NOTI.filter(x => !x[3]).map(x => '<label style="display:flex;gap:8px;align-items:center"><input type=checkbox name=' + x[0] + '_on' + (r.cfg[x[0]].on ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') +
-        '<small class=muted>푸시는 알림을 켠 회원에게만 가요. 수강이 끝났거나 환불한 회원은 정기 알림에서 빠져요.</small><button class=btn>알림 설정 저장</button></form></details>';
+        '<small class=muted>푸시는 알림을 켠 회원에게만 가요. 유예·정지 회원은 정기 알림에서 빠지고, 홀딩·상담 회원은 과제 알림만 받아요.</small><button class=btn>설정 저장</button></form></details>';
     }
     W.notifySave = async e => {
       e.preventDefault(); const f = e.target.elements, cfg = {};
       NOTI.forEach(x => { cfg[x[0]] = { on: f[x[0] + '_on'].checked }; if (x[3]) cfg[x[0]].hour = Number(f[x[0] + '_hour'].value); });
-      try { await teamOp({ op: 'tnotify', act: 'set', cfg }, '알림 설정을 저장했어요'); } catch (er) { alert(errMsg(er)); }
+      if (f.grace) cfg.grace = Number(f.grace.value);
+      try { await teamOp({ op: 'tnotify', act: 'set', cfg }, '회원앱 운영 설정을 저장했어요'); } catch (er) { alert(errMsg(er)); }
     };
     W.addStaffForm = async () => {
       const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
@@ -998,6 +1046,7 @@
   function lessonUi() {
     const W = window;
     if (!document.getElementById('teamFix1')) document.head.insertAdjacentHTML('beforeend', '<style id=teamFix1>' +
+      '.appLine{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:13px;padding:12px 0 0;border-top:1px solid #ffffff22;color:#fff;font-weight:650;font-size:14px}.appLine b{font-size:13px;color:#ffe078;font-weight:650}.appLine b::after{content:" ›";color:#aaa}.appLine b.warn{color:#ffb36b}.appLine b.stop{color:#ff8a7a}.stage.warn{background:#fff0dd;color:#aa530c}.stage.stop{background:#ffebee;color:#b52e3c}.appAdmin{margin:12px 0;padding:12px 14px;border:1px solid #eee7d6;border-radius:16px;background:#fff}.appAdmin form{margin-top:10px!important}' +
       '.payRow{align-items:flex-start}.payAmt{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:2px;min-width:0}.payAmt strong{font-size:16px;font-weight:800;white-space:nowrap}.payAmt small{color:#8a877f;font-size:12.5px;white-space:nowrap;display:flex;gap:6px;justify-content:flex-end}.payAmt .num,.payRow .num{white-space:nowrap;font-variant-numeric:tabular-nums}' +
       '.lessonBar{display:flex;gap:8px;margin-top:14px;align-items:stretch}.lessonBar button{margin:0;border-radius:15px;font-weight:800;padding:15px 12px;font-size:15px}.lessonBar .draftBtn{flex:0 0 auto;background:#fff;color:#3a3a3d;border:1px solid #d9d5c8;font-weight:700}.lessonBar .doneBtn{flex:1;background:#ffe17a;color:#232326}.lessonBar .plainBtn{flex:1;background:#272729;color:#ffe582}' +
       '.lessonBar[data-plain="1"] .draftBtn,.lessonBar[data-plain="1"] .doneBtn,.lessonBar[data-plain="0"] .plainBtn{display:none}' +
