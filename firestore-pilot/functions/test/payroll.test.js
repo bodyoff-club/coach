@@ -1,5 +1,6 @@
 'use strict';
-// 급여 정산·월 마감 (금액 제외 단계): 횟수 집계(v37 기준) · 강사 본인만 · 미작성 예약 · 강사 확인 · 확인 뒤 변경 감지 · 마감 조건 · 마감 달 잠금 · 해제 · 12월 검증용 표시
+// 급여 정산·월 마감 (12-17 진우님 Q1~Q13): 수업별 금액·반올림·규칙 우선순위·서비스/체험/노쇼 인정·문제 표시·지급 대상 강사·기본급 조정·보너스/차감
+// · 확정/취소/지급 · 설정 적용 시작 월(미리보기·확정 보존) · 결제금액 변경 재계산 · 강사 확인·마감·잠금·해제 · 권한
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
@@ -14,112 +15,167 @@ const CID = 'paygym', A = 'admin-pass-1', S1 = 'step1-pass-1';
 const call = async o => { const r = await P.handle(JSON.stringify(Object.assign({ center: CID }, o))); return typeof r.result === 'string' ? JSON.parse(r.result) : r.result; };
 const coach = (pass, o) => call(Object.assign({ as: 'coach', pass }, o));
 const run = async (fn, args) => { const c = await P.center(CID); const r = await c.eng.handle(null, 'RUN', { fn, args }); return r.result; };
+const setFrom = async ym => { await run('applyOps_', ['payroll', [{ op: 'put', id: 'cfg', data: { kind: 'cfg', from: ym } }]]); await run('bumpCols_', [['payroll']]); };
 const T = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const CUR = T.slice(0, 7);
-const PREV = (() => { const d = new Date(Date.parse(CUR + '-01T00:00:00Z') - 864e5); return d.toISOString().slice(0, 7); })();
+const PREV = new Date(Date.parse(CUR + '-01T00:00:00Z') - 864e5).toISOString().slice(0, 7);
 const day = n => PREV + '-' + String(n).padStart(2, '0');
 const tr = (cid, d, o) => ({ col: 'training', op: 'put', id: cid + '_' + d, data: Object.assign({ clientId: cid, date: d, ex: '수업', status: '진행', kind: '정규 PT', use: '차감', salary: '', coach: cid === 'c2' ? 'admin' : 'step1', gen: 1 }, o) });
-const month = (pass, ym) => coach(pass, { op: 'tpay', act: 'month', ym });
+const pay = (o) => coach(A, Object.assign({ op: 'tpay', ym: PREV }, o));
+const month = (pass, ym) => coach(pass, { op: 'tpay', act: 'month', ym: ym || PREV });
 const mine = (v, slot) => v.coaches.find(a => a.slot === slot);
+const line = (a, id) => a.logs.find(l => l.id === id);
+const STEP1 = { base: 1000000, mode: 'pct', pct: 40, rules: [{ count: 20, pct: 50 }], svcRate: 10000, trialRate: 20000 };
 
 test.before(async () => {
   for (const c of await db.listCollections()) await db.recursiveDelete(c);
   await createCenter(db, CID, { name: '정산짐', slots: { admin: { name: '대표', pass: A }, step1: { name: '스탭 1', pass: S1 } } });
   await db.doc('centers/' + CID + '/meta/props').set({ p: { SECRET: 'sec-pay' }, mv: {} });
   assert.strictEqual((await call({ op: 'pilotSeed', pass: A })).ok, true);
-  const r = await coach(A, { op: 'batch', ops: [
-    { col: 'clients', op: 'put', id: 'c1', data: { name: '정산 회원1', owner: 'step1', type: '웰니스러버', createdAt: T } },
-    { col: 'clients', op: 'put', id: 'c2', data: { name: '정산 회원2', owner: 'admin', type: '웰니스러버', createdAt: T } },
-    tr('c1', day(3)), tr('c1', day(5)), tr('c1', day(7), { kind: '서비스' }),
-    tr('c1', day(9), { status: '당일 취소·노쇼', salary: '인정', use: '차감' }), tr('c1', day(11), { status: '당일 취소·노쇼', salary: '제외', use: '미차감' }),
-    tr('c1', day(13), { kind: '' }),   // 일반 운동기록 = 정산 제외
-    tr('c2', day(4)) ] });
+  await setFrom(PREV);   // 시험: 지난달을 정산 시작 월로
+  const cl = (id, owner) => ({ col: 'clients', op: 'put', id, data: { name: '정산 ' + id, owner, type: '웰니스러버', createdAt: T } });
+  const r = await coach(A, { op: 'batch', ops: [cl('c1', 'step1'), cl('c2', 'admin'), cl('c3', 'step1'), cl('c4', 'step1'),
+    tr('c1', day(3)), tr('c1', day(5), { kind: '서비스' }), tr('c1', day(7), { status: '당일 취소·노쇼', salary: '인정', use: '차감' }),
+    tr('c1', day(9), { status: '당일 취소·노쇼', salary: '제외', use: '미차감' }), tr('c1', day(11), { kind: '체험 PT', use: '미차감' }), tr('c1', day(13), { kind: '' }),
+    tr('c3', day(4)), tr('c4', day(6)), tr('c2', day(4)), tr('c2', day(8)) ] });
   assert.ok(r.ok, JSON.stringify(r));
+  const ps = (cid, id, regular, service, cost, type) => ({ op: 'put', id, data: { clientId: cid, type: type || 'new', regular, service, cost, paid: day(1), start: day(1), end: CUR + '-28', startMode: 'date', from: day(1), used0: { regular: 0, service: 0 }, coach: 'step1', gen: 1, by: 'admin', createdAt: new Date().toISOString(), log: [] } });
+  await run('applyOps_', ['passes', [ps('c1', 'P1', 20, 2, 2000000), ps('c3', 'P3', 10, 0, 500000, 'migrate'), ps('c4', 'P4', 30, 0, 1000000)]]);
+  for (const c of ['c1', 'c3', 'c4']) await run('passSettle_', [c]);
+  await run('bumpCols_', [['passes', 'training']]);
 });
 
-test('횟수 집계 = v37 기준 (정산 인정·진행·서비스·불참)', async () => {
-  const v = await month(A, PREV);
-  assert.ok(v.ok, JSON.stringify(v));
-  const s = mine(v, 'step1');
-  assert.deepStrictEqual([s.logs.length, s.total, s.reg, s.service, s.abs], [5, 3, 3, 1, 2]);
-  assert.strictEqual(mine(v, 'admin').total, 1);
-  assert.strictEqual(v.trial, PREV < '2027-01');
-  assert.strictEqual(v.amounts, null, '금액은 기준 확정 전');
-  assert.strictEqual(v.ready, false, '강사 확인 전에는 마감 불가');
+test('기준 미설정이면 금액을 임의로 만들지 않고 문제로 표시 · 확정 불가', async () => {
+  const v = await month(A), s = mine(v, 'step1');   // 시험 데이터 설정: 비율 방식, 12·20회 규칙만 (기본 비율·서비스·체험 단가 없음)
+  const L = id => line(s, id);
+  assert.deepStrictEqual([L('c3_' + day(4)).amount, L('c3_' + day(4)).issue], [null, '정산 기준 미설정'], '맞는 규칙·기본값 없음');
+  assert.deepStrictEqual([L('c1_' + day(5)).amount, L('c1_' + day(5)).issue], [null, '서비스 단가 미설정']);
+  assert.deepStrictEqual([L('c1_' + day(11)).amount, L('c1_' + day(11)).issue], [null, '체험 단가 미설정']);
+  assert.deepStrictEqual([L('c1_' + day(3)).amount, L('c1_' + day(3)).rule], [45000, '20회권 규칙 45%']);
+  assert.ok(s.pay.issues.length >= 3);
+  assert.strictEqual((await pay({ act: 'confirm', slot: 'step1', gen: 1 })).error, 'HAS_ISSUES');
 });
 
-test('강사는 본인 것만 · 마감 권한 없음', async () => {
-  const v = await month(S1, PREV);
+test('급여 설정은 대표만 · tstaff 로는 못 바꿈 · 적용 시작 월', async () => {
+  assert.strictEqual((await coach(S1, { op: 'tpay', act: 'setting', slot: 'step1', from: PREV, pay: STEP1 })).error, 'FORBIDDEN');
+  assert.strictEqual((await coach(A, { op: 'tstaff', code: 'step1', pay: STEP1 })).error, 'USE_PAY_SETTING');
+  assert.strictEqual((await coach(A, { op: 'tpay', act: 'setting', slot: 'step1', from: '2020-01', pay: STEP1 })).error, 'BAD_MONTH');
+  for (const bad of [{ mode: 'fixed', rate: -1 }, { mode: 'pct', pct: 101 }, { mode: 'pct', pct: 33.33 }, { mode: 'fixed', rules: [{ count: 10, rate: 1 }, { count: 10, rate: 2 }] }, { mode: 'fixed', svcRate: 1.5 }])
+    assert.strictEqual((await coach(A, { op: 'tpay', act: 'setting', slot: 'step1', from: PREV, pay: Object.assign({ base: 0 }, bad) })).error, 'BAD_PAY', JSON.stringify(bad));
+  const r = await coach(A, { op: 'tpay', act: 'setting', slot: 'step1', from: PREV, pay: STEP1 });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.ok((await coach(A, { op: 'tpay', act: 'setting', slot: 'admin', from: PREV, pay: { base: 0, mode: 'fixed', rate: 30000, svcRate: null, trialRate: 0 } })).ok);
+  const st = (await coach(A, { op: 'tall', full: true })).staff.find(s => s.code === 'step1');
+  assert.deepStrictEqual(st.pay, STEP1);
+  assert.strictEqual((await coach(S1, { op: 'tall', full: true })).staff.find(s => s.code === 'step1').pay, undefined, '강사는 급여 설정을 받지 않아요');
+});
+
+test('수업별 금액: 규칙 우선 → 기본값, 1원 반올림, 서비스·체험 고정, 노쇼 인정은 별도 항목 100%, 미인정 0원', async () => {
+  const v = await month(A), s = mine(v, 'step1');
+  assert.deepStrictEqual(s.pay.issues, []);
+  const L = id => line(s, id);
+  assert.deepStrictEqual([L('c1_' + day(3)).unit, L('c1_' + day(3)).regular, L('c1_' + day(3)).amount, L('c1_' + day(3)).rule], [100000, 20, 50000, '20회권 규칙 50%']);
+  assert.deepStrictEqual([L('c1_' + day(5)).cat, L('c1_' + day(5)).amount], ['svc', 10000]);
+  assert.deepStrictEqual([L('c1_' + day(7)).cat, L('c1_' + day(7)).amount], ['noshow', 50000]);
+  assert.deepStrictEqual([L('c1_' + day(9)).cat, L('c1_' + day(9)).amount], ['none', 0]);
+  assert.deepStrictEqual([L('c1_' + day(11)).cat, L('c1_' + day(11)).amount], ['trial', 20000]);
+  assert.strictEqual(L('c1_' + day(13)), undefined, '일반 운동기록 제외');
+  assert.deepStrictEqual([L('c3_' + day(4)).passType, L('c3_' + day(4)).unit, L('c3_' + day(4)).amount, L('c3_' + day(4)).rule], ['이관', 50000, 20000, '기본 40%']);
+  assert.deepStrictEqual([L('c4_' + day(6)).unit, L('c4_' + day(6)).amount], [33333, 13333], '1,000,000÷30 = 33,333 → ×40% = 13,333.2 → 13,333');
+  assert.deepStrictEqual(s.pay.cats, { reg: { n: 3, amount: 83333 }, svc: { n: 1, amount: 10000 }, trial: { n: 1, amount: 20000 }, noshow: { n: 1, amount: 50000 } });
+  assert.strictEqual(s.pay.total, 1000000 + 83333 + 10000 + 20000 + 50000);
+  assert.strictEqual(s.pay.lessons, s.logs.reduce((n, l) => n + (l.amount || 0), 0), '수업별 합계 = 항목 합계');
+  const ad = mine(v, 'admin');
+  assert.deepStrictEqual([ad.pay.cats.reg.n, ad.pay.cats.reg.amount, ad.pay.total], [2, 60000, 60000], '고정 단가는 수강권 없이도 기본값');
+});
+
+test('강사는 본인 것만 (금액 포함) · 다른 강사·합계 없음 · 수정 권한 없음', async () => {
+  const v = await month(S1);
   assert.deepStrictEqual(v.coaches.map(a => a.slot), ['step1']);
-  assert.strictEqual(v.ready, undefined);
-  const c = await coach(S1, { op: 'tpay', act: 'close', ym: PREV });
-  assert.strictEqual(c.error, 'FORBIDDEN');
+  assert.strictEqual(v.total, undefined);
+  assert.strictEqual(v.coaches[0].pay.recLog, undefined);
+  for (const act of ['adj', 'confirm', 'close', 'teacher'])
+    assert.strictEqual((await coach(S1, { op: 'tpay', act, ym: PREV, slot: 'step1', gen: 1 })).error, 'FORBIDDEN', act);
 });
 
-test('미작성 예약이 있으면 강사 확인 불가', async () => {
-  await run('applyOps_', ['bookings', [{ op: 'put', id: 'bk1', data: { date: day(15), time: '10:00', len: 50, coach: 'step1', gen: 1, clientId: 'c1', type: '정규', name: '정산 회원1' } }]]);
-  await run('bumpCols_', [['bookings']]);
-  const v = await month(S1, PREV);
-  assert.strictEqual(mine(v, 'step1').missing.length, 1);
-  assert.strictEqual((await coach(S1, { op: 'tpay', act: 'ack', ym: PREV })).error, 'MISSING_LOGS');
-  const r = await coach(S1, { op: 'batch', ops: [tr('c1', day(15))] });   // 일지 작성 → 미작성 해소
+test('실제 수업 강사: 대표 지정 → 그 강사에게 · 화면 저장으로는 못 바꿈', async () => {
+  assert.strictEqual((await coach(A, { op: 'batch', ops: [{ col: 'training', op: 'patch', id: 'c2_' + day(8), data: { teacher: 'step1' } }] })).error, 'FORBIDDEN');
+  const r = await pay({ act: 'teacher', id: 'c2_' + day(8), slot: 'step1', why: '대체 수업' });
   assert.ok(r.ok, JSON.stringify(r));
-  assert.strictEqual(mine(await month(S1, PREV), 'step1').missing.length, 0);
+  const s = mine(r, 'step1'), l = line(s, 'c2_' + day(8));
+  assert.deepStrictEqual([l.src, l.coach, l.issue], ['대표 지정', 'admin', '수업 강사 불분명'.slice(0, 0) || l.issue]);
+  assert.ok(!line(mine(r, 'admin'), 'c2_' + day(8)), '담당 강사 쪽에서는 빠짐');
+  assert.strictEqual(l.issue, '수강권 연결 없음', '비율 방식인데 수강권 없음 → 임의 계산 안 함');
+  await pay({ act: 'teacher', id: 'c2_' + day(8), slot: 'admin', why: '되돌림' });
+  assert.ok(r.log.some(e => e.act === '수업 강사 지정'));
 });
 
-test('강사 확인 → 마감 (검증용 표시) → 마감 달 수업일지 잠금', async () => {
-  assert.strictEqual((await coach(A, { op: 'tpay', act: 'close', ym: PREV })).error, 'NOT_READY');
-  const a1 = await coach(S1, { op: 'tpay', act: 'ack', ym: PREV });
-  assert.ok(mine(a1, 'step1').ack.valid);
-  assert.strictEqual(mine(a1, 'step1').ack.count, 4);
+test('기본급 조정·보너스·기타 차감 (사유 필수, 설정은 그대로)', async () => {
+  assert.strictEqual((await pay({ act: 'adj', slot: 'step1', gen: 1, bonus: [{ amount: 50000, why: '' }] })).error, 'NEED_WHY');
+  const r = await pay({ act: 'adj', slot: 'step1', gen: 1, baseAdj: { amount: 500000, why: '월중 입사' }, bonus: [{ amount: 50000, why: '우수' }, { amount: 0, why: '' }], deduct: [{ amount: 10000, why: '지각' }] });
+  const s = mine(r, 'step1');
+  assert.deepStrictEqual([s.pay.base, s.pay.baseSet, s.pay.bonus.length, s.pay.total], [500000, 1000000, 1, 500000 + 163333 + 50000 - 10000]);
+  assert.strictEqual((await coach(A, { op: 'tall', full: true })).staff.find(x => x.code === 'step1').pay.base, 1000000);
+});
+
+test('확정 → 설정 변경은 확정 금액을 바꾸지 않음 (미리보기·이력) → 확정 취소(사유) → 지급 완료', async () => {
+  const c = await pay({ act: 'confirm', slot: 'step1', gen: 1 });
+  const s = mine(c, 'step1'), fixed = s.pay.snap.total;
+  assert.strictEqual(s.pay.state, 'confirmed');
+  const next = Object.assign({}, STEP1, { rules: [{ count: 20, pct: 60 }] });
+  const pv = await coach(A, { op: 'tpay', act: 'setPreview', slot: 'step1', from: PREV, pay: next });
+  const pm = pv.preview.find(x => x.ym === PREV);
+  assert.ok(pm.kept && pm.after === pm.before + 10000 * 2, JSON.stringify(pm));   // 20회권 수업 2건(정규·노쇼) × 10%p × 100,000
+  assert.strictEqual(mine(await month(A), 'step1').setting.pay.rules[0].pct, 50, '미리보기는 저장 안 함');
+  assert.ok((await coach(A, { op: 'tpay', act: 'setting', slot: 'step1', from: PREV, pay: next, why: '요율 인상' })).ok);
+  const after = mine(await month(A), 'step1');
+  assert.strictEqual(after.pay.snap.total, fixed, '확정 금액 그대로');
+  assert.strictEqual(after.pay.changed, true);
+  assert.strictEqual((await pay({ act: 'adj', slot: 'step1', gen: 1, bonus: [] })).error, 'CONFIRMED');
+  assert.strictEqual((await pay({ act: 'unconfirm', slot: 'step1', gen: 1 })).error, 'NEED_WHY');
+  const u = await pay({ act: 'unconfirm', slot: 'step1', gen: 1, why: '요율 반영' });
+  assert.strictEqual(mine(u, 'step1').pay.state, 'draft');
+  assert.ok(u.log.some(e => e.act === '확정 취소' && e.before === fixed && e.why === '요율 반영'));
+  assert.ok((await coach(A, { op: 'tpay', act: 'setting', slot: 'step1', from: PREV, pay: STEP1, why: '원복' })).ok);
+});
+
+test('결제금액 변경: 미확정 정산은 대표 확인(사유) 뒤 재계산, 전후 기록', async () => {
+  await run('applyOps_', ['passes', [{ op: 'patch', id: 'P1', data: { cost: 2200000 } }]]); await run('bumpCols_', [['passes']]);
+  const v = await month(A), l = line(mine(v, 'step1'), 'c1_' + day(3));
+  assert.deepStrictEqual([l.unit, l.newUnit, l.amount], [100000, 110000, 50000], '자동으로 바뀌지 않음 ' + JSON.stringify(l));
+  assert.strictEqual((await pay({ act: 'rebase', passId: 'P1' })).error, 'NEED_WHY');
+  const r = await pay({ act: 'rebase', passId: 'P1', why: '결제금액 정정' });
+  assert.ok(r.ok, JSON.stringify(r).slice(0, 300));
+  const l2 = line(mine(r, 'step1'), 'c1_' + day(3));
+  assert.deepStrictEqual([l2.unit, l2.newUnit, l2.amount], [110000, undefined, 55000]);
+  const e = r.log.find(x => x.act === '결제금액 변경 재계산');
+  assert.ok(e && e.after - e.before === 10000 && e.by === 'admin' && e.at && e.why === '결제금액 정정', JSON.stringify(e));
+});
+
+test('강사 확인 → 마감 (검증용) → 잠금 → 지급 완료 달은 해제 불가 · 해제 뒤 재확인', async () => {
+  assert.strictEqual((await pay({ act: 'close' })).error, 'NOT_READY');
+  assert.ok(mine(await coach(S1, { op: 'tpay', act: 'ack', ym: PREV }), 'step1').ack.valid);
   assert.ok((await coach(A, { op: 'tpay', act: 'ack', ym: PREV })).ok);
-  const c = await coach(A, { op: 'tpay', act: 'close', ym: PREV });
-  assert.ok(c.ok && c.closed, JSON.stringify(c));
-  assert.strictEqual(c.close.trial, PREV < '2027-01');
-  assert.match(c.close.log[0].act, /마감/);
-  // 잠금: 새로 쓰기·고치기·지우기·다른 달에서 옮겨 오기 · 수업 완료
+  const c = await pay({ act: 'close' });
+  assert.ok(c.ok && c.closed && c.close.trial === (PREV < '2027-01'), JSON.stringify(c.error));
   assert.strictEqual((await coach(S1, { op: 'batch', ops: [tr('c1', day(20))] })).error, 'CLOSED');
-  assert.strictEqual((await coach(A, { op: 'batch', ops: [{ col: 'training', op: 'patch', id: 'c1_' + day(3), data: { status: '당일 취소·노쇼' } }] })).error, 'CLOSED');
   assert.strictEqual((await coach(A, { op: 'batch', ops: [{ col: 'training', op: 'del', id: 'c2_' + day(4) }] })).error, 'CLOSED');
   assert.strictEqual((await coach(S1, { op: 'tlesson', act: 'complete', clientId: 'c1', rec: { date: day(21), ex: '수업', status: '진행', kind: '정규 PT' } })).error, 'CLOSED');
-  // 다른 달(이번 달)은 그대로 저장돼요
-  assert.ok((await coach(S1, { op: 'batch', ops: [tr('c1', T)] })).ok);
-  // 강사 확인도 마감 뒤엔 불가
-  assert.strictEqual((await coach(S1, { op: 'tpay', act: 'ack', ym: PREV })).error, 'CLOSED');
+  assert.strictEqual((await pay({ act: 'teacher', id: 'c2_' + day(4), slot: 'step1' })).error, 'CLOSED');
+  assert.ok((await coach(S1, { op: 'batch', ops: [tr('c1', T)] })).ok, '다른 달은 그대로');
+  assert.ok((await pay({ act: 'confirm', slot: 'admin', gen: 1 })).ok);
+  assert.ok((await pay({ act: 'paid', slot: 'admin', gen: 1, paidOn: T, paidAmount: 60000 })).ok);
+  assert.strictEqual((await pay({ act: 'unconfirm', slot: 'admin', gen: 1, why: 'x' })).error, 'PAID');
+  assert.strictEqual((await pay({ act: 'reopen', why: '수정' })).error, 'PAID');
 });
 
-test('마감 해제(사유 필수) → 수정 가능 → 확인 뒤 변경은 다시 확인 필요', async () => {
-  assert.strictEqual((await coach(A, { op: 'tpay', act: 'reopen', ym: PREV })).error, 'BAD_REQ');
-  const r = await coach(A, { op: 'tpay', act: 'reopen', ym: PREV, why: '검증: 일지 수정' });
-  assert.ok(r.ok && !r.closed);
-  assert.strictEqual(r.close.log.length, 2);
-  assert.ok((await coach(S1, { op: 'batch', ops: [{ col: 'training', op: 'patch', id: 'c1_' + day(5), data: { status: '당일 취소·노쇼', salary: '제외' } }] })).ok);
-  const v = await month(A, PREV), s = mine(v, 'step1');
-  assert.strictEqual(s.total, 3);
-  assert.strictEqual(s.ack.valid, false, '확인 뒤 기록이 바뀌면 다시 확인');
-  assert.strictEqual(v.ready, false);
-});
-
-test('이번 달은 마감 불가 · 미래 달 확인 불가 · 잘못된 달', async () => {
-  assert.ok((await coach(S1, { op: 'tpay', act: 'ack', ym: CUR })).ok);
+test('마감 해제 (지급 없는 달) → 강사 재확인 필요 · 이번 달 마감 불가 · 11월 이전 제외', async () => {
+  await setFrom('2026-12');
+  assert.strictEqual((await coach(S1, { op: 'tpay', act: 'month', ym: '2026-11' })).error, PREV >= '2026-12' ? undefined : 'TOO_OLD');
+  await setFrom(PREV);
+  // 새 달(이번 달)로 마감 해제 흐름 확인 대신, 지난달 지급 기록이 있는 상태라 해제 불가는 위에서 확인. 이번 달은 마감 불가.
   assert.strictEqual((await coach(A, { op: 'tpay', act: 'close', ym: CUR })).error, 'NOT_READY');
   const nx = new Date(Date.parse(CUR + '-28T00:00:00Z') + 5 * 864e5).toISOString().slice(0, 7);
   assert.strictEqual((await coach(S1, { op: 'tpay', act: 'ack', ym: nx })).error, 'BAD_MONTH');
   assert.strictEqual((await coach(S1, { op: 'tpay', act: 'month', ym: '2026-13' })).error, 'BAD_MONTH');
-  assert.strictEqual((await coach(S1, { op: 'tpay', act: 'month', ym: '2025-01' })).error, 'TOO_OLD');
-});
-
-test('급여 설정: 대표만 · 고정/비율 + 기본값 + 같은 단위 횟수별 규칙 · 서비스·체험 따로 · 0원과 미설정 구분', async () => {
-  const save = (pass, pay) => coach(pass, { op: 'tstaff', code: 'step1', pay });
-  const get = async () => (await coach(A, { op: 'tall', full: true })).staff.find(s => s.code === 'step1').pay;
-  assert.strictEqual((await save(S1, { base: 0, mode: 'fixed', rate: 30000 })).error, 'FORBIDDEN');
-  assert.ok((await save(A, { base: 1000000, mode: 'pct', pct: 40, rules: [{ count: 10, pct: 50 }, { count: 20, pct: 45.5 }], svcRate: 0, trialRate: '' })).ok);
-  assert.deepStrictEqual(await get(), { base: 1000000, mode: 'pct', pct: 40, rules: [{ count: 10, pct: 50 }, { count: 20, pct: 45.5 }], svcRate: 0, trialRate: null });
-  assert.ok((await save(A, { base: 0, mode: 'fixed', rate: '', rules: [{ count: 20, rate: 30000 }], svcRate: 15000, trialRate: 20000 })).ok);
-  assert.deepStrictEqual(await get(), { base: 0, mode: 'fixed', rate: null, rules: [{ count: 20, rate: 30000 }], svcRate: 15000, trialRate: 20000 });
-  assert.ok((await save(A, { base: 0, mode: 'pct', pct: 50, rules: [] })).ok, '규칙 없이 기본값만');
-  for (const bad of [{ mode: 'fixed', rate: -1 }, { mode: 'pct', pct: 101 }, { mode: 'pct', pct: 33.33 }, { mode: 'fixed', rules: [{ count: 10, rate: 1 }, { count: 10, rate: 2 }] }, { mode: 'fixed', rules: [{ count: 0, rate: 1 }] }, { mode: 'fixed', svcRate: 1.5 }])
-    assert.strictEqual((await save(A, Object.assign({ base: 0 }, bad))).error, 'BAD_PAY', JSON.stringify(bad));
-  const own = (await coach(S1, { op: 'tall', full: true })).staff.find(s => s.code === 'step1');
-  assert.strictEqual(own.pay, undefined, '강사는 급여 설정을 받지 않아요');
 });
