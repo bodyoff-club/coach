@@ -58,7 +58,12 @@ function nClip_(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return 
 var NOTIFY_SEEN_ = {};
 function inboxAdd_(cid, kind, key, title, body, go) {
   if (!NOTIFY_LIVE_ || !cid || cid === '_none') return false;
-  if (typeof accessOf_ === 'function' && accessOf_(cid).blocked) return false;   // 이용 정지 회원: 알림함·푸시 모두 멈춰요 (발송 직전 상태 다시 확인)
+  if (typeof accessOf_ === 'function') {   // 발송 직전 이용 상태 다시 확인
+    if (kind === 'pass') PLANS_ = null;      // 재등록 직후엔 새 수강권 기준으로
+    const ac = accessOf_(cid);
+    if (ac.blocked) return false;            // 정지·상담 회원: 알림함·푸시 모두 멈춰요
+    if (ac.st === 'grace' && kind !== 'lesson' && kind !== 'reply') return false;   // 유예 중: 수업일지·답장 알림만
+  }
   const id = cid + '~' + key;
   if (NOTIFY_SEEN_[id]) return false;
   if (rows_('inbox').some(function (r) { return r._id === id; })) { NOTIFY_SEEN_[id] = 1; return false; }

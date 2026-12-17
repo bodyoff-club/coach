@@ -2315,7 +2315,7 @@ function loginPanel(c) {
     <p class="muted small" style="margin:10px 0 0">비밀번호는 암호화해서 저장해서 나중에 다시 볼 수 없어요. 회원이 잊으면 "새 비밀번호 발급"으로 새로 만들어 알려주세요. 비밀번호를 5번 틀리면 10분간 막히고, 위 "잠금 풀기"로 바로 풀 수 있어요.</p>${box}</div>`;
 }
 /* ── 회원앱 이용 상태 (새 서버 전용, 12-17 정책). 판단은 서버가 해요 (tapp). 예전 서버는 BAD_OP → 숨겨요 ── */
-const APP_ERR = { FORBIDDEN: '대표만 할 수 있어요.', BAD_REQ: '정지 사유를 적어 주세요.', BAD_DATE: '연장일은 오늘 이후 날짜로 골라 주세요.', NOT_FOUND: '회원을 찾지 못했어요.' };
+const APP_ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', FORBIDDEN: '대표만 할 수 있어요.', BAD_REQ: '정지 사유를 적어 주세요.', BAD_DATE: '연장일은 오늘 이후 날짜로 골라 주세요.', NOT_FOUND: '회원을 찾지 못했어요.' };
 const appTbl = (hd, rows) => `<table class="grid"><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const APPST = {};   // 회원 → tapp get 결과 (null = 불러오는 중, {off} = 이 서버엔 없음)
 let APPL = null, appFilter = 'all', appAsk = null;   // APPL: 현황 목록
@@ -2346,7 +2346,7 @@ function appPanel(c) {
   const sum = `<div class="sum">${cell('상태', `<span class="chip ${APP_TONE[r.st] || 'none'}">${esc(r.label)}</span>`)}${cell('회원번호', r.memberNo ? esc(r.memberNo) : '미발급')}${cell('수강 종료일', r.end ? esc(r.end) : '-')}${cell('유예 종료', r.st === 'grace' ? (r.refundWait ? '환불 처리 후' : esc(r.graceEnd) + ' 23:59') : '-')}${cell('알림 기기', r.pushDevices ? r.pushDevices + '대' : '없음')}${cell('정기 알림', r.notify ? '켬' : '끔')}</div>`;
   const note = r.st === 'grace' ? '<p class="muted small">유예 중: 기존 기록·결과·리포트 조회와 마지막 수업 확인·문의만 돼요. 새 컨디션·과제 기록·일반 메시지와 정기 알림은 멈춰요.</p>'
     : r.blocked ? '<p class="muted small">회원앱 로그인·데이터 조회·모든 알림이 멈춘 상태예요. 회원번호와 기록은 그대로 있어요.' + (r.stop ? ' 정지 사유: ' + esc(r.stop.why) : '') + '</p>'
-    : r.st === 'hold' || r.st === 'lead' ? '<p class="muted small">정기 알림은 과제 알림만 가요.</p>' : '';
+    : r.st === 'hold' ? '<p class="muted small">홀딩 중에는 정기 알림 중 과제 알림만 가요.</p>' : '';
   const ask = appAsk && appAsk.cid === c._id ? appAsk.k : '';
   let acts = `<button class="btn small" data-act="appNotify" data-id="${id}" data-v="${r.notify ? '0' : '1'}">정기 알림 ${r.notify ? '끄기' : '켜기'}</button>`;
   if (r.admin) {
@@ -2356,7 +2356,7 @@ function appPanel(c) {
     if (r.st === 'grace' && !r.refundWait) acts += ask === 'grace' ? `<input type="date" id="appUntil" min="${todayISO()}" value="${esc(r.graceUntil || r.graceEnd)}" style="max-width:170px"><button class="btn small primary" data-act="appGrace" data-id="${id}">연장</button><button class="btn small" data-act="appCancel">취소</button>`
       : `<button class="btn small" data-act="appAsk" data-v="grace" data-id="${id}">유예 연장</button>`;
     if (r.graceUntil) acts += `<button class="btn small" data-act="appGraceOff" data-id="${id}">연장 취소 (~${esc(r.graceUntil)})</button>`;
-    if (['grace', 'expired', 'lead', 'allowed'].includes(r.st) || r.allow) acts += `<button class="btn small" data-act="appAllow" data-id="${id}" data-v="${r.allow ? '0' : '1'}">${r.allow ? (r.st === 'lead' ? '상담 회원 이용 승인 해제' : '수강권 없이 이용 허용 해제') : (r.st === 'lead' ? '상담 회원 이용 승인' : '수강권 없이 이용 허용')}</button>`;
+    if (['grace', 'expired', 'allowed'].includes(r.st) || r.allow) acts += `<button class="btn small" data-act="appAllow" data-id="${id}" data-v="${r.allow ? '0' : '1'}">${r.allow ? '수강권 없이 이용 허용 해제' : '수강권 없이 이용 허용'}</button>`;
   }
   const log = (r.log || []).length ? `<details style="margin-top:10px"><summary class="small">변경 이력 ${r.log.length}건</summary>${appTbl(['일시', '변경', '내용', '처리'], r.log.slice(0, 50).map(x => [esc(String(x.at || '').slice(0, 16).replace('T', ' ')), x.from !== x.to ? esc(APP_NAME[x.from] || '처음') + ' → ' + esc(APP_NAME[x.to] || x.to) : '-', esc(x.why || ''), esc(x.by === 'auto' ? '자동' : staffName(x.by))]))}</details>` : '';
   return `<div class="panel"><h3>회원앱 이용</h3>${sum}${note}<div class="bar" style="margin:10px 0 0;flex-wrap:wrap">${acts}</div>${log}</div>`;
@@ -2366,8 +2366,8 @@ function vApp() {
   if (!APPL) { setTimeout(appListLoad, 0); APPL = { loading: true, list: [] }; }
   if (APPL.loading) return '<h2>회원앱 현황</h2><div class="panel empty"><strong>불러오는 중이에요</strong></div>';
   if (APPL.off) return '<h2>회원앱 현황</h2><div class="panel empty"><strong>지금 연결된 서버에는 회원앱 이용 관리가 없어요</strong>새 Firebase 서버에서 쓸 수 있어요.</div>';
-  const G = { all: () => true, grace: x => x.st === 'grace', stop: x => x.blocked, lead: x => x.st === 'lead', hold: x => x.st === 'hold', nono: x => !x.memberNo, off: x => !x.notify };
-  const N = [['all', '전체'], ['grace', '유예'], ['stop', '정지'], ['lead', '상담'], ['hold', '홀딩'], ['nono', '회원번호 미발급'], ['off', '정기 알림 끔']];
+  const G = { all: () => true, grace: x => x.st === 'grace', stop: x => x.blocked, hold: x => x.st === 'hold', nono: x => !x.memberNo, off: x => !x.notify };
+  const N = [['all', '전체'], ['grace', '유예'], ['stop', '정지'], ['hold', '홀딩'], ['nono', '회원번호 미발급'], ['off', '정기 알림 끔']];
   const L = APPL.list.slice().sort((a, b) => (a.blocked - b.blocked) || ((b.st === 'grace') - (a.st === 'grace')) || a.name.localeCompare(b.name));
   const rows = L.filter(G[appFilter] || G.all).map(x => `<tr class="click" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td><span class="chip ${APP_TONE[x.st] || 'none'}">${esc(x.label)}</span></td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td>${esc(x.end || '-')}</td><td>${x.st === 'grace' ? (x.refundWait ? '환불 처리 후' : esc(x.graceEnd)) : '-'}</td><td>${x.pushDevices || '-'}</td><td>${x.notify ? '켬' : '<span class="chip warn">끔</span>'}</td><td class="small">${x.stop ? esc(x.stop.why) : ''}</td></tr>`).join('');
   return `<h2>회원앱 현황</h2><p class="lead">회원앱 이용 상태는 수강권에 맞춰 서버가 정해요. 회원을 누르면 상세 정보에서 이력을 보고 ${isAdminView() ? '정지·해제·유예 연장을 할 수 있어요' : '정기 알림을 켜고 끌 수 있어요'}. 센터 유예기간: ${APPL.grace ? APPL.grace + '일' : '없음'}</p>
@@ -2520,7 +2520,7 @@ function tTasks(c) {
     <div class="fgrid in"><label>이런 느낌이 맞아요 (선택, 고객에게 보여요)<input data-d="task.feel" maxlength="200" value="${esc(d.feel || '')}" placeholder="예: 엉덩이와 허벅지 뒤가 당기는 느낌"></label><label>이럴 땐 멈추세요 (선택, 고객에게 보여요)<input data-d="task.stop" maxlength="200" value="${esc(d.stop || '')}" placeholder="예: 허리가 찌릿하면 멈추세요"></label></div>
     <div class="in"><label class="small muted">시연 영상 링크 (선택, 유튜브·인스타·구글드라이브 등)<input data-d="task.video" value="${esc(d.video || '')}" placeholder="https://…" inputmode="url"></label></div>
     <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="taskSave"${canWrite ? '' : ' disabled'}>${taskEditId ? '수정 저장' : '과제 추가'}</button>${taskEditId ? '<button class="btn" data-act="taskCancel">취소</button>' : ''}</div></div>`;
-  return dueBox + grid + loginPanel(c) + appPanel(c) + linkPanel + list + form;
+  return dueBox + grid + (c.heldAsLead ? '' : loginPanel(c) + appPanel(c)) + linkPanel + list + form;   // 상담 회원은 회원앱을 쓰지 않아요
 }
 
 /* ── 기능평가 ── */

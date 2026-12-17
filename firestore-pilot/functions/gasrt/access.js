@@ -6,9 +6,9 @@
    upcoming 예정 수강권  정상              전부
    nopass  수강권 없음   정상(과제 관리)    전부      ← 기존 회원(수강권 이관 전)도 여기라서 일괄 정지되지 않아요
    allowed 대표 허용     정상              전부
-   lead    상담·체험     승인(allow) 때만   과제만
+   lead    상담·체험     이용 안 함         없음      (12-17 진우님: 정식 회원만 회원앱. 회원번호 발급도 막아요. 정식 전환하면 같은 기록으로 발급·이용)
    hold    홀딩          정상              과제만
-   grace   종료 유예     조회만(새 입력 X)   없음 (즉시 알림은 유지)
+   grace   종료 유예     조회만(새 입력 X)   없음 (즉시 알림은 수업일지·답장만)
    expired 유예 지남     정지              없음
    refunded 환불 완료    정지              없음
    manual  대표 정지     정지              없음  (재등록해도 대표가 풀 때까지)
@@ -17,9 +17,9 @@
 var ACC_LIVE_ = NOTIFY_LIVE_;
 var ACC_GRACE_OPTS_ = [0, 3, 7, 14, 30];
 var ACC_LABEL_ = { active: '이용 중', upcoming: '이용 예정', nopass: '이용 중 (수강권 없음)', allowed: '이용 중 (대표 허용)', lead: '상담 회원', hold: '홀딩 중', grace: '종료 유예', expired: '정지 (유예 종료)', refunded: '정지 (환불 완료)', manual: '정지 (대표)' };
-var ACC_BLOCKED_ = { expired: 1, refunded: 1, manual: 1 };
+var ACC_BLOCKED_ = { expired: 1, refunded: 1, manual: 1, lead: 1 };
 var ACC_FULL_ = { active: 1, upcoming: 1, nopass: 1, allowed: 1 };   // 정기 알림 전부
-var ACC_TASKONLY_ = { hold: 1, lead: 1 };                            // 과제 알림만
+var ACC_TASKONLY_ = { hold: 1 };                                     // 과제 알림만
 
 function appRow_(cid) { return rows_('appstate').filter(function (r) { return r._id === cid; })[0] || null; }
 function graceDays_() { const g = Number((notifyCfg_() || {}).grace); return ACC_GRACE_OPTS_.indexOf(g) >= 0 ? g : 7; }
@@ -34,7 +34,7 @@ function passEndDate_(p, u, trById) {
 function accessOf_(cid, today) {
   today = today || today_();
   const c = rows_('clients').filter(function (r) { return r._id === cid; })[0];
-  const a = appRow_(cid) || {}, out = function (st, x) { return Object.assign({ st: st, label: ACC_LABEL_[st], blocked: !!ACC_BLOCKED_[st] || (st === 'lead' && !a.allow), notify: a.notify !== false }, x || {}); };
+  const a = appRow_(cid) || {}, out = function (st, x) { return Object.assign({ st: st, label: ACC_LABEL_[st], blocked: !!ACC_BLOCKED_[st], notify: a.notify !== false }, x || {}); };
   if (!c) return out('expired', { why: 'NO_CLIENT' });
   if (a.stop && a.stop.on) return out('manual', { why: a.stop.why || '' });
   if (c.heldAsLead) return out('lead');
@@ -152,7 +152,7 @@ function teamApp_(req, who) {
   const act = String(req.act || 'get');
   if (act === 'list') {
     const ok = who.role === 'admin' ? null : allowedIds_(who);
-    return { ok: true, grace: graceDays_(), list: rows_('clients').filter(function (c) { return !ok || ok[c._id]; }).map(function (c) { return Object.assign({ name: String(c.name || '') }, appView_(c._id, req.log === true)); }) };
+    return { ok: true, grace: graceDays_(), list: rows_('clients').filter(function (c) { return (!ok || ok[c._id]) && !c.heldAsLead; }).map(function (c) { return Object.assign({ name: String(c.name || '') }, appView_(c._id, req.log === true)); }) };
   }
   const cid = String(req.clientId || '');
   if (!rows_('clients').some(function (c) { return c._id === cid; })) throw new Error('NOT_FOUND');
@@ -163,6 +163,7 @@ function teamApp_(req, who) {
     const row = appRow_(cid) || { clientId: cid, notify: true, log: [] }, now = new Date().toISOString(), notes = [];
     const adminKeys = ['stop', 'allow', 'graceUntil'].filter(function (k) { return req[k] !== undefined; });
     if (adminKeys.length && who.role !== 'admin') throw new Error('FORBIDDEN');
+    if (rows_('clients').some(function (c) { return c._id === cid && c.heldAsLead; })) throw new Error('LEAD_NO_APP');   // 상담 회원은 회원앱 관리 대상이 아니에요
     const next = Object.assign({}, row); delete next._id;
     if (req.stop !== undefined) {
       const on = !!(req.stop && req.stop.on), why = String((req.stop && req.stop.why) || '').trim().slice(0, 100);
@@ -191,4 +192,14 @@ var ACC_TOP0_ = teamOp_;
 teamOp_ = function (req, who) {
   if (req.op === 'tapp') { if (!ACC_LIVE_) throw new Error('BAD_OP'); return teamApp_(req, who); }
   return ACC_TOP0_(req, who);
+};
+
+/* 상담 회원(체험)은 회원번호를 발급하지 않아요 (정식 회원으로 전환한 뒤 발급) */
+var ACC_CRED0_ = cred_;
+cred_ = function (req, who) {
+  if (ACC_LIVE_ && /^(issue|reset)$/.test(String(req && req.act || ''))) {
+    const c = rows_('clients').filter(function (r) { return r._id === String(req.clientId || ''); })[0];
+    if (c && c.heldAsLead) throw new Error('LEAD_NO_APP');
+  }
+  return ACC_CRED0_(req, who);
 };

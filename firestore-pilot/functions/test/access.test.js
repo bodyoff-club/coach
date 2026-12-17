@@ -80,14 +80,17 @@ test('회원앱: 유예 중엔 조회·수업 확인만, 새 입력은 막고 �
   assert.ok((await view('m_multi')).ok && (await view('m_wait')).ok && (await view('m_hold')).ok && (await view('m_soon')).ok && (await view('m_nopass')).ok);
 });
 
-test('정기 알림: 정상=전부, 홀딩·상담(허용)=과제만, 유예·정지=없음, 회원별 끄기', async () => {
-  await coach(A, { op: 'tapp', act: 'set', clientId: 'm_lead', allow: true });   // 상담 회원 이용 승인 → 과제 알림만
-  assert.strictEqual((await app('m_lead')).blocked, false);
+test('정기 알림: 정상=전부, 홀딩=과제만, 유예·정지·상담=없음, 회원별 끄기', async () => {
+  // 상담 회원: 회원앱 이용 안 함 (승인 없음 · 회원번호 발급 안 함 · 알림 없음, 12-17 진우님)
+  assert.strictEqual((await coach(A, { op: 'tapp', act: 'set', clientId: 'm_lead', allow: true })).error, 'LEAD_NO_APP');
+  assert.strictEqual((await coach(A, { op: 'cred', act: 'reset', clientId: 'm_lead' })).error, 'LEAD_NO_APP');
+  assert.strictEqual((await app('m_lead')).blocked, true);
+  assert.ok((await coach(A, { op: 'tapp', act: 'list' })).list.every(x => x.clientId !== 'm_lead'), '현황 목록에서 상담 회원 제외');
   assert.strictEqual((await coach(S1, { op: 'tapp', act: 'set', clientId: 'm_task', notify: false })).notify, false, '담당 강사가 정기 알림 끔');
   const kinds = async () => { const o = {}; for (const id of M) { const r = await call({ op: 'tinbox', token: L[id].session }); o[id] = r.ok ? r.items.map(x => x.kind).filter(k => ['task', 'cond'].includes(k)).sort().join(',') : r.error; } return o; };
   await mk().notifyHourly(8); await mk().notifyHourly(20);
   const k = await kinds();
-  assert.deepStrictEqual(k, { m_nopass: 'cond,task', m_active: 'cond,task', m_soon: 'cond,task', m_hold: 'task', m_grace: '', m_old: 'APP_STOPPED', m_used: '', m_refund: 'APP_STOPPED', m_multi: 'cond,task', m_wait: '', m_manual: 'cond,task', m_lead: 'task', m_task: '' });
+  assert.deepStrictEqual(k, { m_nopass: 'cond,task', m_active: 'cond,task', m_soon: 'cond,task', m_hold: 'task', m_grace: '', m_old: 'APP_STOPPED', m_used: '', m_refund: 'APP_STOPPED', m_multi: 'cond,task', m_wait: '', m_manual: 'cond,task', m_lead: 'APP_STOPPED', m_task: '' });
 });
 
 test('대표 정지: 즉시 차단 · 재등록해도 유지 · 해제하면 복구 · 강사는 정지/해제 못 함 · 이력', async () => {
@@ -167,4 +170,20 @@ test('PC 현황: 대표는 전체, 강사는 담당 회원만 · 수업·매출 
   assert.strictEqual((await coach(S1, { op: 'tapp', clientId: 'm_active' })).error, 'FORBIDDEN');
   const sales = await coach(A, { op: 'tsales', month: T.slice(0, 7) });
   assert.ok(sales.ok, sales.error);
+});
+
+test('유예 중 즉시 알림은 수업일지·답장만 · 상담 회원 정식 전환 → 같은 기록으로 회원번호·이용', async () => {
+  const add = (cid, kind) => run('inboxAdd_', [cid, kind, kind + '~t-' + crypto.randomBytes(3).toString('hex'), '시험', '시험', { v: 'home' }]);
+  const g = 'm_used';   // 유예 회원 (허용은 풀어 둠)
+  await coach(A, { op: 'tapp', act: 'set', clientId: g, allow: false });
+  assert.strictEqual((await app(g)).st, 'grace');
+  const res = {}; for (const k of ['lesson', 'reply', 'booking', 'pass', 'report', 'task']) res[k] = !!(await add(g, k));
+  assert.deepStrictEqual(res, { lesson: true, reply: true, booking: false, pass: false, report: false, task: false });
+  assert.strictEqual(!!(await add("m_lead", "lesson")), false, '상담 회원은 알림 없음');
+  // 정식 전환
+  await coach(A, { op: 'batch', ops: [{ col: 'clients', op: 'patch', id: 'm_lead', data: { heldAsLead: '' } }] });
+  assert.strictEqual((await app('m_lead')).st, 'nopass');
+  const cr = await coach(A, { op: 'cred', act: 'reset', clientId: 'm_lead' });
+  assert.ok(cr.ok && cr.memberNo === L.m_lead.memberNo, '같은 회원번호');
+  assert.ok((await call({ op: 'login', memberNo: cr.memberNo, pw: cr.pin })).ok);
 });
