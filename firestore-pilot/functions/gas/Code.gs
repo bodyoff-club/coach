@@ -179,7 +179,7 @@ function api0_(req) {
         if (typeof apubMigrateOnce_ === 'function') apubMigrateOnce_();   // 기능검사 발행 분리: 예전에 리포트로 공개된 검사를 한 번만 옮겨요 (MemberApp.gs)
         const t0 = Date.now(), r = loadAll_(who), t1 = Date.now(); r.appUrl = appUrl_(); r.appFixed = !!FIXED_APP_URL; r.siteUrl = String(CUSTOMER_SITE || '');
         r.me = { slot: who.slot, role: who.role, name: who.name };
-        r.slots = who.role === 'admin' ? activeSlots_() : [{ code: who.slot, name: who.name }];
+        r.slots = who.role === 'admin' ? activeSlots_() : [slotInfo_(who.slot)];
         var pids = null; if (who.role !== 'admin') { pids = {}; r.data.clients.forEach(function (c) { pids[c._id] = true; }); }   // 직원: 이미 걸러진 본인 회원 목록을 그대로 써요
         r.push = pushSummary_(pids);
         r.t = { load: t1 - t0, total: Date.now() - t0 };   // 점검용(ms): 브라우저 콘솔에서 [bog] 로 확인
@@ -764,10 +764,17 @@ function slotActive_(code) {
   return true;
 }
 function passOk_() { return slotActive_('admin'); }
-function slotName_(code) { return String((SLOTS[code] && SLOTS[code].name) || code).slice(0, 20); }
+// 자리 기본 이름 (대표 · 강사 1 · 강사 2 …). 화면에 보이는 이름은 slotName_ (강사가 등록한 이름 우선)
+function slotDefName_(code) { return String((SLOTS[code] && SLOTS[code].name) || code).slice(0, 20); }
+// [12-18 진우님] 강사가 정한 이름(TEAM 설정 staff.alias)을 모든 화면에 똑같이: 로그인 이름·담당 탭·검사자·정산 등. 없으면 기본 이름
+function slotName_(code) {
+  try { if (typeof staffRow_ === 'function') { const s = staffRow_(code); if (s && s.alias) return String(s.alias).slice(0, 20); } } catch (e) { /* staff 탭이 없으면 기본 이름 */ }
+  return slotDefName_(code);
+}
 // 탭으로 보여줄 슬롯: on 이 true 면 비밀번호가 아직 없어도 보여요 (관리자가 회원을 미리 옮겨 둘 수 있게). 로그인은 slotActive_ 로만 확인해요
 function slotListed_(code) { return code === 'admin' ? slotActive_('admin') : !!(SLOTS[code] && SLOTS[code].on === true); }
-function activeSlots_() { return SLOT_ORDER.filter(slotListed_).map(function (c) { return { code: c, name: slotName_(c) }; }); }
+function slotInfo_(c) { return { code: c, name: slotName_(c), def: slotDefName_(c), old: String((SLOTS[c] && SLOTS[c].old) || '') }; }
+function activeSlots_() { return SLOT_ORDER.filter(slotListed_).map(slotInfo_); }   // def·old = 예전 기록(검사자 '스탭2' 등)을 지금 이름으로 보여 줄 때
 // 요청에 담긴 비밀번호로 누구인지 정해요. 슬롯은 클라이언트가 말하는 게 아니라 비밀번호가 정해요. 모든 요청마다 호출돼요
 function auth_(pass) {
   if (!passOk_()) throw new Error('SETUP');

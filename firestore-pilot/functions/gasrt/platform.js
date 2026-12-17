@@ -25,6 +25,24 @@ const hashPass = pw => { const salt = crypto.randomBytes(16).toString('hex'); re
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
 
+// [12-18 진우님] 자리 이름 = 대표 / 강사 1 · 강사 2 … (예전 '스탭2'·'스탭 3' 은 같은 번호의 '강사 N'). 화면에는 강사가 등록한 이름이 먼저 보여요 (TeamApp staff.alias)
+//   자리 문서: slots.{코드} = { name, on, no?(강사 번호), reg?(대표가 등록한 자리), temp?(대표가 정한 임시 비밀번호 → 첫 로그인 때 변경 안내) }
+const SLOT_OPS = { tslots: 1, tslotPass: 1, tslotAdd: 1, tmypass: 1 };
+const ALIAS = /^[가-힣A-Za-z0-9 ]{1,10}$/;
+function slotNo(k, d) {
+  if (k === 'admin' || !d) return 0;
+  if (Number.isInteger(d.no) && d.no > 0) return d.no;
+  const m = /^(?:스탭|스태프|강사)\s*(\d{1,3})$/.exec(String(d.name || '').trim());
+  return m ? Number(m[1]) : 0;
+}
+function slotLabel(k, d) { const n = slotNo(k, d); return k === 'admin' ? '대표' : n ? '강사 ' + n : String((d && d.name) || k).slice(0, 20); }
+function normDefs(defs) {
+  if (!defs) return null;
+  const out = {};
+  Object.keys(defs).forEach(k => { const d = defs[k] || {}, name = slotLabel(k, d); out[k] = Object.assign({}, d, { name, old: d.name && d.name !== name ? String(d.name) : '' }); });
+  return out;
+}
+
 class Platform {
   // opts: gasDir, extra, build, legacySlots(첫 센터용 예전 비밀값, 선택)
   constructor(db, opts) {
@@ -72,7 +90,7 @@ class Platform {
       // 엔진 안의 .gs 는 '내부 비밀번호'만 알아요. 사람이 입력한 비밀번호는 여기서 해시로 확인한 뒤 바꿔 넣어요
       // 내부 비밀번호는 '비밀번호 해시'에서 만들어요: 같은 비밀번호면 늘 같고(권한 발급 때 '이전 강사 비밀번호 그대로' 확인용), 바뀌면 달라져요.
       // 비밀번호를 아직 정하지 않은 자리(비활성 강사 계정)는 빈 값 → 로그인할 수 없어요
-      const internal = {}; const defs = doc.slots || null;
+      const internal = {}; const defs = normDefs(doc.slots || null);
       Object.keys(defs || this.opts.legacySlots || {}).forEach(k => {
         if (doc.legacy) { internal[k] = this.opts.legacySlots[k] ? crypto.createHash('sha256').update('int|' + k + '|' + this.opts.legacySlots[k]).digest('base64url').slice(0, 24) : ''; return; }
         const h = auth && auth.slots && auth.slots[k];
@@ -97,7 +115,7 @@ class Platform {
   // 사람이 입력한 비밀번호 → 자리(slot). 틀리면 ''
   checkPass(cid, c, pass) {
     const p = String(pass || ''); if (p.length < 4 || p.length > 100) return '';
-    const k = cid + '|' + crypto.createHash('sha256').update(p).digest('hex');
+    const k = cid + '|' + (c.doc.v || '0') + '|' + crypto.createHash('sha256').update(p).digest('hex');   // 비밀번호를 바꾸면(v 변경) 예전 비밀번호 기억도 바로 무효
     const hit = this.passOk.get(k);
     if (hit && Date.now() - hit.at < 600000 && c.eng.internal[hit.slot]) return hit.slot;
     let found = '';
@@ -119,51 +137,106 @@ class Platform {
     let req = null; try { req = JSON.parse(body); } catch (e) { req = null; }
     if (!req || typeof req !== 'object') return { result: { ok: false, error: 'BAD_REQ' }, t: {} };
     const cfg = await this.config();
-    if (req.op === 'platform') return { result: await this.platformOp(req), t: {} };
-    const cid = this.resolveCenter(req, ctx.host);
+    if (req.op === 'platform') return ctx.forceCenter ? { result: { ok: false, error: 'BAD_OP' }, t: {} } : { result: await this.platformOp(req), t: {} };
+    const cid = ctx.forceCenter || this.resolveCenter(req, ctx.host);   // forceCenter = 검수 전용 서버(apirc): 요청·주소와 관계없이 검수 센터만
     const c = cid ? await this.center(cid) : { doc: null };
     if (!c.doc || c.doc.status === 'closed') return { result: { ok: false, error: 'NO_CENTER' }, t: {} };
     if (req.op === 'brand') return { result: this.brand(cfg, c, ctx.host), t: {} };
     if (c.doc.status === 'paused') return { result: { ok: false, error: 'CENTER_PAUSED' }, t: {} };
-    let sendBody = body;
+    let sendBody = body, slot = '';
     if (req.as === 'coach' || req.op === 'pilotSeed') {
       if (this.locked(cid)) return { result: { ok: false, error: 'LOCKED' }, t: {} };
-      const slot = this.checkPass(cid, c, req.pass);
+      slot = this.checkPass(cid, c, req.pass);
       if (!slot) { this.failed(cid); return { result: { ok: false, error: 'BAD_PASS' }, t: {} }; }
       const r2 = Object.assign({}, req, { pass: c.eng.internal[slot] }); delete r2.center;
       sendBody = JSON.stringify(r2);
       if (req.op === 'pilotSeed') { const r = await c.eng.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [r2] }); await this.flush(); return r; }
       if (req.op === 'tmember') return { result: await c.eng.memberHistory(r2), t: {} };
-      if (req.op === 'tslots' || req.op === 'tslotPass') return { result: await this.slotOp(cid, c, slot, req), t: {} };
+      if (SLOT_OPS[req.op]) { const out = await this.slotOp(cid, c, slot, req); if (out && out.error === 'PASS_TAKEN') this.failed(cid); return { result: out, t: {} }; }
     }
     const r = await c.eng.handle(sendBody);
     await this.flush();
+    // [12-18] 대표가 정한 임시 비밀번호로 들어왔으면 화면에 '비밀번호 변경' 안내를 띄우게 표시해요 (로그인·새로고침 응답에만)
+    const sd = req.as === 'coach' && (req.op === 'tall' || req.op === 'all') && slot && c.doc.slots && c.doc.slots[slot];
+    if (sd && sd.temp && r && r.result) { const o = typeof r.result === 'string' ? JSON.parse(r.result) : r.result; if (o && typeof o === 'object') { o.mustChangePass = true; r.result = o; } }
     return r;
   }
 
-  // 강사 계정(자리) 관리: 대표만. 비밀번호는 해시로만 저장하고, 화면에는 '설정됨/비어 있음'만 보여요
-  //   tslots                         → [{ code, name, on, hasPass }]
-  //   tslotPass { code, newPass, name? } → 그 자리 비밀번호를 정하고 사용(on)으로 바꿔요. 비어 있던 강사 계정을 대표가 나중에 여는 길이에요
+  // 강사 계정(자리) 관리. 비밀번호는 해시로만 저장하고, 화면에는 '설정됨/비어 있음'만 보여요 (대표도 강사 비밀번호를 볼 수 없어요)
+  //   tslots                               (대표) 등록한 강사만: [{ code, label(강사 N), name(표시 이름), on, hasPass, temp, stopped, members, … }] + hidden(안 쓰는 빈 자리 수)
+  //   tslotAdd  { name, newPass }          (대표) ＋ 강사 추가: 다음 번호 '강사 N' 자리를 새로 만들고 임시 비밀번호·이름을 정해요
+  //   tslotPass { code, newPass, name? }   (대표) 임시 비밀번호 설정·초기화 (비밀번호 분실). 그 강사는 다음 로그인 때 새 비밀번호로 바꾸라는 안내를 받아요
+  //   tmypass   { cur, newPass }           (본인) 현재 비밀번호 확인 → 새 비밀번호. 임시 비밀번호 표시도 지워요
   async slotOp(cid, c, slot, req) {
-    if (slot !== 'admin') return { ok: false, error: 'FORBIDDEN' };
-    const defs = c.doc.slots || {};
     if (c.doc.legacy) return { ok: false, error: 'LEGACY' };
-    if (req.op === 'tslots') return { ok: true, slots: Object.keys(defs).map(k => ({ code: k, name: defs[k].name, on: defs[k].on !== false, hasPass: !!(c.auth && c.auth.slots && c.auth.slots[k]) })) };
-    const code = String(req.code || ''), np = String(req.newPass || '');
-    if (!defs[code] || code === 'admin') return { ok: false, error: 'BAD_SLOT' };
-    if (np.length < 6 || np.length > 40) return { ok: false, error: 'PASS_LEN' };
-    const others = Object.keys((c.auth && c.auth.slots) || {}).filter(k => k !== code);
-    if (others.some(k => { const h = c.auth.slots[k]; return h && h.salt && same(scrypt(np, h.salt), h.hash); })) return { ok: false, error: 'PASS_TAKEN' };   // 다른 자리와 같은 비밀번호면 누가 로그인했는지 알 수 없어요
-    const ref = this.db.collection('centers').doc(cid), up = {}, v = Date.now().toString(36);
-    up['slots.' + code + '.on'] = true; up.v = v;
-    if (req.name != null && String(req.name).trim()) up['slots.' + code + '.name'] = String(req.name).trim().slice(0, 20);
-    await this.db.runTransaction(async tx => {
-      tx.update(ref, up);
-      tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true });
-    });
-    this.cache.delete(cid);
-    [...this.passOk.keys()].forEach(k => { if (k.indexOf(cid + '|') === 0) this.passOk.delete(k); });
-    return { ok: true };
+    const defs = normDefs(c.doc.slots || {}), raw = c.doc.slots || {}, ref = this.db.collection('centers').doc(cid);
+    const hasPass = k => !!(c.auth && c.auth.slots && c.auth.slots[k] && c.auth.slots[k].hash);
+    const taken = (np, except) => Object.keys((c.auth && c.auth.slots) || {}).filter(k => k !== except && defs[k] && defs[k].on !== false).some(k => { const h = c.auth.slots[k]; return h && h.salt && same(scrypt(np, h.salt), h.hash); });   // 비밀번호만으로 누구인지 정해서, 다른 강사와 같은 비밀번호는 쓸 수 없어요
+    const done = () => { this.cache.delete(cid); [...this.passOk.keys()].forEach(k => { if (k.indexOf(cid + '|') === 0) this.passOk.delete(k); }); };
+    const minLen = k => k === 'admin' ? 8 : 6;
+    if (req.op === 'tmypass') {
+      const np = String(req.newPass || ''), cur = String(req.cur || '');
+      if (this.checkPass(cid, c, cur) !== slot) { this.failed(cid); return { ok: false, error: 'BAD_CUR' }; }
+      if (np.length < minLen(slot) || np.length > 40) return { ok: false, error: 'PASS_LEN', min: minLen(slot) };
+      if (np === cur) return { ok: false, error: 'SAME_PASS' };
+      if (taken(np, slot)) return { ok: false, error: 'PASS_TAKEN' };
+      const up = { v: Date.now().toString(36) }; up['slots.' + slot + '.temp'] = FieldValue.delete();
+      await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [slot]: hashPass(np) } }, { merge: true }); });
+      done();
+      return { ok: true };
+    }
+    if (slot !== 'admin') return { ok: false, error: 'FORBIDDEN' };
+    const infoR = await c.eng.handle(null, 'RUN', { fn: 'teamSlotInfo_', args: [] }).catch(() => null);
+    const info = (infoR && infoR.result) || {};
+    const shown = k => k === 'admin' || (defs[k] && (defs[k].on !== false || defs[k].reg)) || hasPass(k) || !!(info[k] && (info[k].row || info[k].members || info[k].leads));
+    const nameOf = k => (info[k] && info[k].alias) || defs[k].name;
+    const nameOk = (name, except) => {
+      if (!ALIAS.test(name) || ['나', '전체', '관리자', '대표'].includes(name)) return 'BAD_ALIAS';
+      const low = name.toLowerCase();
+      if (Object.keys(defs).some(k => k !== except && shown(k) && (nameOf(k).toLowerCase() === low || defs[k].name.toLowerCase() === low))) return 'DUP_ALIAS';
+      return '';
+    };
+    // 이름·색은 TEAM 강사 설정(staff 탭)에 저장해요 → 모든 화면이 같은 이름을 써요
+    const staffSet = async (code, o) => {
+      const c2 = await this.center(cid);
+      const r = await c2.eng.handle(JSON.stringify(Object.assign({ as: 'coach', pass: c2.eng.internal.admin, op: 'tstaff', code }, o)));
+      const x = r && (typeof r.result === 'string' ? JSON.parse(r.result) : r.result);
+      return x && x.ok ? '' : String((x && x.error) || 'ERR');
+    };
+    if (req.op === 'tslots') {
+      const keys = Object.keys(defs).filter(shown).sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : (slotNo(a, defs[a]) || 999) - (slotNo(b, defs[b]) || 999)));
+      return { ok: true, hidden: Object.keys(defs).length - keys.length, slots: keys.map(k => { const i = info[k] || {}; return { code: k, label: defs[k].name, name: nameOf(k), on: defs[k].on !== false, hasPass: hasPass(k), temp: !!raw[k].temp, stopped: !!i.stopped, gen: i.gen || 1, members: i.members || 0, leads: i.leads || 0, color: i.color || '' }; }) };
+    }
+    const np = String(req.newPass || '');
+    if (np.length < 6 || np.length > 40) return { ok: false, error: 'PASS_LEN', min: 6 };
+    if (taken(np, req.op === 'tslotPass' ? String(req.code || '') : '')) return { ok: false, error: 'PASS_TAKEN' };
+    if (req.op === 'tslotAdd') {
+      const name = String(req.name || '').trim(), bad = nameOk(name, '');
+      if (bad) return { ok: false, error: bad };
+      const no = Math.max(0, ...Object.keys(defs).filter(k => k !== 'admin' && shown(k)).map(k => slotNo(k, defs[k]))) + 1;
+      let code = 'k' + no; for (let n = 2; defs[code]; n++) code = 'k' + no + 'x' + n;   // 새 자리 코드 (예전 자리·기록과 겹치지 않아요)
+      if (Object.keys(defs).length >= 60) return { ok: false, error: 'TOO_MANY' };
+      const up = { v: Date.now().toString(36) }; up['slots.' + code] = { name: '강사 ' + no, no, on: true, reg: true, temp: true, addedAt: new Date().toISOString() };
+      await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
+      done();
+      const used = Object.keys(info).filter(k => info[k] && !info[k].stopped).map(k => info[k].color), PAL = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];
+      const color = PAL.find(x => !used.includes(x));
+      const err = await staffSet(code, Object.assign({ alias: name }, color ? { color } : {}));
+      return err ? { ok: true, code, label: '강사 ' + no, warn: err } : { ok: true, code, label: '강사 ' + no };
+    }
+    if (req.op === 'tslotPass') {
+      const code = String(req.code || '');
+      if (!defs[code] || code === 'admin') return { ok: false, error: 'BAD_SLOT' };
+      const name = req.name != null ? String(req.name).trim() : '';
+      if (name) { const bad = nameOk(name, code); if (bad) return { ok: false, error: bad }; }
+      const up = { v: Date.now().toString(36) }; up['slots.' + code + '.on'] = true; up['slots.' + code + '.reg'] = true; up['slots.' + code + '.temp'] = true;
+      if (!raw[code].no && slotNo(code, raw[code])) up['slots.' + code + '.no'] = slotNo(code, raw[code]);
+      await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
+      done();
+      const err = name && !(info[code] && info[code].stopped) ? await staffSet(code, { alias: name }) : '';
+      return err ? { ok: true, warn: err } : { ok: true };
+    }
+    return { ok: false, error: 'BAD_OP' };
   }
 
   // 정기 알림: 매시 정각에 불려요(hour = 한국 시각). 앱 푸시를 켠 센터마다 그 센터 설정(오늘의 과제·컨디션·수업 전날 안내 시각)과 맞는 알림만 보내요
@@ -249,4 +322,4 @@ async function setPlatformAdmin(db, pass) {
   await db.collection('platform').doc('private').set({ auth: hashPass(pass) });
 }
 
-module.exports = { Platform, createCenter, setPlatformAdmin, hashPass, CENTER_ID };
+module.exports = { Platform, createCenter, setPlatformAdmin, hashPass, CENTER_ID, normDefs, slotLabel };

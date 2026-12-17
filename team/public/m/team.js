@@ -62,6 +62,7 @@
     if (verN(r.all.ver) < (T.verN || 0)) return [T.lastAll, T.lastTm];   // 늦게 도착한 예전 응답은 버려요
     const A = Object.assign({}, T.lastAll, r.all, { data: Object.assign({}, T.lastAll.data, r.all.data) }), M = Object.assign({}, T.lastTm);
     Object.keys(r).forEach(k => { if (k !== 'all' && k !== 't' && k !== 'sync') M[k] = r[k]; });
+    M.mustChangePass = !!r.mustChangePass;   // 부분 응답에도 매번 새로 (바꾼 뒤 예전 표시가 남지 않게)
     T.vers = r.vers || T.vers; T.verN = verN(r.all.ver);
     return [A, M];
   }
@@ -90,12 +91,15 @@
       const [all, team] = await fetchAll();
       try { localStorage.setItem(PASS_KEY, pw); } catch (e) { /* 무시 */ }
       start(all, team);
+      if (team.mustChangePass && T.forceChange) T.forceChange();   // [12-18] 임시 비밀번호 → 새 비밀번호부터
     } catch (e) {
       if (e.message === 'BAD_PASS') { try { localStorage.removeItem(PASS_KEY); } catch (e2) { /* 무시 */ } }
       loginView(e.message === 'BAD_PASS' && silent ? '다시 로그인해 주세요.' : (ERR[e.message] || ERR.NO_SERVER));
     }
   }
 
+  T.enter = (pw, silent) => enter(pw, silent);
+  T.logout = () => logout(false);
   let started = false;
   function start(all, team) {
     T.today = team.today || kstToday();
@@ -141,7 +145,7 @@
     T.staff = tm.staff.slice(); T.codes = T.staff.map(s => s.code);
     const cI = c => { const k = T.codes.indexOf(c); return k < 0 ? T.codes.indexOf('admin') : k; };
     T.cI = cI; T.adminIdx = T.codes.indexOf('admin');
-    crew.splice(0, crew.length, ...T.staff.map(s => s.code === 'admin' ? '대표' : s.alias));
+    crew.splice(0, crew.length, ...T.staff.map(s => s.alias || (s.code === 'admin' ? '대표' : s.defName)));   // [12-18] 등록한 이름 우선 (대표도 이름을 정하면 그 이름)
     defaults.splice(0, defaults.length, ...T.staff.map(s => s.defName));
     live.splice(0, live.length, ...T.staff.map(s => s.code === 'admin' || s.active));
     T.palette = tm.palette || [];
@@ -701,6 +705,8 @@
  
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
+    // [12-18] 설정 메뉴: 모두 '내 계정'(이름·비밀번호), 대표는 '강사 설정'도
+    W.accountMenu = () => panel('설정', '<div class=accountMenu>' + bt('내 계정', 'myAccount()', 'row accountMenuItem') + (admin ? bt('강사 설정', 'settings()', 'row accountMenuItem') + bt('매출현황', 'salesTab()', 'row accountMenuItem') : '') + bt('로그아웃', 'logoutDemo()', 'row accountMenuItem signout') + '</div>');
     W.invitation = i => '[바디오프짐] ' + names[i] + ' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n' + T.siteUrl + '\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.';
     W.memo = i => { const x = (T.msgOf || {})[i]; return '<section class="box pad"><div class=line><b class=grow>' + esc(names[i]) + '</b><small>' + (x ? md(x.date) : '') + ' · ' + (answers[i] ? '답장 완료' : '새 메모') + '</small></div><p>' + msgs[i] + '</p>' + (answers[i] ? '<p class=muted>내 답장 · ' + esc(answers[i]) + '</p>' : '<textarea aria-label="답장" placeholder="답장을 입력하세요" rows=2 maxlength=500></textarea><button class=btn onclick="reply(' + i + ',this)">답장 보내기</button>') + '</section>'; };
     W.reply = (i, b) => { const t = b.previousElementSibling, v = t.value.trim(), x = (T.msgOf || {})[i]; if (!v) return t.focus(); if (!x) return; b.disabled = true; save([{ op: 'patch', col: 'msgs', id: x._id, data: { reply: v, replyAt: nowIso(), read: true } }], '답장을 보냈어요'); };
@@ -893,10 +899,6 @@
         toast('처리했어요'); await reload(); settings();
       } catch (er) { alert(errMsg(er)); }
     };
-    W.grantDemo = async c => {
-      if (!confirm(defaults[c] + ' 슬롯을 새 강사에게 발급할까요? 이전 강사의 기록·급여와는 분리돼요.')) return;
-      try { await teamOp({ op: 'tgrant', code: T.codes[c] }, '권한을 발급했어요'); await reload(); settings(); } catch (e) { alert(errMsg(e)); }
-    };
     // 회원앱 알림 설정 (대표). 새 서버에서만 보여요 (예전 서버는 BAD_OP → 숨김)
     const NOTI = [['task', '오늘의 운동과제', '오늘 과제가 있는 회원에게', true], ['cond', '컨디션 작성 안내', '오늘 컨디션을 안 쓴 회원에게', true], ['remind', '수업 전날 예약 안내', '다음 날 예약이 있는 회원에게', true],
       ['lesson', '수업일지 도착', '', false], ['reply', '코치님 답장 도착', '', false], ['booking', '수업 예약 등록·변경·취소', '', false], ['pass', '수강권 등록·재등록', '', false], ['report', '기능평가·결과 리포트 발행', '', false]];
@@ -917,25 +919,99 @@
       if (f.grace) cfg.grace = Number(f.grace.value);
       try { await teamOp({ op: 'tnotify', act: 'set', cfg }, '회원앱 운영 설정을 저장했어요'); } catch (er) { alert(errMsg(er)); }
     };
-    W.addStaffForm = async () => {
-      const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
-      // 새 서버(Firestore)는 대표가 여기서 강사 계정 비밀번호를 정해요. 예전 Apps Script 서버는 BAD_OP → 아래 예전 안내
-      let sl = null; try { const r = await rpc({ op: 'tslots' }); sl = r && r.slots; } catch (e) { sl = null; }
-      const off = (sl || []).filter(x => x.code !== 'admin' && (!x.on || !x.hasPass));
-      const offHtml = off.length ? '<p>비어 있는 강사 계정이에요. 비밀번호를 정하면 바로 쓸 수 있어요.</p>' + off.map(x => '<form class=row onsubmit="slotPassSave(event,\'' + esc(x.code) + '\')" style="display:grid;gap:6px;margin:8px 0">' +
-        '<b>' + esc(x.name) + '</b><input name=name placeholder="강사 이름 (선택)" maxlength=20><input name=pw type=password placeholder="새 비밀번호 (6자 이상)" minlength=6 maxlength=40 required autocomplete=new-password>' +
-        '<button class=btn>비밀번호 정하고 열기</button></form>').join('') : '';
-      const stopHtml = free.length ? '<p>중지된 슬롯을 새 강사에게 발급해요.' + (sl ? ' 먼저 아래에서 새 비밀번호를 정해 주세요.' : '') + '</p>' + free.map(([s, k]) => (sl ? '<form class=row onsubmit="slotPassSave(event,\'' + esc(s.code) + '\',' + k + ')" style="display:grid;gap:6px;margin:8px 0"><b>' + esc(s.defName) + '</b><input name=pw type=password placeholder="새 강사 비밀번호 (6자 이상)" minlength=6 maxlength=40 required autocomplete=new-password><button class=btn>비밀번호 바꾸고 발급</button></form>' : bt(esc(s.defName) + ' 발급 〉', 'grantDemo(' + k + ')', 'row'))).join('') : '';
-      panel('강사 추가', (offHtml + stopHtml) || '<p class=muted>비어 있는 강사 슬롯이 없어요.' + (sl ? '' : ' 슬롯을 늘리려면 Code.gs 의 SLOTS 에 추가하고 다시 배포해야 해요.') + '</p>');
+    /* ── [12-18 진우님] 내 계정 · 강사 설정 ──
+       내 계정: 이름(모든 화면에 같은 이름) · 비밀번호 변경(현재/새/확인). 대표 강사 설정: 등록한 강사만 표(강사 구분 · 이름 · 상태) + ＋ 강사 추가.
+       비밀번호는 서버에 해시로만 있어서 대표도 볼 수 없고, 대표는 '임시 비밀번호'로 초기화만 해요 → 그 강사는 다음 로그인 때 새 비밀번호로 바꿔요. */
+    const PERR = { BAD_CUR: '현재 비밀번호가 맞지 않아요.', PASS_LEN: '비밀번호 길이를 확인해 주세요.', SAME_PASS: '지금 비밀번호와 다른 비밀번호로 정해 주세요.', PASS_TAKEN: '사용할 수 없는 비밀번호예요. 다른 비밀번호로 정해 주세요.', DUP_ALIAS: '이미 다른 강사가 쓰는 이름이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', FORBIDDEN: '대표만 할 수 있어요.', LOCKED: '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 해 주세요.', STOPPED: '중지된 강사는 먼저 다시 사용으로 바꿔 주세요.' };
+    const perr = e => PERR[e && e.message] || errMsg(e);
+    const minPass = () => T.role === 'admin' ? 8 : 6;
+    const passFields = (cur) => (cur ? '<label>현재 비밀번호<input name=cur type=password autocomplete=current-password required></label>' : '') +
+      '<label>새 비밀번호<input name=np type=password minlength=' + minPass() + ' maxlength=40 autocomplete=new-password required></label><label>새 비밀번호 확인<input name=np2 type=password minlength=' + minPass() + ' maxlength=40 autocomplete=new-password required></label><small>' + minPass() + '자 이상. 다른 강사와 같은 비밀번호는 쓸 수 없어요.</small>';
+    async function changeMyPass(cur, np, np2) {
+      if (np !== np2) throw new Error('새 비밀번호와 확인이 달라요.');
+      if (np.length < minPass()) throw new Error('새 비밀번호는 ' + minPass() + '자 이상이에요.');
+      await rpc({ op: 'tmypass', cur, newPass: np });
+      T.pass = np; try { localStorage.setItem(PASS_KEY, np); } catch (e) { /* 무시 */ }
+    }
+    T.changeMyPass = changeMyPass;
+    W.myAccount = () => {
+      const k = T.codes.indexOf(T.slot), s = T.staff[k] || {};
+      panel('내 계정', box('<div class=pad style="margin:0;padding:14px 0"><p class=muted style="margin:0">' + esc(T.role === 'admin' ? '대표' : s.defName || '') + (T.role === 'admin' ? '' : ' · 담당 회원 ' + staffIds().length + '명') + '</p></div>') +
+        '<form onsubmit="saveAlias(event)"><label>이름<input maxlength=10 name=alias required value="' + esc(crew[k] || '') + '"></label><small>회원 목록·스케줄·수업일지·수강권·급여 정산·운동검사·회원앱 담당 코치에 이 이름이 보여요.</small><p id=aliasWarn class=warn></p><button class=btn>이름 저장</button></form>' +
+        '<form onsubmit="saveMyPass(event)" style="margin-top:22px"><h3 style="margin:0">비밀번호 변경</h3>' + passFields(true) + '<p id=myPassWarn class=warn role=alert></p><button class=btn>비밀번호 변경</button></form>' +
+        (T.role === 'admin' ? bt('강사 설정으로', 'settings()', 'back') : ''));
     };
-    W.slotPassSave = async (e, code, grantK) => {
-      e.preventDefault(); const f = e.target.elements, pw = f.pw.value;
-      try {
-        await teamOp({ op: 'tslotPass', code, newPass: pw, name: f.name ? f.name.value.trim() : '' }, '강사 비밀번호를 정했어요');
-        if (grantK != null) await teamOp({ op: 'tgrant', code }, '권한을 발급했어요');
-        await reload(); settings();
-      } catch (er) { alert(errMsg(er)); }
+    W.saveMyPass = async e => {
+      e.preventDefault(); const f = e.target.elements, warn = $('#myPassWarn');
+      try { await changeMyPass(f.cur.value, f.np.value, f.np2.value); toast('비밀번호를 바꿨어요'); sheet.close(); }
+      catch (er) { warn.textContent = er.message && /[가-힣]/.test(er.message) ? er.message : perr(er); }
     };
+    // 임시 비밀번호로 들어온 강사: 새 비밀번호를 정해야 앱을 쓸 수 있어요 (현재 비밀번호 = 방금 입력한 임시 비밀번호)
+    T.forceChange = (msg) => {
+      $('nav').hidden = true;
+      $('header').innerHTML = '<span class=logo>BODY OFF GYM</span>';
+      $('main').innerHTML = '<section class="box pad"><h1 style="margin-top:6px">비밀번호를 바꿔 주세요</h1><p class=muted>대표님이 정한 임시 비밀번호로 로그인했어요. 나만 아는 새 비밀번호로 바꾼 뒤 사용할 수 있어요.</p>' +
+        '<form id=forcePass>' + passFields(false) + (msg ? '<p class=warn role=alert>' + esc(msg) + '</p>' : '<p class=warn role=alert></p>') + '<button class=btn>새 비밀번호로 시작</button></form>' + bt('로그아웃', 'TEAM.logout()', 'back') + '</section>';
+      $('#forcePass').onsubmit = async ev => {
+        ev.preventDefault(); const f = ev.target.elements, warn = ev.target.querySelector('.warn');
+        try { await changeMyPass(T.pass, f.np.value, f.np2.value); toast('비밀번호를 바꿨어요'); T.enter(T.pass, true); }
+        catch (er) { warn.textContent = er.message && /[가-힣]/.test(er.message) ? er.message : perr(er); }
+      };
+    };
+    const ST = x => x.stopped ? ['중지', 'level3'] : !x.on || !x.hasPass ? ['비밀번호 미설정', 'level1'] : x.temp ? ['사용 중 · 임시 비밀번호', 'level2'] : ['사용 중', 'level2'];
+    W.settings = async () => {
+      if (!admin) return W.myAccount();
+      panel('강사 설정', '<p class=muted>불러오는 중이에요…</p>');
+      let sl = null; try { const r = await rpc({ op: 'tslots' }); sl = r.slots; T.slotList = sl; } catch (e) { sl = null; }
+      if (!sheet.open) return;
+      if (!sl) sl = T.slotList = T.staff.map((x, k) => ({ code: x.code, label: x.defName, name: x.alias, on: true, hasPass: true, stopped: x.stopped, members: ids.filter(i => own(i) === k).length, leads: 0 }));   // 예전 서버(강사 계정 관리 없음): 지금 목록으로
+      const rows = sl.map((x, j) => { const [t, cls] = ST(x), k = T.codes.indexOf(x.code); return '<tr onclick="' + (x.code === 'admin' ? 'myAccount()' : 'staffDetail(' + j + ')') + '" style="cursor:pointer"><td style="text-align:left">' + esc(x.label) + '</td><td>' + (k >= 0 ? staffDot(k) : '') + '<b>' + esc(x.name) + '</b></td><td><span class="pill ' + cls + '">' + t + '</span></td></tr>'; }).join('');
+      panel('강사 설정', '<table class=staffTable><tr><th style="text-align:left">강사 구분</th><th>이름</th><th>상태</th></tr>' + rows +
+        '<tr onclick="addStaffForm()" style="cursor:pointer"><td style="text-align:left" colspan=3><b>＋ 강사 추가</b></td></tr></table>' +
+        '<small>줄을 누르면 이름·비밀번호 초기화·급여 설정·상태를 관리해요. 대표도 강사의 비밀번호는 볼 수 없어요.</small>' +
+        fold('변경 이력', accounts.map(x => '<p>' + esc(x) + '</p>').join('') || empty) + '<div id=notifyBox></div>');
+      notifyBox();
+      sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '</details>');
+    };
+    W.staffDetail = j => {
+      const x = (T.slotList || [])[j]; if (!admin || !x) return;
+      const c = T.codes.indexOf(x.code), n = c >= 0 ? ids.filter(i => own(i) === c).length : x.members, [t, cls] = ST(x);
+      panel(esc(x.label) + ' · ' + esc(x.name), box('<div class=pad style="margin:0;padding:12px 0">' + row((c >= 0 ? staffDot(c) : '') + '<b>' + esc(x.name) + '</b>', '<span class="pill ' + cls + '">' + t + '</span>') + '<p class=muted style="margin:6px 0 0">담당 회원 ' + n + '명' + (x.leads ? ' · 상담 ' + x.leads + '명' : '') + '</p></div>') +
+        (x.stopped ? '' : '<form onsubmit="staffRename(event,' + j + ')"><label>이름<input name=alias maxlength=10 required value="' + esc(x.name === x.label ? '' : x.name) + '" placeholder="예: 김민지"></label><p id=renameWarn class=warn></p><button class=btn>이름 저장</button></form>') +
+        '<form onsubmit="staffResetPass(event,' + j + ')" style="margin-top:22px"><h3 style="margin:0">' + (x.hasPass ? '비밀번호 초기화' : '임시 비밀번호 설정') + '</h3><p class=muted style="margin:4px 0">' + (x.hasPass ? '비밀번호를 잊었을 때 임시 비밀번호로 바꿔요. 지금 비밀번호는 대표도 볼 수 없어요.' : '임시 비밀번호를 정하면 바로 로그인할 수 있어요.') + ' 강사는 첫 로그인 때 새 비밀번호로 바꿔요.</p>' +
+        '<label>임시 비밀번호<input name=pw type=text minlength=6 maxlength=40 autocomplete=off required placeholder="6자 이상"></label><p id=resetWarn class=warn></p><button class=btn>' + (x.hasPass ? '임시 비밀번호로 초기화' : '임시 비밀번호 설정') + '</button></form>' +
+        (c >= 0 && !x.stopped ? '<div class=pair style="margin-top:18px">' + bt('급여 설정', 'payrollSettings(' + c + ',true)', 'mini hot') + bt('화면 보기', 'preview(' + c + ')', 'mini') + '</div>' : '') +
+        (c >= 0 ? '<div class=pair style="margin-top:8px">' + (x.stopped ? bt('다시 사용', 'staffResume(' + j + ')', 'mini hot') : bt('권한 중지', 'stopPanel(' + c + ')', 'mini level0')) + (n ? bt(x.stopped ? '보류 회원 이관' : '회원 일괄 이관', (x.stopped ? 'stopPanel(' : 'bulkTransferPanel(') + c + ')', 'mini') : '') + '</div>' : '') +
+        (x.stopped ? '<small>다시 사용 = 같은 강사가 돌아올 때예요 (기록·급여가 이어져요). 새로 온 강사는 ＋ 강사 추가로 등록해 주세요.</small>' : '') +
+        bt('강사 설정으로', 'settings()', 'back'));
+    };
+    W.staffRename = async (e, j) => {
+      e.preventDefault(); const x = T.slotList[j], v = e.target.elements.alias.value.trim();
+      try { await teamOp({ op: 'tstaff', code: x.code, alias: v }, '이름을 바꿨어요'); accounts.unshift(x.label + ' · ' + x.name + ' → ' + v); await reload(); W.settings(); } catch (er) { $('#renameWarn').textContent = perr(er); }
+    };
+    W.staffResetPass = async (e, j) => {
+      e.preventDefault(); const x = T.slotList[j], pw = e.target.elements.pw.value;
+      if (!confirm(x.name + ' 강사의 비밀번호를 임시 비밀번호로 바꿀까요? 지금 로그인된 기기는 로그아웃돼요.')) return;
+      try { await teamOp({ op: 'tslotPass', code: x.code, newPass: pw }, '임시 비밀번호를 정했어요. 강사에게 직접 알려 주세요.'); await reload(); W.settings(); } catch (er) { $('#resetWarn').textContent = perr(er); }
+    };
+    W.staffResume = async j => {
+      const x = T.slotList[j]; if (!confirm(x.name + ' 강사를 다시 사용할까요? 같은 강사로 기록·급여가 이어져요.')) return;
+      try { await teamOp({ op: 'tresume', code: x.code }, '다시 사용으로 바꿨어요'); await reload(); W.settings(); } catch (er) { alert(perr(er)); }
+    };
+    W.addStaffForm = () => {
+      if (!admin) return;
+      const nos = (T.slotList || []).map(x => Number((/^강사 (\d+)$/.exec(x.label) || [])[1]) || 0), next = Math.max(0, ...nos) + 1;
+      panel('강사 추가', '<form onsubmit="addStaff(event)"><p class=muted style="margin:0">강사 ' + next + '(으)로 등록돼요. 화면에는 아래 이름이 보여요.</p><label>이름<input name=alias maxlength=10 required placeholder="예: 김민지"></label>' +
+        '<label>임시 비밀번호<input name=pw type=text minlength=6 maxlength=40 autocomplete=off required placeholder="6자 이상"></label><small>강사에게 직접 알려 주세요. 첫 로그인 때 강사가 새 비밀번호로 바꿔요.</small><p id=newStaffWarning class=warn role=alert></p><button class=btn>강사 추가</button></form>' + bt('강사 설정으로', 'settings()', 'back'));
+    };
+    W.addStaff = async e => {
+      e.preventDefault(); const f = e.target.elements;
+      try { const r = await teamOp({ op: 'tslotAdd', name: f.alias.value.trim(), newPass: f.pw.value }, '강사를 추가했어요'); accounts.unshift((r.label || '') + ' · ' + f.alias.value.trim() + ' 추가'); await reload(); W.settings(); }
+      catch (er) { $('#newStaffWarning').textContent = perr(er); }
+    };
+    W.slotPassSave = () => W.settings();
+    W.grantDemo = () => W.settings();
+    W.staffCaption = c => c === -1 ? '전체 회원' : c === T.adminIdx ? '대표 직속' : !live[c] ? crew[c] + ' · 중지' : crew[c];   // [12-18] '강사 2 · 민지' 대신 등록한 이름만
     // 수강권: 차감 규칙은 서버 TeamApp lessonDebit_·passUsage_ 와 같아요. 이관 수강권은 기준일 이후 일지 + 이관 전 사용 횟수(used0)
     W.usage = (i, pass, omit) => {
       const from = pass.from || pass.start, u0 = pass.used0 || { regular: 0, service: 0 };
@@ -1057,9 +1133,6 @@
     // 대표 알림: 강사가 등록한 수강권 등은 새 알림, 확인하면 서버에 표시
     W.unreadManagerNotices = () => admin ? managerNotices.filter(n => !n.read).length : 0;
     W.readManagerNotice = j => { const n = managerNotices[j]; if (!admin || !n) return; n.read = true; draw(); alertBox(); if (n.id) teamOp({ op: 'tread', ids: [n.id] }).catch(() => {}); };
-    const origSettings = W.settings;
-    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); });
-      if (admin) sheet.insertAdjacentHTML('beforeend', '<div id=notifyBox></div>'), notifyBox(); sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '<small>걸린 시간 = 버튼을 누른 뒤 서버 응답까지. 서버 처리 = 그중 Apps Script 안에서 데이터를 읽고 계산한 시간이에요.</small></details>'); };
     // 상담 회원
     W.saveLead = async (form, i) => {
       const f = Object.fromEntries(new FormData(form));

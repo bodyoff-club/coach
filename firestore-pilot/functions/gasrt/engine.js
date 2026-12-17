@@ -29,7 +29,7 @@ function loadSources(dir, opts) {
     const keys = Object.keys(opts.slotDefs).filter(k => /^[a-z][a-z0-9]{0,15}$/.test(k));
     if (keys.indexOf('admin') < 0) throw new Error('SLOT_ADMIN');
     keys.sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : 0));
-    const body = keys.map(k => '  ' + k + ': { name: ' + JSON.stringify(String(opts.slotDefs[k].name || k).slice(0, 20)) + ', pass: ' + JSON.stringify(slots[k] || '여기에-비밀번호-입력') + ', on: ' + (opts.slotDefs[k].on !== false) + ' }').join(',\n');
+    const body = keys.map(k => '  ' + k + ': { name: ' + JSON.stringify(String(opts.slotDefs[k].name || k).slice(0, 20)) + ', pass: ' + JSON.stringify(slots[k] || '여기에-비밀번호-입력') + ', on: ' + (opts.slotDefs[k].on !== false) + (opts.slotDefs[k].old ? ', old: ' + JSON.stringify(String(opts.slotDefs[k].old).slice(0, 20)) : '') + ' }').join(',\n');
     code = code.replace(/const SLOTS = \{[\s\S]*?\n\};/, () => 'const SLOTS = {\n' + body + '\n};');
     code = code.replace(/const SLOT_ORDER = \[[^\]]*\];/, () => 'const SLOT_ORDER = ' + JSON.stringify(keys) + ';');
   }

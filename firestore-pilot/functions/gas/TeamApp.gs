@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -25,6 +25,7 @@ function teamOp_(req, who) {
       case 'tstaff': adminOnly_(who); return teamStaffSave_(req);
       case 'tstop': adminOnly_(who); return teamStop_(req);
       case 'tgrant': adminOnly_(who); return teamGrant_(req);
+      case 'tresume': adminOnly_(who); return teamResume_(req);
       case 'ttransfer': adminOnly_(who); return teamTransfer_(req, who);
       case 'tlead': return leadSave_(req, who);
       case 'tconvert': return leadConvert_(req, who);
@@ -55,7 +56,7 @@ function staffRow_(code) {
   const r = crow_('staff').filter(function (x) { return x._id === code; })[0] || {};
   const gen = Number(r.gen) || 1;
   return {
-    code: code, defName: slotName_(code), alias: r.stopped ? slotName_(code) : (r.alias || slotName_(code)), color: r.color || '',
+    code: code, defName: slotDefName_(code), alias: r.alias || slotDefName_(code), color: r.color || '',   // [12-18] 중지돼도 이름은 그대로 (지난 수업·정산에 그 강사 이름이 남아요)
     stopped: !!r.stopped, gen: gen, tenures: Array.isArray(r.tenures) && r.tenures.length ? r.tenures : [{ gen: gen, from: '' }],
     pay: r.pay || null, stopPrint: r.stopPrint || '', stoppedAt: r.stoppedAt || ''
   };
@@ -137,7 +138,7 @@ function teamFull_(who, vers, skip) {
   const all = chg ? loadSome_(who, function (c) { return chg(c) && !(skip && skip[c]); }) : loadAll_(who), t1 = Date.now();
   all.appUrl = appUrl_(); all.appFixed = !!FIXED_APP_URL; all.siteUrl = String(CUSTOMER_SITE || '');
   all.me = { slot: who.slot, role: who.role, name: who.name };
-  all.slots = who.role === 'admin' ? activeSlots_() : [{ code: who.slot, name: who.name }];
+  all.slots = who.role === 'admin' ? activeSlots_() : [slotInfo_(who.slot)];
   const r = teamAll_(who, chg); r.all = all; r.vers = cur; r.partial = !!chg; r.t = { all: t1 - t0, team: Date.now() - t1, total: Date.now() - t0 };
   return r;
 }
@@ -207,7 +208,7 @@ function teamStop_(req) {
   if (s.stopped) return { ok: true, already: true };
   const today = today_(), ten = s.tenures.slice();
   ten[ten.length - 1] = Object.assign({}, ten[ten.length - 1], { to: today, alias: s.alias });   // 이전 강사의 닉네임을 근무 기록에 남겨요
-  writeStaff_(code, { stopped: true, stoppedAt: today, alias: '', color: '', tenures: ten, stopPrint: passPrint_(code) });   // 닉네임은 기본 이름으로 돌아가요
+  writeStaff_(code, { stopped: true, stoppedAt: today, color: '', tenures: ten, stopPrint: passPrint_(code) });   // [12-18] 이름은 남겨요 (퇴사 강사의 지난 기록에 이름이 보이게). 색은 다른 강사가 쓸 수 있게 비워요
   notice_('권한 중지', { coach: s.alias, slot: code, gen: s.gen, detail: '담당 회원 ' + ownedIds_(code).length + '명은 그대로 보류돼요' });
   return { ok: true, members: ownedIds_(code).length, leads: openLeads_(code).length };
 }
@@ -224,6 +225,28 @@ function teamGrant_(req) {
   writeStaff_(code, patch);
   notice_('권한 발급', { coach: patch.alias || s.defName, slot: code, gen: gen });
   return { ok: true, gen: gen };
+}
+// [12-18] 중지한 강사를 같은 사람으로 다시 사용 (근무 차수 gen 그대로 → 기록·급여도 이어져요). 새 사람은 '＋ 강사 추가'로 새 자리를 만들어요
+function teamResume_(req) {
+  const code = String(req.code || '');
+  if (code === 'admin' || teamCodes_().indexOf(code) < 0) throw new Error('BAD_SLOT');
+  const s = staffRow_(code);
+  if (!s.stopped) return { ok: true, already: true };
+  const ten = s.tenures.slice(), last = Object.assign({}, ten[ten.length - 1]); delete last.to; ten[ten.length - 1] = last;
+  const used = teamCodes_().filter(function (c) { return c !== code && !staffRow_(c).stopped; }).map(function (c) { return staffRow_(c).color; });
+  const free = TEAM_PALETTE_.filter(function (x) { return used.indexOf(x) < 0; });
+  writeStaff_(code, { stopped: false, stoppedAt: '', stopPrint: '', tenures: ten, color: free[0] || TEAM_PALETTE_[0] });
+  notice_('권한 재개', { coach: s.alias, slot: code, gen: s.gen, detail: '같은 강사로 다시 사용' });
+  return { ok: true, gen: s.gen };
+}
+// [12-18] 대표 강사 설정 화면용 (플랫폼 tslots 가 불러요): 자리마다 이름·중지 여부·담당 회원/상담 수. 비밀번호는 다루지 않아요
+function teamSlotInfo_() {
+  const out = {};
+  SLOT_ORDER.forEach(function (c) {
+    const r = rawStaff_(c), s = staffRow_(c);
+    out[c] = { alias: r.alias || '', label: s.defName, stopped: !!r.stopped, gen: s.gen, color: r.color || '', members: ownedIds_(c).length, leads: openLeads_(c).length, row: !!r._id };
+  });
+  return out;
 }
 function openLeads_(code) { return crow_('leads').filter(function (l) { return l.owner === code && !l.clientId; }).map(function (l) { return l._id; }); }
 function ownedIds_(code) { return rows_('clients').filter(function (c) { return ownerOf_(c) === code; }).map(function (c) { return c._id; }); }

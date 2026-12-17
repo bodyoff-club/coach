@@ -210,6 +210,7 @@ html.embed, .embed body { background: #eae9e5; }
 .embed .mbio { margin: 10px 0 0; font-size: 13px; color: #595853; }
 .embed .mnote { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1d6; color: #6b3f08; font-size: 13px; line-height: 1.5; }
 .embed .mpill { border-radius: 12px; padding: 5px 9px; font-size: 12px; background: #f3f2ef; white-space: nowrap; }
+.okc { color: #28704b; font-weight: 600; } .warnc { color: #aa530c; font-weight: 600; }
 .embed .mmini { padding: 8px 10px; border-radius: 12px; border: 1px solid #e4e1da; background: #fff; font-size: 13px; white-space: nowrap; }
 </style>
 </head>
@@ -1600,7 +1601,7 @@ async function boot() {
 async function enter(pw, silent) {
   try {
     PASS = pw; let r = null;
-    try { const tm = await rpc({ op: 'tall', full: true }); if (tm.all) { applyTeam(tm); r = tm.all; } } catch (e) { if (e.message === 'BAD_PASS' || e.message === 'LOCKED' || e.message === 'SETUP') throw e; TEAMX.off = true; }   // TEAM 서버면 한 번에 (예전 서버면 아래 all)
+    try { const tm = await rpc({ op: 'tall', full: true }); if (tm.all) { applyTeam(tm); r = tm.all; MUSTPASS = !!tm.mustChangePass; } } catch (e) { if (e.message === 'BAD_PASS' || e.message === 'LOCKED' || e.message === 'SETUP') throw e; TEAMX.off = true; }   // TEAM 서버면 한 번에 (예전 서버면 아래 all)
     if (!r) { r = await rpc({ op: 'all' }); applyAll(r); }
     authState = 'ok'; loginMsg = '';
     if (!EMBED) try { localStorage.setItem('coachPass', pw); } catch (e) { /* 무시 */ }
@@ -1616,7 +1617,7 @@ async function enter(pw, silent) {
 }
 function doLogout(msg) {
   wipeOld();
-  authState = 'login'; PASS = ''; loginMsg = msg || ''; lastVer = null;
+  authState = 'login'; PASS = ''; loginMsg = msg || ''; lastVer = null; MUSTPASS = false; SLOTS_UI = null;
   try { localStorage.removeItem('coachPass'); } catch (e) { /* 무시 */ }
   COLS.forEach(c => { D[c] = []; }); ME = null; SLOT_LIST = []; slotTab = null; selId = null; view = 'list'; renderAll();
 }
@@ -1708,6 +1709,16 @@ const WEBAPP = true; let APP_URL = '', SITE_URL = '';   // 앱스크립트 웹�
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
 /* ── 로그인 슬롯(담당자) ── ME: 누가 로그인했는지(서버가 알려줘요) · SLOT_LIST: 지금 쓰는 슬롯 · slotTab: 관리자 화면에서 고른 담당자 탭 */
 let ME = null, SLOT_LIST = [], slotTab = null;
+/* [12-18 진우님] 내 계정·강사 설정: MUSTPASS = 임시 비밀번호로 로그인(새 비밀번호부터), SLOTS_UI = 대표 강사 설정 표(tslots), SLOT_OPEN = 펼친 강사 */
+let MUSTPASS = false, SLOTS_UI = null, SLOT_OPEN = '', SLOT_LOADING = false;
+// 검사자 이름: 저장된 자리(examinerSlot) 또는 예전 이름('스탭2'·'강사 2')을 지금 등록한 이름으로 보여요
+const exName = r => {
+  const e = String((r && r.examiner) || ''), code = r && r.examinerSlot;
+  const s = (code && SLOT_LIST.find(x => x.code === code)) || (e && SLOT_LIST.find(x => x.old === e || x.def === e));
+  if (s) return s.name;
+  const t = typeof PX !== 'undefined' && PX.staff ? PX.staff.find(x => (code && x.code === code) || (e && x.defName === e)) : null;
+  return t ? (t.alias || t.defName) : e;
+};
 let PUSHI = { ready: false, subs: {} }, pushBusy = new Set(), pushSent = {};   // 앱 푸시: 서버 설정 여부 · 회원별 알림 켠 기기 수 · 방금 보낸 내용
 const isAdminView = () => !!(ME && ME.role === 'admin');
 const ownerCode = c => (c && c.owner) || 'admin';
@@ -1937,9 +1948,9 @@ function renderAll() {
   const lo = $('logoutBtn'); if (lo) lo.hidden = !(store && authState === 'ok');
   if (EMBED && authState === 'login') { $('main').innerHTML = '<div class="empty"><strong>로그인이 필요해요</strong>이 창을 닫고 모바일 화면에서 다시 로그인해 주세요.</div>'; return; }
   if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
-  if (view === 'set' && ME && !isAdminView()) view = 'list';
+  if (MUSTPASS && !EMBED) { $('tabs').innerHTML = ''; $('main').innerHTML = vForcePass(); return; }   // [12-18] 대표가 정한 임시 비밀번호 → 새 비밀번호부터
   if ((view === 'pass' || view === 'sched' || view === 'app' || view === 'pay') && TEAMX.off) view = 'list';
-  $('tabs').innerHTML = VIEWS.filter(v => (v[0] !== 'set' || !ME || isAdminView()) && ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay') || (!TEAMX.off && ME))).map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
+  $('tabs').innerHTML = VIEWS.filter(v => ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay') || (!TEAMX.off && ME))).map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
   const s = $('syncState');
   s.textContent = !store && COLS.every(c => loaded[c]) ? '저장 기능 없음 · 이 창을 닫으면 사라져요' : timedOut ? '서버 연결 중…' : !COLS.every(c => loaded[c]) ? '불러오는 중…' : (ME && !isAdminView() ? esc(ME.name) + ' · ' : '') + D.clients.length + '명 관리 중' + (store && !online ? ' · 연결 확인 중…' : '');
   let html;
@@ -2030,7 +2041,7 @@ function embBio(c, d) {   // 회원정보에 생년월일·성별이 없을 때 
   return `<p class="mnote">회원정보에 ${miss.join('·')}이 없어요. 모바일 회원 화면의 '회원 정보 → 수정'에서 입력해 주세요. 없으면 나이·성별 기준을 쓰는 영역(한 발 균형·심폐지구력 등)은 미측정으로 계산돼요.${!c.dob && d.dob ? ` 지금은 이전 검사의 생년월일(${esc(d.dob)})을 써요.` : ''}</p>`;
 }
 function embHead(d, need) {
-  const names = SLOT_LIST.map(x => x.name).filter(Boolean), ex = d.examiner || '';
+  const names = SLOT_LIST.map(x => x.name).filter(Boolean), ex = exName(d);
   if (ex && !names.includes(ex)) names.push(ex);
   return `<div class="mf mgrid"><label>검사자<select data-d="as.examiner"><option value="">선택</option>${names.map(n => `<option${n === ex ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>검사일<input type="date" data-d="as.date" value="${esc(d.date || '')}"></label></div>`;
 }
@@ -2055,13 +2066,13 @@ const PUB_TXT = { none: '미발행', ok: '발행 완료', stale: '🟠 재발행
 function embFuncList(c) {
   const rs = D.assessments.filter(x => x.clientId === c._id && hasFunc(c, x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const rows = rs.map(r => { const k = calc(r, PAR), st = pubState(r);
-    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(r.examiner || '')}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill${st === 'stale' ? ' warn' : ''}" data-pub="${st}">${PUB_TXT[st]}</span></div><div class="mrow mbtns"><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button>${st !== 'ok' ? `<button class="mmini on" data-act="asPub" data-id="${esc(r._id)}">${st === 'stale' ? '재발행' : '발행'}</button>` : ''}${st !== 'none' ? `<button class="mmini" data-act="asUnpub" data-id="${esc(r._id)}">발행 취소</button>` : ''}</div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
+    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(exName(r))}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill${st === 'stale' ? ' warn' : ''}" data-pub="${st}">${PUB_TXT[st]}</span></div><div class="mrow mbtns"><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button>${st !== 'ok' ? `<button class="mmini on" data-act="asPub" data-id="${esc(r._id)}">${st === 'stale' ? '재발행' : '발행'}</button>` : ''}${st !== 'none' ? `<button class="mmini" data-act="asUnpub" data-id="${esc(r._id)}">발행 취소</button>` : ''}</div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
   return `<div class="mcard"><div class="mtest-h"><b>기능평가 기록</b></div>${rows || '<p class="muted">아직 기능평가 기록이 없어요.</p>'}</div><button class="mbtn" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 새 기능평가</button>`;
 }
 function embRunList(c) {
   const rs = D.assessments.filter(x => x.clientId === c._id && hasRun(x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const rows = rs.map(r => { const k = calc(r, PAR), T = RUN_TESTS[r.runTest];
-    return `<div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(r.examiner || '')}</span><div class="small">${esc(k.runRec || (T ? T.short : '-'))}${k.runVo2 !== null && k.runVo2 !== undefined ? ' · VO₂max ' + fx(k.runVo2, 1) : ''}${k.runLvlTxt ? ' · ' + esc(k.runLvlTxt) : ''}</div></div><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button></div>`; }).join('');
+    return `<div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(exName(r))}</span><div class="small">${esc(k.runRec || (T ? T.short : '-'))}${k.runVo2 !== null && k.runVo2 !== undefined ? ' · VO₂max ' + fx(k.runVo2, 1) : ''}${k.runLvlTxt ? ' · ' + esc(k.runLvlTxt) : ''}</div></div><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button></div>`; }).join('');
   return `<div class="mcard"><div class="mtest-h"><b>심폐지구력 기록</b></div>${rows || '<p class="muted">아직 심폐지구력 기록이 없어요.</p>'}</div><button class="mbtn" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 심폐지구력 기록</button>`;
 }
 function vDetail() {
@@ -3588,7 +3599,7 @@ function reportBody(c, r, k) {
   const ageTxt = k.age !== null ? '만 ' + fx(k.age, 1) + '세' : (c.age ? '만 ' + c.age + '세' : '');
   const stage = isWL(c) ? (k.fmsTotal !== null ? `<div><b>움직임 점수(FMS)</b>${k.fmsTotal} / 21</div>` : '') : (k.mstage && k.age !== null && k.age < 18 ? `<div><b>성장 단계(추정)</b>${esc(STAGE_TXT[k.mstage] || '')}</div>` : '');
   return `<h1>움직임 체크 결과</h1><div class="sub">바디오프짐 · 기능평가 리포트</div>
-    <div class="meta"><div><b>이름</b>${esc(c.name)}</div><div><b>검사일</b>${esc(r.date)}</div><div><b>나이</b>${ageTxt}</div><div><b>검사자</b>${esc(r.examiner || '')}</div>${stage}</div>
+    <div class="meta"><div><b>이름</b>${esc(c.name)}</div><div><b>검사일</b>${esc(r.date)}</div><div><b>나이</b>${ageTxt}</div><div><b>검사자</b>${esc(exName(r))}</div>${stage}</div>
     <h2 class="sec">한눈에 보기</h2><table><thead><tr><th>영역</th><th>현재 상태</th><th>지난 검사 대비</th><th>판단</th></tr></thead><tbody>${axRows}</tbody></table><div class="foot" style="margin-top:6px">막대는 칸이 많이 찰수록 좋은 상태예요. 화살표는 지난 검사와 비교한 변화이고, 작은 차이는 "비슷해요"로 보여요. ${isWL(c) ? '영역별 상태는 움직임 검사(FMS)와 앵클 런지 기록에서 추정한 값이에요. 근력·능력을 직접 재는 값은 아니고, 좌우가 있는 검사는 약한 쪽을 반영해요.' : '영역별 상태는 상세 검사 기록을 환산한 값이에요. 좌우가 있는 검사는 약한 쪽을 반영하고, 성장 중인 선수는 시기마다 달라질 수 있어요. "임시 기준" 표시가 붙은 영역은 또래 규준이 아니라 시작 범위로 환산한 값이에요.'}</div>
     <h2 class="sec">항목별 결과</h2><table><thead><tr><th>검사</th><th>무엇을 보나요?</th><th>결과</th></tr></thead><tbody>${items}</tbody></table>${obList(c, r).length ? `<div style="height:8px"></div><table><thead><tr><th>검사</th><th>관찰소견</th></tr></thead><tbody>${obList(c, r).map(o => `<tr><td class="lbl">${esc(o[0])}</td><td style="white-space:normal">${esc(o[1])}</td></tr>`).join('')}</tbody></table>` : ''}
     ${runReportSection(c, r, k)}${hexReportSection(c, r, k)}${ktReportSection(c, r, k)}${shpReportSection(c, r, k)}${cond}${rxh}
@@ -3815,9 +3826,70 @@ function vLib() {
       <div class="fgrid in" style="grid-template-columns:1fr 1fr;margin-top:10px"><label>이렇게 느껴져야 해요<input data-d="ex.feel" value="${esc(d.feel || '')}"></label><label>멈춰야 할 때<input data-d="ex.stop" value="${esc(d.stop || '')}"></label></div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="exAdd"${canWrite ? '' : ' disabled'}>추가</button></div></div>`;
 }
+const PW_ERR = { BAD_CUR: '현재 비밀번호가 맞지 않아요.', PASS_LEN: '비밀번호 길이를 확인해 주세요.', SAME_PASS: '지금 비밀번호와 다른 비밀번호로 정해 주세요.', PASS_TAKEN: '사용할 수 없는 비밀번호예요. 다른 비밀번호로 정해 주세요.', DUP_ALIAS: '이미 다른 강사가 쓰는 이름이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', FORBIDDEN: '대표만 할 수 있어요.', LOCKED: '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 해 주세요.', STOPPED: '중지된 강사는 먼저 다시 사용으로 바꿔 주세요.', HAS_MEMBERS: '담당 회원을 먼저 이관해 주세요.' };
+const pwErr = e => PW_ERR[e && e.message] || (e && /[가-힣]/.test(e.message) ? e.message : werr(e));
+const pwMin = () => isAdminView() ? 8 : 6;
+const pwFields = (pre, cur) => `${cur ? `<label>현재 비밀번호<input type="password" id="${pre}Cur" autocomplete="current-password"></label>` : ''}<label>새 비밀번호<input type="password" id="${pre}New" autocomplete="new-password" placeholder="${pwMin()}자 이상"></label><label>새 비밀번호 확인<input type="password" id="${pre}New2" autocomplete="new-password"></label>`;
+async function pwChange(cur, np, np2) {
+  if (np !== np2) throw new Error('새 비밀번호와 확인이 달라요.');
+  if (np.length < pwMin()) throw new Error('새 비밀번호는 ' + pwMin() + '자 이상이에요.');
+  await rpc({ op: 'tmypass', cur, newPass: np });
+  PASS = np; MUSTPASS = false;
+  try { localStorage.setItem('coachPass', np); if (lsGet('teamPass')) localStorage.setItem('teamPass', np); } catch (e) { /* 무시 */ }
+}
+function vForcePass() {
+  return `<div class="panel" style="max-width:420px;margin:36px auto"><h2>비밀번호를 바꿔 주세요</h2><p class="lead">대표님이 정한 임시 비밀번호로 로그인했어요. 나만 아는 새 비밀번호로 바꾼 뒤 사용할 수 있어요.</p>
+    <div class="fgrid in" style="grid-template-columns:1fr">${pwFields('fp', false)}</div><p class="muted small">${pwMin()}자 이상. 다른 강사와 같은 비밀번호는 쓸 수 없어요.</p><div id="fpMsg" class="msg" hidden></div>
+    <div class="bar" style="margin-top:12px"><button class="btn primary" data-act="pwForce">새 비밀번호로 시작</button><button class="btn" data-act="logout">로그아웃</button></div></div>`;
+}
+function vAccount() {
+  const my = ME ? SLOT_LIST.find(x => x.code === ME.slot) : null, nm = my ? my.name : (ME && ME.name) || '';
+  return `<div class="panel"><h3>내 계정 <span class="muted small">${esc(isAdminView() ? '대표' : (my && my.def) || '')}</span></h3>
+    <div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"><label>이름<input id="myAlias" maxlength="10" value="${esc(nm === (my && my.def) ? '' : nm)}" placeholder="${esc((my && my.def) || '')}"></label></div>
+    <p class="muted small" style="margin:4px 0 0">회원 목록·스케줄·수업일지·수강권·급여 정산·운동검사·회원앱 담당 코치에 이 이름이 보여요.</p>
+    <div class="bar" style="margin:10px 0 18px"><button class="btn primary" data-act="myAliasSave">이름 저장</button></div>
+    <h3 style="margin-top:6px">비밀번호 변경</h3><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${pwFields('my', true)}</div>
+    <p class="muted small" style="margin:4px 0 0">${pwMin()}자 이상. 다른 강사와 같은 비밀번호는 쓸 수 없어요. 바꾸면 다른 기기는 다시 로그인해야 해요.</p><div id="myPwMsg" class="msg" hidden></div>
+    <div class="bar" style="margin:10px 0 0"><button class="btn primary" data-act="myPassSave">비밀번호 변경</button></div></div>`;
+}
+const slotState = x => x.stopped ? ['중지', 'muted'] : !x.on || !x.hasPass ? ['비밀번호 미설정', 'warnc'] : x.temp ? ['사용 중 · 임시 비밀번호', 'okc'] : ['사용 중', 'okc'];
+function vStaffSet() {
+  if (!SLOTS_UI) { if (!SLOT_LOADING) { SLOT_LOADING = true; rpc({ op: 'tslots' }).then(r => { SLOTS_UI = r.slots; }, () => { SLOTS_UI = []; }).finally(() => { SLOT_LOADING = false; renderAll(); }); } return '<div class="panel"><h3>강사 설정</h3><p class="muted">불러오는 중이에요…</p></div>'; }
+  const nos = SLOTS_UI.map(x => Number((/^강사 (\d+)$/.exec(x.label) || [])[1]) || 0), next = Math.max(0, ...nos) + 1;
+  const rows = SLOTS_UI.map(x => {
+    const [t, cls] = slotState(x), open = SLOT_OPEN === x.code && x.code !== 'admin';
+    const body = !open ? '' : `<tr><td colspan="4" style="background:#faf9f6"><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end">
+      ${x.stopped ? '' : `<label>이름<input id="slName" maxlength="10" value="${esc(x.name === x.label ? '' : x.name)}" placeholder="예: 김민지"></label><div><button class="btn small" data-act="slotRename" data-id="${esc(x.code)}">이름 저장</button></div>`}
+      <label>${x.hasPass ? '비밀번호 초기화 (임시 비밀번호)' : '임시 비밀번호 설정'}<input id="slPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small" data-act="slotReset" data-id="${esc(x.code)}">${x.hasPass ? '임시 비밀번호로 초기화' : '임시 비밀번호 설정'}</button></div></div>
+      <p class="muted small">지금 비밀번호는 대표도 볼 수 없어요. 임시 비밀번호를 강사에게 직접 알려 주면, 강사가 첫 로그인 때 새 비밀번호로 바꿔요. 급여 설정은 '급여 정산' 탭에서 해요.</p>
+      <div class="bar" style="margin:6px 0 0">${x.stopped ? `<button class="btn small primary" data-act="slotResume" data-id="${esc(x.code)}">다시 사용 (같은 강사)</button>` : `<button class="btn small danger" data-act="slotStop" data-id="${esc(x.code)}">권한 중지</button>`}<span class="muted small">${x.stopped ? '새로 온 강사는 ＋ 강사 추가로 등록해 주세요.' : '중지하면 바로 로그인할 수 없어요. 담당 회원 ' + x.members + '명은 그대로 보류돼요(이관은 모바일 강사 설정에서).'}</span></div></td></tr>`;
+    return `<tr data-act="${x.code === 'admin' ? 'slotMine' : 'slotOpen'}" data-id="${esc(x.code)}" style="cursor:pointer"><td>${esc(x.label)}</td><td><b>${esc(x.name)}</b></td><td><span class="${cls}">${t}</span></td><td class="muted small">회원 ${x.members}명</td></tr>${body}`;
+  }).join('');
+  return `<div class="panel"><h3>강사 설정 <span class="muted small">등록한 강사만 보여요. 줄을 누르면 이름·비밀번호 초기화·상태를 관리해요</span></h3>
+    <table class="grid"><thead><tr><th>강사 구분</th><th>이름</th><th>상태</th><th></th></tr></thead><tbody>${rows}
+    <tr data-act="slotAddOpen" style="cursor:pointer"><td colspan="4"><b>＋ 강사 추가</b></td></tr>
+    ${SLOT_OPEN === '+' ? `<tr><td colspan="4" style="background:#faf9f6"><p class="muted small" style="margin:4px 0">강사 ${next}(으)로 등록돼요. 화면에는 아래 이름이 보여요.</p><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end"><label>이름<input id="addName" maxlength="10" placeholder="예: 김민지"></label><label>임시 비밀번호<input id="addPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small primary" data-act="slotAdd">강사 추가</button></div></div></td></tr>` : ''}
+    </tbody></table></div>`;
+}
+async function slotAct(a, t) {
+  const code = t.dataset.id, x = (SLOTS_UI || []).find(s => s.code === code);
+  const done = async m => { toast(m); SLOTS_UI = null; SLOT_OPEN = ''; await teamFull().catch(() => {}); renderAll(); };
+  if (a === 'slotOpen') { SLOT_OPEN = SLOT_OPEN === code ? '' : code; renderAll(); return true; }
+  if (a === 'slotMine') { const el = $('myAlias'); if (el) el.focus(); return true; }
+  if (a === 'slotAddOpen') { SLOT_OPEN = SLOT_OPEN === '+' ? '' : '+'; renderAll(); const el = $('addName'); if (el) el.focus(); return true; }
+  try {
+    if (a === 'slotAdd') { const r = await rpc({ op: 'tslotAdd', name: ($('addName').value || '').trim(), newPass: $('addPass').value || '' }); await done((r.label || '강사') + '를 추가했어요. 임시 비밀번호를 강사에게 알려 주세요.'); }
+    if (a === 'slotRename' && x) { await rpc({ op: 'tstaff', code, alias: ($('slName').value || '').trim() }); await done('이름을 바꿨어요'); }
+    if (a === 'slotReset' && x) { const pw = $('slPass').value || ''; if (pw.length < 6) { toast('임시 비밀번호는 6자 이상이에요'); return true; } if (!confirm(x.name + ' 강사의 비밀번호를 임시 비밀번호로 바꿀까요? 로그인된 기기는 로그아웃돼요.')) return true; await rpc({ op: 'tslotPass', code, newPass: pw }); await done('임시 비밀번호를 정했어요. 강사에게 직접 알려 주세요.'); }
+    if (a === 'slotStop' && x) { if (!confirm(x.name + ' 강사의 권한을 중지할까요? 바로 로그인할 수 없어요.')) return true; await rpc({ op: 'tstop', code }); await done('권한을 중지했어요'); }
+    if (a === 'slotResume' && x) { if (!confirm(x.name + ' 강사를 다시 사용할까요? 같은 강사로 기록·급여가 이어져요.')) return true; await rpc({ op: 'tresume', code }); await done('다시 사용으로 바꿨어요'); }
+  } catch (e) { toast(pwErr(e)); }
+  return true;
+}
 function vSet() {
+  if (!isAdminView()) return `<h2>설정</h2>${vAccount()}`;
   if (!drafts.th) drafts.th = Object.assign({}, TH);
-  return `<h2>설정</h2><p class="lead">고객 상태 색(🔴🟠🟢)을 나누는 기준이에요. 제가 정한 시작값이라 고객들을 보면서 조정하세요.</p>
+  return `<h2>설정</h2>${vAccount()}${TEAMX.off ? '' : vStaffSet()}<h3 style="margin-top:22px">고객 상태 색 기준</h3><p class="lead">고객 상태 색(🔴🟠🟢)을 나누는 기준이에요. 제가 정한 시작값이라 고객들을 보면서 조정하세요.</p>
     <div class="panel"><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${TH_LABELS.map(t => `<label>${t[1]}<input type="number" min="0" max="10" data-d="th.${t[0]}" value="${esc(drafts.th[t[0]])}"></label>`).join('')}</div>
     <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveTh"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="resetTh">기본값으로</button></div></div>
     <div class="panel"><h3>응답 속도 기록 <span class="muted small">(최근 ${PERF.length}건 · 걸린 시간 = 요청부터 응답까지, 서버 처리 = Apps Script 안에서 걸린 시간)</span></h3>${PERF.length ? `<table class="grid"><thead><tr><th>시각</th><th>요청</th><th>걸린 시간</th><th>서버 처리</th></tr></thead><tbody>${PERF.map(x => `<tr><td>${x.at}</td><td>${esc(x.op)}</td><td>${x.ms}ms${x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')}</td><td>${x.server == null ? '-' : x.server + 'ms'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">아직 기록이 없어요.</p>'}</div>`;
@@ -3889,6 +3961,14 @@ document.addEventListener('click', async e => {
     if (/^sched/.test(a) && schedAction(a, t)) return;
     if (/^app[A-Z]/.test(a) && appAction(a, t)) return;
     if (/^(pay|ps)[A-Z]/.test(a) && payAction(a, t)) return;
+    if (/^slot[A-Z]/.test(a)) { await slotAct(a, t); return; }
+    if (a === 'myAliasSave') { try { await rpc({ op: 'talias', alias: ($('myAlias').value || '').trim() }); toast('이름을 저장했어요'); SLOTS_UI = null; await teamFull().catch(() => {}); renderAll(); } catch (e2) { toast(pwErr(e2)); } return; }
+    if (a === 'myPassSave' || a === 'pwForce') {
+      const pre = a === 'pwForce' ? 'fp' : 'my', box = $(a === 'pwForce' ? 'fpMsg' : 'myPwMsg');
+      try { await pwChange(a === 'pwForce' ? PASS : ($('myCur') || {}).value || '', $(pre + 'New').value || '', $(pre + 'New2').value || ''); toast('비밀번호를 바꿨어요'); renderAll(); }
+      catch (e2) { if (box) { box.hidden = false; box.textContent = pwErr(e2); } }
+      return;
+    }
     switch (a) {
       case 'passOpen': openClient(id, 'pass'); break;
       case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } break; }
@@ -4057,6 +4137,7 @@ document.addEventListener('click', async e => {
           if (ex) { asEditId = ex._id; const nd = {}; Object.keys(d).forEach(k => { if (d[k] !== '' && d[k] !== null && d[k] !== undefined && !(k === 'examiner' && ex.examiner)) nd[k] = d[k]; }); d = Object.assign({}, ex, nd); }
         }
         const o = cleanAs(d); o.clientId = c._id; o.updatedAt = new Date().toISOString(); if (!o.sex && c.sex) o.sex = c.sex;
+        { const sl = SLOT_LIST.find(x => x.name === o.examiner); if (sl) o.examinerSlot = sl.code; else delete o.examinerSlot; }   // [12-18] 이름을 바꿔도 검사자가 따라가요
         await put('assessments', asEditId, o); asMode = 'list'; asEditId = null; drafts.as = {}; toast('저장했어요'); renderAll(); break;
       }
       case 'asDel': await batch([{ op: 'del', col: 'assessments', id }].concat(apubOf(id) ? [{ op: 'del', col: 'apub', id }] : [])); toast('삭제했어요'); break;   // 지운 검사는 회원 앱 기능검사에서도 빠져요

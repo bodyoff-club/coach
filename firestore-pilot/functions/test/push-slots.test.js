@@ -49,7 +49,8 @@ test('강사 계정: 쓰던 비밀번호는 그대로, 빈 계정은 비활성',
 
 test('대표가 나중에 빈 강사 계정 비밀번호를 정해서 열어요 (강사는 못 함)', async () => {
   const l = await coach(ADMIN, { op: 'tslots' });
-  assert.ok(l.ok); assert.deepStrictEqual(l.slots.find(x => x.code === 'step2'), { code: 'step2', name: '스탭 2', on: false, hasPass: false });
+  assert.ok(l.ok); assert.strictEqual(l.slots.find(x => x.code === 'step2'), undefined, '[12-18] 안 쓰는 빈 자리는 강사 설정 목록에 안 보여요'); assert.ok(l.hidden >= 2);
+  assert.deepStrictEqual(l.slots.map(x => [x.code, x.label]), [['admin', '대표'], ['step1', '강사 1']], '스탭 N → 강사 N');
   assert.ok(!JSON.stringify(l).includes('hash'));
   assert.strictEqual((await coach(STEP1, { op: 'tslots' })).error, 'FORBIDDEN');
   assert.strictEqual((await coach(STEP1, { op: 'tslotPass', code: 'step2', newPass: 'new-pass-2' })).error, 'FORBIDDEN');
@@ -60,7 +61,7 @@ test('대표가 나중에 빈 강사 계정 비밀번호를 정해서 열어요 
   const r = await coach(ADMIN, { op: 'tslotPass', code: 'step2', newPass: 'new-pass-2', name: '김코치' });
   assert.ok(r.ok, r.error);
   const s2 = await coach('new-pass-2', { op: 'tall', full: true });
-  assert.ok(s2.ok, s2.error); assert.strictEqual(s2.all.me.slot, 'step2');
+  assert.ok(s2.ok, s2.error); assert.strictEqual(s2.all.me.slot, 'step2'); assert.strictEqual(s2.mustChangePass, true, '대표가 정한 비밀번호 = 임시 → 변경 안내');
   // 다른 서버(인스턴스)에서도 바로 적용
   assert.ok((await coach('new-pass-2', { op: 'tall' }, mk())).ok);
   const all = await coach(ADMIN, { op: 'tall', full: true });

@@ -11,3 +11,5 @@
 6. 세 화면 연동: `GAS=1 PROJ=demo-cross node tools/e2e/server.js hosting/out/team` + `(cd hosting/out/club && python3 -m http.server 8091)` → `node tools/e2e/cross.js`
    PC 대표 수강권 등록 → 모바일 수업 완료 및 전송 → PC 확인 대기 → 회원앱 도착 팝업·차감 내역·확인 → PC·모바일 확인 완료, 잔여 같음.
    `GAS=1` 은 지금 테스트 Apps Script 와 같은 응답 방식, 빼면 Firestore 방식(목록 요약·바뀐 회원만).
+7. 강사 계정·강사 설정 (12-18): `PLATFORM=1 PROJ=demo-acc<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/accounts.js`
+   실제 서버와 같은 플랫폼 층(해시 비밀번호·자리 문서)으로: 대표 강사 설정 표(등록한 강사만, 스탭→강사 N) · ＋ 강사 추가 · 임시 비밀번호 첫 로그인 변경 · 본인 이름/비밀번호 변경 · PC 설정 탭 · 검사자 예전 이름 표시 (31항목)

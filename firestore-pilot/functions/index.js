@@ -49,14 +49,14 @@ function tooMany(ip) {
 }
 // 실제 서버에서 켜질 때 바로 데이터를 받아 둬요 (배포할 때 함수 목록을 읽는 단계에서는 하지 않아요)
 if (process.env.K_SERVICE && !process.env.FUNCTIONS_EMULATOR) { try { getPlatform().config().catch(() => {}); } catch (e) { /* 첫 요청 때 다시 해요 */ } }
-exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', cpu: 1, maxInstances: 1, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
+const handler = forceCenter => async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.set('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
   const pf = getPlatform();
   if (req.method === 'GET') {   // 점검용: 주소를 열면 버전이 보여요 (비밀번호·센터 데이터는 보이지 않아요)
-    res.json({ ok: true, build: BUILD, calc: CALC.ver, calcHash: CALC.hash, centersLoaded: pf.cache.size, upSec: Math.round((Date.now() - started) / 1000) });
+    res.json({ ok: true, build: BUILD, calc: CALC.ver, calcHash: CALC.hash, centersLoaded: pf.cache.size, upSec: Math.round((Date.now() - started) / 1000), review: forceCenter || undefined });
     return;
   }
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
@@ -70,7 +70,7 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
     // 비용 보호 ②: 강사 비밀번호는 센터 설정(30초 기억)의 해시로 확인해요. 틀리면 센터 데이터를 읽기 전에 거절, 10분 20회 넘으면 잠시 잠금
     // 센터 찾기: 요청의 center → 화면 주소(도메인) → 기본 센터(바디오프짐)
     let host = ''; try { host = new URL(String(req.headers.origin || '')).hostname; } catch (e) { host = ''; }
-    const r = await pf.handle(body, { host }).catch(e => ({ result: { ok: false, error: /^[A-Z_]+$/.test(String(e.message)) ? e.message : 'SERVER' }, t: {} }));
+    const r = await pf.handle(body, { host, forceCenter }).catch(e => ({ result: { ok: false, error: /^[A-Z_]+$/.test(String(e.message)) ? e.message : 'SERVER' }, t: {} }));
     out = typeof r.result === 'string' ? JSON.parse(r.result) : r.result;
     if (out && typeof out === 'object' && r.t && r.t.total != null) out.t = Object.assign({}, out.t || {}, { gasTotal: out.t && out.t.total, total: r.t.total, db: r.t.db, gas: r.t.gas, tries: r.t.tries });   // total = 서버 전체 처리 시간 (화면의 '서버 처리')
   } catch (e) {
@@ -84,7 +84,12 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
     res.set('Content-Encoding', 'gzip'); res.set('Vary', 'Accept-Encoding');
     res.status(200).send(zlib.gzipSync(Buffer.from(txt, 'utf8'), { level: 5 }));
   } else res.status(200).send(txt);
-});
+};
+const API_OPTS = { region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', cpu: 1, maxInstances: 1, concurrency: 40, timeoutSeconds: 60 };
+exports.api = onRequest(API_OPTS, handler(''));
+// [12-18] 검수 전용 서버: 같은 코드지만 검수 센터(review, 가상 회원)만 읽고 써요. 실제 바디오프짐 데이터에는 닿지 않아요.
+//   새 서버 코드를 운영(api)보다 먼저 여기에만 배포해서 확인해요: sh release.sh review-server → sh release.sh review
+exports.apirc = onRequest(API_OPTS, handler('review'));
 
 // 정기 알림: 매시 정각에 깨어나서, 센터마다 대표 설정(오늘의 과제 8시·컨디션 20시·수업 전날 안내 18시 기본)과 시각이 맞는 알림만 보내요.
 // (예전 Apps Script 시간 트리거 대신. push.on 이 아닌 센터는 아무것도 하지 않아요)

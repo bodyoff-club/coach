@@ -9,7 +9,25 @@ const { Engine2 } = require(F + '/gasrt/engine2');
 const { Engine } = require(F + '/gasrt/engine');   // GAS=1: 기존 Apps Script 와 같은 응답(바뀐 회원만·요약 없음)으로 시험
 const db = getFirestore(initializeApp({ projectId: process.env.PROJ || 'demo-pc' }));
 const PASS = { admin: 'adminPW1', step1: 'step1PW1', staff2: 'staff2PW1', staff1: 'staff1PW1' };
-const E = new (process.env.GAS ? Engine : Engine2)(db, { center: 'bodyoff', gasDir: F + '/gas', slotPasses: PASS, extra: [F + '/gasrt/seed-pilot.js'] });
+// PLATFORM=1: 실제 서버와 같은 플랫폼 층(센터 문서·해시 비밀번호·강사 계정 관리 tslots/tslotAdd/tmypass)으로 시험. 예전 운영 자리 이름(스탭1·스탭2·빈 자리) 그대로
+let E = new (process.env.GAS ? Engine : Engine2)(db, { center: 'bodyoff', gasDir: F + '/gas', slotPasses: PASS, extra: [F + '/gasrt/seed-pilot.js'] });
+if (process.env.PLATFORM) {
+  const { Platform, createCenter } = require(F + '/gasrt/platform');
+  const P = new Platform(db, { gasDir: F + '/gas', extra: [F + '/gasrt/seed-pilot.js'] });
+  const ready = (async () => {
+    if (!(await db.doc('centers/bodyoff').get()).exists) {
+      await createCenter(db, 'bodyoff', { name: '바디오프짐', legacy: true, slots: { admin: { name: '내 회원', pass: PASS.admin }, staff1: { name: '체험PT', pass: PASS.staff1 }, step1: { name: '스탭1', pass: PASS.step1 }, staff2: { name: '스탭2', pass: PASS.staff2 }, step3: { name: '스탭3', pass: '' }, step4: { name: '스탭4', pass: '' }, step5: { name: '스탭5', pass: '' }, staff3: { name: '예비', on: false } } });
+      await db.doc('centers/bodyoff/meta/props').set({ p: { SECRET: 'e2e-' + Date.now() }, mv: {} });
+    }
+    await P.config();
+  })();
+  E = { handle: async (b, mode, run) => {
+    await ready;
+    if (mode === 'RUN' && run.fn === 'pilotSeedHttp_') return P.handle(JSON.stringify({ op: 'pilotSeed', pass: PASS.admin }));
+    if (mode === 'RUN') { const c = await P.center('bodyoff'); return c.eng.handle(null, 'RUN', run); }
+    return P.handle(b);
+  } };
+}
 const ROOT = process.argv[2];
 const LOG = [];
 let SEED = null;
