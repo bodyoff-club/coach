@@ -175,7 +175,7 @@
       people[i] = { _id: cid, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
-      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
+      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', sore: x.sore || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       a.l = (TR[cid] || []).filter(x => x.date).map(x => ({ _id: x._id, d: x.date, name: x.ex || (x.status && x.status !== '진행' ? x.status : ''), sets: x.sets || '', rpe: x.rpe == null ? '' : x.rpe, min: x.mins == null ? '' : x.mins, vas: x.vas == null ? '' : x.vas, area: x.painNote || '', comment: x.coachMemo || '', hours: x.sleepH == null ? null : x.sleepH, sleep: SLEEPQ[x.sleepQ] || null, diet: DIET[x.diet] || null, food: x.dietMemo || null, status: x.status || '', kind: x.kind || '일반 운동기록', use: x.kind ? (x.use || '') : '미차감', salary: x.kind ? (x.salary || '') : '제외' /* kind 없음 = 일반 운동기록 (차감·급여 미반영) */, reason: x.reason || '', coach: x.coach != null ? cI(x.coach) : cI(c.owner || 'admin'), raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       // 통증: 코치가 반영한 기록(pains.hist) + 회원이 알린 확인 전 통증(selfpain)
       (PN[cid] || []).forEach(p => {
@@ -662,8 +662,8 @@
     if (ov) ov.remove();
     ov = document.createElement('div'); ov.id = 'examOverlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column';
-    ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e5e2d8;padding-top:max(10px,env(safe-area-inset-top))"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(names[u]) + ' · ' + (tab === 'report' ? '결과 리포트' : '기능평가') + '</b><button class=mini type=button id=examClose style="width:auto;flex:none;padding:8px 16px">닫기</button></div>'
-      + '<iframe title="' + (tab === 'report' ? '결과 리포트' : '기능평가') + '" style="flex:1;border:0;width:100%" src="../pc/?embed=' + tab + '&cid=' + encodeURIComponent(cid) + '"></iframe>';
+    ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e5e2d8;padding-top:max(10px,env(safe-area-inset-top))"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(names[u]) + ' · ' + '기능검사 · 심폐지구력' + '</b><button class=mini type=button id=examClose style="width:auto;flex:none;padding:8px 16px">닫기</button></div>'
+      + '<iframe title="' + '기능검사 · 심폐지구력' + '" style="flex:1;border:0;width:100%" src="../pc/?embed=' + tab + '&cid=' + encodeURIComponent(cid) + '"></iframe>';
     document.body.appendChild(ov);
     document.getElementById('examClose').onclick = () => { ov.remove(); reload(); };   // 닫으면 저장·발행 결과를 다시 받아요
   };
@@ -676,19 +676,13 @@
     T.rem0 = W.payReminder; W.payReminder = () => '';   // 정산 마감 알림: schedUi 의 정산 연결이 서버 마감 상태로 다시 켜요
     W.stopActions = () => ''; W.dailyCard = () => '';
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
-    W.exams = () => {   // 입력·계산·발행은 PC 화면의 같은 코드를 전체 화면으로 띄워서 해요 (검사 세트·Calc 중복 없음)
-      const k = s === 1 ? 1 : 0, cid = cidOf(u), R = T.raw || {};
+    W.exams = () => {   // 기능검사·심폐지구력: PC 화면의 같은 입력·계산·저장 코드를 전체 화면으로 띄워요 (검사 세트·Calc 중복 없음). 결과 리포트 작성·발행은 PC에서만
+      const cid = cidOf(u), R = T.raw || {};
       const pubOf = id => (R.apub || []).some(x => x._id === id);
-      let body;
-      if (k === 0) {
-        const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        body = box((rs.length ? rs.slice(0, 8).map(r => '<div class=line><b class=grow>' + esc(md(r.date)) + ' 검사</b><small>' + (pubOf(r._id) ? '회원앱 발행됨' : '발행 전') + (r.runTest ? ' · 심폐 포함' : '') + '</small></div>').join('') + (rs.length > 8 ? '<p class=muted>이전 검사 ' + (rs.length - 8) + '건은 입력 화면에서 볼 수 있어요.</p>' : '') : '<p class=muted>아직 입력한 기능평가가 없어요.</p>')
-          + '<p class=muted>검사 세트·계산식은 PC와 같아요. 심폐지구력(달리기)은 같은 검사 안에 입력해요.</p>' + bt('기능평가 입력 · 발행 열기', 'TEAM.openExam(\'assess\')', 'btn'));
-      } else {
-        const rp = (R.reports || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        body = box((rp.length ? rp.slice(0, 8).map(r => '<div class=line><b class=grow>' + esc(r.title || md(r.date)) + '</b><small>발행됨</small></div>').join('') : '<p class=muted>회원앱에 발행한 결과 리포트가 없어요.</p>') + bt('결과 리포트 작성 · 발행 열기', 'TEAM.openExam(\'report\')', 'btn'));
-      }
-      return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabs(['기능평가', '결과 리포트'], k, 'sub', 'memberAssessmentTabs') + body + '</div>';
+      const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const body = box((rs.length ? rs.slice(0, 8).map(r => '<div class=line><b class=grow>' + esc(md(r.date)) + ' 검사</b><small>' + (pubOf(r._id) ? '회원앱 발행됨' : '발행 전') + (r.runTest ? ' · 심폐 포함' : '') + '</small></div>').join('') + (rs.length > 8 ? '<p class=muted>이전 검사 ' + (rs.length - 8) + '건은 입력 화면에서 볼 수 있어요.</p>' : '') : '<p class=muted>아직 입력한 검사가 없어요.</p>')
+        + '<p class=muted>기능검사와 심폐지구력(달리기)은 PC와 같은 항목·기준·자동평가로 입력하고 저장해요. 결과 리포트 작성·발행은 PC에서 해요.</p>' + bt('기능검사 · 심폐지구력 입력 열기', 'TEAM.openExam(\'assess\')', 'btn'));
+      return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + body + '</div>';
     };
     W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
  
@@ -1266,6 +1260,13 @@
           '<p class=muted><small>회원이 직접 보내지 못한 날은 강사가 대신 입력·수정할 수 있어요. 수강권 차감·급여와는 상관없어요.</small></p>';
         return h.replace(tail, extra + tail);
       }
+      if (z === 'a') {   // 과제 이름: 운동 라이브러리(PC 기본 운동 + 센터에서 추가한 운동) 검색·선택 → 이름만 들어가요. 직접 입력도 그대로
+        const own = (T.raw && T.raw.exercises || []).filter(e => e && !e.vidFor && e.name).map(e => String(e.name));
+        const names = [...new Set((W.TEAM_EXLIB || []).concat(own))].sort((p, q) => p.localeCompare(q, 'ko'));
+        h = h.replace(/<datalist id=lib>[\s\S]*?<\/datalist>/, '<datalist id=lib>' + names.map(x => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>')
+          .replace(/(<input name="name" type="text" value="[^"]*" required list=lib)/, '$1 placeholder="운동 라이브러리에서 검색하거나 직접 입력" autocomplete=off');
+        return h;
+      }
       if (z === 'l') {   // 수업일지: 수면·식단 입력 없음. 하단 버튼 = 임시저장 / 수업 완료 및 전송 (일반 운동기록은 기록 저장)
         const o = m.l[idx] || {}, done = !!(o.raw && o.raw.kind), plain = (o.kind || '정규 PT') === '일반 운동기록';
         h = h.replace(/<details><summary>이전 코치 입력 기록<\/summary>[\s\S]*?<\/details>/, '');
@@ -1289,8 +1290,8 @@
       const dd = (l, v) => v === '' || v == null ? '' : '<dt>' + l + '</dt><dd>' + v + '</dd>';
       const list = days.map(d => {
         const j = m.c.findIndex(x => x.d === d), c = m.c[j], g = legacy[d], ms = msgs[d];
-        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + '</small></summary><dl>' +
-          (c ? dd('수면 시간', c.sleepH !== '' ? c.sleepH + '시간' : '–') + dd('수면의 질', c.x) + dd('근육 피로도', c.y) + dd('스트레스', c.z) + dd('식단 관리', c.diet ? esc(DIET[c.diet]) : '–') + dd('식단 메모', esc(c.dietMemo)) : '') +
+        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + (c && c.sore === 'y' ? ' · 근육통' : '') + '</small></summary><dl>' +
+          (c ? dd('수면 시간', c.sleepH !== '' ? c.sleepH + '시간' : '–') + dd('수면의 질', c.x) + dd('근육 피로도', c.y) + dd('스트레스', c.z) + dd('근육통', c.sore === 'y' ? '있음' : c.sore === 'n' ? '없음' : '–') + dd('식단 관리', c.diet ? esc(DIET[c.diet]) : '–') + dd('식단 메모', esc(c.dietMemo)) : '') +
           dd('회원 메모', ms && ms.text ? esc(ms.text) : '') +
           (g ? dd('예전 수업일지 수면·식단', [g.hours != null ? g.hours + '시간' : '', g.sleep, g.diet, g.food].filter(Boolean).map(esc).join(' · ')) : '') + '</dl>' +
           (j >= 0 ? change('c', j) : bt('이 날짜 컨디션 입력', "start('c');datePick('" + d + "')")) + '</details>';

@@ -712,7 +712,6 @@ dialog button, .review button { color: #242323; }
   font: inherit;
   font-size: 13px;
 }
-.pain-map-picker { display: grid; gap: 5px; font-size: 12px; font-weight: 660; color: #5e5545; }
 .pain-selected { display: flex; flex-wrap: wrap; gap: 5px; }
 .pain-chip { display: inline-flex; border-radius: 10px; background: #fff0b9; color: #392a12; }
 .pain-chip button {
@@ -1704,6 +1703,14 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
                 <textarea name="dietMemo" maxlength="300" rows="2" placeholder="오늘 먹은 것이나 식단 고민을 적어 주세요."></textarea>
               </label>
             </fieldset>
+            <fieldset class="condition-pain condition-sore" aria-describedby="conditionSoreHelp">
+              <legend>오늘 근육통</legend>
+              <p class="condition-pain-help" id="conditionSoreHelp">운동 후 근육이 뻐근하거나 당기는 <strong>근육통</strong>이 있나요?</p>
+              <div class="condition-pain-options">
+                <label><input type="radio" name="sore" value="n" required><span>없어요</span></label>
+                <label><input type="radio" name="sore" value="y" required><span>있어요</span></label>
+              </div>
+            </fieldset>
             <fieldset class="condition-pain" aria-describedby="conditionPainHelp">
               <legend>오늘 통증</legend>
               <p class="condition-pain-help" id="conditionPainHelp">운동 후 흔히 느끼는 근육통이 아닌 <strong>찌릿하거나 콕 쑤시는 등 평소와 다른 통증</strong>이 있었나요?</p>
@@ -1732,11 +1739,6 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
                 <span class="pain-axis pain-axis--right" id="painAxisRight">왼쪽</span>
                 <div class="pain-markers" id="painMarkers"></div>
               </div>
-              <label class="pain-map-picker">목록에서 선택
-                <select class="pain-map-select" id="painRegionPicker">
-                  <option value="">부위 선택</option>
-                </select>
-              </label>
               <div class="pain-selected" id="painSelected" aria-label="선택한 통증 부위" hidden></div>
               <div class="pain-region-detail" id="painRegionDetail" hidden>
                 <h4 id="painRegionTitle"></h4>
@@ -2260,7 +2262,7 @@ function renderSettings() {
 const conditionForm = $('conditionForm');
 const conditionRanges = Array.from(conditionForm.querySelectorAll('input[type="range"]'));
 const conditionAnswers = new Map();
-let conditionPain = '', condSending = false, condFormDate = '', condDirty = false;
+let conditionPain = '', conditionSore = '', condSending = false, condFormDate = '', condDirty = false;
 const painMapViews = {
   front: { center: [['head', '머리', 110, 33], ['neck-front', '목 앞쪽', 110, 63], ['chest', '가슴', 110, 100], ['abdomen', '복부', 110, 132]],
     paired: [['shoulder-front', '어깨 앞쪽', 76, 85], ['elbow-front', '팔꿈치 앞쪽', 61, 119], ['wrist-front', '손목 앞쪽', 48, 156], ['hip-front', '고관절 앞쪽', 94, 157], ['thigh-front', '허벅지 앞쪽', 93, 189], ['knee-front', '무릎 앞쪽', 92, 219], ['shin', '정강이', 92, 246], ['ankle-front', '발목·발 앞쪽', 89, 281]] },
@@ -2295,7 +2297,6 @@ function renderPainMap() {
     const level = Number(painRegions.get(id)), palette = level >= 7 ? 'strong' : level >= 4 ? 'medium' : '', pressed = painRegions.has(id);
     return '<button type="button" class="pain-mark" data-pain-point="' + id + '" data-level="' + palette + '" aria-label="' + label + '" aria-pressed="' + pressed + '" style="left:' + x / 220 * 100 + '%;top:' + y / 302 * 100 + '%">' + (pressed ? (level || '✓') : '·') + '</button>';
   }).join('');
-  $('painRegionPicker').innerHTML = '<option value="">부위 선택</option>' + points.map(p => '<option value="' + p.id + '">' + p.label + '</option>').join('');
   $('painSelected').hidden = !painRegions.size;
   $('painSelected').innerHTML = [...painRegions].map(([id, level]) => {
     const label = painPoints.get(id).label;
@@ -2325,16 +2326,15 @@ $('conditionPainDetails').addEventListener('click', e => {
     painRegions.delete(painRemove); condDirty = true;
     if (activePainRegion === painRemove) activePainRegion = [...painRegions.keys()].pop() || '';
     renderPainMap(); $('painMapStatus').textContent = painPoints.get(painRemove).label + ' 선택 해제';
-    ($('painSelected').querySelector('button') || $('painRegionPicker')).focus({ preventScroll: true });
+    ($('painSelected').querySelector('button') || $('painMarkers').querySelector('button')).focus({ preventScroll: true });
     updateConditionReady();
   }
 });
-$('painRegionPicker').addEventListener('change', e => selectPainPoint(e.target.value));
 $('painIntensity').addEventListener('change', e => { if (!activePainRegion) return; painRegions.set(activePainRegion, e.target.value); condDirty = true; renderPainMap(); updateConditionReady(); });
 
 function painReady() { return conditionPain === 'no' || (conditionPain === 'yes' && painRegions.size > 0 && [...painRegions.values()].every(v => Number(v) >= 1)); }
 function updateConditionReady() {
-  const ready = conditionAnswers.size === conditionRanges.length && !!conditionPain && painReady();
+  const ready = conditionAnswers.size === conditionRanges.length && !!conditionSore && !!conditionPain && painReady();
   $('conditionSend').disabled = condSending || !ready;
   $('conditionSend').textContent = condSending ? '보내는 중…' : '코치님께 보내기';
   const miss = conditionPain === 'yes' && painRegions.size > 0 && !painReady();
@@ -2367,6 +2367,7 @@ function readSleepH() {
   return { v: n };
 }
 conditionForm.addEventListener('change', e => {
+  if (e.target.name === 'sore') { conditionSore = e.target.value; condDirty = true; updateConditionReady(); return; }
   if (e.target.name !== 'pain') return;
   conditionPain = e.target.value; condDirty = true;
   $('conditionPainDetails').hidden = conditionPain !== 'yes';
@@ -2382,6 +2383,8 @@ function fillConditionFromServer() {
   conditionForm.elements.sleepH.value = dm.sleepH == null ? '' : String(dm.sleepH);
   for (const r of conditionForm.querySelectorAll('input[name="diet"]')) { r.checked = r.value === (dm.diet || ''); r.dataset.was = r.checked ? '1' : ''; }
   conditionForm.elements.dietMemo.value = dm.dietMemo || '';
+  conditionSore = dm.sore === 'y' || dm.sore === 'n' ? dm.sore : '';
+  for (const r of conditionForm.querySelectorAll('input[name="sore"]')) r.checked = r.value === conditionSore;
   $('conditionByCoach').hidden = dm.by !== 'coach';
   painRegions.clear(); activePainRegion = ''; painView = 'front';
   conditionPain = p ? (p.none ? 'no' : 'yes') : '';
@@ -2401,7 +2404,7 @@ function renderCondition() {
   if (condFormDate !== S.today || !condDirty) fillConditionFromServer();
   const sent = condDone(), showResult = sent && !condEditing;
   conditionForm.hidden = showResult; $('conditionResult').hidden = !showResult;
-  const dm = (S && S.dailyMore) || {}, mt = [dm.sleepH != null && dm.sleepH !== '' ? '잠 ' + dm.sleepH + '시간' : '', DIET_TXT[dm.diet] ? '식단 ' + DIET_TXT[dm.diet] : ''].filter(Boolean);
+  const dm = (S && S.dailyMore) || {}, mt = [dm.sore === 'y' ? '근육통 있음' : dm.sore === 'n' ? '근육통 없음' : '', dm.sleepH != null && dm.sleepH !== '' ? '잠 ' + dm.sleepH + '시간' : '', DIET_TXT[dm.diet] ? '식단 ' + DIET_TXT[dm.diet] : ''].filter(Boolean);
   $('conditionResultMore').hidden = !showResult || (!mt.length && dm.by !== 'coach');
   $('conditionResultMore').textContent = (dm.by === 'coach' ? '코치님이 대신 기록했어요. ' : '') + mt.join(' · ');
 }
@@ -2423,13 +2426,13 @@ conditionForm.addEventListener('submit', async e => {
   const sh = readSleepH();
   if (sh.bad) { toast('잠잔 시간은 0~24시간, 30분(0.5) 단위로 적어 주세요'); conditionForm.elements.sleepH.focus(); return; }
   const dr = conditionForm.querySelector('input[name="diet"]:checked');
-  req.sleepH = sh.v; req.diet = dr ? dr.value : ''; req.dietMemo = String(conditionForm.elements.dietMemo.value || '').replace(/\r/g, '').trim();
+  req.sore = conditionSore; req.sleepH = sh.v; req.diet = dr ? dr.value : ''; req.dietMemo = String(conditionForm.elements.dietMemo.value || '').replace(/\r/g, '').trim();
   if (req.dietMemo.length > 300) { toast('식단 메모는 300자까지 보낼 수 있어요'); return; }
   condSending = true; updateConditionReady();
   try {
     await capi(Object.assign({}, req));
     S.daily = { sleep: req.sleep, fatigue: req.fatigue, stress: req.stress, memo: req.memo };
-    S.dailyMore = { sleepH: req.sleepH, diet: req.diet, dietMemo: req.dietMemo, by: 'client' };
+    S.dailyMore = { sleepH: req.sleepH, diet: req.diet, dietMemo: req.dietMemo, sore: req.sore, by: 'client' };
     S.pain = req.none ? { none: true, items: [] } : { none: false, items: req.items.map(x => ({ r: x.r, v: x.v })) };
     S.painDetail = {}; (req.items || []).forEach(x => { S.painDetail[x.r] = x.d; });
     cacheSave(); condSending = false; condDirty = false; condEditing = false;

@@ -77,11 +77,21 @@ title = 'BODY OFF TEAM' + (' · 테스트' if env == 'test' else '')
 head = head.replace('BODY OFF TEAM · 강사용 시안', 'BODY OFF TEAM · 강사용').replace('회원 수강권, 수업일지, 스케줄과 정산을 샘플 데이터로 체험해 보세요.', '바디오프짐 강사용 앱')
 head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head, count=1, flags=re.S) if '<title>' in head else head
 page = (head + '<script type="text/plain" id="v37src">' + js + '</script>'
-        + '<script src="config.js"></script><script src="team.js"></script>' + tail)
+        + '<script src="config.js"></script><script src="exlib.js"></script><script src="team.js"></script>' + tail)
 
 out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / 'index.html').write_text(page, encoding='utf-8')
 (out_dir / 'team.js').write_text((HERE / 'team.js').read_text(encoding='utf-8'), encoding='utf-8')
+# 운동 라이브러리 기본 운동 이름 (PC 코치 대시보드 BASE_EX 그대로) → 과제 이름 검색용. 이름만 써요
+pc_src = (HERE.parent.parent / 'index.html').read_text(encoding='utf-8')
+m0 = pc_src.index('const BASE_EX = ['); m1 = pc_src.index('\n];', m0)
+names = []
+for ln in pc_src[m0:m1].split('\n'):
+    mm = re.match(r"\s*\['(?:[^'\\]|\\.)*',\s*'(?:[^'\\]|\\.)*',\s*'((?:[^'\\]|\\.)*)'", ln)
+    if mm and mm.group(1) not in names: names.append(mm.group(1))
+if len(names) < 50: raise SystemExit('운동 라이브러리 이름을 읽지 못했어요 (' + str(len(names)) + ')')
+import json
+(out_dir / 'exlib.js').write_text('/* 운동 라이브러리 기본 운동 이름 (PC BASE_EX, 빌드할 때 만들어요) */\nwindow.TEAM_EXLIB = ' + json.dumps(names, ensure_ascii=False) + ';\n', encoding='utf-8')
 (out_dir / 'config.js').write_text(
     '/* 서버 주소 (빌드할 때 정해져요) */\n'
     f"window.TEAM_API = '{api}';\nwindow.TEAM_ENV = '{env}';\n", encoding='utf-8')

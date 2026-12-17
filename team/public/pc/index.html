@@ -1154,7 +1154,7 @@ const API = String(window.BOG_API || '');
 const GRUN = !!API;
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 // 모바일 TEAM 화면이 기능평가·결과 리포트를 이 화면 그대로 띄울 때 (?embed=assess|report&cid=회원ID). 같은 주소라 모바일 로그인(teamPass)을 그대로 써요
-const EMBED = (() => { try { const q = new URLSearchParams(location.search), e = q.get('embed'); return (e === 'assess' || e === 'report') && q.get('cid') ? { tab: e, cid: q.get('cid') } : null; } catch (e) { return null; } })();
+const EMBED = (() => { try { const q = new URLSearchParams(location.search), e = q.get('embed'); return e === 'assess' && q.get('cid') ? { tab: e, cid: q.get('cid') } : null; } catch (e) { return null; } })();
 if (EMBED) document.documentElement.classList.add('embed');
 // 고객 데이터는 이 폰에 저장하지 않아요. 예전 버전이 남겨 둔 보관 데이터가 있으면 지워요
 const wipeOld = () => { try { if (window.indexedDB) indexedDB.deleteDatabase('bog-coach'); } catch (e) { /* 무시 */ } };
@@ -1962,7 +1962,7 @@ function vList() {
 function vEmbed() {
   const c = cur();
   if (LITE && !DETAIL.includes(c._id)) { setTimeout(() => loadDetail(c._id), 0); return '<div class="empty"><strong>불러오는 중이에요</strong>' + esc(c.name) + ' 회원의 기록을 받고 있어요.</div>'; }
-  return (dtab === 'report' ? tReport(c) : tAssess(c));
+  return tAssess(c);   // 모바일: 기능검사·심폐지구력만 (결과 리포트 작성·발행은 PC에서)
 }
 function vDetail() {
   const c = cur(), s = stat(c._id);
@@ -2054,8 +2054,8 @@ function tCond(c, s) {
   const dd = (l, v) => v === '' || v == null ? '' : `<div class="bar" style="margin:2px 0"><span class="muted small" style="min-width:110px">${l}</span><span class="grow" style="text-align:right">${v}</span></div>`;
   const list = days.map(day => {
     const x = s.cs.find(y => y.date === day), g = legacy[day], ms = msgs[day];
-    return `<details style="border-top:1px solid var(--line,#eee);padding:6px 0"><summary class="bar" style="margin:0;cursor:pointer"><b>${md(day)}</b>${x ? (x.by === 'client' ? ` <span class="muted small">고객 입력${x.editedBy ? ' · 코치 수정' : ''}</span>` : ' <span class="muted small">코치 입력</span>') : ' <span class="muted small">예전 트레이닝 기록</span>'}<span class="grow"></span>${x ? `${val(x.sleep, toneSleep(x.sleep))} ${val(x.fatigue, toneBad(x.fatigue))} ${val(x.stress, toneBad(x.stress))}${x.sleepH != null ? ` <span class="chip none">${x.sleepH}시간</span>` : ''}${x.diet ? ` <span class="chip none">식단 · ${TR_DIET[x.diet] || ''}</span>` : ''}` : ''}</summary>
-      <div style="padding:6px 4px 4px">${x ? dd('수면 시간', x.sleepH != null ? x.sleepH + '시간' : '-') + dd('수면의 질', x.sleep) + dd('근육 피로도', x.fatigue) + dd('스트레스', x.stress) + dd('식단 관리', x.diet ? esc(TR_DIET[x.diet] || '') : '-') + dd('식단 메모', esc(x.dietMemo || '')) : ''}${dd('회원 메모', ms && ms.text ? esc(ms.text) : '')}${g ? dd('예전 트레이닝 기록 수면·식단', [g.sleepH != null ? g.sleepH + '시간' : '', g.sleepQ ? '수면 ' + (TR_SLEEPQ[g.sleepQ] || '') : '', g.diet ? TR_DIET[g.diet] : '', g.dietMemo].filter(Boolean).map(esc).join(' · ')) : ''}
+    return `<details style="border-top:1px solid var(--line,#eee);padding:6px 0"><summary class="bar" style="margin:0;cursor:pointer"><b>${md(day)}</b>${x ? (x.by === 'client' ? ` <span class="muted small">고객 입력${x.editedBy ? ' · 코치 수정' : ''}</span>` : ' <span class="muted small">코치 입력</span>') : ' <span class="muted small">예전 트레이닝 기록</span>'}<span class="grow"></span>${x ? `${val(x.sleep, toneSleep(x.sleep))} ${val(x.fatigue, toneBad(x.fatigue))} ${val(x.stress, toneBad(x.stress))}${x.sore === 'y' ? ' <span class="chip warn">근육통 있음</span>' : ''}${x.sleepH != null ? ` <span class="chip none">${x.sleepH}시간</span>` : ''}${x.diet ? ` <span class="chip none">식단 · ${TR_DIET[x.diet] || ''}</span>` : ''}` : ''}</summary>
+      <div style="padding:6px 4px 4px">${x ? dd('수면 시간', x.sleepH != null ? x.sleepH + '시간' : '-') + dd('수면의 질', x.sleep) + dd('근육 피로도', x.fatigue) + dd('스트레스', x.stress) + dd('근육통', x.sore === 'y' ? '있음' : x.sore === 'n' ? '없음' : '-') + dd('식단 관리', x.diet ? esc(TR_DIET[x.diet] || '') : '-') + dd('식단 메모', esc(x.dietMemo || '')) : ''}${dd('회원 메모', ms && ms.text ? esc(ms.text) : '')}${g ? dd('예전 트레이닝 기록 수면·식단', [g.sleepH != null ? g.sleepH + '시간' : '', g.sleepQ ? '수면 ' + (TR_SLEEPQ[g.sleepQ] || '') : '', g.diet ? TR_DIET[g.diet] : '', g.dietMemo].filter(Boolean).map(esc).join(' · ')) : ''}
       <div class="bar" style="margin:6px 0 0"><span class="grow"></span><button class="btn small" data-act="condEdit" data-id="${esc(day)}">${x ? '수정' : '이 날짜 입력'}</button>${x ? `<button class="btn small danger" data-act="delCheckin" data-id="${esc(x._id)}">삭제</button>` : ''}</div></div></details>`;
   }).join('');
   const dietSel = `<div style="margin:10px 0"><div class="small muted" style="margin-bottom:4px">🥗 식단 관리</div><div class="bar" style="margin:0;gap:6px;flex-wrap:wrap">${[['', '선택 안 함']].concat(Object.entries(TR_DIET)).map(([k, n]) => `<button class="btn small${pick('diet') === k ? ' primary' : ''}" data-act="condDiet" data-id="${k}">${n}</button>`).join('')}</div></div>`;

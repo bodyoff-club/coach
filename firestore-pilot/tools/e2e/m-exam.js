@@ -18,9 +18,9 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   await pg.click('body'); await pg.evaluate(c => { openMember(people.findIndex(p => p && p._id === c)); }, cid); await pg.waitForTimeout(1200);
   await pg.evaluate(() => tab(3)); await pg.waitForSelector('.memberAssessment');
   const sum = await pg.locator('.memberAssessment').innerText();
-  ok(/기능평가 입력 · 발행 열기/.test(sum) && !/다음 단계에서 연결/.test(sum), '모바일 운동검사: 안내 문구 대신 입력 버튼');
+  ok(/기능검사 · 심폐지구력 입력 열기/.test(sum) && !/결과 리포트 작성 · 발행 열기/.test(sum) && !/다음 단계에서 연결/.test(sum), '모바일 운동검사: 기능검사·심폐지구력 입력 버튼, 결과 리포트 작성 없음');
   await pg.screenshot({ path: '/tmp/e2e/exam-m-tab.png' });
-  await pg.click('text=기능평가 입력 · 발행 열기');
+  await pg.click('text=기능검사 · 심폐지구력 입력 열기');
   await pg.waitForSelector('#examOverlay iframe');
   const fr = pg.frameLocator('#examOverlay iframe');
   await fr.locator('[data-act=asNew]').waitFor({ timeout: 20000 });
@@ -31,6 +31,10 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   const live = await fr.locator('#asLive').innerText();
   ok(live.length > 0, '입력 중 계산 표시(Calc) = ' + live.replace(/\s+/g, ' ').slice(0, 60));
   await pg.screenshot({ path: '/tmp/e2e/exam-m-form.png' });
+  const runSel = fr.locator('[data-d="as.runTest"]');
+  ok(await runSel.count() > 0, '같은 입력 화면에 심폐지구력(달리기) 칸');
+  await fr.locator('#asLive').evaluate(e => e.scrollIntoView());
+  await pg.screenshot({ path: '/tmp/e2e/exam-m-form2.png' });
   await fr.locator('[data-act=asSave]').click();
   await fr.locator('[data-act=asPub]').first().waitFor({ timeout: 15000 });
   await pg.waitForTimeout(800);
@@ -46,13 +50,12 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   ok(await pg.locator('#examOverlay').count() === 0, '닫기');
   const sum2 = await pg.locator('.memberAssessment').innerText();
   ok(/회원앱 발행됨/.test(sum2), '닫은 뒤 모바일 목록 새로 받음: 발행됨 / ' + sum2.replace(/\s+/g, ' ').slice(0, 120));
-  // 결과 리포트 탭
-  await pg.evaluate(() => sub(1)); await pg.click('text=결과 리포트 작성 · 발행 열기'); await pg.waitForSelector('#examOverlay iframe');
-  const fr2 = pg.frameLocator('#examOverlay iframe');
-  await fr2.locator('main .panel').first().waitFor({ timeout: 20000 });
-  const rt = await fr2.locator('main').innerText();
-  ok(/리포트/.test(rt), '결과 리포트 화면 열림');
-  await pg.screenshot({ path: '/tmp/e2e/exam-m-report.png' }); await pg.click('#examClose');
+  // 결과 리포트는 모바일에서 열지 않아요 (embed=report → 띄운 화면 아님)
+  const rp = await br.newPage({ viewport: { width: 400, height: 860 } });
+  await rp.goto(B + '/m/index.html'); await rp.evaluate(() => localStorage.setItem('teamPass', 'adminPW1'));
+  await rp.goto(B + '/pc/index.html?embed=report&cid=' + cid); await rp.waitForTimeout(3000);
+  ok(!(await rp.evaluate(() => document.documentElement.classList.contains('embed'))), '결과 리포트 띄우기(embed=report)는 꺼짐');
+  await rp.close();
   // 강사: 담당 아닌 회원은 못 엶
   const other = D0.clients.find(c => c.owner && c.owner !== 'step1' && !c.heldAsLead)._id;
   const s = await br.newPage({ viewport: { width: 400, height: 860 } }); s.on('pageerror', e => errs.push(e.message));
