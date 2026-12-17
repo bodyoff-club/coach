@@ -121,3 +121,23 @@ guardOps_ = function (ops, who) {
   }
   return PAY_GUARD0_(ops, who);
 };
+
+/* 강사 급여 설정 (12-17 진우님 Q1·Q3·Q4) — 원본 payOk_ 대신 이 검사를 써요 (tstaff 는 대표만)
+   { base, mode:'fixed'|'pct', rate|pct: 기본값(null = 미설정), rules:[{count, rate}|{count, pct}] (방식과 같은 단위, 0개 가능),
+     svcRate, trialRate: 서비스·체험 회당 고정(null = 미설정, 0원 가능) }
+   적용 순서(금액 단계): 수강권 정규 횟수와 정확히 같은 규칙 → 기본값 → 둘 다 없으면 '정산 기준 미설정'. 확정된 달은 확정 때 기준을 따로 보관해요. */
+payOk_ = function (p) {
+  if (p == null) return null;
+  if (typeof p !== 'object') throw new Error('BAD_PAY');
+  const int = function (v) { v = Number(v); if (!Number.isSafeInteger(v) || v < 0) throw new Error('BAD_PAY'); return v; };
+  const pct = function (v) { v = Number(v); if (!(v >= 0 && v <= 100) || Math.round(v * 10) !== v * 10) throw new Error('BAD_PAY'); return v; };
+  const opt = function (v, f) { return v === null || v === undefined || v === '' ? null : f(v); };
+  const o = { base: int(p.base || 0), mode: p.mode === 'pct' ? 'pct' : 'fixed' }, isPct = o.mode === 'pct', seen = {};
+  if (isPct) o.pct = opt(p.pct, pct); else o.rate = opt(p.rate, int);
+  o.rules = (Array.isArray(p.rules) ? p.rules : []).slice(0, 30).map(function (r) {
+    const count = int(r && r.count); if (count < 1 || seen[count]) throw new Error('BAD_PAY'); seen[count] = true;
+    return isPct ? { count: count, pct: pct(r.pct) } : { count: count, rate: int(r.rate) };
+  });
+  o.svcRate = opt(p.svcRate, int); o.trialRate = opt(p.trialRate, int);
+  return o;
+};

@@ -150,7 +150,7 @@
     tints.splice(0, tints.length, ...T.staff.map((s, k) => (pal(s.color) || staffPalette[k % staffPalette.length])[2]));
     admin = T.role === 'admin'; acting = cI(T.slot);
     refreshNames(); selected.clear(); crew.forEach((_, k) => selected.add(k));
-    payrollRates.clear(); T.staff.forEach((s, k) => { if (s.pay) payrollRates.set(k, s.pay); });
+    payrollRates.clear(); T.staff.forEach((s, k) => { if (s.pay) payrollRates.set(k, Object.assign({}, s.pay, s.pay.rules ? { rules: s.pay.rules.map(r => Object.assign({ mode: r.rate != null && r.pct == null ? 'fixed' : 'pct' }, r)) } : {})); });   // 서버 규칙 {count,pct} → v37 화면 규칙 {count,mode,pct}
     accounts.splice(0, accounts.length, ...(T.notices || []).filter(n => /권한|이관/.test(n.kind)).slice(-30).reverse().map(n => n.date + ' · ' + n.kind + ' · ' + (n.detail || n.coach || '')));
     // 샘플 비우기
     [slots, refunds, managerNotices, transferRequests, breaks, meetings, audit, recent].forEach(a => a.splice(0, a.length));
@@ -548,7 +548,7 @@
     const payNote = () => { const v = PAY[month] || {}; return (v.trial ? box('<b>검증 기간</b><p class=muted>' + Number(month.slice(5)) + '월은 새 시스템 검증 기간이에요. 실제 급여는 기존 방식대로 지급하고, 여기서는 횟수·내역 확인과 시험 마감·해제만 해요. 공식 정산은 2027년 1월 수업부터예요.</p>') : '') + (v.error ? box('<p class=muted>정산 집계를 받지 못했어요. (' + esc(ERR[v.error] || v.error) + ')</p>') : v.loading ? box('<p class=muted>정산 집계를 받는 중이에요…</p>') : ''); };
     W.monthlyPage = c => payNote() + mp0(c);
     W.payPage = () => { if (!admin) return ''; const v = PAY[month] || {}; return payNote() + pp0() + (v.closed && detail < 0 ? bt('마감 해제', 'TEAM.payReopen()', 'btn') : ''); };
-    W.personalPayroll = c => (!admin && c !== me()) ? '' : box(row('이번 달 지급액', '<span class="pill level1">금액 기준 확정 전</span>') + '<p class=muted>기본급·수업료 계산 기준이 정해지면 여기에 회차별 금액이 나와요.</p>');
+    W.personalPayroll = c => { if (!admin && c !== me()) return ''; const r = payrollRates.get(c) || {}, unset = admin ? [[r.mode === 'pct' ? 'pct' : 'rate', '정규(기본값)'], ['svcRate', '서비스'], ['trialRate', '체험']].filter(x => r[x[0]] == null && !(x[0] !== 'svcRate' && x[0] !== 'trialRate' && r.rules && r.rules.length)).map(x => x[1]) : []; return box(row('이번 달 지급액', '<span class="pill level1">금액 기준 확정 전</span>') + '<p class=muted>기본급·수업료 계산 기준이 정해지면 여기에 회차별 금액이 나와요.</p>' + (unset.length ? '<p class=warn>' + unset.join('·') + ' 정산 기준이 미설정이에요. ' + bt('강사 설정', 'payrollSettings(' + c + ')', 'mini') + '</p>' : '')); };
     W.payrollOverview = () => '';
     W.payReminder = () => { const last = add(todayMonth + '-01', -1).slice(0, 7); if (last < '2026-12') return ''; if (!PAY[last]) { T.payLoad(last); return ''; } return rem0(); };
     const payAct = async (req, msg) => { try { PAY[month] = await rpc(Object.assign({ op: 'tpay', ym: month }, req)); syncPay(month); toast(msg); } catch (e) { alert(errMsg(e)); delete PAY[month]; } draw(); };
@@ -732,13 +732,43 @@
       e.preventDefault(); const v = e.target.elements.alias.value.trim();
       try { await teamOp({ op: 'talias', alias: v }, '닉네임을 변경했어요'); sheet.close(); await reload(); } catch (er) { $('#aliasWarn').textContent = errMsg(er); }
     };
+    /* 강사 급여 설정 (12-17 진우님 Q1·Q3·Q4): 정규 수업 = 고정 금액 또는 비율(%) 중 하나, 기본값 + 수강권 횟수별 규칙(같은 단위, 기본 한 칸 + 추가),
+       횟수가 정확히 맞는 규칙 우선 → 없으면 기본값 → 기본값도 없으면 '정산 기준 미설정'. 서비스·체험은 따로 회당 고정. 빈칸 = 미설정(0원과 구분). 대표만. */
+    const payRule = (mode, r) => '<div class="pair payRule"><label>수강권 횟수<input data-count type=number min=1 step=1 inputmode=numeric placeholder="예: 20" value="' + (r && r.count != null ? r.count : '') + '"></label>'
+      + '<label>' + (mode === 'pct' ? '비율 (%)' : '회당 금액 (원)') + '<input data-v type=number min=0 ' + (mode === 'pct' ? 'max=100 step=.1 inputmode=decimal' : 'step=1 inputmode=numeric') + ' value="' + (r ? (mode === 'pct' ? (r.pct != null ? r.pct : '') : (r.rate != null ? r.rate : '')) : '') + '"></label></div>';
+    const payBody = (mode, r) => {
+      const rules = (r.mode === mode && r.rules && r.rules.length ? r.rules : [null]).map(x => payRule(mode, x)).join('');
+      const def = mode === 'pct' ? r.pct : r.rate, same = r.mode === mode;
+      return '<label>' + (mode === 'pct' ? '기본 정산 비율 (%)' : '기본 회당 단가 (원)') + '<input name=def type=number min=0 ' + (mode === 'pct' ? 'max=100 step=.1 inputmode=decimal' : 'step=1 inputmode=numeric') + ' placeholder="미설정" value="' + (same && def != null ? def : '') + '"></label>'
+        + (mode === 'pct' ? '<p class=subline>수강권 회당 금액(결제금액 ÷ 정규 횟수)에 곱해요.</p>' : '')
+        + '<div class=title><h2 class=grow>수강권 횟수별 정산</h2>' + bt('＋ 추가', 'TEAM.payAddRule()', 'mini hot') + '</div><p class=subline>등록 횟수가 정확히 같은 규칙이 먼저 적용되고, 없으면 기본값이 적용돼요. 비워 둔 칸은 저장하지 않아요.</p><div id=payRules>' + rules + '</div>';
+    };
+    W.payrollSettings = (c, fromStaff) => {
+      if (!admin || !crew[c]) return;
+      const r = payrollRates.get(c) || {}, mode = r.mode === 'pct' ? 'pct' : 'fixed', num = (k, v) => '<input name=' + k + ' type=number min=0 step=1 inputmode=numeric placeholder="미설정" value="' + (v == null ? '' : v) + '">';
+      panel('강사 설정', '<form onsubmit="savePayrollSettings(event,' + c + ',' + !!fromStaff + ')" class=payForm><p><b>' + staffDot(c) + esc(crew[c]) + '</b></p>'
+        + '<label>월 기본급 (원)<input name=base type=number min=0 step=1 inputmode=numeric value="' + (r.base || 0) + '"></label>'
+        + '<label>정규 수업 정산 방식<select name=mode onchange="TEAM.payMode(this)"><option value=fixed>고정 금액</option><option value=pct' + (mode === 'pct' ? ' selected' : '') + '>비율 (%)</option></select></label>'
+        + '<div id=payBody>' + payBody(mode, r) + '</div>'
+        + '<fieldset class=packageRule><legend>서비스 · 체험 수업 (회당 고정)</legend><label>서비스 수업 단가 (원)' + num('svcRate', r.svcRate) + '</label><label>체험 수업 단가 (원)' + num('trialRate', r.trialRate) + '</label><p class=subline>정규 수업 방식과 따로 적용돼요. 0원도 입력할 수 있어요.</p></fieldset>'
+        + staffColorField(c) + '<p id=packageError role=alert class=warn></p><button class=btn>강사 설정 저장</button></form>' + bt('돌아가기', fromStaff ? 'settings()' : 'sheet.close()', 'back'));
+    };
+    T.payMode = sel => { const c = crew.findIndex((_, k) => sel.form.getAttribute('onsubmit').includes('(event,' + k + ',')); document.getElementById('payBody').innerHTML = payBody(sel.value, payrollRates.get(c) || {}); };
+    T.payAddRule = () => { const m = document.querySelector('.payForm select[name=mode]').value; document.getElementById('payRules').insertAdjacentHTML('beforeend', payRule(m)); };
     W.savePayrollSettings = async (event, c, fromStaff) => {
       event.preventDefault();
-      const values = payrollInputs(event.target), color = values && staffPalette[values.staffColor];
-      if (!values || !color) { $('#packageError').textContent = '입력값과 색상을 확인해 주세요.'; return; }
-      const pay = values.mode === 'pct' ? { base: values.base, mode: 'pct', rules: readPackageRules(event.target) } : { base: values.base, mode: 'fixed', rate: values.rate };
-      try { await teamOp({ op: 'tstaff', code: T.codes[c], color: T.palette[values.staffColor] || color[1], pay }, '강사 설정을 저장했어요'); await reload(); fromStaff ? settings() : sheet.close(); }
-      catch (e) { $('#packageError').textContent = errMsg(e); }
+      const f = event.target, el = f.elements, warn = $('#packageError'), mode = el.mode.value === 'pct' ? 'pct' : 'fixed';
+      if (!f.checkValidity()) { warn.textContent = '입력값을 확인해 주세요.'; return; }
+      const val = v => String(v).trim() === '' ? null : Number(v);
+      const rules = [...f.querySelectorAll('.payRule')].map(b => ({ count: val(b.querySelector('[data-count]').value), v: val(b.querySelector('[data-v]').value) })).filter(x => x.count != null || x.v != null);
+      if (rules.some(x => x.count == null || x.v == null)) { warn.textContent = '횟수별 규칙은 횟수와 ' + (mode === 'pct' ? '비율' : '금액') + '을 함께 입력해 주세요.'; return; }
+      if (new Set(rules.map(x => x.count)).size !== rules.length) { warn.textContent = '같은 횟수의 규칙은 하나만 저장할 수 있어요.'; return; }
+      const pay = { base: val(el.base.value) || 0, mode, svcRate: val(el.svcRate.value), trialRate: val(el.trialRate.value), rules: rules.map(x => mode === 'pct' ? { count: x.count, pct: x.v } : { count: x.count, rate: x.v }) };
+      pay[mode === 'pct' ? 'pct' : 'rate'] = val(el.def.value);
+      const ci = el.staffColor ? Number(el.staffColor.value) : NaN, req = { op: 'tstaff', code: T.codes[c], pay };
+      if (Number.isInteger(ci) && staffPalette[ci]) req.color = T.palette[ci] || staffPalette[ci][1];
+      try { await teamOp(req, '강사 설정을 저장했어요'); await reload(); fromStaff ? settings() : sheet.close(); }
+      catch (e) { warn.textContent = errMsg(e); }
     };
     W.stopDemo = async (e, c) => {
       e.preventDefault(); const v = e.target.elements.dest ? e.target.elements.dest.value : '-1', dest = Number(v === '' ? -1 : v);

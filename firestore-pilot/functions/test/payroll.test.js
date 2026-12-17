@@ -108,3 +108,18 @@ test('이번 달은 마감 불가 · 미래 달 확인 불가 · 잘못된 달',
   assert.strictEqual((await coach(S1, { op: 'tpay', act: 'month', ym: '2026-13' })).error, 'BAD_MONTH');
   assert.strictEqual((await coach(S1, { op: 'tpay', act: 'month', ym: '2025-01' })).error, 'TOO_OLD');
 });
+
+test('급여 설정: 대표만 · 고정/비율 + 기본값 + 같은 단위 횟수별 규칙 · 서비스·체험 따로 · 0원과 미설정 구분', async () => {
+  const save = (pass, pay) => coach(pass, { op: 'tstaff', code: 'step1', pay });
+  const get = async () => (await coach(A, { op: 'tall', full: true })).staff.find(s => s.code === 'step1').pay;
+  assert.strictEqual((await save(S1, { base: 0, mode: 'fixed', rate: 30000 })).error, 'FORBIDDEN');
+  assert.ok((await save(A, { base: 1000000, mode: 'pct', pct: 40, rules: [{ count: 10, pct: 50 }, { count: 20, pct: 45.5 }], svcRate: 0, trialRate: '' })).ok);
+  assert.deepStrictEqual(await get(), { base: 1000000, mode: 'pct', pct: 40, rules: [{ count: 10, pct: 50 }, { count: 20, pct: 45.5 }], svcRate: 0, trialRate: null });
+  assert.ok((await save(A, { base: 0, mode: 'fixed', rate: '', rules: [{ count: 20, rate: 30000 }], svcRate: 15000, trialRate: 20000 })).ok);
+  assert.deepStrictEqual(await get(), { base: 0, mode: 'fixed', rate: null, rules: [{ count: 20, rate: 30000 }], svcRate: 15000, trialRate: 20000 });
+  assert.ok((await save(A, { base: 0, mode: 'pct', pct: 50, rules: [] })).ok, '규칙 없이 기본값만');
+  for (const bad of [{ mode: 'fixed', rate: -1 }, { mode: 'pct', pct: 101 }, { mode: 'pct', pct: 33.33 }, { mode: 'fixed', rules: [{ count: 10, rate: 1 }, { count: 10, rate: 2 }] }, { mode: 'fixed', rules: [{ count: 0, rate: 1 }] }, { mode: 'fixed', svcRate: 1.5 }])
+    assert.strictEqual((await save(A, Object.assign({ base: 0 }, bad))).error, 'BAD_PAY', JSON.stringify(bad));
+  const own = (await coach(S1, { op: 'tall', full: true })).staff.find(s => s.code === 'step1');
+  assert.strictEqual(own.pay, undefined, '강사는 급여 설정을 받지 않아요');
+});

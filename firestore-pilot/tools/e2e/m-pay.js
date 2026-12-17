@@ -56,6 +56,24 @@ const PREV = new Date(Date.parse(CUR + '-01T00:00:00Z') - 864e5).toISOString().s
     const v4 = await api(PASS.admin, { op: 'tpay', act: 'month', ym: PREV });
     ok(!v4.closed && v4.close.log.slice(-1)[0].why === '시험: 일지 수정', '마감 해제 + 사유 기록');
   } else ok(false, '마감 준비 안 됨: ' + JSON.stringify(v2.coaches.map(a => [a.slot, a.logs.length, a.missing.length, a.ack && a.ack.valid])));
+  // 3) 대표 강사 설정: 고정/비율 중 선택한 방식 칸만 · 기본 한 칸 + 추가 · 서비스·체험 따로 (0원 / 빈칸 = 미설정)
+  await m.evaluate(() => payrollSettings(TEAM.codes.indexOf('step1'))); await m.waitForSelector('#sheet .payForm');
+  await m.selectOption('#sheet select[name=mode]', 'fixed');
+  ok(await m.locator('#sheet .payRule').count() === 1 && /기본 회당 단가/.test(await m.locator('#payBody').innerText()) && !/비율/.test(await m.locator('#payBody').innerText()), '고정 금액: 금액 칸만, 규칙 기본 한 칸');
+  await m.fill('#sheet input[name=def]', '30000');
+  await m.fill('#sheet .payRule >> nth=0 >> [data-count]', '20'); await m.fill('#sheet .payRule >> nth=0 >> [data-v]', '28000');
+  await m.click('#sheet button:has-text("＋ 추가")'); ok(await m.locator('#sheet .payRule').count() === 2, '＋ 추가로 규칙 칸 늘리기');
+  await m.fill('#sheet .payRule >> nth=1 >> [data-count]', '30'); await m.fill('#sheet .payRule >> nth=1 >> [data-v]', '26000');
+  await m.fill('#sheet input[name=svcRate]', '0'); await m.fill('#sheet input[name=trialRate]', '');
+  await m.screenshot({ path: '/tmp/e2e/pay-m-settings.png', fullPage: true });
+  await m.click('#sheet button.btn:has-text("강사 설정 저장")'); await m.waitForTimeout(1500);
+  const sp = (await api(PASS.admin, { op: 'tall', full: true })).staff.find(x => x.code === 'step1').pay || {};
+  ok(sp.mode === 'fixed' && sp.rate === 30000 && JSON.stringify(sp.rules) === JSON.stringify([{ count: 20, rate: 28000 }, { count: 30, rate: 26000 }]) && sp.svcRate === 0 && sp.trialRate === null, '저장: ' + JSON.stringify(sp));
+  await m.evaluate(() => payrollSettings(TEAM.codes.indexOf('step1'))); await m.waitForSelector('#sheet .payForm');
+  await m.selectOption('#sheet select[name=mode]', 'pct');
+  const pb = await m.locator('#payBody').innerText();
+  ok(/기본 정산 비율/.test(pb) && !/회당 단가/.test(pb) && await m.locator('#sheet .payRule').count() === 1, '비율: 비율 칸만, 규칙 기본 한 칸');
+  await m.screenshot({ path: '/tmp/e2e/pay-m-settings-pct.png' });
   ok(!errs.length, '화면 오류 없음 ' + errs.join(' | '));
   await br.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
