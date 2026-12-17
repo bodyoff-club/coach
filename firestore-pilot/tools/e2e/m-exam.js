@@ -10,6 +10,9 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   const all0 = await api('adminPW1', { op: 'tall', full: true }), D0 = (all0.all || all0).data;
   const cid = D0.clients.find(c => !c.heldAsLead && c.owner === 'admin')._id || D0.clients[0]._id;
   const before = D0.assessments.filter(x => x.clientId === cid).length;
+  // 회원정보 생년월일·성별 (모바일 회원 정보 수정에서 저장하는 dob·sex 칸)
+  await api('adminPW1', { op: 'batch', ops: [{ op: 'patch', col: 'clients', id: cid, data: { dob: '1990-03-15', sex: '여' } }] });
+  const noDob = D0.clients.find(c => !c.heldAsLead && c.owner === 'admin' && c._id !== cid && !c.dob && !D0.assessments.some(a => a.clientId === c._id))._id;
   const br = await chromium.launch(), errs = [];
   const pg = await br.newPage({ viewport: { width: 400, height: 860 } });
   pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept());
@@ -33,6 +36,7 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   const exSel = await fr.locator('select[data-d="as.examiner"]').inputValue();
   ok(exSel.length > 0 && await fr.locator('input[data-d="as.date"]').count() === 1, '검사자 선택(기본 = 로그인한 사람: ' + exSel + ') · 검사일');
   const formTxt = await fr.locator('main').innerText();
+  ok(await fr.locator('[data-d="as.dob"], [data-d="as.sex"]').count() === 0 && /회원정보/.test(await fr.locator('.mbio').innerText()), '검사지에 생년월일·성별 입력 없음, 회원정보 값 표시: ' + (await fr.locator('.mbio').innerText()));
   ok(await fr.locator('[data-d="as.runTest"]').count() === 0, '기능평가 검사지에 심폐지구력 칸 없음');
   ok(!/검사 순서대로 입력하세요|FMS는 동작마다|추천 측정 순서|막대를 머리 위로/.test(formTxt), '검사 설명·기준 안내 문구 없음');
   await fr.locator('[data-d="as.ankL"]').fill('9'); await fr.locator('[data-d="as.ankR"]').fill('12');
@@ -46,15 +50,30 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   const all1 = await api('adminPW1', { op: 'tall', full: true }), D1 = (all1.all || all1).data;
   const mine = D1.assessments.filter(x => x.clientId === cid);
   const nw = mine.find(x => Number(x.ankL) === 9 && Number(x.ankR) === 12);
+  ok(nw && nw.dob === '1990-03-15' && nw.sex === '여', '저장된 검사에 회원정보 생년월일·성별 (이전 검사 없이)');
   ok(mine.length === before + 1 && nw && nw.examiner === exSel, '서버에 검사 1건 저장 (' + before + '→' + mine.length + ', 검사자 ' + (nw && nw.examiner) + ')');
   await fr.locator('[data-act=asPub][data-id="' + nw._id + '"]').click(); await pg.waitForTimeout(1500);
   const all2 = await api('adminPW1', { op: 'tall', full: true }), D2 = (all2.all || all2).data;
   ok(D2.apub.some(x => x._id === nw._id), '발행 → apub 저장');
+  const pubTxt = async () => (await fr.locator('.mrec [data-pub]').first().getAttribute('data-pub'));
+  ok(await pubTxt() === 'ok', '발행 후 = 발행 완료');
+  // 변경 없이 저장 → 그대로 발행 완료
+  await fr.locator('[data-act=asEdit][data-id="' + nw._id + '"]').click(); await fr.locator('[data-act=asSave]').click(); await pg.waitForTimeout(1200);
+  ok(await pubTxt() === 'ok', '변경 없이 저장 = 발행 완료 유지');
+  // 수정 → 재발행 필요, 회원앱 발행본은 그대로
+  await fr.locator('[data-act=asEdit][data-id="' + nw._id + '"]').click(); await fr.locator('[data-d="as.ankR"]').fill('11'); await fr.locator('[data-act=asSave]').click(); await pg.waitForTimeout(1200);
+  ok(await pubTxt() === 'stale' && /재발행 필요/.test(await fr.locator('.mrec').first().innerText()), '발행 후 수정 = 🟠 재발행 필요');
+  const D2b = (await api('adminPW1', { op: 'tall', full: true })); const snap0 = (D2b.all || D2b).data.apub.find(x => x._id === nw._id).snap;
+  ok(Number(snap0.ankR) === 12, '재발행 전 회원앱 발행본 유지 (ankR 12)');
+  await pg.screenshot({ path: '/tmp/e2e/exam-m-stale.png' });
+  await fr.locator('[data-act=asPub][data-id="' + nw._id + '"]').click(); await pg.waitForTimeout(1500);
+  const D2c = (await api('adminPW1', { op: 'tall', full: true })); const snap1 = (D2c.all || D2c).data.apub.find(x => x._id === nw._id).snap;
+  ok(await pubTxt() === 'ok' && Number(snap1.ankR) === 11, '재발행 = 발행 완료, 발행본 갱신 (ankR 11)');
   await pg.screenshot({ path: '/tmp/e2e/exam-m-pub.png' });
   await pg.click('#examClose'); await pg.waitForTimeout(1500);
   ok(await pg.locator('#examOverlay').count() === 0, '닫기');
   const sum2 = await pg.locator('.memberAssessment').innerText();
-  ok(/발행됨/.test(sum2), '닫은 뒤 모바일 목록 새로 받음: ' + sum2.replace(/\s+/g, ' ').slice(0, 120));
+  ok(/발행 완료/.test(sum2), '닫은 뒤 모바일 목록 새로 받음: ' + sum2.replace(/\s+/g, ' ').slice(0, 120));
   // 2) 심폐지구력 탭: 따로 입력 → 같은 날 검사에 합쳐 저장 (5분·12분·2.4km)
   await pg.evaluate(() => sub(1)); await pg.waitForTimeout(200);
   await pg.click('text=+ 심폐지구력 기록');
@@ -75,6 +94,12 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   await pg.click('#examClose'); await pg.waitForTimeout(1500);
   ok(/12분 · 2400 m/.test(await pg.locator('.memberAssessment').innerText()), '심폐지구력 탭 목록에 기록');
   await pg.screenshot({ path: '/tmp/e2e/exam-m-runlist.png' });
+  // 회원정보에 생년월일이 없는 신규 회원 → 안내
+  const nd = await br.newPage({ viewport: { width: 400, height: 860 } }); nd.on('pageerror', e => errs.push(e.message));
+  await nd.goto(B + '/m/index.html'); await nd.evaluate(() => localStorage.setItem('teamPass', 'adminPW1'));
+  await nd.goto(B + '/pc/index.html?embed=assess&cid=' + noDob + '&open=new'); await nd.waitForSelector('[data-act=asSave]', { timeout: 20000 });
+  ok(/회원정보에 생년월일/.test(await nd.locator('.mnote').innerText().catch(() => '')) && await nd.locator('[data-d="as.dob"]').count() === 0, '회원정보 생년월일 없음 → 수정 안내 (검사지에서 따로 안 물음)');
+  await nd.close();
   // 결과 리포트는 모바일에서 열지 않아요 (embed=report → 띄운 화면 아님)
   const rp = await br.newPage({ viewport: { width: 400, height: 860 } });
   await rp.goto(B + '/m/index.html'); await rp.evaluate(() => localStorage.setItem('teamPass', 'adminPW1'));

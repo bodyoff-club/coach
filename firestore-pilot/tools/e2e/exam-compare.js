@@ -14,6 +14,7 @@ const tall = async () => { const r = await api({ op: 'tall', full: true }); retu
 (async () => {
   let seed = null; for (let i = 0; i < 40 && !seed; i++) { seed = JSON.parse(await (await fetch(B + '/seed')).text()); if (!seed) await new Promise(r => setTimeout(r, 500)); }
   const cl = (await tall()).clients.find(c => c.type === '웰니스러버' && !c.heldAsLead && c.sex === '여'), cid = cl._id, mem = seed.logins.find(l => l.clientId === cid);
+  await api({ op: 'batch', ops: [{ op: 'patch', col: 'clients', id: cid, data: { dob: WL.dob } }] });   // 생년월일은 회원정보에서 (검사지에서 따로 안 물어요)
   const br = await chromium.launch(), errs = [];
   const pg = async vp => { const p = await br.newPage({ viewport: vp }); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept()); return p; };
   const m = await pg({ width: 400, height: 860 });
@@ -28,7 +29,7 @@ const tall = async () => { const r = await api({ op: 'tall', full: true }); retu
   await m.locator('[data-d="as.date"]').fill(D8); await fill(m, WL); await m.waitForTimeout(400);
   const live = await m.evaluate(() => [...document.querySelectorAll('#asAreas .marow')].map(r => r.innerText.replace(/\s+/g, ' ')));
   ok(live.length === 13, '모바일 입력 중 영역별 결과 ' + live.length + '줄 (FMS 합계 + 11영역 + 관찰): ' + live.join(' | '));
-  await m.screenshot({ path: '/tmp/e2e/cmp-m-form.png', fullPage: true });
+  await m.screenshot({ path: '/tmp/e2e/cmp-m-form.png' });   /* fullPage 캡처는 다음 클릭을 빗나가게 해서 보이는 부분만 */
   await m.click('[data-act=asSave]'); await m.waitForTimeout(1500);
   const A = (await tall()).assessments.filter(x => x.clientId === cid && x.date === D8);
   ok(A.length === 1 && Number(A[0].runDist) === 2000 && Number(A[0].fmsSq) === 2 && Number(A[0].shpR) === 30, '심폐 먼저·기능평가 나중 → 같은 날 1건, 둘 다 남음');

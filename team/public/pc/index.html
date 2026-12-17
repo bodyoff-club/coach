@@ -204,6 +204,11 @@ html.embed, .embed body { background: #eae9e5; }
 .embed .marow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f1f0ec; font-size: 14px; }
 .embed .marow:last-child { border-bottom: 0; }
 .embed .mrow .grow { flex: 1; min-width: 0; }
+.embed .mpill.warn { background: #fff1d6; color: #8a4b0b; font-weight: 700; }
+.embed .mbtns { justify-content: flex-end; padding-top: 0; }
+.embed .mmini.on { background: #272729; color: #ffe582; border-color: #272729; }
+.embed .mbio { margin: 10px 0 0; font-size: 13px; color: #595853; }
+.embed .mnote { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1d6; color: #6b3f08; font-size: 13px; line-height: 1.5; }
 .embed .mpill { border-radius: 12px; padding: 5px 9px; font-size: 12px; background: #f3f2ef; white-space: nowrap; }
 .embed .mmini { padding: 8px 10px; border-radius: 12px; border: 1px solid #e4e1da; background: #fff; font-size: 13px; white-space: nowrap; }
 </style>
@@ -2016,17 +2021,21 @@ function embAreas(c, k) {
 function embOpen(c, id) {
   const r = id && D.assessments.find(x => x._id === id && x.clientId === c._id);
   if (r) { drafts.as = Object.assign({}, r); drafts.as.shIR = shLeg(r.shIR, r.hand); drafts.as.shER = shLeg(r.shER, r.hand); asEditId = id; }
-  else { const pv = D.assessments.filter(x => x.clientId === c._id && x.dob).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; drafts.as = { date: todayISO(), sex: c.sex || '', dob: pv ? pv.dob : '', examiner: myName() }; asEditId = null; }
+  else { const pv = D.assessments.filter(x => x.clientId === c._id && x.dob).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; drafts.as = { date: todayISO(), sex: c.sex || '', dob: c.dob || (pv ? pv.dob : ''), examiner: myName() }; asEditId = null; }   // 생년월일·성별 = 회원정보 (검사지에서 다시 묻지 않아요)
   asMode = 'form'; setTimeout(updateAsLive, 0);
+}
+function embBio(c, d) {   // 회원정보에 생년월일·성별이 없을 때 안내 (검사지에서 따로 입력하지 않아요)
+  const miss = [!c.dob ? '생년월일' : '', !c.sex ? '성별' : ''].filter(Boolean);
+  if (!miss.length) return `<p class="mbio">${esc(c.sex)} · ${esc(c.dob)} · 검사일 기준 만 ${d.date && c.dob ? Math.floor(calc({ dob: c.dob, date: d.date }, PAR).age) : '-'}세 <span class="muted">(회원정보)</span></p>`;
+  return `<p class="mnote">회원정보에 ${miss.join('·')}이 없어요. 모바일 회원 화면의 '회원 정보 → 수정'에서 입력해 주세요. 없으면 나이·성별 기준을 쓰는 영역(한 발 균형·심폐지구력 등)은 미측정으로 계산돼요.${!c.dob && d.dob ? ` 지금은 이전 검사의 생년월일(${esc(d.dob)})을 써요.` : ''}</p>`;
 }
 function embHead(d, need) {
   const names = SLOT_LIST.map(x => x.name).filter(Boolean), ex = d.examiner || '';
   if (ex && !names.includes(ex)) names.push(ex);
-  return `<div class="mf mgrid"><label>검사자<select data-d="as.examiner"><option value="">선택</option>${names.map(n => `<option${n === ex ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>검사일<input type="date" data-d="as.date" value="${esc(d.date || '')}"></label>${need.map(k => afield(INFO_FIELDS.find(f => f.k === k), d[k])).join('')}</div>`;
+  return `<div class="mf mgrid"><label>검사자<select data-d="as.examiner"><option value="">선택</option>${names.map(n => `<option${n === ex ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>검사일<input type="date" data-d="as.date" value="${esc(d.date || '')}"></label></div>`;
 }
 function asFormM(c, run) {
   const d = drafts.as, ath = !isWL(c);
-  if (!d._need) d._need = ['sex', 'dob'].filter(k => !d[k]);   // 자동평가에 필요한데 비어 있을 때만 보여요
   let tests = activeTests(c).filter(t => run ? isRunT(t) : !isRunT(t)), setBar = '';
   if (!run && ath) {
     const set = d._set || (asEditId ? 'all' : 'core'), ord = tests.slice().sort((a, b) => a.ord - b.ord);
@@ -2035,15 +2044,18 @@ function asFormM(c, run) {
   }
   const body = ['height', 'weight', 'sit', 'hand'].map(k => INFO_FIELDS.find(f => f.k === k));
   const cards = tests.map((t, i) => `<section class="mcard mf"><div class="mtest-h"><b>${run ? '' : (i + 1) + '. '}${esc(shortTitle(t))}</b>${t.noFlag ? '' : `<span id="fl-${t.flag}">${fchip(null)}</span>`}</div><div class="mgrid">${t.fields.map(f => afield(f, d[f.k])).join('')}</div>${run ? '' : `<input class="mob" data-d="as.${obKey(t)}" maxlength="200" value="${esc(d[obKey(t)] || '')}" placeholder="관찰소견 (선택)">`}${t.hint ? `<div id="hint-${t.no}" class="small"></div>` : ''}${t.calc && !t.table ? `<div class="mcalc">${t.calc.map(x => `<span>${esc(x[0])} <b id="cv-${x[1]}">-</b></span>`).join('')}</div>` : ''}</section>`).join('');
-  return `<div class="mcard"><div class="mtest-h"><b>${run ? '심폐지구력' : '기능평가'} ${asEditId ? '수정' : '입력'}</b><span class="mpill">${esc(c.name)}</span></div>${embHead(d, d._need)}${!run && ath ? `<div class="mf mgrid">${body.map(f => afield(f, d[f.k])).join('')}</div>` : ''}</div>
+  return `<div class="mcard"><div class="mtest-h"><b>${run ? '심폐지구력' : '기능평가'} ${asEditId ? '수정' : '입력'}</b><span class="mpill">${esc(c.name)}</span></div>${embHead(d, [])}${asEditId ? '' : embBio(c, d)}${!run && ath ? `<div class="mf mgrid">${body.map(f => afield(f, d[f.k])).join('')}</div>` : ''}</div>
     ${setBar}${cards}
     ${run ? '' : '<section class="mcard"><div class="mtest-h"><b>영역별 결과</b><span class="mpill">입력하면 바로 계산</span></div><div id="asAreas"></div></section>'}
     <div class="msave"><button class="mbtn" data-act="asSave"${canWrite ? '' : ' disabled'}>저장</button><button class="mbtn sub" data-act="asCancel">취소</button></div>`;
 }
+// 발행 상태: 미발행 / 발행 완료 / 🟠 재발행 필요(발행 뒤 내용이 바뀜 · 회원앱은 재발행 전까지 기존 발행본 그대로)
+const pubState = r => { const p = apubOf(r._id); return !p ? 'none' : apubKey(p.snap) !== apubKey(r) ? 'stale' : 'ok'; };
+const PUB_TXT = { none: '미발행', ok: '발행 완료', stale: '🟠 재발행 필요' };
 function embFuncList(c) {
   const rs = D.assessments.filter(x => x.clientId === c._id && hasFunc(c, x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const rows = rs.map(r => { const k = calc(r, PAR), pub = apubOf(r._id);
-    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(r.examiner || '')}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill">${pub ? '발행됨' : '미발행'}</span><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button><button class="mmini" data-act="${pub ? 'asUnpub' : 'asPub'}" data-id="${esc(r._id)}">${pub ? '발행 취소' : '발행'}</button></div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
+  const rows = rs.map(r => { const k = calc(r, PAR), st = pubState(r);
+    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(r.examiner || '')}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill${st === 'stale' ? ' warn' : ''}" data-pub="${st}">${PUB_TXT[st]}</span></div><div class="mrow mbtns"><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button>${st !== 'ok' ? `<button class="mmini on" data-act="asPub" data-id="${esc(r._id)}">${st === 'stale' ? '재발행' : '발행'}</button>` : ''}${st !== 'none' ? `<button class="mmini" data-act="asUnpub" data-id="${esc(r._id)}">발행 취소</button>` : ''}</div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
   return `<div class="mcard"><div class="mtest-h"><b>기능평가 기록</b></div>${rows || '<p class="muted">아직 기능평가 기록이 없어요.</p>'}</div><button class="mbtn" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 새 기능평가</button>`;
 }
 function embRunList(c) {
@@ -2714,8 +2726,8 @@ function apubPanel(c, rs) {
   const cr = credOf(c._id), n = rs.filter(r => apubOf(r._id)).length;
   const row = r => {
     const p = apubOf(r._id), changed = p && apubKey(p.snap) !== apubKey(r);
-    const st = p ? `<span class="chip ok">발행됨</span> <span class="muted small">${md(String(p.at || '').slice(0, 10))} 발행</span>${changed ? ' <span class="chip warn">발행 뒤 수정됨 · 다시 발행해야 회원에게 반영돼요</span>' : ''}` : '<span class="chip none">발행 안 함</span>';
-    const btn = `<button class="btn small${!p || changed ? ' primary' : ''}" data-act="asPub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>${!p ? '기능검사 발행' : changed ? '수정한 내용으로 다시 발행' : '다시 발행'}</button>${p ? `<button class="btn small" data-act="asUnpub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>발행 취소</button>` : ''}`;
+    const st = p ? (changed ? '<span class="chip warn">🟠 재발행 필요</span> <span class="muted small">발행 뒤 수정됨 · 재발행 전까지 회원앱은 기존 발행본</span>' : '<span class="chip ok">발행 완료</span>') + ` <span class="muted small">${md(String(p.at || '').slice(0, 10))} 발행</span>` : '<span class="chip none">미발행</span>';
+    const btn = `<button class="btn small${!p || changed ? ' primary' : ''}" data-act="asPub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>${!p ? '기능검사 발행' : changed ? '재발행' : '다시 발행'}</button>${p ? `<button class="btn small" data-act="asUnpub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>발행 취소</button>` : ''}`;
     return `<div class="lib-i" style="align-items:center;flex-wrap:wrap"><div class="t"><b>${md(r.date)}</b> 검사 &nbsp;${st}</div><div class="bar" style="margin:0">${btn}</div></div>`;
   };
   return `<div class="panel"><div class="bar" style="margin:0 0 6px"><h3 style="margin:0">회원 앱에 기능검사 발행</h3><span class="muted small">발행 ${n}건 / 검사 ${rs.length}건</span></div>${rs.slice(0, 6).map(row).join('')}${rs.length > 6 ? `<details><summary class="muted small" style="cursor:pointer;padding:8px 0">이전 검사 ${rs.length - 6}건 더 보기</summary>${rs.slice(6).map(row).join('')}</details>` : ''}
@@ -4034,7 +4046,7 @@ document.addEventListener('click', async e => {
       }
       case 'saveSnap': toast('요약 점수 직접 입력은 종료됐어요'); break;
       case 'delSnap': toast('예전 요약 점수 기록은 보존해요'); break;
-      case 'asNew': if (EMBED) { embOpen(c, ''); renderAll(); updateAsLive(); window.scrollTo(0, 0); break; } { const pv = D.assessments.filter(x => x.clientId === c._id && x.dob).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; drafts.as = { date: todayISO(), sex: c.sex || '', dob: pv ? pv.dob : '' }; } asEditId = null; asMode = 'form'; renderAll(); updateAsLive(); window.scrollTo(0, 0); break;
+      case 'asNew': if (EMBED) { embOpen(c, ''); renderAll(); updateAsLive(); window.scrollTo(0, 0); break; } { const pv = D.assessments.filter(x => x.clientId === c._id && x.dob).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; drafts.as = { date: todayISO(), sex: c.sex || '', dob: c.dob || (pv ? pv.dob : '') }; } asEditId = null; asMode = 'form'; renderAll(); updateAsLive(); window.scrollTo(0, 0); break;   // 생년월일·성별 = 회원정보 (없으면 이전 검사의 생년월일)
       case 'asEdit': { const r = D.assessments.find(x => x._id === id); if (r) { drafts.as = Object.assign({}, r); drafts.as.shIR = shLeg(r.shIR, r.hand); drafts.as.shER = shLeg(r.shER, r.hand); asEditId = id; asMode = 'form'; renderAll(); updateAsLive(); window.scrollTo(0, 0); } break; }
       case 'asSet': drafts.as._set = t.dataset.v === 'all' ? 'all' : 'core'; renderAll(); updateAsLive(); break;
       case 'asCancel': asMode = 'list'; asEditId = null; drafts.as = {}; renderAll(); break;

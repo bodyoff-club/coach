@@ -682,7 +682,9 @@
       const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext'];
       const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
       const isRun = key => /^run/.test(key), val = v => v !== undefined && v !== null && v !== '';
-      const pubOf = id => (R.apub || []).some(x => x._id === id);
+      // 발행 상태 (PC apubPanel 과 같은 비교: 발행본 snap ↔ 지금 검사, updatedAt·코치 의견 칸 제외)
+      const DROP = ['_id', 'owner', 'coachOpinion', 'coachHome', 'coachNext', 'updatedAt'], key = o => JSON.stringify(Object.keys(o || {}).filter(k => !DROP.includes(k) && o[k] !== undefined && o[k] !== null && o[k] !== '').sort().map(k => [k, o[k]]));
+      const pubOf = r => { const p = (R.apub || []).find(x => x._id === r._id); return !p ? '미발행' : p.snap && key(p.snap) !== key(r) ? '🟠 재발행 필요' : '발행 완료'; };
       const line = (r, txt, tab) => '<button type=button class=row onclick="TEAM.openExam(\'' + tab + '\',\'' + esc(r._id) + '\')"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(r.examiner) + '</small>' : '') + '</span><small>' + txt + '</small></button>';
       let body;
       if (k === 2) body = reportComingSoon();
@@ -691,7 +693,7 @@
         body = box(runs.length ? runs.slice(0, 10).map(r => line(r, esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)), 'cardio')).join('') : '<p class=muted>아직 심폐지구력 기록이 없어요.</p>') + bt('+ 심폐지구력 기록', "TEAM.openExam('cardio','new')", 'btn');
       } else {
         const fs = rs.filter(r => Object.keys(r).some(key => !META.includes(key) && !isRun(key) && !/^ob_/.test(key) && val(r[key])));
-        body = box(fs.length ? fs.slice(0, 10).map(r => line(r, pubOf(r._id) ? '발행됨' : '미발행', 'assess')).join('') : '<p class=muted>아직 기능평가 기록이 없어요.</p>') + bt('+ 새 기능평가', "TEAM.openExam('assess','new')", 'btn') + bt('기록 수정 · 회원앱 발행 관리 〉', "TEAM.openExam('assess','')", 'row');
+        body = box(fs.length ? fs.slice(0, 10).map(r => line(r, pubOf(r), 'assess')).join('') : '<p class=muted>아직 기능평가 기록이 없어요.</p>') + bt('+ 새 기능평가', "TEAM.openExam('assess','new')", 'btn') + bt('기록 수정 · 회원앱 발행 관리 〉', "TEAM.openExam('assess','')", 'row');
       }
       return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabsHtml + body + '</div>';
     };
