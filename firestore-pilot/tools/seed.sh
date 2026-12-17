@@ -8,6 +8,6 @@ P="$1"; PW="$2"; C="$3"
 case "$P" in ''|bodyoff-club) echo "개발 프로젝트 ID 를 적어 주세요"; exit 1;; esac
 if [ "$P" = bodyoff-team ] && [ "$C" != review ]; then echo "bodyoff-team 에서는 검수 센터(review)에만 넣을 수 있어요"; exit 1; fi
 [ -n "$PW" ] || { echo "테스트 대표 비밀번호를 적어 주세요"; exit 1; }
-BODY=$(node -e 'process.stdout.write(JSON.stringify({op:"pilotSeed",pass:process.argv[1]}))' "$PW")
+BODY=$(node -e 'const o={op:"pilotSeed",pass:process.argv[1]};if(process.argv[2])o.center=process.argv[2];process.stdout.write(JSON.stringify(o))' "$PW" "$C")   # 센터를 꼭 적어 보내요 (안 적으면 기본 센터 bodyoff 로 가요)
 curl -s -X POST -H 'Content-Type: text/plain;charset=utf-8' --data "$BODY" "https://asia-northeast3-$P.cloudfunctions.net/api"
 echo

@@ -37,6 +37,7 @@ cd .. && sh release.sh preview   # 확인 글자: 미리보기 → 강사 앱·�
 cd tools
 node center.js bodyoff-team config '{"defaultCenter":"bodyoff","hosts":{"<강사 미리보기 도메인>":"review","<회원앱 미리보기 도메인>":"review"}}' --real
 ```
+- 연결은 30초 안에 반영돼요. 미리보기 주소 2개만 검수 센터로 가고, 그 밖의 주소(실제 주소 포함)는 기본 센터 bodyoff 로 가요. 검수 비밀번호는 실제 센터에서, 실제 비밀번호는 미리보기에서 통하지 않아요 (functions/test/release-route.test.js 로 확인).
 - 가상 회원 30명 넣기: `sh tools/seed.sh bodyoff-team <검수 대표 비밀번호> review` (회원앱 시험 로그인 3개가 나와요)
 - 강사 PC·폰에서 검수 대표 비밀번호로 로그인 → 수강권·수업·예약·알림·회원앱 확인
 - 회원 폰(안드로이드 / 아이폰 홈 화면 추가)에서 앱 푸시 켜기 → 수업 완료 알림이 오는지
@@ -55,7 +56,7 @@ node center.js bodyoff-team config '{"defaultCenter":"bodyoff","hosts":{"<강사
    node verify.js --project bodyoff-team --source <사본>.xlsx --exclude ~/bodyoff-migrate/exclude.json --trial staff1
    node backup.js --project bodyoff-team        # 이전 직후 백업
    ```
-5. 미리보기를 실제 센터로: `node center.js bodyoff-team config '{"hosts":{}}' --real` → 미리보기 주소에서 실제 회원·비밀번호로 확인
+5. 미리보기를 실제 센터로: `node center.js bodyoff-team config '{"hosts":{}}' --real` (적은 항목은 통째로 바뀌어서 미리보기 연결이 모두 지워져요. 화면에 '주소 연결 {}' 이 나오면 성공) → 미리보기 주소에서 실제 회원·비밀번호로 확인
 
 ## 4. 실제 주소 전환 (진우님 승인 뒤)
 ```

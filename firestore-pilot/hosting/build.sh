@@ -10,6 +10,8 @@ P="$1"; [ -n "$P" ] || { echo "프로젝트 ID 를 적어 주세요"; exit 1; }
 API="${API_URL:-https://asia-northeast3-$P.cloudfunctions.net/api}"
 ORIGIN="$(echo "$API" | sed -E "s#(https?://[^/]+).*#\1#")"
 OLD='https://script.google.com/macros/s/AKfycbzuQECN1JVvw7aMY9fReqdgWkcRH0jmTljFcTsWYVOuq2FRAk7fAe8QMtggqS0wfAUr/exec'
+# 글자 그대로 바꾸기 (맥·리눅스 같은 결과. sed -i 는 맥에서 다르게 동작해서 쓰지 않아요): rep <파일> <찾을 글자> <바꿀 글자>
+rep() { node -e 'const fs=require("fs"),[f,a,b]=process.argv.slice(1);const s=fs.readFileSync(f,"utf8");if(!s.includes(a)){process.exit(3)}fs.writeFileSync(f,s.split(a).join(b))' "$1" "$2" "$3"; }
 rm -rf out && mkdir -p out/team out/club
 # TEAM (모바일 m/ + PC pc/ + 기기 자동 전환 index.html)
 cp -r ../../team/public/. out/team/
@@ -24,9 +26,9 @@ document.addEventListener('DOMContentLoaded', function () { var b = document.cre
 JS
 fi
 cp delta.js out/team/m/delta.js   # 저장 응답 줄이기 (바뀐 회원만 받아서 합치기)
-sed -i 's#<script src="config.js"></script>#<script src="config.js"></script><script src="delta.js"></script>#' out/team/m/index.html
+rep out/team/m/index.html '<script src="config.js"></script>' '<script src="config.js"></script><script src="delta.js"></script>'
 grep -q 'src="delta.js"' out/team/m/index.html || { echo "m/index.html 에 delta.js 를 넣지 못했어요"; exit 1; }
-sed -i "s#$OLD#$API#g" out/team/pc/index.html
+rep out/team/pc/index.html "$OLD" "$API" || true   # PC 는 저장된 주소가 없을 수도 있어요
 # CLUB (회원앱)
 cp -r club-src/. out/club/
 if [ "$MODE" = prod ]; then
@@ -35,7 +37,8 @@ if [ "$MODE" = prod ]; then
   sed -e 's#<base href="../">##' -e 's#<script src="preview/config.js"></script>#<script src="config.js"></script>#' -e 's#<title>\[검수\] 바디오프짐</title>#<title>바디오프짐</title>#' \
       -e "s#<link rel=\"preconnect\" href=\"https://script.google.com\">#<link rel=\"preconnect\" href=\"$ORIGIN\">#" club-src/index.html > out/club/index.html
   grep -q '<script src="config.js"></script>' out/club/index.html && ! grep -q '<base href' out/club/index.html || { echo "회원앱 운영 화면 변환 실패"; exit 1; }
-  grep -q '<link rel="manifest"' out/club/index.html || sed -i 's#<link rel="apple-touch-icon"#<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon"#' out/club/index.html
+  grep -q '<link rel="manifest"' out/club/index.html || rep out/club/index.html '<link rel="apple-touch-icon"' '<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon"'
   cp club-prod/sw.js club-prod/manifest.webmanifest out/club/
   cat > out/club/config.js <<JS
 // 회원앱 서버 주소 (새 Firebase 서버). 화면·서비스워커가 함께 읽어요.
@@ -43,7 +46,7 @@ self.BOG_API = '$API';
 self.BOG_PUSH = true;    // 앱 푸시·알림함·알림 누르면 해당 화면
 JS
   printf 'User-agent: *\nDisallow: /\n' > out/club/robots.txt
-  if grep -q 'BOG_PREVIEW\s*=\s*true' out/club/config.js; then echo "운영 config 에 검수 표시가 있어요"; exit 1; fi
+  if grep -qE 'BOG_PREVIEW[[:space:]]*=[[:space:]]*true' out/club/config.js; then echo "운영 config 에 검수 표시가 있어요"; exit 1; fi
 else
 cat > out/club/preview/config.js <<JS
 // [Firestore 시험] 개발 프로젝트 $P 의 시험 서버에 연결해요. 운영·테스트 Apps Script 와 따로예요.
@@ -53,7 +56,8 @@ self.BOG_PREVIEW = true; // 저장 이름 bogp_ (운영 bog_ 와 따로), 서비
 self.BOG_PUSH = true;    // 새 서버: 앱 푸시 켜기·알림함·알림 누르면 해당 화면 (push-sw.js)
 if (self.document) document.addEventListener('DOMContentLoaded', function () { var b = document.createElement('div'); b.textContent = 'Firestore 시험 서버'; b.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99999;background:#e8590c;color:#fff;font:600 11px/1 sans-serif;padding:5px 8px;border-radius:10px;opacity:.9;pointer-events:none'; document.body.appendChild(b); });
 JS
-sed -i "s#https://script.google.com\"#$ORIGIN\"#; s#<link rel=\"preconnect\" href=\"https://script.google.com\">#<link rel=\"preconnect\" href=\"$ORIGIN\">#" out/club/index.html
+rep out/club/index.html '<link rel="preconnect" href="https://script.google.com">' "<link rel=\"preconnect\" href=\"$ORIGIN\">" || true
+rep out/club/index.html 'https://script.google.com"' "$ORIGIN\"" || true
 fi
 # 남은 Apps Script 주소가 없어야 해요 (있으면 멈춰요)
 if grep -rlE "script.google.com/macros/s/AKfy" out >/dev/null 2>&1; then echo "Apps Script 주소가 남아 있어요:"; grep -rlE "script.google.com/macros/s/AKfy" out; exit 1; fi

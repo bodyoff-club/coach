@@ -28,7 +28,12 @@ const readPush = f => { const o = JSON.parse(fs.readFileSync(f, 'utf8')); return
 const db = getFirestore(initializeApp({ projectId: project }));
 const ver = () => Date.now().toString(36);
 (async () => {
-  if (cmd === 'config') { await db.collection('platform').doc('config').set(Object.assign(JSON.parse(a1), { v: ver() }), { merge: true }); }
+  if (cmd === 'config') {   // 적은 항목만 통째로 바꿔요 (hosts:{} 를 적으면 미리보기 연결이 모두 지워져요). 나머지 항목은 그대로
+    const o = Object.assign(JSON.parse(a1), { v: ver() });
+    await db.collection('platform').doc('config').set(o, { mergeFields: Object.keys(o) });
+    const now = (await db.collection('platform').doc('config').get()).data() || {};
+    console.log('플랫폼 설정: 기본 센터 ' + (now.defaultCenter || 'bodyoff') + ' · 주소 연결 ' + JSON.stringify(now.hosts || {}));
+  }
   else if (cmd === 'create') { const slots = JSON.parse(fs.readFileSync(a2, 'utf8')); console.log(await createCenter(db, a1, { name: a3 || a1, slots, legacy: LEGACY, push: PUSHF ? readPush(PUSHF) : undefined })); }
   else if (cmd === 'push') { if (!CENTER_ID.test(a1 || '')) throw new Error('BAD_CENTER_ID'); await db.collection('centers').doc(a1).update({ push: readPush(a2), v: ver() }); }
   else if (cmd === 'slots') {
