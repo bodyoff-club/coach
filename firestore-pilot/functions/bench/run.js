@@ -67,10 +67,15 @@ async function scenario(E, db, N) {
     const recCount = [...data.members.values()].reduce((a, M) => a + Object.values(M).reduce((b, l) => b + l.length, 0), 0) + data.global.passes.length + N;
     console.log(`\n== 회원 ${N}명, 문서 ${recCount}건`);
     const R = res.sizes[N] = { docs: recCount };
+    const ONLY = process.env.ONLY || '';   // 'after' 면 개선 후만 (큰 규모에서 에뮬레이터 메모리 아끼기)
+    let prev = {}; try { prev = JSON.parse(fs.readFileSync(path.join(__dirname, 'result-' + today + '.json'), 'utf8')).sizes || {}; } catch (e) { prev = {}; }
+    Object.keys(prev).forEach(k => { if (!res.sizes[k]) res.sizes[k] = prev[k]; });
+    if (ONLY !== 'after') {
     let t = Date.now(); await wipe(dbOld); const nOld = await writeOld(dbOld, data); console.log('개선 전 데이터', nOld, (Date.now() - t) + 'ms');
     R.before = await scenario(Engine, dbOld, N); console.log('개선 전', JSON.stringify(R.before));
     await wipe(dbOld);
-    t = Date.now(); await wipe(dbNew); const nNew = await writeNew(dbNew, data, 'main', new Engine2(dbNew, opts), today); console.log('개선 후 데이터', nNew, (Date.now() - t) + 'ms');
+    } else R.before = (prev[N] || {}).before;
+    let t = Date.now(); await wipe(dbNew); const nNew = await writeNew(dbNew, data, 'main', new Engine2(dbNew, opts), today); console.log('개선 후 데이터', nNew, (Date.now() - t) + 'ms');
     R.after = await scenario(Engine2, dbNew, N); console.log('개선 후', JSON.stringify(R.after));
     await wipe(dbNew);
     fs.writeFileSync(path.join(__dirname, 'result-' + today + '.json'), JSON.stringify(res, null, 1));
