@@ -1,0 +1,169 @@
+{
+ "today": "2026-12-17",
+ "N": 30,
+ "runs": [
+  {
+   "years": 1,
+   "members": 30,
+   "docs": 18850,
+   "perMember": 628,
+   "bundle": {
+    "members": 30,
+    "avgKB": 44.9,
+    "maxKB": 47.6,
+    "overLimit": 0
+   },
+   "coldAdminLite": {
+    "ms": 1521,
+    "reads": 2292,
+    "kb": 697.5,
+    "gzKb": 35.7,
+    "ok": true
+   },
+   "coldAdminFull": {
+    "ms": 373,
+    "reads": 70,
+    "kb": 1234.6,
+    "gzKb": 69.5,
+    "ok": true
+   },
+   "detail": {
+    "ms": 7,
+    "reads": 1,
+    "kb": 47.6,
+    "gzKb": 4.8,
+    "ok": true
+   },
+   "memberAllYears": {
+    "ms": 240,
+    "reads": 602,
+    "records": 601,
+    "lessons": 104
+   },
+   "memberLastYear": {
+    "ms": 259,
+    "reads": 602
+   },
+   "coldMemberApp": {
+    "ms": 52,
+    "reads": 8,
+    "kb": 18,
+    "gzKb": 1.4,
+    "ok": true
+   },
+   "oldestPassUsed": 24
+  },
+  {
+   "years": 3,
+   "members": 30,
+   "docs": 56450,
+   "perMember": 1882,
+   "bundle": {
+    "members": 30,
+    "avgKB": 65.2,
+    "maxKB": 68.1,
+    "overLimit": 0
+   },
+   "coldAdminLite": {
+    "ms": 2153,
+    "reads": 8052,
+    "kb": 1029.5,
+    "gzKb": 51.4,
+    "ok": true
+   },
+   "coldAdminFull": {
+    "ms": 437,
+    "reads": 70,
+    "kb": 1913.9,
+    "gzKb": 118.4,
+    "ok": true
+   },
+   "detail": {
+    "ms": 16,
+    "reads": 1,
+    "kb": 72.1,
+    "gzKb": 6.7,
+    "ok": true
+   },
+   "memberAllYears": {
+    "ms": 296,
+    "reads": 1902,
+    "records": 1901,
+    "lessons": 313
+   },
+   "memberLastYear": {
+    "ms": 266,
+    "reads": 689
+   },
+   "coldMemberApp": {
+    "ms": 57,
+    "reads": 8,
+    "kb": 24.7,
+    "gzKb": 1.8,
+    "ok": true
+   },
+   "oldestPassUsed": 24
+  },
+  {
+   "years": 5,
+   "members": 30,
+   "docs": 94174,
+   "perMember": 3139,
+   "bundle": {
+    "members": 30,
+    "avgKB": 68.3,
+    "maxKB": 70.4,
+    "overLimit": 0
+   },
+   "coldAdminLite": {
+    "ms": 3475,
+    "reads": 14532,
+    "kb": 1149.1,
+    "gzKb": 66.4,
+    "ok": true
+   },
+   "coldAdminFull": {
+    "ms": 456,
+    "reads": 70,
+    "kb": 2134.4,
+    "gzKb": 148.4,
+    "ok": true
+   },
+   "detail": {
+    "ms": 9,
+    "reads": 1,
+    "kb": 79.5,
+    "gzKb": 7.9,
+    "ok": true
+   },
+   "memberAllYears": {
+    "ms": 329,
+    "reads": 3130,
+    "records": 3129,
+    "lessons": 522
+   },
+   "memberLastYear": {
+    "ms": 276,
+    "reads": 729
+   },
+   "coldMemberApp": {
+    "ms": 51,
+    "reads": 8,
+    "kb": 21.1,
+    "gzKb": 1.6,
+    "ok": true
+   },
+   "oldestPassUsed": 24
+  }
+ ],
+ "overLimit": {
+  "bundleNull": true,
+  "rawMB": 0.8,
+  "readMs": 1011,
+  "reads": 1220,
+  "lessonsLoaded": 700,
+  "passUsed": 700,
+  "saveOk": true,
+  "usedAfterSave": 701
+ }
+}

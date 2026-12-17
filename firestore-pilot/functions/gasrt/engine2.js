@@ -89,7 +89,7 @@ class Engine2 {
   async settle(cid, rows, ids, fz, mv) {
     let lo = '9999', hi = '0000';
     ids.forEach(id => { const p = JSON.parse(rows.get('passes').get(id).j); const s = [p.from, p.start, p.paid].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (s < lo) lo = s; if (p.end > hi) hi = p.end; });
-    const q = await this.recs(cid).where('d', '>=', lo).where('d', '<=', hi).get(); this.reads += q.size;
+    const q = await this.recs(cid).where('col', '==', 'training').where('d', '>=', lo).where('d', '<=', hi).get(); this.reads += q.size;   // 사용 횟수는 수업일지만으로 계산해요 (색인: recs col+d)
     const ext = new Map(); rows.forEach((t, col) => ext.set(col, new Map(t)));
     q.forEach(d => { const x = d.data(); if (!LESSON_COLS.has(x.col)) return; if (!ext.has(x.col)) ext.set(x.col, new Map()); ext.get(x.col).set(x.id, { j: x.j, d: x.d }); });
     const snap = await this.propsRef.get(); this.reads++;
@@ -307,7 +307,7 @@ class Engine2 {
       (o[col] = o[col] || {})[id] = [x.j, x.d];
     }));
     const j = JSON.stringify(o);
-    return { j: j.length > BUNDLE_MAX ? null : j, lf };
+    return { j: Buffer.byteLength(j, 'utf8') > BUNDLE_MAX ? null : j, lf };   // Firestore 한도(1MiB)는 바이트 기준이에요 (한글 1자 = 3바이트)
   }
 
   async handle(body, method = 'POST', params = {}) {

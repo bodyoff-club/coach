@@ -1,5 +1,5 @@
 'use strict';
-// 규모별 가상 데이터 (회원 1명당 1년치 기록). 실제 회원 정보는 없어요.
+// 규모별 가상 데이터 (회원 1명당 1년치 기록, years 를 주면 그 햇수만큼). 실제 회원 정보는 없어요.
 //   회원 1명 1년: 수업 104(주 2회)·발행 104·확인 ~90·컨디션 156·과제 기록 100·메시지 24·메모 12·통증 12·과제 8·검사 4·발행 4·리포트 2·처방 2·결과 1·회원앱 상태 1 ≈ 620건
 //   수강권 24회권을 순서대로 4~5개 (마지막 것만 사용 중)
 const OWNERS = ['step1', 'staff2', 'step3', 'admin'];
@@ -9,15 +9,16 @@ const pad = (n, w) => String(n).padStart(w, '0');
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 // 반환: { global: { col: [[id, obj]] }, members: Map(cid → { col: [[id, obj]] }) }
-function generate(N, today) {
+function generate(N, today, years) {
+  const Y = Math.max(1, Number(years) || 1), span = 365 * Y - 1;
   const global = { clients: [], passes: [], staff: [] }, members = new Map();
   const now = today + 'T09:00:00.000Z';
   for (let i = 1; i <= N; i++) {
     const r = rng(i * 7919), cid = 'b' + pad(i, 4), owner = OWNERS[i % OWNERS.length], name = '가상 회원 ' + pad(i, 4);
     const M = {}; const put = (col, id, o) => (M[col] = M[col] || []).push([id, o]);
-    global.clients.push([cid, { name, type: i % 5 ? '웰니스러버' : '선수', sex: i % 2 ? '여' : '남', age: 25 + (i % 30), note: '규모 시험용 가상 회원', createdAt: addDays(today, -400), owner }]);
+    global.clients.push([cid, { name, type: i % 5 ? '웰니스러버' : '선수', sex: i % 2 ? '여' : '남', age: 25 + (i % 30), note: '규모 시험용 가상 회원', createdAt: addDays(today, -span - 36), owner }]);
     // 수업 날짜: 1년 전부터 주 2회
-    const days = []; for (let d = -364; d <= -1; d++) { const wd = (d + 364 + i) % 7; if (wd === 1 || wd === 4) days.push(addDays(today, d)); }
+    const days = []; for (let d = -span; d <= -1; d++) { const wd = (d + span + i) % 7; if (wd === 1 || wd === 4) days.push(addDays(today, d)); }
     // 수강권: 24회씩
     let pk = 0, left = 0, pid = '';
     days.forEach((date, k) => {
@@ -32,7 +33,7 @@ function generate(N, today) {
       put('lessonpub', id, { clientId: cid, at: date + 'T11:00:00.000Z', by: owner, reqAt: date + 'T11:00:00.000Z', log: [{ at: date + 'T11:00:00.000Z', by: owner, act: '발행' }] });
       if (r() < 0.87) put('lessonacks', id, { clientId: cid, date, at: date + 'T20:00:00.000Z', confirm: '확인 완료' });
     });
-    for (let d = -364; d <= 0; d++) { const date = addDays(today, d);
+    for (let d = -span; d <= 0; d++) { const date = addDays(today, d);
       if (r() < 0.43) put('checkins', cid + '_' + date, { clientId: cid, date, sleep: 3 + Math.floor(r() * 6), fatigue: 2 + Math.floor(r() * 5), stress: 4, sleepH: 7, diet: 'o', by: 'client' });
       if (r() < 0.27) put('tlogs', cid + '_' + date + '_t', { clientId: cid, date, taskId: 'T' + cid + '_1', done: true });
       if (r() < 0.066) put('msgs', cid + '_' + date + '_m', { clientId: cid, date, from: 'client', text: '오늘 운동 후 허벅지가 조금 뻐근해요', at: date + 'T21:00:00.000Z' });
@@ -40,11 +41,11 @@ function generate(N, today) {
       if (r() < 0.016) put('pains', cid + '_' + date + '_p', { clientId: cid, date, part: '무릎', level: 3 });
       if (r() < 0.016) put('selfpain', cid + '_' + date + '_s', { clientId: cid, date, part: '허리', level: 2 });
     }
-    for (let k = 1; k <= 8; k++) put('tasks', 'T' + cid + '_' + k, { clientId: cid, title: '홈 과제 ' + k, items: [{ name: '브릿지', sets: '3×15' }], createdAt: addDays(today, -45 * k) });
-    for (let k = 1; k <= 4; k++) { const date = addDays(today, -90 * k + 10);
+    for (let k = 1; k <= 8 * Y; k++) put('tasks', 'T' + cid + '_' + k, { clientId: cid, title: '홈 과제 ' + k, items: [{ name: '브릿지', sets: '3×15' }], createdAt: addDays(today, -45 * k) });
+    for (let k = 1; k <= 4 * Y; k++) { const date = addDays(today, -90 * k + 10);
       put('assessments', 'A' + cid + '_' + date, { clientId: cid, date, items: { squat: 2, lunge: 2, pushup: 15, plank: 60 } });
       put('apub', 'A' + cid + '_' + date, { clientId: cid, at: date + 'T12:00:00.000Z' }); }
-    for (let k = 1; k <= 2; k++) { put('reports', 'R' + cid + '_' + k, { clientId: cid, date: addDays(today, -180 * k), title: '분기 리포트' }); put('rx', 'X' + cid + '_' + k, { clientId: cid, title: '처방 ' + k, items: [] }); }
+    for (let k = 1; k <= 2 * Y; k++) { put('reports', 'R' + cid + '_' + k, { clientId: cid, date: addDays(today, -180 * k), title: '분기 리포트' }); put('rx', 'X' + cid + '_' + k, { clientId: cid, title: '처방 ' + k, items: [] }); }
     put('results', cid, { clientId: cid, at: now, scores: { mobility: 70, strength: 65 } });
     put('memberstate', cid, { clientId: cid, seen: now });
     members.set(cid, M);
