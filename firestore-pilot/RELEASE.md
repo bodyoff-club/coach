@@ -28,6 +28,8 @@ sh release.sh server        # 확인 글자: bodyoff-team
 끝에 나오는 점검 주소에 `"ok":true`, `[운영] …` 이 보이면 성공.
 
 ## 2. 검수용 센터 (가상 회원으로 클라우드 검수)
+`~/bodyoff-migrate/slots-review.json` 을 만들어요 (검수 전용 비밀번호, 실제 비밀번호와 다르게):
+`{"admin":{"name":"대표","pass":"검수용대표비번8자이상"},"step1":{"name":"스탭1","pass":"검수용강사비번"}}`
 ```
 cd tools
 node center.js bodyoff-team create review ~/bodyoff-migrate/slots-review.json "검수 센터" --real --push ~/bodyoff-migrate/push.json
@@ -35,7 +37,8 @@ cd .. && sh release.sh preview   # 확인 글자: 미리보기 → 강사 앱·�
 cd tools
 node center.js bodyoff-team config '{"defaultCenter":"bodyoff","hosts":{"<강사 미리보기 도메인>":"review","<회원앱 미리보기 도메인>":"review"}}' --real
 ```
-- 강사 PC·폰에서 검수 센터 대표 비밀번호로 로그인 → 설정 화면에서 가상 회원 넣기(pilotSeed) → 수강권·수업·예약·알림·회원앱 확인
+- 가상 회원 30명 넣기: `sh tools/seed.sh bodyoff-team <검수 대표 비밀번호> review` (회원앱 시험 로그인 3개가 나와요)
+- 강사 PC·폰에서 검수 대표 비밀번호로 로그인 → 수강권·수업·예약·알림·회원앱 확인
 - 회원 폰(안드로이드 / 아이폰 홈 화면 추가)에서 앱 푸시 켜기 → 수업 완료 알림이 오는지
 - 실제 회원이 있는 센터에는 가상 회원 넣기가 막혀 있어요(HAS_REAL_DATA)
 
@@ -49,8 +52,8 @@ node center.js bodyoff-team config '{"defaultCenter":"bodyoff","hosts":{"<강사
    cd migrate
    node import.js --project bodyoff-team --real --source <사본>.xlsx --props ~/bodyoff-migrate/props.json --exclude ~/bodyoff-migrate/exclude.json --trial staff1 --dry
    node import.js …(같은 옵션, --dry 빼고)
-   node verify.js --project bodyoff-team --real --source <사본>.xlsx --exclude ~/bodyoff-migrate/exclude.json --trial staff1
-   node backup.js --project bodyoff-team --real        # 이전 직후 백업
+   node verify.js --project bodyoff-team --source <사본>.xlsx --exclude ~/bodyoff-migrate/exclude.json --trial staff1
+   node backup.js --project bodyoff-team        # 이전 직후 백업
    ```
 5. 미리보기를 실제 센터로: `node center.js bodyoff-team config '{"hosts":{}}' --real` → 미리보기 주소에서 실제 회원·비밀번호로 확인
 
@@ -64,4 +67,4 @@ sh release.sh live          # 확인 글자: 전환
 
 ## 되돌리기
 - 화면: Firebase 콘솔 → Hosting → bodyoff-team / bodyoff-club → 출시 기록 → 이전 버전 **롤백** (회원앱은 예전 Apps Script 연결 화면으로 돌아가요)
-- 데이터: `node backup.js --project bodyoff-team --real` → 운영 시트 형식 xlsx → 운영 시트 사본에 붙여넣기 → Apps Script SSID 를 사본으로 (전환 뒤 입력분까지 이어져요)
+- 데이터: `node backup.js --project bodyoff-team` → 운영 시트 형식 xlsx → 운영 시트 사본에 붙여넣기 → Apps Script SSID 를 사본으로 (전환 뒤 입력분까지 이어져요)
