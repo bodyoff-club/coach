@@ -85,6 +85,22 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   console.log('     p01 수강권(PC)', leftAfterLesson);
   const sameLeft = await m.evaluate(() => JSON.stringify((TEAM.lastTm.passes || []).filter(p => p.clientId === 'p01').map(p => [p._id, Object.assign({}, p.usage, { ids: undefined })])));
   const pcLeft = await left(); ok(sameLeft === pcLeft, 'PC·모바일 수강권 사용·잔여 같음 (목록 요약에선 회원을 열기 전 수업 ID 목록은 빼요)'); if (sameLeft !== pcLeft) console.log(sameLeft, '\n', pcLeft);
+  // 6) 스케줄 → 회원앱: 홈 다음 수업 · 예약 목록 · 변경/취소 알림
+  const add = n => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
+  const bk = await pc.evaluate(async d => { const r1 = await rpc({ op: 'tsched', act: 'add', clientId: 'p01', date: d[0], time: '10:00', len: 50 }); const r2 = await rpc({ op: 'tsched', act: 'add', type: '서비스', clientId: 'p01', date: d[1], time: '11:00', len: 50 }); const r3 = await rpc({ op: 'tsched', act: 'add', clientId: 'p01', date: d[2], time: '12:00', len: 50 }); return [r1.ids[0], r2.ids[0], r3.ids[0]]; }, [add(2), add(4), add(6)]);
+  await pc.evaluate(async b => { await rpc({ op: 'tsched', act: 'edit', id: b[0], time: '09:00' }); await rpc({ op: 'tsched', act: 'cancel', id: b[2], reason: '회원 요청' }); }, bk);
+  await c.reload(); await c.waitForSelector('#nextLesson:not([hidden])', { timeout: 20000 }).catch(() => {});
+  const nl = await c.evaluate(() => { const b = document.getElementById('nextLesson'); return b && !b.hidden ? b.innerText.replace(/\s+/g, ' ') : ''; });
+  ok(/다음 수업/.test(nl) && /09:00/.test(nl), '회원앱 홈 다음 수업 1건: ' + nl);
+  const bell = await c.evaluate(() => [...document.querySelectorAll('#homeAlertList [data-sched-go]')].map(b => b.innerText.replace(/\s+/g, ' ')));
+  ok(bell.some(t => /취소/.test(t)) && bell.some(t => /바뀌었/.test(t)), '회원앱 알림: 예약 변경·취소 ' + bell.length + '건');
+  await c.waitForTimeout(3500); await c.evaluate(() => { if (document.getElementById('fortune').open && window.closeFortune) closeFortune(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }); await c.waitForTimeout(600);
+  await c.click('#nextLesson'); await c.waitForTimeout(800);
+  const rows = await c.evaluate(() => [...document.querySelectorAll('#schedBody .sched-row')].map(r => r.innerText.replace(/\s+/g, ' ')));
+  ok(rows.length === 2 && /서비스/.test(rows[1]), '누르면 앞으로의 예약 전체 ' + JSON.stringify(rows));
+  await c.screenshot({ path: '/tmp/e2e/club-sched.png' });
+  await c.evaluate(() => document.getElementById('schedDialog').close());
+  ok(await c.evaluate(() => !document.querySelector('#homeAlertList [data-sched-go]')), '목록을 열면 예약 알림은 읽음');
   ok(!errs.length, '화면 오류 없음 ' + JSON.stringify(errs));
   console.log('요청', (await log()).map(x => x.op).join(' '));
   await br.close();

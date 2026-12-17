@@ -821,6 +821,16 @@ dialog button, .review button { color: #242323; }
 /* 수업 확인 (강사가 발행한 수업일지를 회원이 확인) */
 /* 수강권 (홈 요약 카드 · 상세) — TEAM 테스트 서버 tpasses */
 .pass-wrap { margin-top: 12px; }
+.next-lesson { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 1px solid #ece6d6; border-radius: 16px; background: #fff; color: #211f19; text-align: left; font-size: 14px; }
+.next-lesson b { flex: 0 0 auto; font-size: 12px; font-weight: 800; color: #8a6a00; background: #ffe58a; border-radius: 99px; padding: 2px 8px; }
+.next-lesson span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.next-lesson i { font-style: normal; color: #9a958a; }
+#schedDialog { width: min(440px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 18px 16px 14px; background: #fcfbf8; color: #211f19; border-color: #ece6d6; }
+#schedDialog h2 { font-size: 17px; } #schedDialog h3 { font-size: 13px; color: #8a877f; margin: 14px 0 6px; }
+.sched-row { display: flex; gap: 10px; align-items: baseline; padding: 10px 2px; border-bottom: 1px solid #efebe0; font-size: 14px; }
+.sched-row time { flex: 0 0 auto; font-weight: 750; min-width: 112px; } .sched-row span { flex: 1; color: #5f5c55; }
+.sched-row em { font-style: normal; font-size: 11px; font-weight: 700; border: 1px solid #cfc9b8; border-radius: 99px; padding: 0 6px; color: #6b675d; }
+.sched-ev { padding: 8px 2px; font-size: 13px; color: #5f5c55; border-bottom: 1px dashed #efebe0; } .sched-ev b { color: #211f19; margin-right: 6px; }
 .pass-total { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 7px; color: #4c473d; font-size: 13px; font-weight: 650; }
 .pass-total b { color: #211f19; font-size: 15px; font-weight: 780; }
 .pass-track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
@@ -1589,6 +1599,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
           <p class="week-caption" id="weekCaption">이번 주</p>
           <div id="days" class="days"></div>
         </section>
+        <button type="button" class="next-lesson" id="nextLesson" hidden></button>
         <section class="pass-wrap" id="passWrap" aria-label="내 수강권" hidden>
           <p class="pass-total" id="passTotal" hidden></p>
           <div class="pass-track" id="passTrack" aria-live="polite"></div>
@@ -1997,6 +2008,11 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
   <div id="passBody"></div>
   <form method="dialog"><button>닫기</button></form>
 </dialog>
+<dialog id="schedDialog" aria-labelledby="schedTitle">
+  <h2 id="schedTitle">수업 예약</h2>
+  <div id="schedBody"></div>
+  <form method="dialog"><button>닫기</button></form>
+</dialog>
 <div id="toast" hidden role="status"></div>
 <script>
 /* 바디오프짐 회원 앱 — 화면 동작
@@ -2178,11 +2194,11 @@ const rqId = d => TOKEN.slice(-12) + '|' + d;
 const isRead = m => readQ[rqId(m.date)] === m.key;
 const unreadReplies = () => ((S && S.memos) || []).filter(m => m.reply && m.unread && !isRead(m));
 function renderAlert() {
-  const need = !!S && !condDone(), un = S ? unreadReplies() : [], lw = waitingLessons(), pn = passNotice();
-  $('homeAlertBadge').hidden = !(need || un.length || lw.length || pn);
-  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건', pn && pn.title].filter(Boolean).join(', '));
-  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0 || !!pn;
-  $('homeAlertList').innerHTML = (pn ? '<button type="button" class="alert-item" data-pass-open="' + esc(pn.id) + '"><b>' + esc(pn.title) + '</b><small>' + esc(pn.sub) + '</small><span>' + esc(pn.text) + '</span><i aria-hidden="true">›</i></button>' : '') + lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+  const need = !!S && !condDone(), un = S ? unreadReplies() : [], lw = waitingLessons(), pn = passNotice(), sv = schedNewEvents();
+  $('homeAlertBadge').hidden = !(need || un.length || lw.length || pn || sv.length);
+  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건', pn && pn.title, sv.length && '예약 변경·취소 ' + sv.length + '건'].filter(Boolean).join(', '));
+  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0 || !!pn || sv.length > 0;
+  $('homeAlertList').innerHTML = sv.slice(0, 5).map(ev => '<button type="button" class="alert-item" data-sched-go="1"><b>' + (ev.kind === '취소' ? '수업 예약이 취소됐어요' : '수업 예약이 바뀌었어요') + '</b><small>' + esc(String(ev.at || '').slice(0, 10)) + '</small><span>' + esc(ev.text) + '</span><i aria-hidden="true">›</i></button>').join('') + (pn ? '<button type="button" class="alert-item" data-pass-open="' + esc(pn.id) + '"><b>' + esc(pn.title) + '</b><small>' + esc(pn.sub) + '</small><span>' + esc(pn.text) + '</span><i aria-hidden="true">›</i></button>' : '') + lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
     (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
   const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
   $('replyBubble').hidden = !showReply;
@@ -2663,6 +2679,37 @@ async function loadPasses() {
   if (S) renderAlert();
   if (S && LESSONS && LESSONS.length) renderHistory();   // 수업 카드의 '지금 남은 횟수'
 }
+/* ───────── 수업 예약 (TEAM 서버 tnext) ─────────
+   홈 수강권 카드 위에 '다음 수업' 한 줄 → 누르면 앞으로의 예약 전체 + 최근 30일 변경·취소 안내.
+   예약이 바뀌거나 취소되면 홈 알림(종 모양)에 보여요. 본 알림은 이 기기에 기억해요. 서버에 없는 요청(BAD_OP)이면 숨겨요. */
+let SCHED = null;
+const SSKEY = PFX + 'ss';
+const schedSeen = () => { try { return JSON.parse(ls.get(SSKEY) || '{}') || {}; } catch (e) { return {}; } };
+const schedEvKey = ev => ev.id + '|' + ev.at;
+const schedNewEvents = () => { const seen = schedSeen(); return ((SCHED && SCHED.events) || []).filter(ev => !seen[schedEvKey(ev)]); };
+function schedMarkSeen() { const seen = {}; ((SCHED && SCHED.events) || []).forEach(ev => { seen[schedEvKey(ev)] = 1; }); ls.set(SSKEY, JSON.stringify(seen)); }
+const schedWhen = (d, t) => { const x = new Date(d + 'T00:00:00Z'); return (x.getUTCMonth() + 1) + '월 ' + x.getUTCDate() + '일 (' + '일월화수목금토'[x.getUTCDay()] + ') ' + t; };
+async function loadSched() {
+  try { const r = await capi({ op: 'tnext' }); SCHED = { next: r.next || null, list: Array.isArray(r.list) ? r.list : [], events: Array.isArray(r.events) ? r.events : [] }; }
+  catch (e) { if (e.message === 'BAD_OP') SCHED = null; else return; }
+  renderNextLesson(); if ($('schedDialog').open) renderSchedBody();
+  if (S) renderAlert();
+}
+function renderNextLesson() {
+  const b = $('nextLesson'), n = SCHED && SCHED.next;
+  if (!SCHED || (!n && !SCHED.events.length)) { b.hidden = true; return; }
+  b.hidden = false;
+  b.innerHTML = n ? '<b>다음 수업</b><span>' + esc(schedWhen(n.date, n.time)) + ' · ' + esc(n.coach || '') + ' 코치</span><i aria-hidden="true">›</i>' : '<b>수업 예약</b><span>예정된 수업이 없어요</span><i aria-hidden="true">›</i>';
+  b.setAttribute('aria-label', n ? '다음 수업 ' + schedWhen(n.date, n.time) + ', 예약 전체 보기' : '수업 예약 보기');
+}
+function renderSchedBody() {
+  const L = (SCHED && SCHED.list) || [], E = (SCHED && SCHED.events) || [];
+  $('schedBody').innerHTML = (L.length ? L.map(x => '<div class="sched-row"><time>' + esc(schedWhen(x.date, x.time)) + '</time><span>– ' + esc(x.end || '') + ' · ' + esc(x.coach || '') + ' 코치</span>' + (x.type && x.type !== '정규' ? '<em>' + esc(x.type) + '</em>' : '') + '</div>').join('') : '<p style="color:#8a877f">예정된 수업이 없어요.</p>') +
+    (E.length ? '<h3>최근 변경 · 취소</h3>' + E.map(ev => '<div class="sched-ev"><b>' + esc(ev.kind) + '</b>' + esc(ev.text) + '</div>').join('') : '') +
+    '<p style="color:#8a877f;font-size:12px;margin-top:10px">예약 변경·취소는 코치님께 말씀해 주세요.</p>';
+}
+function openSched() { closeHomePopovers(); renderSchedBody(); $('schedDialog').showModal(); schedMarkSeen(); if (S) renderAlert(); loadSched(); }
+$('nextLesson').addEventListener('click', openSched);
 const passEnded = st => ['만료', '소진', '중단', '환불'].includes(st);
 const passStateCls = st => st === '홀딩 중' ? 'hold' : passEnded(st) ? 'end' : st === '예정' ? 'soon' : '';
 const passKor = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d).slice(0, 4) + '. ' + Number(String(d).slice(5, 7)) + '. ' + Number(String(d).slice(8, 10)) + '.' : (d ? String(d) : '–');
@@ -2791,6 +2838,7 @@ function passNotice() {
   if (rem > 0 && rem <= 3) return { id: cur.id, title: '수강권이 ' + rem + '회 남았어요', sub, text };
   return null;
 }
+$('homeAlertList').addEventListener('click', e => { if (e.target.closest('[data-sched-go]')) openSched(); });
 $('homeAlertList').addEventListener('click', e => { const b = e.target.closest('[data-pass-open]'); if (!b) return; closeHomePopovers(); passSel = b.dataset.passOpen; renderPassBody(); $('passDialog').showModal(); loadPasses(); });
 function renderLessonsAll() { if (!S) return; renderAlert(); renderHistory(); maybeLessonPop(); }
 /* 수업일지 도착 팝업: 앱을 열었을 때 확인할 수업이 있으면 한 번 보여줘요 (차감·확인 방식은 그대로, 버튼은 수업 카드로 안내만 해요) */
@@ -3164,7 +3212,7 @@ async function load(first) {
     const mk = String((r.member && r.member.no) || ls.get(NKEY) || TOKEN.slice(-12)) + '|' + r.today, pf = ls.get(FKEY + 'p'), po = ls.get(FKEY + 'op');
     if (po === mk && !r.fortuneOpened) { r.fortuneOpened = r.fortuneSeen = true; capi({ op: 'mfortune', open: true }).then(() => ls.del(FKEY + 'op'), () => {}); }
     else if (pf === mk && !r.fortuneSeen) { r.fortuneSeen = true; capi({ op: 'mfortune' }).then(() => ls.del(FKEY + 'p'), () => {}); }
-    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); loadPasses(); pushSync(); scheduleMidnight();
+    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); loadPasses(); loadSched(); pushSync(); scheduleMidnight();
     if (first) { speakAsBibi('안녕하세요, 비비예요!'); scheduleBibiMessage(); }
     maybeAutoFortune(); flushReads();
   } catch (e) {
@@ -3180,7 +3228,7 @@ function scheduleMidnight() {   // 한국 시간 자정이 지나면 그날 기�
   const now = Date.now(), next = Date.parse(addDays(kstToday(), 1) + 'T00:00:00+09:00');
   midnightT = setTimeout(() => { if (TOKEN) load(false); }, Math.max(1000, next - now + 1500));
 }
-function resetState() { lessonPopDone = false; if ($('lessonPop').open) $('lessonPop').close(); passIdx = 0; LESSONS = null; PASSES = null; PASS_CUR = null; passSel = ''; if ($('passDialog').open) $('passDialog').close(); renderPassCard(); lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
+function resetState() { SCHED = null; if ($('schedDialog').open) $('schedDialog').close(); renderNextLesson(); lessonPopDone = false; if ($('lessonPop').open) $('lessonPop').close(); passIdx = 0; LESSONS = null; PASSES = null; PASS_CUR = null; passSel = ''; if ($('passDialog').open) $('passDialog').close(); renderPassCard(); lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
 function endSession(msg) { pushLeave(TOKEN); TOKEN = ''; ls.del(SKEY); ls.del(CKEY); ls.del(FKEY + 'p'); ls.del(FKEY + 'op'); resetState(); showLogin(msg || ''); }
 function showScreen(which) {
   $('loginScreen').hidden = which !== 'login'; $('app').hidden = which !== 'app'; $('bootScreen').hidden = which !== 'boot' && which !== 'error';
