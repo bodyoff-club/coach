@@ -24,6 +24,7 @@ const LOG_COLS = new Set(['checkins', 'tlogs', 'msgs', 'notes', 'pains', 'selfpa
 const PASS_GRACE_DAYS = 90, LOG_DAYS = 90, LESSON_MIN_DAYS = 120, LESSON_MAX_DAYS = 730, BUNDLE_MAX = 900000;
 const ALWAYS = '9999-12-31';
 const PUB = 'pub~';
+const PARTIAL_COLS = ['clients', 'creds'];   // 회원앱 요청이 본인 문서만 읽는 공통 탭
 
 const enc = id => (id === '.' || id === '..' || id.startsWith('__') || id.includes('/') || Buffer.byteLength(id) > 600) ? 'b64.' + Buffer.from(id).toString('base64url') : id;
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -75,6 +76,38 @@ class Engine2 {
     const floor = addDays(today, -LESSON_MAX_DAYS), old = addDays(today, -PASS_GRACE_DAYS);
     (passRows || []).forEach(j => { let p; try { p = JSON.parse(j); } catch (e) { return; } if (p.clientId !== cid) return; if (p.end && p.end < old) return; const s = [p.from, p.start, p.paid].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''))).sort()[0]; if (s && s < lf) lf = s; });
     return lf < floor ? floor : lf;
+  }
+  // 회원 한 명이 쓰는 공통 탭 문서 (회원 목록·로그인 정보는 문서 ID = 회원 ID). 탭 버전이 같으면 다시 읽지 않아요
+  async partialGlobals(cid, props) {
+    const out = {}, need = [];
+    this.gp = this.gp || new Map();
+    PARTIAL_COLS.forEach(col => {
+      if (this.g.has(col)) return;
+      const k = col + '\u0001' + cid, ver = props['V_' + col] || '0', hit = this.gp.get(k);
+      if (hit && hit.ver === ver) out[col] = hit.rows; else need.push(col);
+    });
+    if (need.length) {
+      const snaps = await this.db.getAll(...need.map(col => this.root.collection('g_' + col).doc(enc(cid)))); this.reads += snaps.length;
+      snaps.forEach((s, i) => {
+        const col = need[i], rows = new Map(); if (s.exists) rows.set(s.data().id, s.data().j);
+        this.gp.set(col + '\u0001' + cid, { ver: props['V_' + col] || '0', rows }); out[col] = rows;
+      });
+      if (this.gp.size > 5000) this.gp.clear();
+    }
+    return out;
+  }
+  // 회원앱 로그인: 회원번호로 로그인 문서 1개만 찾아요 (creds 문서의 no = 소문자 회원번호)
+  async loginGlobals(memberNo, props) {
+    if (this.g.has('creds')) return null;
+    const no = memberNo.replace(/\s/g, '').toLowerCase().slice(0, 20);
+    const q = await this.root.collection('g_creds').where('no', '==', no).limit(3).get(); this.reads += Math.max(1, q.size);
+    const creds = new Map(); q.forEach(d => creds.set(d.data().id, d.data().j));
+    const out = { creds };
+    if (creds.size === 1 && !this.g.has('clients')) {
+      const cid = [...creds.keys()][0], c = await this.partialGlobals(cid, props);
+      out.clients = c.clients;
+    }
+    return out;
   }
   passRowsIn(rows) { const t = rows && rows.get('passes'); return t ? [...t.values()].map(x => x.j) : []; }   // 수강권은 회원 묶음 안에 있어요
   // 회원 묶음 읽기 (여러 명 한 번에). 묶음이 너무 크거나 기간이 더 필요하면 원본을 기간으로 조회해요
@@ -139,7 +172,9 @@ class Engine2 {
     const self = this;
     const isM = col => MEMBER_SET.has(col);
     const gBase = col => {
-      const c = self.g.get(col), own = c ? c.rows : new Map();
+      const c = self.g.get(col);
+      if (!c) { const p = run.partial && run.partial[col]; if (p) return p; run.missing.add(col); return new Map(); }
+      const own = c.rows;
       const pub = col === 'exercises' ? self.common() : null;   // 공통 라이브러리(pub~) + 센터 자체 라이브러리
       if (!pub || !pub.size) return own;
       const m = new Map(pub); own.forEach((j, id) => m.set(id, j)); return m;
@@ -228,16 +263,25 @@ class Engine2 {
       if (++attempts > 12) throw new Error('BUSY');
       const snap = await timed(this.propsRef.get()); this.reads++;
       const pd = snap.exists ? snap.data() : {}, props = pd.p || {}, mv = pd.mv || {};
-      await timed(this.warmGlobals(props));
+      // 회원앱 요청은 센터 공통 탭을 통째로 읽지 않아요: 본인 회원 문서·로그인 문서만, 그 밖의 탭은 실제로 쓰일 때만
+      const memberOnly = method !== 'RUN' && !!req && req.as !== 'coach';
+      if (!memberOnly) await timed(this.warmGlobals(props));
       const stale = [...this.g.entries()].filter(([c, v]) => v.ver !== (props['V_' + c] || '0')).map(([c]) => c);
       await timed(Promise.all(stale.map(c => this.loadGlobal(c, props['V_' + c] || '0'))));
       const today = kstToday();
       const scope = this.scopeOf(req, props);
       await timed(this.loadMembers(scope, mv, today));
-      const run = { props: Object.assign({}, props), propsDirty: {}, reads: new Set(), writes: new Map(), bumped: new Set(), members: new Set(), delMember: new Map(), scope, logs: [] };
+      let partial = null;
+      if (memberOnly && scope.length === 1) partial = await timed(this.partialGlobals(scope[0], props));
+      else if (memberOnly && req.op === 'login' && req.memberNo) partial = await timed(this.loginGlobals(String(req.memberNo), props));
+      const run = { props: Object.assign({}, props), propsDirty: {}, reads: new Set(), writes: new Map(), bumped: new Set(), members: new Set(), delMember: new Map(), scope, logs: [], partial, missing: new Set() };
       const a = Date.now();
       const result = this.exec(run, body, method, params);
       gasMs += Date.now() - a;
+      if (run.missing.size) {   // 아직 안 읽은 공통 탭이 필요했어요 → 읽고 다시 실행 (서버가 켜진 뒤 탭마다 한 번)
+        await timed(Promise.all([...run.missing].map(c => this.loadGlobal(c, props['V_' + c] || '0'))));
+        attempts--; continue;
+      }
       const hasWrites = [...run.writes.values()].some(m => m.size) || Object.keys(run.propsDirty).length;
       const done = extra => ({ result, t: Object.assign({ total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: this.reads - r0, scope: scope.length }, extra || {}), logs: run.logs });
       if (!hasWrites) return done();
@@ -273,7 +317,8 @@ class Engine2 {
                 const old = run.delMember.get(col + '\u0001' + id); if (x && old && old !== mem) tx.delete(this.recs(old).doc(enc(col + '~' + id)));
               } else {
                 const ref = this.root.collection('g_' + col).doc(enc(id));
-                if (x === null) tx.delete(ref); else tx.set(ref, { c: this.C, id, j: x.j, u: now });
+                if (x === null) tx.delete(ref);
+                else { const doc = { c: this.C, id, j: x.j, u: now }; if (col === 'creds') { try { doc.no = String(JSON.parse(x.j).memberNo || '').toLowerCase(); } catch (e) { /* 회원번호 없음 */ } } tx.set(ref, doc); }
               }
               n++;
             });
@@ -312,7 +357,8 @@ class Engine2 {
   _commitMem(run, pd) {
     run.writes.forEach((m, col) => {
       if (MEMBER_SET.has(col)) return;
-      const c = this.g.get(col) || (this.g.set(col, { ver: '0', rows: new Map() }), this.g.get(col));
+      const c = this.g.get(col);
+      if (!c) return;   // 이 서버가 아직 통째로 읽지 않은 탭은 다음에 필요할 때 Firestore 에서 읽어요 (회원 한 명 문서만 들고 있는 경우)
       m.forEach((x, id) => { if (x === null) c.rows.delete(id); else c.rows.set(id, x.j); });
       c.ver = pd.p['V_' + col] || '0';
     });
