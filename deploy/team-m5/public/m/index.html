@@ -1,0 +1,1896 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#ffffff"><meta property="og:title" content="BODY OFF TEAM · 강사용"><meta property="og:description" content="바디오프짐 강사용 앱"><title>BODY OFF TEAM · 테스트</title>
+<style>
+.staffDot{display:inline-block;width:10px;height:10px;background:var(--c);border-radius:50%;margin-right:7px;vertical-align:1px}.staffRateSummary{font-size:13px;color:#66615a}
+.staffColors{margin:14px 0}.staffColors legend{font-size:14px;font-weight:750}
+.staffSwatches{display:grid;grid-template-columns:repeat(5,36px);gap:4px;margin-top:5px}
+#sheet .staffSwatches label{position:relative;display:grid;place-items:center;width:36px;height:36px;margin:0;padding:0;cursor:pointer}
+#sheet .staffSwatches input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.staffSwatches span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--tint);border:1px solid var(--c);color:#242326;pointer-events:none}
+.staffSwatches input:checked+span{outline:2px solid #373639;outline-offset:2px}
+.staffSwatches input:checked+span::after{content:'✓';font-size:13px;font-weight:800}
+.staffSwatches input:focus-visible+span{outline:2px solid #373639;outline-offset:4px}
+.session .slot .grow{border-left-color:var(--c,#ffda62)}
+ .tools{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0;align-items:center}.stage{font-size:12px;background:#f3edff;color:#694994;padding:5px 9px;border-radius:12px}.keep{white-space:pre-wrap;overflow-wrap:anywhere}.entry{padding:12px 0;border-top:1px solid #eee}.next,.offnote,.growth .pair>div{display:grid;gap:6px;border-radius:16px;padding:15px;background:#fff6d5;color:#292520;margin:12px 0}.next strong,.growth strong{display:block;font-size:19px;letter-spacing:-.5px}.offnote{background:#ffece9;color:#963832}.strip i.offdot{background:#ec7160!important;opacity:1!important}.growth .pair>div:last-child{background:#e1f6ed}.growth table{margin:10px 0}.growth td{font-weight:700}.growth td small{display:block;font-weight:400}.growth small,.next small{color:#67635b}.copied{display:block;margin-top:6px}
+.payChoices{border:0;padding:0;margin:0;display:flex;gap:6px}.payChoices legend{font-size:13px;font-weight:700;padding:0}.payChoices label{position:relative;flex:1}.payChoices input{position:absolute;width:1px;height:1px;opacity:0}.payChoices span{display:block;text-align:center;border:1px solid #dedbd0;border-radius:12px;padding:12px 5px;font-weight:750;background:#faf9f4}.payChoices input:checked+span{background:#f8dd79;border-color:#a78428;color:#242321}.payChoices input:focus-visible+span{outline:2px solid #282722}.meetingBlock{position:absolute;left:0;right:0;z-index:4;padding:5px 9px;border-left:3px solid #7053a1;background:#e8defb;color:#493665;font-weight:750;pointer-events:none}
+#sheet .packageRule{border:1px solid #dedbd0;border-radius:14px;padding:10px 12px;margin:12px 0;background:#fcfbf7}#sheet .packageRule legend{font-weight:700;padding:0 5px}#sheet .packageRule [hidden]{display:none!important}
+#sheet [data-staff-fixed][hidden],#sheet [data-staff-rules][hidden]{display:none!important}
+.accountMenu{display:grid;gap:5px}.accountMenu .accountMenuItem{width:100%;text-align:left;border-radius:12px;padding:13px 12px;font-weight:750}.accountMenu .accountMenuItem:hover{background:#f2f0e9}.accountMenu .signout{color:#a5373a}.moreMenu{font-size:24px;font-weight:800;letter-spacing:.06em}.cardioScreen{border:1px solid #e6e3db;border-radius:12px;margin:12px 0;padding:0 12px 8px}.cardioScreen legend{font-size:14px;font-weight:750;padding:0 5px}#app nav[hidden]{display:none}
+.salesCoach{display:block;margin-top:3px}#sheet table{width:100%}#sheet td{overflow-wrap:anywhere}
+.homePassTotals,.memberPassTotals{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0 12px}.homePassTotals{padding:10px 12px;border:1px solid #ebe9e5;border-radius:12px;background:#fff}.homePassTotals>b{white-space:nowrap}.memberPassTotals .title{margin:0}.passMemberTabs{display:flex;align-items:center;flex:0 1 188px;max-width:100%;margin-inline-start:auto;border-radius:14px;padding:3px;background:#eeeae4;gap:2px}.passMemberTabs button{flex:1 1 0;white-space:nowrap;padding:8px 3px;border-radius:10px;color:#625c54;font-size:13px;font-weight:700;text-align:center}.passMemberTabs button small{font-size:11px;font-variant-numeric:tabular-nums;color:inherit;font-weight:650}.passMemberTabs button[aria-pressed=true]{background:#fff;color:#203b30;box-shadow:0 1px 4px #29221b13}.passMemberTabs button:focus-visible{outline:2px solid #645f56;outline-offset:-1px}
+@media(max-width:360px){.passMemberTabs{flex-basis:174px}.passMemberTabs button{font-size:12px}}
+.roster .person{min-width:0}.roster .person .memberNameLine{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}.memberNameLine>span:first-child{flex:0 0 auto;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.roster .memberNameLine .ownerchip{margin-top:0;flex:0 1 auto;min-width:0;max-width:38%;overflow:hidden;text-overflow:ellipsis}.roster .memberDetailsLine{display:flex;align-items:center;gap:6px;white-space:nowrap}.roster .memberDetailsLine .kind{font-size:11px;padding:2px 5px}.roster .memberDetailsLine .snippet{flex:1 1 auto;min-width:0;color:#625e56;font-size:12px}.roster .memberNameLine .balanceTag{display:flex;align-items:center;gap:4px;margin:0 0 0 auto;font-size:11px;min-width:0;overflow:hidden}.roster .memberNameLine .balanceTag:not(:has(.rosterRemaining)){text-overflow:ellipsis;display:block}.rosterRemaining{flex-shrink:0}.rosterExpiry{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:#65635f}.roster .member>.mini{flex:none}.staffSwatches .colorInUse{opacity:.42;cursor:not-allowed}.staffSwatches .colorInUse input{cursor:not-allowed}.staffSwatches .colorInUse span{outline:none;border-style:dashed}
+.radar-card {
+  margin: 0;
+  padding: 13px 8px 10px;
+  border: 1px solid #303034;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 48% 56%, #313033, #222225 76%);
+  color: #fcf8eb;
+  box-shadow: 0 5px 14px #261e161a;
+}
+.radar-card-head { display: flex; align-items: start; justify-content: space-between; gap: 7px; padding-inline: 5px; }
+.radar-card h2 { font-size: 15px; }
+.radar-latest-date { font-size: 11px; color: #e1dbca; white-space: nowrap; margin-top: 2px; }
+.radar-cohort { font-size: 11px; color: #efdb8d; margin-top: 3px; }
+.radar-chart { display: block; width: 100%; height: auto; margin-block: 2px; }
+.radar-chart text { fill: #ece8dc; font: 11px Pretendard, "Apple SD Gothic Neo", system-ui, sans-serif; }
+.radar-chart text.radar-label-caption { fill: #bdbaaf; font-size: 9px; }
+.radar-grid { fill: none; stroke: #59575a; stroke-width: 1; }
+.radar-spoke { stroke: #505052; stroke-width: 1; }
+.radar-first { stroke: #939097; stroke-dasharray: 4 4; }
+.radar-previous { stroke: #c5c8d1; }
+.radar-latest { stroke: #ffdb62; }
+.radar-points { fill: #fff2ab; stroke: #665018; stroke-width: .85; }
+.radar-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin-top: 1px; padding: 0 3px; font-size: 11px; }
+.radar-key span { color: #e6e2d5; }
+.radar-key strong { color: #fff8e0; }
+.radar-key i { display: inline-block; width: 13px; margin: 0 4px 3px 0; border-bottom: 2px solid; }
+.radar-key .radar-key--first i { border-bottom: 2px dashed #939097; }
+.radar-key .radar-key--previous i { border-bottom-color: #c5c8d1; }
+.radar-key .radar-key--latest i { border-bottom-color: #ffdb62; }
+.radar-details { margin-top: 8px; }
+.radar-details summary, .radar-demo summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 13px; font-weight: 680; }
+.radar-details summary::before, .radar-demo summary::before { content: "＋"; margin-right: 5px; }
+.radar-details[open] summary::before, .radar-demo[open] summary::before { content: "−"; }
+.radar-values { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; text-align: center; }
+.radar-values th, .radar-values td { padding: 7px 2px; border-top: 1px solid #eeebe1; }
+.radar-values th:first-child { width: 42%; text-align: left; }
+.radar-values td:last-child, .radar-values thead th:last-child { color: #896215; font-weight: 720; }
+.memberAssessment .box.cardio-compare-card { --folder-fill: #f4eee4; padding: 13px; }
+.cardio-compare-card .cardio-compare-title { font-size: 16px; margin: 0 0 9px; }
+.cardio-test-folder { background: #fff; }
+.cardio-test-tabs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 4px;
+  padding: 0;
+}
+.cardio-test-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px 11px 0 0;
+  padding: 3px;
+  background: transparent;
+  color: #625b50;
+  font-size: 13px;
+  font-weight: 620;
+}
+.cardio-test-tabs button[aria-selected="true"] {
+  background: var(--folder-fill);
+  color: #28251f;
+  font-weight: 740;
+}
+.cardio-test-tabs button:focus-visible { outline-offset: -3px; }
+.cardio-test-chart { margin: 0; border: 0; border-radius: 0 0 13px 13px; padding: 16px 12px 10px; background: var(--folder-fill); }
+.cardio-test-chart-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-bottom: 4px; }
+.cardio-test-chart-head > div { min-width: 0; }
+.cardio-test-chart-head strong { color: #2a2c2e; font-size: 19px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cardio-test-chart svg { display: block; width: 100%; height: auto; }
+.cardio-test-chart svg text { fill: #6d6452; font: 11px system-ui, sans-serif; }
+.cardio-test-grid { stroke: #dcd4c6; stroke-dasharray: 3 4; }
+.cardio-test-guide { stroke: #e6d6a5; stroke-dasharray: 3 4; }
+.cardio-test-line { stroke: #34373d; stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.cardio-test-dot { fill: #fff; stroke: #4d5056; stroke-width: 1.5; }
+.cardio-test-dot.is-latest { fill: #f5cc49; stroke: #34373d; stroke-width: 1.7; }
+.cardio-test-log { font-size: 12px; color: #5e574b; }
+.cardio-test-log summary { min-height: 40px; display: grid; align-items: center; cursor: pointer; }
+.radar-card-head h2,.cardio-test-chart-head h2{margin:0;font-size:15px}
+.radar-latest-date,.cardio-test-chart-head p{margin:4px 0 0}
+.radar-values table{width:100%;table-layout:fixed}
+.radar-values th:first-child{width:40%;text-align:left}
+.radar-values td:last-child{color:#896215}
+.radar-details summary{font-weight:700}
+.cardio-test-log table{width:100%;font-size:11px}
+.cardio-test-log th,.cardio-test-log td{padding:6px 3px}
+.cardio-test-log .mini{padding-inline:4px;white-space:nowrap}
+.cardio-caption{color:#696256;font-size:11px}
+.cardio-hero { padding: 14px; }
+.cardio-hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; }
+.cardio-hero-top span { color: #e2d6a7; font-size: 11px; white-space: nowrap; }
+.cardio-test-meta { color: #d1cdc0; font-size: 12px; margin-top: 5px; }
+.cardio-metrics { display: grid; grid-template-columns: 1fr 1fr; margin: 12px 0 0; gap: 8px; }
+.cardio-metrics div { display: grid; align-content: start; gap: 3px; padding: 9px; border: 1px solid #4e4b43; border-radius: 11px; background: #ffffff08; }
+.cardio-metrics div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.cardio-metrics dt { color: #d9d6ca; font-size: 11px; }
+.cardio-metrics dd { margin: 0; color: #fff8dd; font-size: 22px; font-weight: 760; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.cardio-metrics div:first-child dd { color: #ffde68; }
+.cardio-metrics div:last-child dd { font-size: 16px; }
+.cardio-metrics small { color: #ddd7c7; font-size: 11px; }
+
+.memberAssessment{display:grid;gap:9px}
+.memberAssessmentTitle{font-size:25px;line-height:1.15;margin:2px 0 1px;letter-spacing:-.05em}
+.memberAssessment .memberAssessmentTabs{margin:0 0 3px;border-radius:16px;background:#eeece3;padding:3px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.memberAssessment .memberAssessmentTabs button{color:#544e43;padding:12px 2px;border-radius:12px;min-height:44px;line-height:1;font-size:13px}
+.memberAssessment .memberAssessmentTabs .sel{background:#fae383;color:#292519}
+.memberAssessment .radar-card{margin:0}
+.memberAssessment .radar-cohort{margin:3px 0 0}
+.memberAssessment .radar-details{margin:0}
+.memberAssessment .history-chart-card{background:linear-gradient(145deg,#2d2d30,#222225 72%);color:#fcf8eb;border:1px solid #303034;border-radius:19px;box-shadow:0 5px 14px #261e161a}
+.memberAssessment .cardio-hero h2,.memberAssessment .cardio-compare-title{font-size:15px;margin:0}
+.memberAssessment .cardio-test-chart-head h2{font-size:15px}
+.memberAssessment .cardio-compare-card .cardio-compare-title{margin:0 0 11px}
+.memberAssessment .cardio-test-chart-head p{margin:7px 0 0}
+.memberAssessment .cardio-test-chart-head strong{font-size:20px}
+.memberAssessment .cardio-test-log summary{font-weight:500}
+.memberAssessment :is(.radar-chart,.cardio-test-chart > svg){stroke:none;stroke-width:1}
+.memberAssessment .cardio-test-folder{border-radius:12px;overflow:hidden}
+.memberAssessment .cardio-test-chart{margin:0;border-radius:0 0 12px 12px}
+</style><style>
+.payrollTotals>div{background:#f8f5e9;padding:12px;border-radius:13px}.payrollTotals b,.payrollRow b,.payrollRow small{display:block}.payrollTotals b{margin-top:4px;font-size:16px}
+.payrollRow{display:flex;align-items:center;text-align:left;width:100%;min-height:58px;gap:12px;border-bottom:1px solid #ece9df}.payrollRow>span:last-child{text-align:right}.payrollRow small{color:#706b60;padding-top:3px}.payrollRow:last-child{border-bottom:0}
+.payout{margin:12px 0}.payout h2{font-size:17px}.payout>small{display:block;margin-top:10px}.payoutAmount{font-size:30px;font-weight:850;letter-spacing:-.04em}
+.payBreakdown{margin:9px 0}.payBreakdown>div,.paidDetails{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #ece9df}.payBreakdown dd{margin:0;white-space:nowrap;font-weight:700}.payBreakdown small{display:block;color:#726c62}.paidDetails{color:#26684e}.payoutEstimate{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff1b8;border-radius:12px;padding:12px;margin-top:12px;font-weight:750}.payoutEstimate output{font-size:19px;text-align:right}.payrollNotice{background:#fff5d6;padding:9px 11px;border-radius:10px}
+</style><style>
+.repeatFields{margin:9px 0;padding:0;border:0;min-width:0}.repeatFields[hidden],#repeatSummary[hidden]{display:none}.repeatFields legend{font-size:14px;font-weight:700;padding:0}
+.weekChoices{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
+.weekChoices button{background:#f4f2ec;color:#3a3732;border:1px solid #e2ded4;border-radius:9px;min-height:44px;font-size:14px;font-weight:750;padding:0}
+.weekChoices button[aria-pressed=true]{background:#ffe17a;color:#242326;border-color:#d1a821}
+.weekChoices button:focus-visible{outline:2px solid #242326;outline-offset:2px}
+#repeatSummary{background:#fff3cc;padding:10px;border-radius:10px;font-size:14px;margin:9px 0}
+.historyTable{width:100%;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.35}
+.historyTable th,.historyTable td{padding:10px 5px;border-bottom:1px solid #eeece5;vertical-align:middle;text-align:left}
+.historyTable th{background:#f6f4ec;color:#514e44}.historyTable tr:last-child td{border-bottom:none}
+.historyTable th:first-child,.historyTable td:first-child,.historyTable th:last-child,.historyTable td:last-child{white-space:nowrap}
+.historyTable .debited{color:#3f3210;background:#fff0b3;border-radius:7px;padding:3px 5px;font-weight:700}
+.historyTable .notDebited{color:#59564c}.staffShortcut{display:flex;justify-content:flex-end;margin:-8px 0 12px}.staffShortcut button{min-height:42px}.laneName span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style><style>
+*{box-sizing:border-box}body{margin:0;background:#eae9e5;color:#212124;font:15px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.035em}#app{margin:auto;max-width:488px;background:radial-gradient(ellipse 98% 390px at 70% 7%,#fff1bc80,transparent),linear-gradient(#fcfaf4,#f8f7f3 540px);min-height:100dvh;padding:calc(24px + env(safe-area-inset-top)) 18px calc(124px + env(safe-area-inset-bottom))}button,input,textarea{font:inherit;letter-spacing:inherit;color:inherit}button{border:none;background:none;padding:0;cursor:pointer;position:relative}button:active{transform:scale(.97)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}header,.line,.row,.icon,.title,.tag,nav,.search{display:flex;align-items:center;gap:9px}.grow{flex:1;min-width:0}.logo{font:1000 20px Arial,sans-serif;letter-spacing:.045em;-webkit-text-stroke:.55px}.tag{background:#ffe580;padding:5px 7px;font:bold 10px Arial;letter-spacing:.06em;border-radius:7px}.icon{width:42px;height:42px;background:#ffffffa8;border:1px solid #27211519;border-radius:15px;justify-content:center}.dot:after{content:'';position:absolute;right:9px;top:8px;width:7px;height:7px;border:1px solid white;background:#ef5846;border-radius:50%}h1{font-size:25px;margin:26px 0 17px;letter-spacing:-.055em}h2{font-size:18px;margin:0}.title{margin:25px 2px 13px}.title button,small,.muted{color:#757374;font-size:13px}.dark{background:linear-gradient(125deg,#313135,#1e1e21);color:white;border-radius:25px;padding:20px 14px 15px;box-shadow:0 9px 20px #24201c15}.dark .line{padding:0 7px;margin-bottom:17px}.dark small{color:#cccac6}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.stat{padding:12px 0 9px;background:#ffffff0d;border-radius:16px;font-size:13px;font-weight:600}.stat b{display:block;font-size:27px;margin-top:6px}.stat.on,.yellow{background:linear-gradient(125deg,#ffec9e,#ffdb5e);color:#212124}.pin{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}.box{border:1px solid #2522170e;background:#fff;border-radius:21px;padding:0 16px;box-shadow:0 3px 12px #32260104}.row{width:100%;text-align:left;min-height:63px;gap:12px;font-weight:650}.row+.row{border-top:1px solid #efefed}.row>svg:last-child{color:#a6a39e;width:17px}.badge,.avatar{display:grid;place-items:center;background:#fff4cc;border-radius:12px;width:36px;height:36px;flex:none}.badge svg{width:19px}.avatar{background:#f4f2ed;border-radius:50%;width:40px;height:40px}.member{min-height:73px}.member small{display:block;margin-top:4px;font-weight:450}.count{background:#ffefaa;border-radius:30px;font-size:12px;padding:4px 9px}.pill{border-radius:12px;padding:5px 9px;font-size:12px;background:#f3f2ef}.pill.red{background:#fff0ea;color:#c1442f}nav{position:fixed;bottom:calc(13px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#242428eF;backdrop-filter:blur(18px);width:min(460px,94%);padding:7px;gap:2px;border-radius:29px;box-shadow:0 9px 26px #1112;z-index:3}nav button{flex:1;color:#d1cfca;display:grid;justify-items:center;gap:5px;border-radius:23px;padding:9px 0;font-size:12px;font-weight:600}nav .on{color:#ffe47c;background:#ffffff12}nav svg{width:24px;height:24px}.search,input,textarea{border:1px solid #e4e1da;border-radius:16px;background:white;padding:14px;width:100%;font-size:16px}.search input{padding:0;border:none;outline:none}.search:focus-within{border-color:#caaa3f}textarea{resize:vertical;line-height:1.6;margin:10px 0}.btn{padding:15px;border-radius:15px;font-weight:bold;width:100%;background:#272729;color:#ffe582}.pad{padding:17px;margin:12px 0;line-height:1.6;overflow-wrap:anywhere}.pad p{white-space:pre-wrap;margin:9px 0}.back{display:flex;align-items:center;margin:19px 0;color:#686660}.foot{text-align:center;font-size:12px;color:#827f76;margin:20px 0}dialog{width:min(360px,90%);border:0;border-radius:25px;padding:22px;color:inherit}dialog::backdrop{background:#1117}dialog p{line-height:1.65}@media(max-width:360px){#app{padding-inline:12px}.logo{font-size:16px}header{gap:6px}.row{gap:7px}}
+</style>
+<style>
+#app.white{background:#fff}#app.white .box{border-color:#e6e6e7;box-shadow:0 3px 12px #19192106}#app.white .mode,#app.white .search,#app.white .sheetcard{border-color:#e4e4e6}
+#compare{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto 18px;font-size:12px;color:#757574}#compare button{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:20px;border:1px solid #dedddd}#compare button:before{content:"";height:13px;width:13px;background:white;border-radius:50%;border:1px solid #dedbd4}#compare button:last-child:before{background:#fff3cb}#compare [aria-pressed=true]{color:#202023;border-color:#28282b;font-weight:700}
+</style><div id=app class=white><header></header><main></main><nav></nav></div>
+<style>
+.tabs{display:flex;gap:3px;background:#eceae3;border-radius:15px;padding:4px;margin:14px 0}.tabs button{flex:auto;font-weight:650;padding:12px 0;font-size:14px;color:#686661;border-radius:12px}.tabs .sel{background:#26262a;color:#ffe37a}.sub{background:white;padding:6px 6px 0;margin-bottom:-13px;border-radius:20px 20px 0 0}.sub .sel{background:#f6f1e6;color:#222;border-radius:12px 12px 0 0}.sub+.pad{background:#f6f1e6;border-radius:0 0 20px 20px;border:none}.mini,summary{font-weight:650;cursor:pointer}.mini{background:#f2f0ea;padding:9px 12px;border-radius:12px;font-size:14px}.mini.hot{background:#ffe37c;color:#232323}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}label{display:block;font-size:14px;margin:10px 0;color:#595853}select,input:not([type=checkbox]),textarea{display:block;font:inherit;font-size:16px;color:#222;background:white;border:1px solid #dfddd6;border-radius:12px;padding:11px 8px;width:100%;min-width:0;margin:4px 0;accent-color:#292929}input[type=checkbox]{width:18px;accent-color:#292929}input[type=range]{padding:0;height:23px}table{width:100%;font-size:13px;text-align:center;border-collapse:collapse}td,th{padding:10px 1px;border-bottom:1px solid #eee}th{color:#757375}.plot{display:block;width:100%;height:auto;stroke:none;margin:10px auto}.plot text{fill:#5b5852;font-size:11px}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px}.score{font-size:28px;font-weight:750;letter-spacing:-.04em}.pad .line{flex-wrap:wrap}.pad h2{font-size:17px}.pad .btn{margin-top:12px}.week td button{height:34px;width:100%;border-radius:10px;background:#f6f5f0}.week td button.done{background:#ffe17b;font-weight:bold}.week td button:disabled{opacity:.4}.week th:first-child{width:32%;text-align:left}.week{table-layout:fixed}.week td{padding:6px 1px}.more{padding:11px 0;border-bottom:1px solid #eee}hr{border:none;border-top:1px solid #eeede9;margin:15px 0}#toast{position:fixed;bottom:115px;left:50%;transform:translateX(-50%);color:white;background:#222e;border-radius:20px;padding:10px 18px;white-space:nowrap;z-index:5}#toast:empty{display:none}@media(min-width:770px){#app:has(.tabs){max-width:840px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.plot{max-width:460px}}@media(max-width:370px){.tabs button{font-size:12px}.pad{padding:12px}}
+</style><div id=toast role=status></div><style>.pain-stage {
+  position: relative;
+  width: min(100%, 257px);
+  aspect-ratio: 220 / 302;
+  margin: 0 auto;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at center 45%, #fff2cd, #fffdf6 68%);
+}
+.pain-stage svg, .pain-markers { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pain-stage svg { pointer-events: none; }
+.pain-axis {
+  position: absolute;
+  top: 8px;
+  font-size: 11px;
+  font-weight: 620;
+  color: #645b49;
+}
+.pain-axis--left { left: 12px; }
+.pain-axis--right { right: 12px; }
+.pain-silhouette { fill: #eeeae1; stroke: #b6ad9d; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.pain-anatomy { fill: none; stroke: #c9bfb0; stroke-width: 1.2; stroke-linecap: round; }
+.pain-anatomy[hidden] { display: none; }
+.pain-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px dashed #a78d43;
+  border-radius: 50%;
+  background: #fff3c29c;
+  color: #71571d;
+  font-size: 11px;
+  line-height: 1;
+}
+.pain-mark[aria-pressed="true"] { border: 1px solid #846017; background: #f4cc32; color: #2c2419; font-weight: 750; }
+.pain-mark[data-level="medium"] { background: #fbc18d; border-color: #9a501e; }
+.pain-mark[data-level="strong"] { background: #f4a99e; border-color: #a13d34; }.radar-chart text { fill: #ece8dc; font: 11px Pretendard, "Apple SD Gothic Neo", system-ui, sans-serif; }
+.radar-chart text.radar-label-caption { fill: #bdbaaf; font-size: 9px; }
+.radar-grid { fill: none; stroke: #59575a; stroke-width: 1; }
+.radar-spoke { stroke: #505052; stroke-width: 1; }
+.radar-first { stroke: #939097; stroke-dasharray: 4 4; }
+.radar-previous { stroke: #c5c8d1; }
+.radar-latest { stroke: #ffdb62; }
+.radar-points { fill: #fff2ab; stroke: #665018; stroke-width: .85; }
+.radar-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin-top: 1px; padding: 0 3px; font-size: 11px; }
+.radar-key span { color: #e6e2d5; }
+.radar-key strong { color: #fff8e0; }
+.radar-key i { display: inline-block; width: 13px; margin: 0 4px 3px 0; border-bottom: 2px solid; }
+.radar-key .radar-key--first i { border-bottom: 2px dashed #939097; }
+.radar-key .radar-key--previous i { border-bottom-color: #c5c8d1; }
+.radar-key .radar-key--latest i { border-bottom-color: #ffdb62; }
+.pain-mark:active{transform:translate(-50%,-50%) scale(.95)}.pain-mark.focused{outline:2px solid #232323;outline-offset:1px}.pain-stage{margin:10px auto}.pain-axis{color:#665d50;font-size:12px}.chartbox,.rad{background:#262629;color:#fff;border-radius:21px;padding:16px;margin:12px 0}.chartbox .plot text{fill:#cbc9c3}.chartbox .legend{color:#ebe9df;font-size:12px}.chartbox .plot{margin:5px 0 14px}.rad{padding:12px 4px}.rad svg{width:100%;height:auto;stroke:none;display:block;max-width:440px;margin:auto}.rad small{display:block;color:#c6c4bf;text-align:center;margin-top:10px}.radar-key i{width:13px;display:inline-block;margin-right:4px;vertical-align:middle;border-bottom:2px solid}.avatar{position:relative}.avatar i{position:absolute;bottom:0;right:0;width:14px;height:14px;border-radius:50%;border:2px solid white}.metric{text-align:center;border-radius:15px;padding:12px 1px}.metric small{color:inherit}.metric span{font-size:12px;font-weight:650}.metric .score{line-height:1.28;margin:4px}.level0{background:#ffebee;color:#b52e3c}.level1{background:#fff0dd;color:#aa530c}.level2{background:#ebf6ef;color:#28704b}.mapbox .tabs{margin:0 auto;width:142px}.mapbox .tabs button{padding:7px}.mapbox .line{margin-bottom:10px}.mapbox .tabs{margin-right:0}.mapbox{margin-bottom:10px}
+</style><style>
+#sheet{width:min(95%,440px);max-height:90dvh;background:#fcfbf7;padding:20px;overflow:auto}#sheet .btn{margin-top:10px}#sheet h2{font-size:20px}#sheet p{overflow-wrap:anywhere;white-space:pre-wrap}#sheet form{margin-top:15px}#sheet label{font-weight:600}#sheet input,#sheet select,#sheet textarea{font-weight:400}#sheet .pair label{margin:4px 0}#sheet small{line-height:1.6}.identity{margin:6px 0 20px;gap:8px}.identity h1{margin:0;font-size:23px;overflow-wrap:anywhere}.identity .pill{font-size:13px;font-weight:bold;flex:none}.level3{color:#696969;background:#eae9e5}.identity .mini{background:#fff;border:1px solid #e6e2da}.identity small{display:block;margin-top:5px}.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.roster{padding:0 13px 0 23px}.roster .member{padding:13px 0;gap:10px}.roster .member+.member{border-top:1px solid #efefed}.person{text-align:left;overflow:hidden}.person strong{display:block;font-size:17px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.person small{display:flex;align-items:center;gap:6px}.snippet{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.kind{flex:none;color:#655626;font-size:12px;padding:3px 7px;background:#f7f2e4;border-radius:7px}.roster .avatar{font-weight:700}.roster .mini{font-size:13px;padding:10px;min-height:40px}.roster .mini svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px}.roster .mini.dot:after{top:3px;right:3px}.account{background:#27272b;color:white;border-radius:18px;padding:17px;margin:18px 0}.account small{color:#ddd}.account .score{color:#ffe078}.account .mini{width:100%;margin-top:13px}.account p{font-size:13px;color:#ffe078}.roster .avatar:focus-visible{outline-offset:-3px}
+</style><style>#sheet #shortNote{margin:18px 0 4px;line-height:1.65;padding:14px}#sharePanel{background:#fff;border:1px solid #ece7da;padding:15px;border-radius:18px}#sheet #invite{font-size:14px;line-height:1.6;padding:10px;background:#faf9f6;margin:10px 0}#sheet #copyResult{display:block;color:#26734e;margin-top:6px}</style><dialog id=sheet aria-labelledby=sheetTitle></dialog><style>
+nav button{white-space:nowrap;font-size:clamp(11px,3.2vw,13px)}
+.agenda{padding:0 14px}.session{display:flex;align-items:center;gap:8px;padding:15px 0}.session+.session{border-top:1px solid #eeece6}.slot{display:flex;align-items:center;text-align:left;gap:13px;min-width:0;flex:1}.slot time{font-size:16px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:0}.slot small{display:block;font-size:12px;margin-top:4px}.slot .grow{border-left:3px solid #ffda62;padding-left:12px}.slot .grow>*{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.slot .finished{border-color:#75b798}.slot .finished small{color:#277653}.session .mini{font-size:13px;padding:10px}.slot svg{width:16px;color:#999}.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:14px}.strip button{border-radius:14px;padding:9px 0;display:grid;gap:6px;justify-items:center}.strip b{font-size:18px}.strip i{height:5px;width:5px;border-radius:50%;background:transparent}.strip .booked{background:#b9972e}.strip .on{background:#ffe078}.strip .on i.booked{background:#292929}.strip .now{box-shadow:inset 0 0 0 1px #e6c565}.cal .line{flex-wrap:nowrap}.cal .grow{text-align:center}.cal input[type=date]{padding:7px 2px;text-align:center;font-size:14px}.summaryline{font-size:13px;color:#74726c;margin:0 0 12px}.warn{color:#b52e3c;font-size:14px}#sheet .cancelBooking{color:#ac3939;background:#faeae9;margin-top:12px}.session .mini.hot{min-width:52px}.schedhead{display:flex;align-items:center;justify-content:space-between}
+</style>
+<style>
+.scheduleSwitch{padding:4px;background:#eae7df;display:flex;border-radius:16px;margin:0 0 16px}.scheduleSwitch button{font-size:15px;flex:1;padding:12px;border-radius:13px;font-weight:650;color:#73716c}.scheduleSwitch .current{background:#28282c;color:#ffe47a}
+.teamPick{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.teamPick button{min-height:38px;border-radius:22px;font-size:13px;padding:7px 10px;color:#696966;background:white;border:1px solid #e3e0d9}.teamPick i,.laneName i{display:inline-block;width:9px;height:9px;background:var(--c);border-radius:50%;margin-right:5px}.teamPick [aria-pressed=true]{background:var(--tint);border-color:var(--c);color:#242427;font-weight:bold}.scheduleBoard{padding:12px 9px 16px;margin-top:12px}.timeline{position:relative;margin:0 0 0 43px;isolation:isolate}.laneName{display:flex;margin:0 0 16px 43px;gap:1px}.laneName span{flex:1;text-align:center;font-weight:bold;font-size:12px}.hour{position:absolute;left:0;right:0;border-top:1px solid #dddcd6;pointer-events:none}.hour.half{border-top:1px dashed #efede8}.hour time{position:absolute;right:calc(100% + 6px);top:-8px;font:11px/16px Arial;color:#6a6864}.wash{position:absolute;inset-inline:0;background:var(--c);opacity:.13;border-radius:5px;pointer-events:none;mix-blend-mode:multiply}.event{position:absolute;border-left:3px solid var(--c);background:var(--tint);border-radius:7px;text-align:left;overflow:hidden;color:#202025;font-size:12px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;line-height:1.35;padding:0 3px;z-index:1}.event b,.event small{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.event small{color:#414142;font-size:11px}.vacant{position:absolute;left:0;right:0;font-size:12px;color:#74736e;display:grid;place-items:center;font-weight:550}.freeList{display:flex;gap:7px;overflow-x:auto;padding:2px 0 6px}.freeList button{flex:none;border-radius:12px;background:#fff9e3;border:1px solid #efdfac;display:grid;text-align:left;gap:4px;padding:9px 12px;font-size:14px;font-weight:bold}.freeList small{font-weight:400;color:#826930}.subline{font-size:12px;color:#706d66;line-height:1.5;margin:6px 1px}.teamTitle{display:flex;align-items:center;justify-content:space-between;margin:19px 0 7px}.teamTitle b{font-size:17px}.teamTitle small{font-size:12px}
+</style>
+<style>
+.mode{display:flex;align-items:center;padding:4px;border:1px solid #e6e1d5;border-radius:15px;margin:18px 0;background:#ffffffac;gap:4px}.mode button{border-radius:11px;flex:1;font-size:14px;font-weight:650;padding:10px 0}.mode .active{background:#ffe17c}.monthbar{display:flex;align-items:center;justify-content:space-between;margin:17px 0}.monthbar b{font-size:20px}.monthbar button{font-size:22px;width:40px;height:38px;padding:0}.monthbar button:disabled,.btn:disabled{opacity:.5;cursor:default}.sheetcard{background:white;border-radius:23px;overflow:hidden;margin:14px 0;border:1px solid #eeeae1}.monthhero{background:#262629;color:white;padding:20px}.monthhero small{color:#d5d3cc}.monthhero strong{font-size:36px;color:#ffe276;letter-spacing:-.05em}.monthhero .line{justify-content:space-between}.monthhero .parts{margin-top:13px;display:flex;gap:15px;flex-wrap:wrap;font-size:13px}.monthhero .parts b{margin-left:4px}.monthgrid{padding:14px 9px 9px;display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.monthgrid>small{text-align:center;padding:5px 0}.daycell{height:52px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;border-radius:12px}.daycell small{font-size:12px}.daycell b{font-size:14px}.daycell.busy{background:#fff6d6}.daycell.currentday{outline:1.5px solid #d8aa33}.daycell:disabled{opacity:.45}.daycell.dot:after{top:4px;right:3px}.sheetcard footer{font-size:12px;color:#746f66;padding:8px 16px 16px;display:flex;justify-content:space-between}.flag{background:#ffe9e4;color:#ac4034;font-size:12px;padding:4px 7px;border-radius:9px}.pendingRow{color:#b54634}.payline{display:grid;grid-template-columns:1.2fr .8fr .8fr .8fr 1.4fr;align-items:center;width:100%;font-size:14px;min-height:60px;border-bottom:1px solid #efede8;text-align:center}.payline>*:first-child{text-align:left}.payline small{font-size:12px}.payline .pill{padding:6px 3px;font-size:11px}.payline.head{min-height:42px;color:#88847c;font-size:12px}.payline.total{font-weight:bold;border:none}.ownerchip{display:inline-block;font-size:11px;padding:3px 6px;border-radius:6px;margin-left:6px;font-weight:550;vertical-align:middle}.scrollchips{display:flex;gap:6px;overflow-x:auto;padding:13px 0 2px}.scrollchips button{flex:none;border-radius:20px;padding:10px 12px;background:#fff;border:1px solid #eae6db;font-size:13px}.scrollchips .active{background:#29292b;color:#ffe17c}.pair .mini{min-height:42px}.logrow{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid #efede8}.logrow small{display:block}.monthactions .btn{margin-top:10px}.monthactions p{font-size:13px;line-height:1.6;color:#706e6a}.paynote{padding:12px;background:#fff2c7;border-radius:14px;font-size:13px;line-height:1.55}.paynote button{font-weight:bold}.staffMemo{font-size:12px;color:#746e63}.monthgrid .daycell b:empty{height:16px}
+</style>
+<style>.pickOwner{display:flex;align-items:center;gap:12px;background:#28282b;padding:11px 13px;border-radius:17px;margin-bottom:12px}.pickOwner label{font-weight:650;color:#ffe17b;margin:0;white-space:nowrap}.pickOwner select{margin:0;flex:1;font-size:15px;font-weight:650;padding:12px 8px;border:none;background:#fffdf5}.pickOwner~.monthbar{margin:10px 0 -8px}.pickOwner~.monthbar b{font-size:16px}</style><style>.scheduleSwitch button{white-space:nowrap;min-width:0;font-size:clamp(12px,3.55vw,15px);padding:12px 2px}.scheduleSwitch{gap:2px}.scheduleSwitch+.sheetcard{margin-top:16px}.scheduleSwitch+h1{font-size:19px;margin-top:18px}</style><style>.signal{display:inline-block;height:10px;width:10px;border-radius:50%;flex:none}.roster .member{gap:8px}.roster .signal{margin-right:2px}@media(max-width:360px){.roster{padding-left:19px}}.roster .mini{padding:9px}.roster .person strong{white-space:normal;overflow-wrap:anywhere}.ownerchip{white-space:nowrap}.settleAlert{display:flex;align-items:center;text-align:left;width:100%;padding:14px 16px;border-radius:16px;background:#fff0bd;font-weight:650;gap:10px;margin:14px 0}.settleAlert small{display:block;margin-top:4px}.mode button{overflow-wrap:anywhere}.mode button:first-child{max-width:56%}.mini.level0{background:#ffe7e3;color:#ac3f36}</style><style>
+.timeline .wash{opacity:.055}.timeline .event{border:none;border-radius:9px}.laneName span{background:var(--tint);border-radius:15px;padding:5px}
+.ledger{display:grid;grid-template-columns:1.65fr repeat(4,1fr);align-items:center;text-align:center;width:100%;padding:13px 0;border-bottom:1px solid #eee;font-size:13px;color:#333;background:white}
+.ledger>*:first-child{text-align:left}.ledger small{display:block;font-size:11px}.ledger strong{background:#fff1b4;border-radius:9px;padding:7px 0}.ledger em{font-style:normal;color:#267561}.ledger:first-child{color:#777;font-size:12px}.settle{background:#f8f6ef;border-radius:16px;padding:14px;margin:12px 0}fieldset{border:0;padding:0;margin:0;min-width:0}fieldset[hidden]{display:none}
+</style><style>
+.demoNote{font-size:13px;color:#655726;background:#fff3c8;border-radius:9px;padding:9px 12px;margin:0 0 10px}
+.balanceTag{display:block;font-size:13px;color:#356b53;font-weight:700;margin-top:4px}.balanceTag.warn{color:#9f4d19}
+details.passCard{background:#272729;color:white;padding:17px 18px;border:0;border-radius:19px;margin:14px 0}
+.passCard summary{display:block;color:white;cursor:pointer;list-style:none;padding:0}.passCard summary:after,.passCard summary::-webkit-details-marker{display:none}
+.passCard .balance{margin:9px 0}.balance strong{color:#ffe17a;font-size:32px}.passCard small{color:#dad8d2}
+.passTrack{height:7px;background:#555558;border-radius:9px;margin-bottom:10px}.passTrack i{display:block;height:100%;background:#ffe17a;border-radius:inherit}
+.passBody .line{margin-top:12px}
+.passBody .passActions{display:flex;flex-wrap:wrap;gap:8px}
+.passBody .passActions .mini{flex:1 1 auto;min-height:44px;padding:9px 12px;border:1px solid #d9d5c8;border-radius:10px;background:#fffdf6;color:#232326;font-size:14px;font-weight:750;white-space:nowrap}
+.passBody .passActions .mini.hot{background:#ffe17a;color:#232326;border-color:#ffe17a}
+.passBody .passActions .mini:focus-visible{outline:2px solid #ffe17a;outline-offset:3px}
+
+#passEstimate{background:#fff1be;border-radius:11px;padding:12px;color:#503b10;font-weight:bold}
+</style><script type="text/plain" id="v37src">
+function attended(o){return !o.status||o.status==='진행'}
+function paid(o){return o.salary?o.salary==='인정':attended(o)&&o.kind!=='서비스'}
+function caption(o){return o.kind+' · '+(o.status||'진행')+' · '+(o.use|| (o.kind==='체험 PT'?'미차감':'차감'))+' · 정산 '+(paid(o)?'인정':'제외')}
+function options(label,id,values,v,trigger=false){return '<label>'+label+'<select required name="'+id+'" '+(trigger?'onchange="syncLesson(this.form)"':'')+'>'+values.map(x=>'<option value="'+x+'" '+(x===v?'selected':'')+'>'+(x||'직접 선택')+'</option>').join('')+'</select></label>'}
+function syncLesson(f){let a=f.elements,off=a.status.value!=='진행';a.work.disabled=a.work.hidden=off;a.use.value=off?'':a.kind.value==='체험 PT'||a.kind.value==='일반 운동기록'?'미차감':'차감';a.salary.value=a.kind.value==='일반 운동기록'?'제외':off||a.kind.value==='서비스'?'':'인정'}
+function ledger(all){
+let rows=all.flatMap((a,c)=>a?[...new Set(a.logs.map(o=>o.i))].map(i=>{let l=a.logs.filter(o=>o.i===i),n=l.filter(attended);return [c,i,n.length,n.filter(o=>o.kind==='서비스').length,l.length-n.length,l.filter(paid).length]}):[])
+return title('회원별 수업 횟수')+box('<div class=ledger><b>회원</b><b>진행</b><b>서비스</b><b>불참</b><b>정산</b></div>'+ (rows.map(([c,i,n,v,x,p])=>'<button class=ledger onclick="personMonth('+i+','+c+')"><b>'+esc(names[i])+'<small>'+esc(crew[c])+'</small></b><b>'+n+'</b><em>'+v+'</em><span>'+x+'</span><strong>'+p+'</strong></button>').join('')||empty)+'<p class=subline>진행 횟수에는 서비스가 포함돼요. 불참은 당일 취소·노쇼로 기록한 건수예요. 이름을 누르면 일지별 내역이 열려요.</p>')}
+
+let $=s=>document.querySelector(s),paths=[
+'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4q6 3 0 7m1 4q5 1 5 6',
+'M8 5H4v16h16v-7M8 3h7v4H8zM10 16l1-4 8-8 3 3-8 8z',
+'M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4ZM8 9h8m-8 4h5',
+'M5 10a7 7 0 0 1 14 0q0 5 2 7H3q2-2 2-7M10 20q2 3 4 0',
+'M4 12h.2m7.8 0h.2m7.8 0h.2',
+'M9 6l6 6-6 6','M15 6l-6 6 6 6',
+'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+'M3 12h5l3-8 3 16 3-8h4',
+'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14m-9 5 2 2 3-4']
+let I=n=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path '+(n===5?'style="stroke-width:4"':'')+' d="'+paths[n]+'"/></svg>',labels=['주의','관찰','양호','미입력'],colors=['#ff7366','#ffaf46','#42bc83','#bbbcc3'],names='한지우 윤서진 박도윤 김예린 서하준 임유나 최민서 이현우 정다은 이수빈 김서우 장민준 송지훈 조윤서 권지아 문시윤 유하린 백현진 전서율 오지호 차서아 고예진 신혜원 안태민 이소율 진하은 황도현 권세아 최지원 성유준 한주원 강지민'.split(' '),reasons=['허리 통증 7점','오른쪽 무릎 통증 6점','목 통증 7점','수면의 질 2점','피로 8점','스트레스 8점','피로 7점','컨디션 입력 완료'],msgs={1:'오늘 계단을 내려갈 때 오른쪽 무릎이 불편했어요.',3:'어제 잠을 잘 못 잤어요. 오늘 수업 때 말씀드릴게요.'},tasks={2:'오늘 종료',5:'내일 종료',8:'과제 종료'},answers={},draft={},sessionLogs={},recent=[3,1,7],status=i=>memberState(i),ids=names.map((_,i)=>i),pending=()=>Object.keys(msgs).filter(i=>own(i)===me()&&!answers[i]),esc=t=>String(t||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let page=1,filter=0,q='',stack=[]
+function title(t,extra=''){return '<div class=title><h2 class=grow>'+t+'</h2>'+extra+'</div>'}
+function list(arr){if(page===1&&arr.length)return '<div class="box roster">'+arr.map(i=>{
+let p=people[i],n=status(i)
+return '<div class="line member"><i class="signal" title="'+labels[n]+'" aria-label="'+labels[n]+'" style="background:'+colors[n]+'"></i>'+
+ '<button class="person grow" onclick="openMember('+i+')"><strong class=memberNameLine><span>'+esc(names[i])+'</span>'+
+ (admin?'<span class=ownerchip style="background:'+tints[own(i)]+'">'+esc(crew[own(i)])+' · '+data[i].l.filter(x=>x.d.startsWith(month)).length+'회</span>':'')+
+ passTag(i,true)+'</strong><small class=memberDetailsLine><span class=kind>'+esc(p.kind)+'</span>'+
+ (p.note?'<span class=snippet title="'+esc(p.note).replaceAll('"','&quot;')+'">'+esc(p.note)+'</span>':'')+
+ '</small></button>'+bt('정보','info('+i+')','mini')+'</div>'
+}).join('')+'</div>';return '<div class=box>'+(arr.map(i=>'<button class="row member" onclick="openMember('+i+')"><i class=signal style="background:'+colors[status(i)]+'" title="'+labels[status(i)]+'"></i><span class=grow>'+esc(names[i])+'<small>'+(page===2?(draft[i]?'작성 중':'수업기록 작성'):filter===4&&page===0?tasks[i]:reasons[i]||'오늘 컨디션 미입력')+'</small></span>'+(msgs[i]&&!answers[i]?'<span class=count>새 메모</span>':'')+I(6)+'</button>').join('')||'<p class=muted>해당 회원이 없어요.</p>')+'</div>'}
+let passRosterFilter='';
+function go(n){passRosterFilter='';if(n===4){pay=false;detail=-1;shared=false;monthly=false};page=n;stack=[];q='';filter=0;draw();scrollTo(0,0);}
+function push(t,i){stack.push({t,i,y:scrollY});draw();scrollTo(0,0)}
+function back(){let a=stack.pop();draw();scrollTo(0,a.y)}
+function openMember(i){init(i);if(page===2)idx=m.l.findIndex(o=>o.d===D);if(page===0&&filter===4)t=4;push(page===2?'write':'profile',i)}
+function setFilter(n){filter=n;draw()}
+function payReminder(){let last=add(todayMonth+'-01',-1).slice(0,7);return admin&&!closed.has(last)?bt('<i class="signal" style="background:#e35b46"></i><span class=grow>'+Number(last.slice(5))+'월 정산 마감 필요<small>코치별 확인 상태와 수업 횟수 확인</small></span>〉','monthLink(\''+last+'\')','settleAlert'):''}
+function home(){let ids=staffIds(),todo=ids.filter(i=>tasks[i]);return '<h1 class=line><span class=grow>'+TEAM.dateLabel+'</span></h1><div class=homePassTotals><b>내 회원 '+ids.length+'명</b>'+passMemberTabs(ids,true)+'</div>'+payReminder()+birthDays()+'<section class=dark><div class=line><h2 class=grow>오늘의 컨디션</h2><small>'+ids.filter(i=>status(i)!==3).length+'명 입력 완료</small></div><div class=grid>'+labels.map((l,n)=>'<button aria-pressed="'+(filter===n)+'" class="stat '+(filter===n?'on':'')+'" onclick="setFilter('+n+')"><span class=pin style="background:'+colors[n]+'"></span>'+l+'<b>'+ids.filter(i=>status(i)===n).length+'</b></button>').join('')+'</div></section>'+title('확인할 사항')+'<div class=box>'+(pending().length?'<button class=row onclick="go(3)"><span class=badge>'+I(3)+'</span><span class=grow>답장할 메모</span>'+pending().length+'건'+I(6)+'</button>':'')+'<button class=row onclick="setFilter(4)"><span class=badge style="background:#f2f0eb">'+I(10)+'</span><span class=grow>과제 업데이트</span>'+todo.length+'명'+I(6)+'</button></div>'+passNotices()+title(filter>=5?passAlerts[filter-5]:filter===4?'과제 업데이트':labels[filter]+' 회원','<button onclick="go(1)">전체 회원 〉</button>')+list(filter>=5?passAlertMembers(filter-5):filter===4?todo:ids.filter(i=>status(i)===filter))}
+function results(){
+ if(page===1&&consulting)return leadList();
+ const base=page===2?staffIds():allIds().filter(i=>!admin||ownerFilter<0||ownerFilter===own(i));
+ const searched=q?base.filter(i=>names[i].includes(q)):base;
+ if(page===1){
+   const visible=passRosterFilter?searched.filter(i=>memberPassState(i)===passRosterFilter):searched;
+   const label=q?'검색 결과 '+searched.length+'명':(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명';
+   return '<div class=memberPassTotals>'+title(label)+passMemberTabs(searched,false)+'</div>'+list(orderedMembers(visible));
+ }
+ const recentMembers=q?searched:[...new Set([
+   ...ids.filter(i=>draft[i]),...recent,...staffIds().sort((a,b)=>(data[b].l[0]?.d||'').localeCompare(data[a].l[0]?.d||''))
+ ])].filter(i=>base.includes(i)&&data[i].l.length).slice(0,4);
+ return (!q?agenda(D,false):'')+title(q?'검색 결과 '+recentMembers.length+'명':'최근 기록한 회원')+list(recentMembers);
+}
+function memberPassState(i){
+ if(retired(i))return 'ended';
+ if(!lastPass(i))return 'unregistered';
+ return passOn(i)?'active':'scheduled';
+}
+function passMemberTabs(members,fromHome){
+ const counts={active:0,ended:0};
+ members.forEach(i=>{
+   const state=memberPassState(i);
+   if(state==='active'||state==='ended')counts[state]++;
+ });
+ const current=fromHome?'':passRosterFilter;
+ return '<div class=passMemberTabs role=group aria-label="수강권 상태">'+
+   [['','전체',members.length],['active','진행 중',counts.active],['ended','종료',counts.ended]]
+   .map(([key,label,count])=>'<button type=button data-pass-tab="'+key+'" aria-pressed="'+(current===key)+
+     '" onclick="selectPassMembers(&quot;'+key+'&quot;,'+fromHome+')"><span>'+label+'</span> <small>'+count+'</small></button>').join('')+'</div>';
+}
+function selectPassMembers(key,fromHome){
+ if(fromHome){
+   consulting=0;
+   if(admin)ownerFilter=me();
+   go(1);
+ }
+ passRosterFilter=key;
+ const resultsRegion=$('#results');
+ resultsRegion.innerHTML=results();
+ resultsRegion.querySelector('[data-pass-tab="'+key+'"]')?.focus({preventScroll:true});
+}
+
+function memo(i){return '<section class="box pad"><div class=line><b class=grow>'+esc(names[i])+'</b><small>12/14 · '+(answers[i]?'답장 완료':'새 메모')+'</small></div><p>'+msgs[i]+'</p>'+(answers[i]?'<p class=muted>내 답장 · '+esc(answers[i])+'</p>':'<textarea aria-label="답장" placeholder="답장을 입력하세요" rows=2></textarea><button class=btn onclick="reply('+i+',this)">답장 보내기</button>')+'</section>'}
+function reply(i,b){let t=b.previousElementSibling;if(!t.value.trim())return t.focus();answers[i]=t.value;draw();}
+let D=TEAM.today,add=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10),md=d=>d.slice(5).replace('-','/'),seq=n=>Array.from({length:n},(_,k)=>k),box=h=>'<section class="box pad">'+h+'</section>',bt=(s,f,c='mini')=>'<button type=button class="'+c+'" onclick="'+f+'">'+s+'</button>',row=(s,r)=>'<div class=line><b class=grow>'+s+'</b>'+r+'</div>',fold=(s,h)=>'<details><summary>'+s+'</summary>'+h+'</details>',table=(h,r)=>'<table><tr><th>'+h.join('</th><th>')+'</th></tr>'+r.map(a=>'<tr><td>'+a.join('</td><td>')+'</td></tr>').join('')+'</table>',empty='<p class=muted>등록된 기록이 없어요.</p>',data={},pal=['#446bc5','#da6366','#c08324'],types=['5분','12분','2.4km'],tests='딥 스쿼트|허들 스텝|인라인 런지|어깨 가동성|다리 들어 올리기|몸통 안정성 푸시업|회전 안정성|발목 런지 · cm|카프 레이즈 · 회|한 발 서기 · 초|사이드 플랭크 · 초|사이드 홉 · 회'.split('|')
+let u,m,t=0,s=0,k=0,w=0,edit='',day=D,idx=-1,part='',timer
+let assessmentAxesByType={"general": ["하체 가동성", "발목 가동성", "한발 지지력", "좌우 균형", "반사적 코어", "몸통 안정성", "상체 근력", "어깨 가동성", "한 발 균형", "체간 지구력", "심폐지구력"], "athlete": ["발목 가동성", "스쿼트·정렬", "착지 조절", "동적 균형", "코어 지구력", "종아리 지구력", "점프력", "한발 순발력", "측방 민첩성", "상체 순발력", "악력", "상체 안정성", "심폐지구력", "좌우 균형"]};
+let sampleAssessmentScores={"general": [[56, 48, 49, 59, 42, 50, 57, 53, 46, 45, 60], [61, 54, 53, 64, 48, 55, 61, 59, 53, 51, 64], [67, 58, 61, 69, 53, 65, 66, 62, 56, 60, 69], [74, 68, 62, 77, 60, 68, 74, 66, 67, 63, 75]], "athlete": [[51, 45, 41, 55, 59, 62, 52, 62, 49, 66, 45, 49, 70, 58], [56, 49, 48, 60, 63, 67, 60, 72, 55, 75, 49, 55, 74, 64], [60, 54, 52, 63, 68, 72, 67, 75, 57, 79, 53, 58, 80, 71], [67, 59, 54, 69, 73, 79, 74, 86, 64, 89, 55, 66, 84, 77]]};
+function assessmentMemberType(i){
+ return (people[i]?.kind|| (i%3===2?'선수':'웰니스러버'))==='선수'?'athlete':'general';
+}
+function assessmentMemberLabel(i){return assessmentMemberType(i)==='athlete'?'선수':'일반인';}
+function sampleAxisScores(i,n){
+ const kind=assessmentMemberType(i);
+ const scores=sampleAssessmentScores[kind][2-n];
+ return Object.fromEntries(assessmentAxesByType[kind].map((name,index)=>[name,scores[index]]));
+}
+function seed(i){
+let p=['허리','오른쪽 무릎 앞쪽','목 뒤쪽'][i]||'왼쪽 어깨 앞쪽',a={c:[],p:[],l:[],f:[],r:[],h:[],a:[]}
+for(let j=0;j<15;j++){
+let d=add(D,-j*2)
+if(i<8||j)a.c.push({d,x:j?4+j%6:i===3?2:i===0?3:7,y:j?2+j*3%7:i===4?8:i===6?7:2,z:j?1+j*4%8:i===5?8:i===0?10:3,by:'회원'})
+
+if(j===0&&i<3||j===4||j===7)a.p.push({d,name:p,v:j?4:i===1?6:7,by:'회원',state:j?'반영':'대기'})
+}
+for(let n=0;n<3;n++){
+a.f.push({d:add(D,-5-n*30),...Object.fromEntries(seq(24).map(j=>['v'+j,j<14?Math.max(1,3-(j+n)%2-n%2):15+j-n])),axisScores:sampleAxisScores(i,n),pub:n>0})
+for(let j=0;j<6;j++)a.h.push({d:add(D,-j*12-n),type:n,v:[1200-j*25,2450-j*60,690+j*13][n],...(n===0&&j===0?{vo2:50.4}:{}),goal:[1250,2500,675][n]})
+}
+a.a=['글루트 브릿지','네발 자세 플랭크','사이드 라잉 힙 어브덕션'].map((name,j)=>({name,d:'2026-11-22',end:add(D,i===2?0:i===5?1:i===8?-1:14),sets:j===2?3:2,reps:j===1?'30초':'10회',days:'0123456',log:{'2026-12-14':j>0}}))
+return a}
+function init(i){u=i;m=data[i]??=seed(i);t=page===2?1:0;s=k=w=0;edit=page===2?'l':'';day=D;idx=-1;part='';side=+painPointsByView.back.some(p=>p.label===m.p[0]?.name)}
+function show(msg){draw();scrollTo(0,0);if(msg){clearTimeout(timer);$('#toast').textContent=msg;timer=setTimeout(()=>$('#toast').textContent='',1800)}}
+function tab(n){if(edit==="p"&&!m.p.some(x=>x.name===part))part="";t=n;edit='';idx=-1;day=D;show()}
+function tabs(a,n,fn,c=''){return '<div class="tabs '+c+'">'+a.map((x,j)=>bt(x,fn+'('+j+')',j===n?'sel':'')).join('')+'</div>'}
+function curve(p){return p.map(([x,y],i)=>{if(!i)return 'M'+x+' '+y;let [a,b]=p[i-1],dx=(x-a)*.4;return 'C'+[a+dx,b,x-dx,y,x,y].join(' ')}).join(' ')}
+function chart(a,keys,titles,limit=14){
+let dark=keys.length>1,pal=dark?['#ffdb59','#c2cbd6','#f59c86']:['#ae741d']
+
+a=a.slice(0,limit).reverse();if(!a.length)return empty
+let vals=a.flatMap(o=>keys.map(z=>+o[z])).filter(Number.isFinite),hi=limit===4?Math.max(...vals)+10:10,lo=limit===4?Math.min(...vals)-10:0,X=j=>a.length===1?166:32+j*270/(a.length-1),Y=v=>120-(v-lo)*95/(hi-lo)
+return (dark?'<div class=chartbox><h2>최근 14회 추이</h2>':'')+'<svg class=plot viewBox="0 0 334 148"><defs><linearGradient id=soft x2="0%" y2="100%"><stop stop-color="#ffdb59" stop-opacity=".19"/><stop offset="1" stop-color="#ffdb59" stop-opacity="0"/></linearGradient></defs>'+seq(5).map(j=>'<path stroke="'+(dark?'#535257':'#dedbd3')+'" stroke-dasharray="3 4" stroke-width=".7" d="M24 '+(25+j*23.75)+'h290"/>').join('')+a.map((o,j)=>j%Math.ceil(a.length/5)&&j!==a.length-1?'':'<text x="'+X(j)+'" y="141" text-anchor="middle">'+md(o.d)+'</text>').join('')+keys.map((z,n)=>{let pts=a.map((o,j)=>[X(j),Y(o[z]),o[z]]).filter(p=>p[2]!=null&&p[2]!=='');if(!pts.length)return '';let path=curve(pts);return (dark&&!n?'<path fill="url(#soft)" d="'+path+' L'+pts.at(-1)[0]+' 120 L'+pts[0][0]+' 120Z"/>':'')+'<path fill="none" stroke="'+pal[n]+'" stroke-width="2.4" stroke-dasharray="'+(n===1?'5 5':'none')+'" d="'+path+'"/>' +pts.map(([x,y,v])=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+(dark?'#262629':'white')+'" stroke="'+pal[n]+'"/>'+(limit===4?'<text text-anchor="middle" x="'+x+'" y="'+(y-9)+'">'+fmt(v)+'</text>':'')).join('')}).join('')+(limit===4?'':'<text x="1" y="28">10</text><text x="6" y="124">0</text>')+'</svg><div class=legend>'+titles.map((v,j)=>'<span><i class=pin style="background:'+pal[j]+'"></i>'+v+'</span>').join('')+'</div>'+(dark?'</div>':'')}
+function start(z,j=-1){edit=z;idx=j;if(z==='p'&&j>=0){part=m.p[j].name;side=+painPointsByView.back.some(p=>p.label===part)}day=m[z][j]?.d||D;if(j<0&&'clh'.includes(z))idx=m[z].findIndex(x=>x.d===D&&(z!=='h'||x.type===k));show();if(z==='a')$('#taskForm').scrollIntoView({block:'start'})}
+function datePick(d){day=d;idx=m[edit].findIndex(o=>o.d===d&&(edit!=='h'||o.type===k));draw()}
+function form(z,h){return box(row(idx<0?'새 기록':'기록 수정',bt('닫기','tab(t)'))+'<form onsubmit="saveForm(event)">'+h+'<button class=btn>저장</button></form>')}
+function fields(z){
+let o=m[z][idx]||{},f=(label,id,type='text',v='',extra='')=>'<label>'+label+'<input name="'+id+'" type="'+type+'" value="'+esc(String(o[id]??v)).replaceAll('"','&quot;')+'" '+extra+'></label>',sel=(label,id,opts)=>'<label>'+label+'<select name="'+id+'">'+['',...opts].map(x=>'<option value="'+x+'" '+(String(o[id])===String(x)?'selected':'')+'>'+(x===''?'선택':x)+'</option>').join('')+'</select></label>',note=(label,id)=>'<label>'+label+'<textarea name="'+id+'">'+esc(o[id])+'</textarea></label>',pair=(a,b)=>'<div class=pair>'+a+b+'</div>',d=f('날짜','d','date',day,'required '+('clh'.includes(z)?'onchange="if(this.value)datePick(this.value)" ':'')+(z==='a'?'':'max="'+D+'"')),range=(l,id,min=1)=>'<div>'+row(l,'<output>'+(o[id]??5)+'</output>')+f('',id,'range',5,'min='+min+' max=10 oninput="this.closest(\'label\').parentElement.querySelector(\'output\').value=this.value"')+'</div>'
+if(z==='c')return form(z,d+range('수면의 질','x')+range('근육 피로도','y')+range('스트레스','z'))
+if(z==='l')return form(z,d+'<p id=passEstimate aria-live=polite></p>'+pair(options('수업 상태','status',['진행','당일 취소·노쇼'],attended(o)?'진행':'당일 취소·노쇼',true),options('수업 유형','kind',['정규 PT','서비스','체험 PT','일반 운동기록'],o.kind||'정규 PT',true))+'<div class=settle>'+pair(options('해당 이용권','use',['','차감','미차감'],o.use||(o.kind==='체험 PT'?'미차감':'차감')),options('급여 정산','salary',['','인정','제외'],paid(o)?'인정':'제외'))+f('처리 메모 (선택)','reason')+'</div><fieldset name=work '+(attended(o)?'':'hidden disabled')+'>'+bt('이전 기록 불러오기','copyLesson(this.form)')+'<small class=copied>운동 종목과 세트만 가져와요.</small>'+note('운동 종목 · 내용','name').replace('textarea','textarea required')+f('세트 · 횟수 · 중량','sets')+pair(sel('강도 RPE','rpe',seq(10).map(j=>j+1)),f('운동 시간(분)','min','number',bookings(day).find(b=>b.i==u)?.len||50,'min=1'))+pair(sel('통증 VAS','vas',seq(11)),f('통증 부위','area'))+dailyCard(u,day)+(o.hours||o.food?fold('이전 코치 입력 기록','<small>'+esc(o.hours)+'시간 · '+esc(o.sleep)+'</small><p>'+esc(o.food)+'</p>'):'')+note('코치 한마디','comment')+'</fieldset>')
+if(z==='p')return form(z,d+mapUI()+f('통증 부위','name','text',part,'required')+range('통증 강도 · 0은 통증 없음','v',0)+note('증상 · 메모','note'))
+if(z==='f')return form(z,d+f('생년월일','dob','date',people[u].dob||'','max="'+day+'"')+tests.map((l,j)=>{let a=(side,n)=>j<7?sel(side,'v'+n,seq(4)):f(side,'v'+n,'number','','min=0 step=any');return '<div class=more><b>'+(j+1)+'. '+l+'</b>'+([0,5].includes(j)?a('점수',j*2):pair(a('좌',j*2),a('우',j*2+1)))+'</div>'}).join('')+f('프론트 플랭크 · 초','front','number','','min=0')+assessmentScoreFields(o))
+if(z==='r')return form(z,d+note('종합 의견','note').replace('textarea','textarea required')+f('다음 재평가','next','date'))
+if(z==='h')return cardioRecordForm(o,d,f,note,sel,pair)
+return form(z,f('과제 이름','name','text','','required list=lib')+'<datalist id=lib>'+['글루트 브릿지','스쿼트','플랭크'].map(x=>'<option>'+x+'</option>').join('')+'</datalist>'+d+f('종료일','end','date',add(D,14))+pair(f('하루 세트','sets','number',2,'required min=1'),f('세트당 횟수 · 시간','reps'))+'<div class=line>'+[...'월화수목금토일'].map((x,j)=>'<label>'+x+'<input type=checkbox name=days value="'+j+'" '+((o.days??'0123456').includes(j)?'checked':'')+'></label>').join('')+'</div>'+note('하는 방법','note')+f('느낌','feel')+f('중단 기준','stop')+f('영상 링크','video','url'))
+}
+function cardioRecordForm(record,date,field,note,select,pair) {
+ const type='<label>검사 종류<select name=cardioKind onchange="changeCardioKind(this.value)">'+types.map((name,j)=>
+   '<option value="'+j+'" '+(j===k?'selected':'')+'>'+name+' 달리기</option>'
+ ).join('')+'</select></label>';
+ const measurement=k===2
+   ? '<label>완주 시간 (분:초)<input name=finishTime placeholder="예: 11:45" pattern="[0-9]{1,3}:[0-5][0-9]" value="'+(record.v?timeStr(+record.v):'')+'" required></label>'
+   : field('달린 거리 (m)','v','number','','min=1 step=1 required');
+ const screening='<fieldset class=cardioScreen><legend>운동 전 점검</legend>'+
+   select('최근 3개월 규칙적으로 운동함','screenActive',['예','아니요'])+
+   select('심혈관·대사·신장 질환 진단 이력','screenHistory',['예','아니요'])+
+   select('운동 중 가슴 통증·심한 호흡곤란·어지럼·실신','screenSymptoms',['예','아니요'])+
+   '</fieldset>';
+ const extra=fold('목표 · 운동 구간',
+   field('다음 목표'+(k===2?' (초)':' (m)'),'goal','number','','min=1')+
+   field('최대산소섭취량 추정값 (mL/kg/min)','vo2','number','','min=0 step=.1')+field('건강 체력 기준','base')+note('개인 운동 구간','zones'));
+ return form('h',title('심폐지구력 달리기')+pair(date,type)+measurement+
+   pair(field('안정시 심박 (회/분)','restHr','number','','min=1 step=1'),
+        field('최대 심박 (회/분)','peakHr','number','','min=1 step=1'))+
+   screening+note('관찰 소견 (선택)','observation')+extra);
+}
+function changeCardioKind(value){
+ const next=Number(value);
+ if(!Number.isInteger(next)||next<0||next>=types.length)return;
+ k=next;
+ idx=m.h.findIndex(record=>record.d===day&&record.type===k);
+ draw();
+}
+function finishSeconds(value){
+ if(!/^[0-9]{1,3}:[0-5][0-9]$/.test(value||''))return null;
+ const [minutes,seconds]=value.split(':').map(Number);
+ return minutes*60+seconds||null;
+}
+function saveForm(e){
+e.preventDefault();let fd=new FormData(e.target),o=Object.fromEntries(fd),z=edit,a=m[z]
+if(z==='a'){o.days=fd.getAll('days').join('');if(!o.days||o.end&&o.end<o.d)return alert('요일과 기간을 확인해 주세요.');o.log=a[idx]?.log||{}}
+if(z==='h'){
+ o.type=k;
+ o.v=k===2?finishSeconds(o.finishTime):Number(o.v);
+ if(!Number.isInteger(o.v)||o.v<=0)return alert(k===2?'완주 시간을 분:초로 입력해 주세요.':'달린 거리를 m 단위로 입력해 주세요.');
+ delete o.finishTime;delete o.cardioKind;
+}
+if(z==='p'){o.state='반영';part=o.name}
+if(z==='l'&&(closed.has(o.d.slice(0,7))||idx>=0&&closed.has(a[idx].d.slice(0,7))))return alert('정산 마감된 달의 일지는 변경할 수 없어요.')
+if(z==='f'&&o.dob&&o.dob>o.d)return alert('생년월일은 검사일 이전이어야 해요.');
+if(z==='f'){
+ const axes=assessmentAxesByType[assessmentMemberType(u)];
+ o.axisScores={};
+ axes.forEach((axis,j)=>{
+   const value=o['axis'+j];delete o['axis'+j];
+   if(value!=null&&value!==''&&Number.isInteger(+value)&&+value>=0&&+value<=100)o.axisScores[axis]=+value;
+ });
+ if(!Object.keys(o.axisScores).length&&!Object.keys(o).some(key=>key.startsWith('v')&&o[key]!==''))return alert('검사값을 입력하세요.');
+}
+if(z!=='a'){let j=a.findIndex(x=>x.d===o.d&&(z!=='h'||x.type===k)&&(z!=='p'||x.name===o.name));if(j>=0&&idx!==j)return alert('같은 날짜에 기록이 있어요. 기존 기록을 수정해 주세요.');if(idx>=0&&!confirm('선택한 기록을 수정할까요?'))return}
+if(z==='l'){const change=passChange(o);if(change.error)return alert(change.error);if(!attended(o))o.name=o.status;o.coach=a[idx]?.coach??own(u);if(idx>=0&&a[idx].d.slice(0,7)!==o.d.slice(0,7))invalidate(a[idx].d.slice(0,7),o.coach,'일지 이동');invalidate(o.d.slice(0,7),o.coach,idx>=0?'일지 수정':'일지 등록');recent.splice(0,recent.length,u,...recent.filter(x=>x!==u).slice(0,4))}
+if(z==='f'&&o.dob) people[u].dob=o.dob;
+if(z==='l'){const old=a[idx];const pass=lessonPass(u,o.d);o.payPackage=old?.d===o.d&&old.payPackage!=null?old.payPackage:pass?.regular??null;o.payBasis=old?.d===o.d&&old.payBasis!=null?old.payBasis:pass?pass.cost/pass.regular:null;for(const key of ['hours','sleep','diet','food'])if(old?.[key]!=null)o[key]=old[key];}
+o.by='코치';TEAM.prev=idx>=0?a[idx]:null;if(idx>=0)a[idx]=o;else a.push(o)
+a.sort((x,y)=>y.d.localeCompare(x.d));if(z==='c'&&o.d===D)reasons[u]='수면 '+o.x+' · 피로 '+o.y+' · 스트레스 '+o.z
+TEAM.persist(z,o,u);edit='';idx=-1;show('저장하는 중이에요…')}
+let plus=(z,label='입력')=>bt('＋ '+label,"start('"+z+"')",'mini hot'),change=(z,j)=>bt('수정',"start('"+z+"',"+j+")"),latest=()=>m.p.filter((x,j,a)=>a.findIndex(y=>x.name===y.name)===j&&+x.v>0)
+function level(j,v){let x=j?+v:11-v;return x>=10?0:x>=7?1:2}
+function memberState(i){let a=data[i]??=seed(i),o=a.c.find(x=>x.d===D),p=a.p.filter((x,j)=>a.p.findIndex(y=>y.name===x.name)===j&&x.d===D).map(x=>+x.v>=6?0:+x.v>=4?1:2);return Math.min(...p,o?Math.min(level(0,o.x),level(1,o.y),level(2,o.z)):3)}
+function metric(l,j,v){let n=level(j,v);return '<div class="metric level'+n+'"><small>'+l+'</small><div class=score>'+v+'</div><span>'+labels[n]+'</span></div>'}
+function cond(){
+let a=m.c,o=a[0],p=latest()
+return (edit?fields('c'):box(row('컨디션',plus('c','날짜별 입력'))+'<p><small>'+(!o||o.d!==D?'오늘 미입력 · ':'')+(o?md(o.d)+' 최근 기록 · '+o.by:'')+'</small></p>'+(o?'<div class=grid style="grid-template-columns:repeat(3,1fr)">'+['수면의 질','피로','스트레스'].map((l,j)=>metric(l,j,[o.x,o.y,o.z][j])).join('')+'</div>':'')+'<button class=row onclick="tab(2)">최근 통증 <span class=grow style="color:#bb5242">'+(p.map(x=>esc(x.name)+' '+x.v).join(' · ')||'없음')+'</span> 〉</button>'))+chart(a,['x','y','z'],['수면의 질','근육 피로','스트레스'])+box(fold('날짜별 전체 기록 · '+a.length+'회',table(['날짜','수면','피로','스트레스',''],a.map((x,j)=>[md(x.d)+' '+x.by,x.x,x.y,x.z,change('c',j)]))))+title('메모 기록',own(u)!==me()?'':bt('메모함 〉','go(3)'))+box(TEAM.memoHistory(u))}
+function logs(){let a=m.l;return (edit?fields('l'):title('수업 일지',plus('l','일지 기록')))+(!edit?dailyCard(u,D):'')+chart(a.filter(attended),['rpe','vas'],['운동 강도 RPE','통증 VAS'])+title('누적 기록')+a.map((o,j)=>box(row(o.d+' · '+caption(o),closed.has(o.d.slice(0,7))?'🔒':change('l',j)+bt('삭제','deleteEntry('+j+')'))+TEAM.lessonBadge(o)+'<p><b>'+esc(o.name)+'</b> '+esc(o.sets)+'</p><small>'+(o.min||'–')+'분 · RPE '+(o.rpe||'–')+' · VAS '+(o.vas||'–')+'</small><p>'+[o.area,o.comment].map(esc).join(' ')+'</p>'+(data[u].daily?.[o.d]?fold('회원이 보낸 수면 · 식단',dailyCard(u,o.d)):(o.hours||o.food?fold('이전 수면 · 식단 기록','<p>'+[o.hours&&o.hours+'시간',o.sleep,o.diet,o.food].filter(Boolean).map(esc).join(' · ')+'</p>'):'')))).join('')}
+let painMapViews = {
+  front: { center: [['head', '머리', 110, 33], ['neck-front', '목 앞쪽', 110, 63], ['chest', '가슴', 110, 100], ['abdomen', '복부', 110, 132]],
+    paired: [['shoulder-front', '어깨 앞쪽', 76, 85], ['elbow-front', '팔꿈치 앞쪽', 61, 119], ['wrist-front', '손목 앞쪽', 48, 156], ['hip-front', '고관절 앞쪽', 94, 157], ['thigh-front', '허벅지 앞쪽', 93, 189], ['knee-front', '무릎 앞쪽', 92, 219], ['shin', '정강이', 92, 246], ['ankle-front', '발목·발 앞쪽', 89, 281]] },
+  back: { center: [['head-back', '뒤통수', 110, 33], ['neck-back', '목 뒤쪽', 110, 63], ['upper-back', '등', 110, 100], ['lower-back', '허리', 110, 134]],
+    paired: [['shoulder-back', '어깨 뒤쪽', 76, 85], ['elbow-back', '팔꿈치 뒤쪽', 61, 119], ['wrist-back', '손목 뒤쪽', 48, 156], ['glute', '엉덩이', 94, 157], ['hamstring', '허벅지 뒤쪽', 93, 189], ['knee-back', '무릎 뒤쪽', 92, 219], ['calf', '종아리', 92, 246], ['ankle-back', '발목·발 뒤쪽', 89, 281]] }
+};
+let painPointsByView = Object.fromEntries(Object.entries(painMapViews).map(([view, shape]) => {
+  const pairOrder = view === 'front' ? [['right', '오른쪽'], ['left', '왼쪽']] : [['left', '왼쪽'], ['right', '오른쪽']];
+  const center = shape.center.map(([id, label, x, y]) => ({ id, label, x, y, view }));
+  const pairs = shape.paired.flatMap(([id, label, x, y]) => pairOrder.map(([side, sideLabel], i) => ({ id: id + '-' + side, label: sideLabel + ' ' + label, x: i ? 220 - x : x, y, view })));
+  return [view, center.concat(pairs)];
+}));
+let painPoints = new Map(Object.values(painPointsByView).flat().map(p => [p.id, p]));
+let side=0
+function mapUI(){return '<div class=mapbox>'+row('통증 부위',tabs(['앞','뒤'],side,'flip'))+'<div id=mapBody>'+bodyFigure()+'</div><small>그림에서 부위를 누르면 기록할 수 있어요.</small></div>'}
+function bodyFigure(){let list=painPointsByView[side?'back':'front'],a=latest(),svg=`                <svg viewBox="0 0 220 302" aria-hidden="true" focusable="false">
+                  <ellipse class="pain-silhouette" cx="110" cy="34" rx="18" ry="22"/>
+                  <path class="pain-silhouette" d="M102 56v10l-26 9c-8 3-13 9-16 17l-9 37-9 32c-2 7 1 11 5 11 4 0 7-4 8-9l12-30 11-30 6 24-5 28c-3 13-1 32 1 51l4 40-1 27c-1 6-7 10-7 15 0 4 4 6 11 6h6c5 0 7-3 7-7l1-49 5-35 4-23 4 23 5 35 1 49c0 4 2 7 7 7h6c7 0 11-2 11-6 0-5-6-9-7-15l-1-27 4-40c2-19 4-38 1-51l-5-28 6-24 11 30 12 30c1 5 4 9 8 9 4 0 7-4 5-11l-9-32-9-37c-3-8-8-14-16-17l-26-9V56z"/>
+                  <path id="painFrontAnatomy" class="pain-anatomy" d="M93 84c7 1 12 6 17 6s10-5 17-6M101 119c4 3 14 3 18 0M110 135v2"/>
+                  <path id="painBackAnatomy" class="pain-anatomy" d="M91 91c3 7 8 10 13 12m25-12c-3 7-8 10-13 12m-6-27v66" hidden/>
+                </svg>`
+if(side)svg=svg.replace(' hidden','').replace('id="painFrontAnatomy"','hidden id="painFrontAnatomy"')
+return '<div class=pain-stage>'+svg+'<span class="pain-axis pain-axis--left">'+(side?'왼쪽':'오른쪽')+'</span><span class="pain-axis pain-axis--right">'+(side?'오른쪽':'왼쪽')+'</span>'+list.map(({label,x,y},j)=>{let v=+a.find(o=>o.name===label)?.v||0;return '<button type=button class="pain-mark '+(part===label?'focused':'')+'" onclick="pickBody('+j+')" title="'+label+'" aria-label="'+label+' '+v+'" aria-pressed="'+!!v+'" data-level="'+(v>=7?'strong':v>=4?'medium':'')+'" style="left:'+x/2.2+'%;top:'+y/3.02+'%">'+(v||'·')+'</button>'}).join('')+'</div>'}
+function flip(n){side=n;let b=$('.mapbox');b.outerHTML=mapUI()}
+function pickBody(j){let name=painPointsByView[side?'back':'front'][j].label;part=name;if(!edit){start('p',m.p.findIndex(x=>x.d===D&&x.name===name));return}
+let f=$('form');f.elements.name.value=name;$('#mapBody').innerHTML=bodyFigure();f.elements.name.scrollIntoView({block:'center'})}
+function pain(){let a=m.p,b=latest(),parts=[...new Set(a.map(x=>x.name))];part=part||parts[0];let hist=a.filter(x=>x.name===part)
+return (edit?fields('p'):title('현재 통증',plus('p','통증 기록'))+box(mapUI()))+box((b.map(x=>'<div class=more>'+row(esc(x.name)+' <span class="pill red">VAS '+x.v+'</span>',md(x.d)+' · '+x.by)+(x.state==='대기'?'<p>'+bt('기록에 반영','reflect('+a.indexOf(x)+',1)')+' '+bt('확인만','reflect('+a.indexOf(x)+',0)')+'</p>':'')+'</div>').join('')||'현재 통증 없음'))+box('<h2>부위별 추이</h2><p>'+parts.map((x,j)=>bt(esc(x),'part=m.p['+a.indexOf(a.find(y=>y.name===x))+'].name;draw()',x===part?'mini hot':'mini')).join(' ')+'</p>'+chart(hist.filter(x=>x.state==='반영'),['v'],['반영한 통증 VAS'])+hist.map(x=>'<div class=more>'+row(md(x.d)+' · '+x.v+'점',change('p',a.indexOf(x)))+'<small>'+x.by+' · '+x.state+'</small><p>'+esc(x.note)+'</p></div>').join(''))}
+function reflect(j,v){m.p[j].state=v?'반영':'확인';draw()}
+function assessmentAxisScore(record,axis){
+ const value=record.axisScores?.[axis];
+ return value==null||value===''||!Number.isFinite(+value)?null:+value;
+}
+function assessmentScoreFields(record){
+ const axes=assessmentAxesByType[assessmentMemberType(u)];
+ return fold('항목별 점수 입력 (선택)','<div class=pair>'+axes.map((axis,index)=>{
+   const value=assessmentAxisScore(record,axis);
+   return '<label>'+esc(axis)+'<input name=axis'+index+' type=number min=0 max=100 step=1 value="'+(value??'')+'"></label>';
+ }).join('')+'</div>');
+}
+function radar(j){
+ const assessments=m.f.slice(j).reverse();
+ const assessmentAxes=assessmentAxesByType[assessmentMemberType(u)];
+ const history=assessments.map((record,index)=>({record,n:index+1})).filter(r=>assessmentAxes.some(axis=>assessmentAxisScore(r.record,axis)!=null));
+ if(!history.length)return '';
+ const last=history.length-1;
+ const recs=[...new Set([0,last-1,last])].filter(i=>i>=0).map(i=>({
+   n:history[i].n,date:history[i].record.d,kind:i===last?'latest':i===0?'first':'previous',
+   values:assessmentAxes.map(axis=>assessmentAxisScore(history[i].record,axis))
+ }));
+ const latest=recs.at(-1), caption=r=>r.kind==='first'||history.length===1?'첫 검사':r.kind==='previous'?'직전':j?'선택 검사':'최신';
+ const cx=180,cy=158,radius=98,angles=assessmentAxes.map((_,i)=>i/assessmentAxes.length*Math.PI*2-Math.PI/2);
+ const pt=(a,r)=>[(cx+Math.cos(a)*r).toFixed(1),(cy+Math.sin(a)*r).toFixed(1)];
+ const points=values=>angles.map((a,i)=>values[i]==null?null:pt(a,radius*values[i]/100));
+ const polygon=values=>points(values).map(p=>p.join(',')).join(' ');
+ const rings=[25,50,75,100].map(v=>'<polygon class=radar-grid points="'+polygon(assessmentAxes.map(()=>v))+'"/>').join('');
+ const spokes=angles.map(a=>{const [x,y]=pt(a,radius);return '<line class=radar-spoke x1="'+cx+'" y1="'+cy+'" x2="'+x+'" y2="'+y+'"/>';}).join('');
+ const labels=assessmentAxes.map((axis,i)=>{
+   const [x,y]=pt(angles[i],126), words=axis.split(' ');
+   const lines=words.length>1?[words.slice(0,-1).join(' '),words.at(-1)]:words;
+   return '<text x="'+x+'" text-anchor="middle">'+lines.map((line,n)=>'<tspan x="'+x+'" y="'+(+y+3+n*12-(lines.length-1)*6)+'">'+esc(line)+'</tspan>').join('')+'</text>';
+ }).join('');
+ const gradient='coachRadarFill'+j;
+ const shapes=recs.map(r=>{
+   const attrs='class="radar-'+r.kind+'" stroke-width="'+(r.kind==='latest'?2.5:1.6)+'" stroke-linejoin="round"';
+   const coords=points(r.values);
+   if(coords.every(Boolean))return '<polygon '+attrs+' points="'+coords.map(p=>p.join(',')).join(' ')+'" fill="'+(r.kind==='latest'?'url(#'+gradient+')':'none')+'"/>';
+   return coords.map((p,i)=>{
+     const next=coords[(i+1)%coords.length];
+     return p&&next?'<line '+attrs+' x1="'+p[0]+'" y1="'+p[1]+'" x2="'+next[0]+'" y2="'+next[1]+'"/>':'';
+   }).join('');
+ }).join('');
+ const markers=points(latest.values).map(p=>p?'<circle class=radar-points cx="'+p[0]+'" cy="'+p[1]+'" r="3"/>':'').join('');
+ const legend=recs.map(r=>'<span class="radar-key--'+r.kind+'"><i aria-hidden="true"></i><strong>'+caption(r)+'</strong> '+r.n+'차 · '+md(r.date)+'</span>').join('');
+ const values=assessmentAxes.map((axis,i)=>[esc(axis),...recs.map(r=>r.values[i]??'–')]);
+ return '<figure class=radar-card><div class=radar-card-head><div><h2>기능평가 변화</h2><p class=radar-cohort>'+assessmentMemberLabel(u)+' 항목 · '+(history.every(r=>r.record.pub)?'발행된 검사':'발행 전 검사 포함')+'</p></div><p class=radar-latest-date>'+latest.n+'차 · '+md(latest.date)+'</p></div>'+
+   '<svg class=radar-chart viewBox="0 0 360 320" role="img" aria-label="기능평가 항목별 비교 방사형 그래프">'+
+   '<defs><radialGradient id="'+gradient+'"><stop offset="0" stop-color="#ffdf6f" stop-opacity=".33"/><stop offset="1" stop-color="#ffcf46" stop-opacity=".14"/></radialGradient></defs>'+
+   rings+spokes+shapes+markers+labels+'<text x="180" y="308" text-anchor="middle" class=radar-label-caption>0–100점</text></svg>'+
+   '<figcaption class=radar-key>'+legend+'</figcaption></figure>'+
+   '<details class="box pad radar-details"><summary>항목별 점수 보기</summary><div class=radar-values>'+table(['항목',...recs.map(caption)],values)+'</div></details>';
+}
+function publish(z,j){let o=m[z][j];o.pub=!o.pub;show(o.pub?'발행 예시 · 실제 전송 없음':'발행 취소됨')}
+function records(z){return title(z==='f'?'검사 기록':'결과 리포트',plus(z,z==='f'?'새 상세검사 입력':'리포트 작성'))+(m[z].map((o,j)=>box('<details><summary>'+o.d+'　<span class=pill>'+(o.pub?'발행됨':'미발행')+'</span></summary>'+(z==='f'?(o.dob||people[u].dob?'<p><small>검사 당시 만 '+ageOn(o.dob||people[u].dob,o.d)+'세</small></p>':'')+(j?fold('당시 비교 그래프',radar(j)):'')+fold('측정값 보기',table(['항목','좌 / 단일','우'],tests.map((l,i)=>[l,o['v'+2*i]||o['v'+2*i]===0?o['v'+2*i]:'–',[0,5].includes(i)?'–':o['v'+(2*i+1)]||'–']))) :'<p>'+esc(o.note)+'</p><small>다음 재평가 '+esc(o.next)+'</small>')+'<hr>'+change(z,j)+'</details>'+bt(o.pub?'발행 취소':(z==='f'?'기능평가':'리포트')+' 발행',"publish('"+z+"',"+j+")",'btn'))).join('')||empty)}
+let timeStr=v=>Math.floor(Math.round(v)/60)+':'+String(Math.round(v)%60).padStart(2,'0'),fmt=v=>k===2?timeStr(+v):v+' m'
+function cardioFolderTabs(){
+ return '<div class=cardio-test-tabs role=tablist aria-label="심폐지구력 테스트 선택" onkeydown="cardioFolderKey(event)">'+types.map((name,i)=>
+   '<button id="coachCardioTab'+i+'" type=button role=tab aria-selected="'+(i===k)+'" aria-controls="coachCardioChart" tabindex="'+(i===k?0:-1)+'" onclick="choose('+i+')">'+name+'</button>'
+ ).join('')+'</div>';
+}
+function cardioFolderKey(event){
+ const next={ArrowRight:(k+1)%types.length,ArrowLeft:(k+types.length-1)%types.length,Home:0,End:types.length-1}[event.key];
+ if(next==null)return;
+ event.preventDefault();
+ choose(next);
+}
+function cardioTrend(all){
+ const titleText=types[k]+' 테스트';
+ const unit=k===2?'완주 시간 (분:초)':'달린 거리 (m)';
+ const allSorted=all.slice().sort((a,b)=>a.d.localeCompare(b.d));
+ const recs=allSorted.slice(-4);
+ if(!recs.length)return '<figure class=cardio-test-chart><h2>'+titleText+'</h2><p class=cardio-caption>아직 기록이 없어요.</p></figure>';
+ const format=k===2?v=>timeStr(+v):v=>Number(v).toLocaleString('ko-KR')+' m';
+ const pace=v=>timeStr(k===2?v/2.4:[300,720][k]*1000/v);
+ const values=recs.map(r=>+r.v), step=k===2?30:100;
+ const low=Math.max(0,Math.floor(Math.min(...values)/step)*step);
+ const high=Math.max(low+step*2,Math.ceil(Math.max(...values)/step)*step);
+ const first=Date.parse(recs[0].d), last=Date.parse(recs.at(-1).d);
+ const x=record=>first===last?179:55+(Date.parse(record.d)-first)/(last-first)*245;
+ const y=value=>94-(value-low)/(high-low)*76;
+ const pts=recs.map(r=>[x(r),y(+r.v)]);
+ const path=curve(pts), [lx,ly]=pts.at(-1);
+ const grid=[low,Math.round((low+high)/2),high].map(v=>
+   '<line class=cardio-test-grid x1="51" x2="305" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="45" y="'+(y(v)+4)+'" text-anchor="end">'+format(v).replace(' m','')+'</text>'
+ ).join('');
+ const markers=pts.map(([cx,cy],i)=>'<circle class="cardio-test-dot'+(i===pts.length-1?' is-latest':'')+'" cx="'+cx+'" cy="'+cy+'" r="3.5"/>').join('');
+ let labelX=-Infinity;
+ const labels=recs.map((r,i)=>{
+   const px=x(r), latest=i===recs.length-1;
+   if(!latest&&(px-labelX<37||lx-px<37))return '';
+   labelX=px;
+   return '<text x="'+px+'" y="115" text-anchor="middle">'+md(r.d)+'</text>';
+ }).join('');
+ const fill='<defs><linearGradient id=coachCardioFill x2="0%" y2="100%"><stop offset="0%" stop-color="#9b927b" stop-opacity=".22"/><stop offset="100%" stop-color="#9b927b" stop-opacity="0"/></linearGradient></defs>';
+ const area=pts.length>1?'<path d="'+path+' L'+lx+' 94 L'+pts[0][0]+' 94 Z" fill="url(#coachCardioFill)"/>':'';
+ const rows=allSorted.map((r,i)=>[(i+1)+'차 · '+r.d,format(r.v),pace(+r.v),change('h',m.h.indexOf(r))]).reverse();
+ return '<figure class=cardio-test-chart><div class=cardio-test-chart-head><div><h2>'+titleText+'</h2><p class=cardio-caption>'+unit+'</p><p class=cardio-caption>최근 '+recs.length+'회</p></div>'+
+   '<strong>'+format(recs.at(-1).v)+'</strong></div>'+
+   '<svg viewBox="0 0 320 125" role="img" aria-label="'+titleText+' 최근 '+recs.length+'회 선그래프">'+fill+grid+area+
+   '<line class=cardio-test-guide x1="'+lx+'" x2="'+lx+'" y1="15" y2="94"/>'+
+   (pts.length>1?'<path class=cardio-test-line d="'+path+'"/>':'')+'<circle cx="'+lx+'" cy="'+ly+'" r="8" fill="#f7d970" fill-opacity=".28"/>'+markers+labels+'</svg>'+
+   '<details class=cardio-test-log><summary>전체 날짜별 기록 보기 · '+all.length+'회</summary>'+table(['검사 날짜','기록','페이스',''],rows)+'</details></figure>';
+}
+function latestCardioHero(record){
+ if(!record)return '';
+ const mode=+record.type;
+ const value=mode===2?timeStr(+record.v):Number(record.v).toLocaleString('ko-KR')+' m';
+ const pace=timeStr(mode===2?record.v/2.4:[300,720][mode]*1000/record.v);
+ const hasVo2=record.vo2!=null&&record.vo2!==''&&Number.isFinite(+record.vo2)&&+record.vo2>0;
+ const health=record.base?'<div><dt>건강 체력 기준</dt><dd>'+esc(record.base)+'</dd>'+
+   (hasVo2?'<small>추정 최대산소섭취량 '+esc(record.vo2)+' mL/kg/min</small>':'')+'</div>':
+   '<div><dt>최대산소섭취량</dt><dd>'+(hasVo2?esc(record.vo2)+' mL/kg/min':'–')+'</dd>'+
+   '<small>'+(hasVo2?'달리기 기록으로 추정한 값이에요.':'추정값 미입력')+'</small></div>';
+ return '<section class="history-card history-chart-card cardio-hero"><div class=cardio-hero-top><h2>최신 심폐지구력</h2><span>'+assessmentMemberLabel(u)+'</span></div>'+
+   '<p class=cardio-test-meta>'+md(record.d)+' 검사 · '+types[mode]+' 달리기</p><dl class=cardio-metrics><div><dt>기록</dt><dd>'+value+'</dd></div>'+
+   '<div><dt>페이스</dt><dd>'+pace+' /km</dd></div>'+health+'</dl></section>';
+}
+function cardio(){
+ const all=m.h.filter(r=>+r.type===k&&Number.isFinite(+r.v)&&+r.v>0);
+ const latest=all.slice().sort((a,b)=>b.d.localeCompare(a.d))[0];
+ const summary=m.h.filter(r=>types[+r.type]&&Number.isFinite(+r.v)&&+r.v>0).sort((a,b)=>b.d.localeCompare(a.d))[0];
+ const goal=latest&&(latest.base||latest.zones||latest.goal)?box(fold('목표 · 운동 구간',
+   (latest.base?row('건강 체력 기준',esc(latest.base)):'')+(latest.zones?'<p class=keep>'+esc(latest.zones)+'</p>':'')+
+   (latest.goal?row('다음 목표',fmt(latest.goal)):''))):'';
+ return latestCardioHero(summary)+'<section class="box cardio-compare-card">'+
+   '<div class=cardio-test-folder>'+cardioFolderTabs()+
+   '<div id=coachCardioChart role=tabpanel aria-labelledby="coachCardioTab'+k+'">'+cardioTrend(all)+'</div></div></section>'+goal+box(row('심폐지구력 기록 관리',plus('h','기록')));
+}
+function choose(n){
+ k=n;draw();
+ document.querySelector('#coachCardioTab'+n)?.focus({preventScroll:true});
+}
+function sub(n){s=n;edit='';draw()}
+function reportComingSoon(){return box('<p class=muted role=status>준비 중</p>');}
+function exams(){
+ const tabsHtml=tabs(['기능검사','심폐지구력','리포트'],s,'sub','memberAssessmentTabs');
+ const content=s===2?reportComingSoon():edit?fields(edit):s===1?cardio():radar(0)+records('f');
+ return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>'+tabsHtml+content+'</div>';
+}
+function action(j,n){let a=m.a[j];if(n===1)a.end=add(a.end&&a.end>D?a.end:D,14);if(n===2&&confirm('오늘부터 종료할까요?'))a.end=add(D,-1);if(n===3&&confirm('과제와 수행 기록을 삭제할까요?'))m.a.splice(j,1);draw()}
+function tick(j,n){let a=m.a[j],d=add(D,w*7-1+n);a.log[d]=!a.log[d];draw()}
+function jobs(){let dates=seq(7).map(j=>add(D,w*7-(new Date(D).getUTCDay()+6)%7+j))
+return title('주간 수행 체크')+box('<div class=line>'+bt('‹','w--;draw()')+'<b class=grow style="text-align:center">'+md(dates[0])+' – '+md(dates[6])+'</b>'+bt('›','w++;draw()')+bt('이번 주','w=0;draw()')+'</div><table class=week><tr><th>과제</th>'+dates.map((d,n)=>'<th style="color:'+(d===D?'#bc7412':'inherit')+'">'+'월화수목금토일'[n]+'<br>'+d.slice(-2)+'</th>').join('')+'</tr>'+m.a.map((x,j)=>'<tr><th>'+esc(x.name)+'</th>'+dates.map((d,n)=>'<td>'+(x.d>d||x.end&&d>x.end||!x.days.includes(n)?'–':'<button '+(d>D?'disabled':'')+' class="'+(x.log[d]?'done':'')+'" onclick="tick('+j+','+n+')">'+(x.log[d]?'✓':d<D?'×':'○')+'</button>')+'</td>').join('')+'</tr>').join('')+'</table><small>✓ 완료　× 미완료　○ 예정　– 휴식</small>')+title('등록된 과제',edit?'':plus('a','과제 추가'))+(edit?'<div id=taskForm>'+fields('a')+'</div>':'')+m.a.map((x,j)=>box(row(esc(x.name),'<span class=pill>'+(x.end&&x.end<D?'종료':x.d>D?'예정':'진행 중')+'</span>')+'<p>'+x.sets+'세트 · '+esc(x.reps)+'</p><small>'+x.d+' ~ '+(x.end||'계속')+'</small><p>'+esc(x.note)+'</p><div class=line>'+change('a',j)+['+2주','종료','×'].map((v,n)=>bt(v,'action('+j+','+(n+1)+')')).join('')+'</div>')).join('')}
+function profile(i){return '<div class="identity line"><div class=grow><div class=who><h1>'+esc(names[i])+'</h1><span class="pill level'+status(i)+'">'+labels[status(i)]+'</span></div><small>'+crew[own(i)]+' · '+people[i].kind+(people[i].goal?' · '+esc(people[i].goal):'')+'</small></div>'+bt('회원 정보','info('+i+')')+'</div>'+passCard(i)+nextCard(i)+tabs(['컨디션','트레이닝','통증','운동검사','과제'],t,'tab')+[cond,logs,pain,exams,jobs][t]()}
+function write(i){return profile(i)}
+
+let sheet=$('#sheet'),people=names.map((name,i)=>({name,kind:i%3===2?'선수':'웰니스러버',goal:['근력 향상','움직임 개선','테니스'][i%3],sex:'',age:'',note:['오전 수업 선호','주 2회 · 월, 목','대회 준비 중',''][i%4],number:i===2?'':String(1001+i)}))
+let older=i=>i<32?'<small>11/22 · 회원</small><p>오늘은 몸이 가벼워요.</p><p class=muted>답장 · 수업 때 뵐게요!</p>':empty
+function panel(title,html){
+sheet.innerHTML=row('<h2 id=sheetTitle>'+title+'</h2>',bt('닫기','sheet.close()'))+html
+if(!sheet.open)sheet.showModal()
+sheet.scrollTop=0}
+function memberNoteEditor(i,editing){
+ const note=people[i].note;
+ return row('메모',editing?'':bt(note?'메모 편집':'메모 추가','info('+i+',false,true)'))+
+   (editing?'<form onsubmit="event.preventDefault();saveShort('+i+')"><textarea aria-label="회원 메모" id=shortNote rows=3 placeholder="메모를 입력하세요">'+esc(note)+'</textarea><div class=tools><button class=btn>메모 저장</button>'+bt('취소','info('+i+')')+'</div></form>':
+      '<p class=keep>'+esc(note||'등록된 메모가 없어요.')+'</p>');
+}
+function saveShort(i){
+ people[i].note=$('#shortNote').value.trim();
+ draw();info(i);
+}
+let memberURL=TEAM.siteUrl
+function invitation(i){return '[바디오프짐] '+names[i]+' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n'+memberURL+'\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.'}
+function sharing(i){return '<div id=sharePanel><b>회원 앱 안내문</b><textarea aria-label="회원 앱 안내문" id=invite rows=6 readonly>'+esc(invitation(i))+'</textarea><div class=pair>'+bt('안내문 복사','copyInvite(false)','mini hot')+bt('링크만 복사','copyInvite(true)')+'</div><small id=copyResult role=status></small></div>'}
+async function copyInvite(link){
+let a=$('#invite'),msg=$('#copyResult'),value=link?memberURL:a.value
+let ok=false
+try{await navigator.clipboard.writeText(value);ok=true}catch{
+let pos=link?a.value.indexOf(memberURL):0
+a.focus();a.setSelectionRange(pos,pos+value.length)
+try{ok=document.execCommand('copy')}catch{}}
+msg.textContent=ok?(link?'앱 링크를 복사했어요.':'링크가 포함된 안내문을 복사했어요.'):'선택된 글을 길게 눌러 복사해 주세요.'}
+function info(i,done=false,editingNote=false){
+let p=people[i],has=!!p.number
+panel('회원 정보',box(row(esc(p.name),bt('수정','editInfo('+i+')'))+'<p>'+[p.kind,p.sex,(p.dob?ageOn(p.dob,D)+'세':p.age?p.age+'세':''),p.goal].filter(Boolean).map(esc).join(' · ')+'</p>'+(p.dob?'<p>생년월일 '+esc(p.dob)+'</p>':'')+'<small>담당 · '+crew[p.coach]+'</small><hr>'+memberNoteEditor(i,editingNote))+box(row('수강권 등록',bt('＋ 수강권 등록','passForm('+i+',true)','mini hot'))+'<div>'+passTag(i)+'</div>')+stopActions(i)+transferActions(i)+'<div class=account><small>회원 앱 로그인 · 시안</small><div class=score>'+(has?'No. '+p.number:'미발급')+'</div><small>비밀번호는 회원에게만 1회 전송되며 코치 화면에 표시되지 않아요.</small>'+(done?'<p>발급 시안 완료 · 실제 발급이나 전송은 없어요.</p>':'')+bt(has?'비밀번호 재발급':'회원번호 · 비밀번호 발급','issue('+i+')','mini hot')+'</div>'+(has?sharing(i):'')+bt('회원 기록 보기','visit('+i+')','btn'));if(done)$('#sharePanel').scrollIntoView({block:'nearest'});if(editingNote)$('#shortNote').focus()}
+function visit(i){sheet.close();if(!stack.length)openMember(i)}
+function issue(i){
+let p=people[i],renew=!!p.number
+panel(renew?'비밀번호 재발급':'회원번호 발급',box('<b>'+esc(p.name)+'</b><p>'+(renew?'회원번호는 유지하고 비밀번호만 다시 발급합니다.':'회원번호와 비밀번호를 한 번에 발급합니다.')+'</p><small>화면 확인용으로 실제 계정 변경이나 메시지 전송은 없습니다.</small>')+bt('발급 시안 확인','finishIssue('+i+')','btn')+bt('취소','info('+i+')','btn'))}
+function finishIssue(i){people[i].number||=String(1001+Number(i));info(i,true)}
+function editInfo(i,fromMemo=false){
+let p=people[i]||{kind:'웰니스러버'},field=(label,key,opt='')=>'<label>'+label+'<input name="'+key+'" '+opt+' value="'+esc(p[key]).replaceAll('"','&quot;')+'"></label>',select=(label,key,values)=>'<label>'+label+'<select name="'+key+'">'+values.map(v=>'<option value="'+v+'" '+(v===p[key]?'selected':'')+'>'+(v||'선택')+'</option>').join('')+'</select></label>'
+panel(i<0?'회원 추가':'회원 정보 수정','<form onsubmit="saveInfo(event,'+i+','+fromMemo+')"><small>가상 회원으로 테스트해 주세요. 새로고침 시 초기화됩니다.</small>'+field('이름 *','name','required maxlength=30')+'<div class=pair>'+select('구분','kind',['웰니스러버','선수'])+field('종목 · 목표','goal')+select('성별','sex',['','남','여'])+field('생년월일','dob','type=date max="'+D+'"')+'</div><label>메모<textarea name=note rows=2 placeholder="목록에 표시할 메모">'+esc(p.note)+'</textarea></label>'+(i<0&&admin?coachSelect(i):'<small>담당 · '+esc(i>=0?staffCaption(own(i)):crew[me()])+'</small>')+'<button class=btn>'+(i<0?'회원 추가':'저장')+'</button></form>')}
+function saveInfo(e,i,fromMemo){
+e.preventDefault();let p=Object.fromEntries(new FormData(e.target));p.name=p.name.trim();if(!p.name)return e.target.elements.name.focus()
+if(i<0){i=names.length;ids.unshift(i);q='';data[i]={c:[],l:[],p:[],f:[],h:[],a:[],r:[]}}
+p.coach=people[i]?.coach??(admin?Number(p.coach):me());if(admin&&ownerFilter>=0)ownerFilter=p.coach;names[i]=p.name;people[i]={...people[i],...p};draw();info(i)}
+let chosen=D,serial=0
+let slots=[[0,0,'09:00'],[0,2,'11:00'],[0,6,'14:30'],[0,1,'18:00'],[1,3,'10:00'],[1,5,'16:00'],[-1,8,'12:30'],[-2,7,'09:00']].map(([offset,i,time])=>({id:++serial,coach:0,i,d:add(D,offset),time,len:50,note:''}))
+let bookings=d=>slots.filter(v=>v.d===d&&v.coach===me()&&!v.past&&own(v.i)===me()).sort((a,b)=>a.time.localeCompare(b.time)),findSlot=id=>slots.find(v=>v.id===id),mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3)),endTime=b=>String(Math.floor((mins(b.time)+b.len)/60)).padStart(2,'0')+':'+String((mins(b.time)+b.len)%60).padStart(2,'0'),logged=b=>(data[b.i]??=seed(b.i)).l.some(x=>x.d===b.d&&x.coach===b.coach)
+function agenda(d,manage){
+let rows=bookings(d),done=rows.filter(logged).length
+return title(manage?(d===D?'오늘 수업':md(d)+' 수업'):'오늘 수업 · '+md(d),manage?bt('＋ 수업 추가','booking()','mini hot'):bt('스케줄 〉','chosen=D;go(4)'))+'<div class=summaryline>예약 '+rows.length+'명'+(d<=D?'　·　기록 완료 '+done+'명　·　미기록 '+(rows.length-done)+'명':'')+'</div><div class="box agenda">'+(rows.map(b=>{
+let ok=logged(b),future=d>D,act=future?'booking('+b.id+')':'openSlot('+b.id+')'
+return '<div class=session><button class=slot style="'+tone(b.coach)+'" onclick="'+act+'"><time>'+b.time+'<small>'+endTime(b)+'</small></time><span class="grow '+(ok?'finished':'')+'"><strong>'+esc(names[b.i])+'</strong><small>'+(ok?'✓ 기록 완료':dayOff(b.coach,d)?'휴무 · 조정 필요':future?'수업 예정':'미기록')+' · '+(b.series?'반복 · ':'')+esc(b.note||people[b.i].kind)+'</small></span>'+(!future&&manage?I(6):'')+'</button>'+bt(manage?'수정':ok?'보기':'기록',manage?'booking('+b.id+')':act,manage||ok?'mini':'mini hot')+'</div>'}).join('')||'<p class=muted>등록된 수업이 없어요.</p>')+'</div>'}
+function openSlot(id){let b=findSlot(id);if(!b||b.past||b.coach!==me()||own(b.i)!==me())return;init(b.i);t=1;day=b.d;idx=m.l.findIndex(o=>o.d===day);edit='l';push('write',b.i)}
+function pickDay(d){if(d&&d.length===10){chosen=d;draw()}}
+function shiftDay(n){pickDay(add(chosen,n))}
+let shared=false
+let team=['진우','서윤','지훈','나'],paint=['#aa91dd','#68bc98','#ee9986','#77bade'],tints=['#e9dffd','#cef6e2','#ffdbd2','#dff3fe'],selected=new Set([0,1,2,3])
+let otherLessons=[
+[1,0,'09:30',60,'유하늘'],[1,0,'11:00',50,'김채윤'],[1,0,'15:00',50,'장도영'],[1,0,'19:00',50,'박소미'],
+[2,0,'08:30',50,'안수호'],[2,0,'11:15',60,'윤주원'],[2,0,'14:00',50,'이서진'],[2,0,'18:30',50,'신다은'],
+[3,0,'10:00',50,'백지윤'],[3,0,'11:00',50,'최승우'],[3,0,'16:00',60,'유정호'],[3,0,'20:00',50,'한아름'],
+[1,1,'10:30',50,'유하늘'],[2,1,'15:30',50,'이서진'],[3,1,'17:00',50,'한아름'],[2,-1,'12:00',60,'신다은'],[1,-1,'18:00',50,'장도영'],[3,3,'14:00',50,'최승우']
+].map(([coach,n,time,len,name])=>({coach,d:add(D,n),time,len,name}))
+function scheduleView(n){if(n===3&&!admin)return;detail=-1;pay=n===3;monthly=n===1;shared=n===2;draw()}
+function sharedMode(v){scheduleView(v?2:0)}
+function toggleCoach(i){
+if(i===-1||selected.has(i)&&selected.size===1){team.forEach((_,j)=>selected.add(j))}
+else if(selected.size===team.length){selected.clear();selected.add(i)}
+else if(selected.has(i))selected.delete(i);else selected.add(i)
+draw()}
+let tone=i=>'--c:'+paint[i]+';--tint:'+tints[i],clock=v=>String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')
+function overlayRows(d){return slots.filter(b=>b.d===d&&!b.past).map(b=>({...b,name:names[b.i]})).filter(b=>selected.has(b.coach)).map(b=>({...b,a:mins(b.time),end:mins(b.time)+b.len})).sort((a,b)=>a.a-b.a||a.coach-b.coach)}
+function freeTimes(rows,start,end){
+let last=start,out=[]
+for(let b of rows){if(b.a>last)out.push([last,b.a]);last=Math.max(last,b.end)}
+if(last<end)out.push([last,end]);return out}
+function slotInfo(j){
+let b=overlayRows(chosen)[j]
+panel(team[b.coach]+' · 수업 일정',box('<b>'+esc(b.name)+'</b><p>'+chosen+'<br>'+b.time+' – '+clock(b.end)+' · '+b.len+'분</p>')+(b.coach===me()&&!b.past&&own(b.i)===me()?bt('예약 수정','booking('+b.id+')','btn'):'<small>다른 코치의 일정은 조회만 가능해요.</small>'))}
+function newFree(a,b){
+if(!selected.has(me()))return
+booking();let f=sheet.querySelector('form');f.elements.time.value=clock(a);f.elements.len.value=Math.min(50,b-a)}
+function sharedBoard(){
+let rows=overlayRows(chosen),cols=[...selected].sort((a,b)=>a-b),width=100/cols.length,start=Math.floor(Math.min(480,...rows.map(x=>x.a))/60)*60,end=Math.ceil(Math.max(1320,...rows.map(x=>x.end))/60)*60,free=cols.some(c=>dayOff(c,chosen))?[]:freeTimes([...rows,...meetingRows(chosen).map(b=>({a:mins(b.time),end:mins(b.time)+b.len}))].sort((a,b)=>a.a-b.a),start,end),scale=1.1
+let chips=[-1,...seq(team.length)].map(i=>'<button style="'+(i<0?'--c:#28282c;--tint:#eae9e5':tone(i))+'" aria-pressed="'+(i<0?cols.length===team.length:cols.length<team.length&&selected.has(i))+'" onclick="toggleCoach('+i+')">'+(i<0?'모두':'<i></i>'+team[i])+'</button>').join('')
+let spans=free.filter(([a,b])=>b-a>=50).map(([a,b])=>bt(clock(a)+' – '+clock(b)+'<small>'+(b-a)+'분'+(admin?' · 회의 추가':selected.has(me())?' · + 내 수업':' · 위치 보기')+'</small>',admin?'meetingFromGap('+a+','+b+')':selected.has(me())?'newFree('+a+','+b+')':"document.getElementById('free"+a+"').scrollIntoView({block:'center'})",'')).join('')
+let grid=seq((end-start)/30+1).map(j=>'<div class="hour '+(j%2?'half':'')+'" style="top:'+j*30*scale+'px">'+(j%2?'':'<time>'+clock(start+j*30)+'</time>')+'</div>').join('')
+let fill=rows.map(b=>'<div class=wash style="'+tone(b.coach)+';top:'+(b.a-start)*scale+'px;height:'+b.len*scale+'px"></div>').join('')
+let events=rows.map((b,j)=>'<button class=event style="'+tone(b.coach)+';top:'+(b.a-start)*scale+'px;height:'+Math.max(1,b.len*scale-1)+'px;left:'+cols.indexOf(b.coach)*width+'%;width:calc('+width+'% - 2px)" aria-label="'+team[b.coach]+' '+b.time+' '+esc(b.name).replaceAll('"','&quot;')+'" onclick="slotInfo('+j+')"><b>'+esc(b.name)+'</b><small>'+b.time+'</small></button>').join('')
+let gaps=free.filter(([a,b])=>b-a>=30).map(([a,b])=>'<button id="free'+a+'" class=vacant style="top:'+(a-start)*scale+'px;height:'+(b-a)*scale+'px" '+(selected.has(me())?'onclick="newFree('+a+','+b+')"':'disabled')+'>'+clock(a)+' – '+clock(b)+(selected.has(me())?'　＋':'')+'</button>').join('')
+return '<div class=teamTitle><b>코치 선택</b><small>'+cols.length+'명 · '+rows.length+'개 수업</small></div><div class=teamPick>'+chips+'</div><p class=subline>이름을 누르면 한 명만, 다른 이름을 더 누르면 함께 보여요.</p><div class=teamTitle><b>'+(cols.length===1?team[cols[0]]+'의 빈 시간':'공통 빈 시간')+'</b><small>50분 이상</small></div><div class=freeList>'+(spans||'<small>50분 이상 빈 시간이 없어요.</small>')+'</div><p class=subline>색이 진할수록 수업이 많이 겹쳐요. 흰색은 선택한 코치 모두가 비는 시간이에요.</p><section class="box scheduleBoard"><div class=laneName>'+cols.map(i=>'<span style="'+tone(i)+'"><i></i>'+team[i]+'</span>').join('')+'</div><div class=timeline style="height:'+(end-start)*scale+'px">'+grid+fill+gaps+events+meetingRows(chosen).map(b=>'<div class=meetingBlock style="top:'+(mins(b.time)-start)*scale+'px;height:'+b.len*scale+'px">회의 · '+esc(b.label)+'</div>').join('')+'</div></section>'}
+
+function calendarPage(){
+let off=(new Date(chosen).getUTCDay()+6)%7
+let active=pay?3:monthly?1:shared?2:0
+let top='<h1 class=schedhead>스케줄'+(monthly||pay?'':bt('오늘','pickDay(D)'))+'</h1><div class=scheduleSwitch>'+['내 스케줄','월별 현황','전체',...(admin?['정산관리']:[])].map((v,i)=>bt(v,'scheduleView('+i+')',active===i?'current':'')).join('')+'</div>'
+if(pay&&admin)return top+payPage()
+if(monthly)return top+monthlyPage(me())
+return top+'<div class=tools>'+bt('빈 시간 찾기','openings()','mini hot')+bt('휴무 설정','offPanel()')+(shared?bt('공통 빈 시간 · 회의','commonMeetingTimes()'):'')+(admin?bt('＋ 센터 회의','meetingForm()'):'')+'</div>'+offNotice()+meetingCards(chosen)+box('<div class=cal><div class=line>'+bt('‹','shiftDay(-7)')+'<div class=grow><input type=date aria-label="날짜 선택" value="'+chosen+'" onchange="pickDay(this.value)"></div>'+bt('›','shiftDay(7)')+'</div><div class=strip>'+seq(7).map(j=>{let d=add(chosen,j-off);return bt('<small>'+'월화수목금토일'[j]+'</small><b>'+Number(d.slice(-2))+'</b><i class="'+((shared?[...selected]:[me()]).some(c=>dayOff(c,d))?'offdot':((shared?overlayRows(d):bookings(d)).length||meetingRows(d).length)?'booked':'')+'"></i>','shiftDay('+(j-off)+')',d===chosen?'on':d===D?'now':'')}).join('')+'</div></div>')+(shared?sharedBoard():agenda(chosen,true)+'<p class=foot>오늘과 지난 수업은 이름을 누르면 일지가 열려요.</p>')}
+function optionsFor(v='',selected=-1){return '<option value="">회원 선택</option>'+staffIds().filter(i=>names[i].includes(v.trim())).map(i=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+esc(names[i])+' · '+people[i].kind+' '+(people[i].number||'#'+(i+1))+'</option>').join('')}
+let weekdays = ['월','화','수','목','금','토','일'];
+function booking(id=0) {
+  const b = findSlot(id) || {d:chosen,i:-1,time:'10:00',len:50,note:''};
+  const weekday = (new Date(b.d+"T00:00:00Z").getUTCDay()+6)%7;
+  const repeat = id ? (b.series?'<label>수정 범위<select name=scope><option value=one>이번만</option><option value=future>이번 포함 이후 전체</option></select></label>':'') : '<label class=repeatMode>등록 방식<select name=mode><option value=single>한 번만</option><option value=weekly>매주 반복</option></select></label>';
+  const dayButtons = weekdays.map((day,i) => '<button type=button data-weekday="'+i+'" aria-label="'+day+'요일" aria-pressed="'+(i===weekday)+'" onclick="toggleWeekday(this)">'+day+'</button>').join('');
+  const repeatFields = id ? '' : '<fieldset class=repeatFields data-weekly hidden disabled><legend>반복 설정</legend><label>종료일<input name=until type=date required value="'+add(b.d,28)+'"></label><div role=group aria-label="반복 요일" class=weekChoices>'+dayButtons+'</div></fieldset><p id=repeatSummary aria-live=polite hidden></p>';
+  panel(id?'수업 수정':'수업 추가','<form onsubmit="saveBooking(event,'+id+')" onchange="updateBookingForm(this,event.target)"><label>회원 검색<input type=search placeholder="이름을 입력하세요" oninput="this.form.elements.member.innerHTML=optionsFor(this.value)"></label><select name=member aria-label="회원" required>'+optionsFor('',b.i)+'</select>'+repeat+'<label><span data-date-label>수업일</span><input type=date name=d required value="'+b.d+'"></label>'+repeatFields+
+    '<div class=pair><label>시작 시간<input type=time name=time required value="'+b.time+'"></label><label>수업 시간(분)<input type=number name=len min=1 max=1440 required value="'+b.len+'"></label></div><label>수업 메모<textarea name=note rows=2 placeholder="선택 입력">'+esc(b.note)+'</textarea></label><div class=warn role=alert id=conflict></div><button class=btn>저장</button></form>'+(id&&b.series?bt('이번 포함 이후 전체 삭제','deleteGroup('+id+')','btn cancelBooking'):'')+(id?bt(b.series?'이번만 삭제':'예약 삭제','removeBooking('+id+')','btn cancelBooking'):''));
+}
+function selectedWeekdays(form) {
+  return Array.from(form.querySelectorAll('[data-weekday][aria-pressed="true"]'),button=>Number(button.dataset.weekday));
+}
+function toggleWeekday(button) {
+  button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed') !== 'true'));
+  updateBookingForm(button.form);
+}
+function repeatDates(start, end, days) {
+  const first = Date.parse(start), last = Date.parse(end);
+  if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || !days.length) return [];
+  const dayMs = 86400000, weekMs = dayMs*7, weekday = (new Date(first).getUTCDay()+6)%7;
+  return days.flatMap(day=>{
+    const offset = (day-weekday+7)%7;
+    const dates = [];
+    for (let d=first+offset*dayMs;d<=last;d+=weekMs) dates.push(new Date(d).toISOString().slice(0,10));
+    return dates;
+  }).sort();
+}
+function updateBookingForm(form, changed) {
+  $('#conflict').textContent = '';
+  const repeatFields = form.querySelector('[data-weekly]');
+  if (!repeatFields) return;
+  const {mode,d,until} = form.elements;
+  const repeat = mode.value === 'weekly';
+  repeatFields.hidden = repeatFields.disabled = !repeat;
+  form.querySelector('[data-date-label]').textContent = repeat ? '시작일' : '수업일';
+  const preview = $('#repeatSummary');
+  preview.hidden = !repeat;
+  if (!repeat) return;
+  until.min = d.value;
+  if (d.value && (changed === d || changed === mode) && until.value < d.value) until.value = add(d.value,28);
+  const days = selectedWeekdays(form);
+  const dates = repeatDates(d.value,until.value,days);
+  let message = '기간 안에 선택한 요일이 없어요.';
+  if (!days.length) message = '반복할 요일을 선택해 주세요.';
+  else if (!d.value || !until.value) message = '시작일과 종료일을 입력해 주세요.';
+  else if (until.value < d.value) message = '종료일은 시작일 이후로 선택해 주세요.';
+  else if (dates.length) message = '총 '+dates.length+'회 · '+dates[0]+' ~ '+dates.at(-1);
+  preview.textContent = message;
+}
+function bookingConflict(b, id, ignore=new Set()) {
+  if(dayOff(b.coach,b.d))return '휴무일이에요.';
+  if (closed.has(b.d.slice(0,7))) return '정산 마감된 달이에요.';
+  const start = mins(b.time), end = start + b.len;
+  if(meetingRows(b.d).some(m=>start<mins(m.time)+m.len&&end>mins(m.time)))return '센터 회의 시간과 겹쳐요.';
+  const existing = slots.filter(v=>v.d===b.d && v.id!==id && !ignore.has(v.id) && !v.past);
+  if (existing.some(v=>v.i===b.i)) return '이 회원의 예약이 이미 있어요.';
+  if (existing.some(v=>v.coach===b.coach && start<mins(v.time)+v.len && end>mins(v.time))) return '다른 수업과 시간이 겹쳐요.';
+  return '';
+}
+function saveBooking(e,id) {
+  e.preventDefault();
+  const input = new FormData(e.target), f = Object.fromEntries(input), warn = $('#conflict');
+  const previous = id ? findSlot(id) : null;
+  if (!f.member || !staffIds().includes(Number(f.member))) return warn.textContent='회원을 선택해 주세요.';
+  if (previous && closed.has(previous.d.slice(0,7))) return warn.textContent='정산 마감된 달이에요.';
+  const draft = {coach:me(),i:Number(f.member),time:f.time,len:Number(f.len),note:f.note.trim()};
+  if (mins(draft.time)+draft.len>1440) return warn.textContent='하루 안에 수업이 끝나도록 시간을 조정해 주세요.';
+  if(previous?.series&&f.scope==='future')return changeSeries(previous,f,draft,warn);
+  let dates = f.mode==='weekly' ? repeatDates(f.d,f.until,selectedWeekdays(e.target)) : [f.d];
+  if (!dates.length) return warn.textContent='해당 기간에 선택한 요일이 없어요. 기간과 요일을 확인해 주세요.';
+  if(f.mode==='weekly'){
+    const openDates=dates.filter(d=>!dayOff(me(),d));
+    if(!openDates.length)return warn.textContent='선택한 날짜가 모두 휴무예요.';
+    if(openDates.length<dates.length&&!confirm('휴무 '+(dates.length-openDates.length)+'회를 건너뛰고 '+openDates.length+'회 등록할까요?'))return;
+    dates=openDates;
+  }
+  const pending = dates.map(d=>({...draft,d}));
+  const conflicts = pending.flatMap(b=>{
+    const reason=bookingConflict(b,id);
+    return reason?[b.d+' · '+reason]:[];
+  });
+  if (conflicts.length) {
+    warn.textContent=conflicts.slice(0,4).join(' / ')+(conflicts.length>4?' 외 '+(conflicts.length-4)+'건':'')+' 날짜나 시간을 조정해 주세요.';
+    return;
+  }
+  if (previous) {
+    invalidate(previous.d.slice(0,7),me(),'예약 변경');
+    Object.assign(previous,pending[0]);if(previous.series)delete previous.series;
+  } else {
+    const series=f.mode==='weekly'?'rep'+(serial+1):null; for (const b of pending) slots.push({...b,id:++serial,series});
+  }
+  for (const monthKey of new Set(dates.map(d=>d.slice(0,7)))) invalidate(monthKey,me(),dates.length>1?'반복 예약 등록':'예약 저장');
+  sheet.close();
+  chosen=dates[0];
+  show(previous?'수업 일정을 수정했어요.':'수업 '+dates.length+'회를 등록했어요.');
+}
+function removeBooking(id){if(closed.has(findSlot(id).d.slice(0,7)))return alert('정산 마감된 달이에요.');let j=slots.findIndex(b=>b.id===id);if(j>=0&&confirm('예약을 삭제할까요? 저장한 수업 일지는 유지됩니다.')){invalidate(slots[j].d.slice(0,7),me(),"예약 삭제");slots.splice(j,1);sheet.close();draw()}}
+
+let pay=false,admin=true,monthly=false,ownerFilter=-1,detail=-1,month=D.slice(0,7)
+let crew=['진우','서윤','지훈','대표'],own=i=>people[i].coach,approved={},closed=new Set(),audit=[],todayMonth=D.slice(0,7)
+let me=()=>admin?TEAM.adminIdx:acting,staffIds=()=>ids.filter(i=>own(i)===me()),allIds=()=>admin?ids:staffIds()
+people.forEach((p,i)=>{p.coach=i<10?0:1+(i-10)%3;data[i]=seed(i);data[i].l=[]})
+for(let j=0;j<45;j++){
+let d=add(D,-j)
+if(new Date(d).getUTCDay()===0)continue
+crew.forEach((_,c)=>{
+let group=ids.filter(i=>own(i)===c)
+let members=j===0&&c===0?[0,6]:seq(2+(j+c)%4).map(n=>group[(j*3+n)%group.length])
+members.forEach((i,n)=>data[i].l.push({d,coach:c,kind:(j+n+c)%11===0?'체험 PT':'정규 PT',name:['스쿼트 · 브릿지','코어 안정화','런지 · 힙힌지'][n%3],rpe:4+j%5,vas:j%4,min:50,sets:'3세트 × 10회'}))
+})
+}
+let assigned={}
+msgs[12]='오늘 수업은 예정대로 갈게요.';msgs[18]='어제 운동 후 몸이 가벼워졌어요.'
+tasks[15]='내일 종료'
+
+for(let i of [12,15,18,21])data[i].c.unshift({d:D,x:i===12?1:7,y:i===15?8:3,z:3,by:'회원'})
+reasons[12]='수면의 질 1점';reasons[15]='피로 8점';reasons[18]=reasons[21]='컨디션 입력 완료'
+
+otherLessons.forEach(b=>{
+let group=ids.filter(i=>own(i)===b.coach),pos=assigned[b.coach+'-'+b.d]||0
+assigned[b.coach+'-'+b.d]=pos+1;b.i=group[pos];b.name=names[b.i];b.id=++serial;b.note='';slots.push(b)
+if(b.d<=D&&!(b.coach===2&&pos===3)&&!data[b.i].l.some(o=>o.d===b.d))data[b.i].l.unshift({d:b.d,coach:b.coach,kind:'정규 PT',name:'코어 안정화',min:b.len,rpe:5,vas:0})
+})
+data[ids.filter(i=>own(i)===2)[3]].l=data[ids.filter(i=>own(i)===2)[3]].l.filter(o=>o.d!==D)
+ids.forEach(i=>data[i].l.sort((a,b)=>b.d.localeCompare(a.d)))
+let labelMonth=()=>month.slice(0,4)+'년 '+Number(month.slice(5))+'월',daysIn=ym=>new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5),0)).getUTCDate(),monthDate=n=>month+'-'+String(n).padStart(2,'0'),until=()=>monthDate(daysIn(month)),key=(c,mo=month)=>mo+'/'+c
+for(let c=1;c<4;c++){approved[key(c,'2026-11')]=true}
+let examples=ids.flatMap(i=>data[i].l.filter(o=>o.d.startsWith(todayMonth)&&o.coach===3))
+;['진행','당일 취소·노쇼','당일 취소·노쇼','진행'].forEach((status,j)=>{let o=examples[j];if(o){Object.assign(o,{status,kind:j===0||j===3?'서비스':'정규 PT',salary:j<2?'인정':'제외',use:j===2?'미차감':'차감'});if(j===1||j===2)Object.assign(o,{name:status,sets:'',rpe:'',min:'',vas:'',comment:'',area:''})}})
+function summary(c){
+let logs=ids.flatMap(i=>data[i].l.filter(o=>o.coach===c&&(admin||!o.past)&&o.d.startsWith(month)).map(o=>({...o,i}))).sort((a,b)=>b.d.localeCompare(a.d))
+let missing=slots.filter(b=>b.coach===c&&!dayOff(c,b.d)&&(admin||!b.past)).filter(b=>b.d.startsWith(month)&&b.d<=D&&!logs.some(o=>o.i===b.i&&o.d===b.d))
+return stats(logs,missing)}
+function stats(logs,missing){let actual=logs.filter(attended);return {logs,missing,total:logs.filter(paid).length,reg:actual.length,trial:actual.filter(o=>o.kind==='서비스').length,abs:logs.length-actual.length}}
+function switchCoachView(v){salesOpen=false;if(admin===v||!v&&!live[acting])return;admin=v;detail=-1;ownerFilter=-1;pay=false;shared=false;monthly=false;refreshNames();selected.clear();crew.forEach((_,i)=>selected.add(i));go(page)}
+let acting=0
+let live=[true,true,true,true],defaults=['강사 1','강사 2','강사 3','대표'],accounts=[] 
+function refreshNames(){team.splice(0,team.length,...crew.map((n,i)=>i===me()?'나':n))}
+function choosePreview(){panel('강사 화면 미리보기',staffIndexes().map(i=>live[i]?bt(staffCaption(i)+' 〉','preview('+i+')','row'):'<p class=muted>'+defaults[i]+' · 권한 중지</p>').join(''))}
+function preview(i){if(!live[i])return;acting=i;sheet.close();if(admin)switchCoachView(false);else{refreshNames();ownerFilter=-1;detail=-1;go(page)}}
+let demoLoggedOut=false;
+function accountMenu(){
+ if(demoLoggedOut)return;
+ const items=bt(admin?'강사 설정':'내 설정','settings()','row accountMenuItem')+
+   (admin?bt('매출현황','salesTab()','row accountMenuItem'):'')+
+   bt('로그아웃','logoutDemo()','row accountMenuItem signout');
+ panel('설정','<div class=accountMenu>'+items+'</div>');
+}
+function logoutDemo(){
+ if(!confirm('강사용 시안에서 로그아웃할까요?'))return;
+ demoLoggedOut=true;salesOpen=false;
+ sheet.close();sheet.innerHTML='';
+ stack=[];q='';filter=0;edit='';idx=-1;draw();
+}
+function resumeDemo(){
+ demoLoggedOut=false;go(0);
+}
+function settings(){
+if(!admin){panel('내 설정','<form onsubmit="saveAlias(event)"><p class=muted>'+defaults[acting]+' · 담당 회원 '+staffIds().length+'명</p><label>닉네임<input maxlength=10 name=alias required value="'+crew[acting]+'"></label><small>회원 목록, 전체 스케줄과 정산표에 표시돼요.</small><p id=aliasWarn class=warn></p><button class=btn>저장</button></form>');return}
+panel('강사 설정',bt('＋ 강사 추가','addStaffForm()','btn')+'<p class=muted>시안 · 실제 계정 발급이나 전송은 없어요.</p>'+staffIndexes().map(c=>{
+let n=crew[c],size=ids.filter(i=>own(i)===c).length
+return box(row(defaults[c],'<span class="pill '+(live[c]?'level2':'level3')+'">'+(live[c]?'사용 중':'중지')+'</span>')+'<p>'+staffDot(c)+'<b>'+esc(n)+'</b> · 회원 '+size+'명</p>' + (live[c]?staffRateSummary(c):'')+(live[c]?'<div class=pair>'+bt('화면 보기','preview('+c+')')+bt('강사 설정','payrollSettings('+c+',true)','mini hot')+bt('권한 중지','stopPanel('+c+')','mini level0')+(size?bt('회원 일괄 이관','bulkTransferPanel('+c+')'):'')+'</div>':size?bt('보류 회원 이관','stopPanel('+c+')','mini hot'):bt('권한 발급','grantDemo('+c+')','mini hot')))
+}).join('')+fold('변경 이력',accounts.map(x=>'<p>'+esc(x)+'</p>').join('')||empty))}
+function staffIndexes(){
+  return seq(crew.length).filter(index=>index!==TEAM.adminIdx);
+}
+function validStaffAlias(value, index=-1){
+  return /^[가-힣A-Za-z0-9 ]{1,10}$/.test(value) &&
+    !crew.some((name,i)=>i!==index&&name.toLowerCase()===value.toLowerCase()) &&
+    (!defaults.includes(value)||value===defaults[index]) &&
+    !['나','전체','관리자'].includes(value);
+}
+function addStaffForm(){
+  if(!admin)return;
+  panel('강사 추가','<form onsubmit="addStaff(event)"><label>강사 닉네임<input name=alias maxlength=10 required placeholder="예: 민지"></label>'+staffColorField()+'<p id=newStaffWarning class=warn role=alert></p><button class=btn>추가</button></form>'+bt('권한 관리로 돌아가기','settings()','back'));
+}
+function addStaff(event){
+  event.preventDefault();
+  if(!admin)return;
+  const alias=event.target.elements.alias.value.trim();
+  if(!validStaffAlias(alias)){
+    $('#newStaffWarning').textContent='중복되지 않는 한글, 영문, 숫자 1~10자로 입력해 주세요.';
+    return;
+  }
+  const index=crew.length;
+  const color=staffPalette[Number(new FormData(event.target).get('staffColor'))];
+  if(!color||colorSlotTaken(color[1],-1)){
+    $('#newStaffWarning').textContent='사용 가능한 색상칩을 선택해 주세요.';
+    return;
+  }
+  const [,dot,tint]=color;
+  let number=index;
+  while(crew.includes('강사 '+number)||defaults.includes('강사 '+number)||alias==='강사 '+number)number++;
+  const label='강사 '+number;
+  defaults.push(label);
+  crew.push(alias);
+  live.push(true);
+  paint.push(dot);
+  tints.push(tint);
+  refreshNames();
+  selected.add(index);
+  accounts.unshift(label+' · '+alias+' 추가');
+  show(alias+' 강사를 추가했어요.');
+  settings();
+}
+function saveAlias(e){
+e.preventDefault();let v=e.target.elements.alias.value.trim()
+if(!live[acting]||admin)return
+if(!validStaffAlias(v,acting))return $('#aliasWarn').textContent='중복되지 않는 한글, 영문, 숫자 1~10자로 입력해 주세요.'
+accounts.unshift(defaults[acting]+' · '+crew[acting]+' → '+v);crew[acting]=v;refreshNames();sheet.close();show('닉네임을 변경했어요')}
+function stopPanel(c){
+if(!admin||c===TEAM.adminIdx)return
+let n=ids.filter(i=>own(i)===c).length
+panel(live[c]?'권한 중지':'보류 회원 이관','<form onsubmit="stopDemo(event,'+c+')"><h3>'+crew[c]+' · 회원 '+n+'명</h3><p>회원의 기존 기록과 과거 수업 횟수는 유지됩니다. 예약은 자동 이동하지 않아요.</p>'+(n?'<label>회원 담당 설정<select name=dest required><option value="">선택해 주세요</option>'+(live[c]?'<option value="-1">이관 보류 · 대표만 관리</option>':'')+crew.map((x,i)=>live[i]&&i!==c?'<option value="'+i+'">'+staffCaption(i)+'에게 이관</option>':'').join('')+'</select></label>':'')+'<small>보류 회원이 남아 있으면 같은 강사 번호를 다시 발급할 수 없어요.</small><button class=btn>'+(live[c]?'권한 중지 확정':'회원 이관 확정')+'</button></form>')}
+function stopDemo(e,c){
+e.preventDefault();if(!admin||c===TEAM.adminIdx)return
+let dest=Number(e.target.elements.dest?.value??-1),group=ids.filter(i=>own(i)===c)
+if(dest!==-1&&(!live[dest]||dest===c))return
+let old=crew[c];accounts.unshift(old+' · '+group.length+'명 '+(dest===-1?'보류':crew[dest]+' 이관'))
+if(dest>=0)group.forEach(i=>applyMemberTransfer(i,dest,'강사 권한 중지에 따른 일괄 이관'))
+live[c]=false;crew[c]=defaults[c];refreshNames();ownerFilter=-1;stack=[];draw();settings()}
+function grantDemo(c){if(!admin||live[c]||ids.some(i=>own(i)===c))return
+slots.filter(b=>b.coach===c).forEach(b=>b.past=true);ids.forEach(i=>data[i].l.forEach(o=>{if(o.coach===c)o.past=true}));live[c]=true;payrollAccount.set(c,(payrollAccount.get(c)||0)+1);payrollRates.delete(c);accounts.unshift(defaults[c]+' 권한 발급 시안');draw();settings()}
+
+function chooseBg(white){$('#app').classList.toggle('white',white);document.querySelectorAll('#compare button').forEach((b,i)=>b.setAttribute('aria-pressed',String(white===(i===0))));$('meta[name=theme-color]').content=white?'#ffffff':'#fcfaf2'}
+function modeBar(){return '<div class=mode>'+bt('코치 선택 ▾'+(admin?'':' · '+crew[acting]),'choosePreview()',admin?'':'active')+bt('대표 · 관리자','switchCoachView(true)',admin?'active':'')+'</div>'}
+function moveMonth(delta){let d=new Date(month+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);month=d.toISOString().slice(0,7);draw()}
+function monthbar(){return '<div class=monthbar>'+bt('‹','moveMonth(-1)')+'<b>'+labelMonth()+'</b><button class=mini onclick="moveMonth(1)" '+(month>=todayMonth?'disabled':'')+'>›</button></div>'}
+function headerStats(title,a){return '<div class=monthhero><div class=line><div><small>BODY OFF GYM · 정산 인정</small><h2>'+title+'</h2></div><strong>'+a.total+'회</strong></div><div class=parts><span>진행 <b>'+a.reg+'회</b></span><span>서비스 <b>'+a.trial+'회</b></span><span>미작성 <b>'+a.missing.length+'건</b></span></div></div>'}
+function monthGrid(c){
+let a=summary(c),start=(new Date(monthDate(1)).getUTCDay()+6)%7
+let days=seq(daysIn(month)).map(j=>{let d=monthDate(j+1),count=a.logs.filter(x=>x.d===d&&paid(x)).length,miss=a.missing.some(x=>x.d===d)
+return '<button class="daycell '+(count?'busy ':'')+(miss?'dot ':'')+(d===D?'currentday':'')+'" '+(d>D?'disabled':'')+' onclick="dayDetail('+c+','+(j+1)+')"><small>'+(j+1)+'</small><b>'+(count?count+'회':'')+'</b></button>'}).join('')
+return '<div class=sheetcard>'+headerStats(crew[c]+' · '+labelMonth(),a)+'<div class=monthgrid>'+[...'월화수목금토일'].map(d=>'<small>'+d+'</small>').join('')+'<i></i>'.repeat(start)+days+'</div><footer><span>● 급여 정산 인정 기준</span><span style="color:#bd493e">● 일지 미작성</span></footer></div>'}
+function logLink(o){return '<button class=logrow onclick="viewEntry('+o.i+','+data[o.i].l.findIndex(x=>x.d===o.d)+')"><span class=grow><b>'+esc(names[o.i])+'</b><small>'+o.d+' · '+esc(caption(o))+'</small></span>일지 보기 〉</button>'}
+function editEntry(i,j){sheet.close();init(i);t=1;edit='l';idx=j;day=m.l[idx].d;push('write',i)}
+function viewEntry(i,j){let o=data[i].l[j];panel(esc(names[i])+' · '+md(o.d),box('<small>'+crew[o.coach]+' · '+esc(caption(o))+'</small><p>'+esc(o.name)+'</p><p>'+esc(o.reason||'')+'</p><p>'+esc(o.sets)+'</p><small>'+(o.min||'–')+'분 · RPE '+(o.rpe||'–')+'</small>')+(o.coach===me()&&!closed.has(month)?bt('일지 수정','editEntry('+i+','+j+')','btn') :''))}
+function missingLink(b){return '<button class=logrow onclick="'+(b.coach===me()?'sheet.close();openSlot('+b.id+')':'void 0')+'"><span class=grow>'+esc(names[b.i])+'<small>'+crew[b.coach??0]+' · '+md(b.d)+' · '+b.time+'</small></span><span class=flag>'+(b.coach!==me()?'미작성':'일지 작성 〉')+'</span></button>'}
+function dayDetail(c,n){let a=summary(c),d=monthDate(n);panel(md(d)+' · '+crew[c],(a.missing.filter(b=>b.d===d).map(missingLink).join('')+a.logs.filter(o=>o.d===d).map(logLink).join(''))||empty)}
+function personMonth(i,c){panel(esc(names[i])+' · '+labelMonth(),summary(c).logs.filter(o=>o.i===i).map(logLink).join('')||empty)}
+function monthlyPage(c){
+let a=summary(c),members=[...new Set(a.logs.map(o=>o.i))].map(i=>({i,n:a.logs.filter(o=>o.i===i).length})).sort((x,y)=>y.n-x.n),ok=approved[key(c)]
+return monthbar()+personalPayroll(c)+monthGrid(c)+'<div class=pair>'+bt('이미지 저장','exportMonth('+c+',false)')+bt('공유','exportMonth('+c+',true)','mini hot')+'</div>'+(a.missing.length?box(fold('일지 미작성 · '+a.missing.length+'건',a.missing.map(missingLink).join(''))):'')+ledger(crew.map((_,j)=>j===c?a:null))+'<div class=monthactions>'+(closed.has(month)?box('🔒 정산 마감'):c!==me()?box(ok?'코치 확인 완료':'코치 확인 대기'):ok?box('✓ 확인 완료 · 대표 정산표에 반영됨'):a.missing.length?'<p class=paynote>미작성 일지를 확인한 뒤 횟수를 확정해 주세요.</p>':a.logs.length?bt(labelMonth()+' 정산 '+a.total+'회 확인 완료','confirmMonth()','btn'):'')+'<p>급여 정산을 인정한 일지만 집계합니다. 확인 후 기록이 변경되면 다시 확인해야 해요.</p></div>'}
+function confirmMonth(){let a=summary(me());if(!a.logs.length||a.missing.length||closed.has(month))return;approved[key(me())]=true;audit.unshift(month+' · '+crew[me()]+' '+a.total+'회 확인');show('대표 정산표에 반영했어요')}
+function invalidate(mo,c,action){delete approved[key(c,mo)];audit.unshift(mo+' · '+crew[c]+' · '+action)}
+function totals(){
+let all=crew.map((_,c)=>summary(c)),tot=stats(all.flatMap(a=>a.logs),all.flatMap(a=>a.missing))
+let ready=all.every((a,c)=>!a.missing.length&&(!a.logs.length||approved[key(c)]))&&tot.logs.length&&month<todayMonth
+return {all,tot,ready}}
+function closeMonth(){if(admin&&totals().ready&&confirm(labelMonth()+' 정산을 마감하고 일지를 잠글까요?')){closed.add(month);audit.unshift(month+' · 대표 정산 마감');show('정산을 마감했어요')}}
+function payPage(){if(!admin)return '';
+if(detail>=0)return bt('‹ 정산관리','detail=-1;show()','back')+monthlyPage(detail)
+let {all,tot,ready}=totals()
+return '<h1>정산관리</h1>'+monthbar()+'<div class=sheetcard>'+headerStats('급여 정산',tot)+'</div>'+payrollOverview()+title('코치별 집계',bt('엑셀용 CSV','csvPay()'))+'<div class=box><div class="payline head"><span>담당</span><span>진행</span><span>서비스</span><span>정산</span><span>확인 상태</span></div>'+all.map((a,c)=>'<button class=payline onclick="detail='+c+';show()"><b>'+crew[c]+'</b><span>'+a.reg+'</span><span>'+a.trial+'</span><b>'+a.total+'</b><span class="pill '+(a.missing.length?'level0':approved[key(c)]?'level2':'level1')+'">'+(a.missing.length?'누락 '+a.missing.length:approved[key(c)]?'확인 완료':'대기')+'</span></button>').join('')+'<div class="payline total"><b>전체</b><span>'+tot.reg+'</span><span>'+tot.trial+'</span><b>'+tot.total+'</b><span>회</span></div></div><p class=subline>코치를 누르면 월간 달력과 회원별 내역이 열려요.</p>'+(tot.missing.length?box(fold('미작성 일지 '+tot.missing.length+'건',tot.missing.map(missingLink).join(''))):'')+ledger(all)+'<button class=btn onclick="closeMonth()" '+(!ready||closed.has(month)?'disabled':'')+'>'+(closed.has(month)?'🔒 정산 마감 완료':'정산 마감')+'</button>'+(!ready?'<p class=subline>월이 끝나고 코치가 모두 확인하면 마감할 수 있어요.</p>':'')+box(fold('확인 · 변경 이력',audit.filter(v=>v.startsWith(month)).map(v=>'<p>'+esc(v)+'</p>').join('')||empty))}
+function downloadFile(blob,name){let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function csvCell(v){return '"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'}
+function csvPay(){if(!admin)return;let {all,tot}=totals();downloadFile(new Blob(['\ufeff담당,진행,서비스(진행 포함),정산,미작성\r\n'+[...all,tot].map((a,i)=>[csvCell(crew[i]||'합계'),a.reg,a.trial,a.total,a.missing.length].join(',')).join('\r\n')+'\r\n\r\n담당,회원,일자,유형,상태,차감,정산\r\n'+all.flatMap((a,c)=>a.logs.map(o=>[crew[c],names[o.i],o.d,o.kind,o.status||'진행',o.use||(o.kind==='체험 PT'?'미차감':'차감'),paid(o)?'인정':'제외'].map(csvCell).join(','))).join('\r\n')],{type:'text/csv;charset=utf-8'}),month+'-수업집계.csv')}
+async function exportMonth(c,share){
+let a=summary(c),can=document.createElement('canvas');can.width=1080;can.height=1240
+let ctx=can.getContext('2d'),name=crew[c]+'-'+month+'-수업현황.png'
+function text(v,x,y,size,color='#242426',align='center'){ctx.fillStyle=color;ctx.textAlign=align;ctx.font='bold '+size+'px sans-serif';ctx.fillText(v,x,y)}
+ctx.fillStyle='#fff';ctx.fillRect(0,0,1080,1240);ctx.fillStyle='#252528';ctx.fillRect(0,0,1080,250)
+text('BODY OFF GYM     /     '+crew[c],55,77,36,'#ffe179','left');text(labelMonth(),55,149,46,'white','left');text(a.total+'회',1020,143,82,'#ffe179','right');text('진행  '+a.reg+'회      서비스  '+a.trial+'회      미작성  '+a.missing.length+'건',55,210,30,'white','left')
+;[...'월화수목금토일'].forEach((x,j)=>text(x,96+148*j,325,30,'#716f69'))
+let offset=(new Date(monthDate(1)).getUTCDay()+6)%7
+seq(daysIn(month)).forEach(j=>{let d=monthDate(j+1),n=a.logs.filter(x=>x.d===d&&paid(x)).length,p=j+offset,x=96+148*(p%7),y=399+133*Math.floor(p/7);ctx.fillStyle=n?'#fff3c2':'#f8f7f3';ctx.fillRect(x-67,y-40,134,120);text(j+1,x,y,28,'#6f6b65');if(n)text(n+'회',x,y+54,38);if(a.missing.some(v=>v.d===d))text('●',x+43,y,21,'#df493b')})
+text('시안 · 급여 정산 인정 기준     /     빨간 점은 일지 미작성',540,1200,26,'#787570')
+let blob=await new Promise(resolve=>can.toBlob(resolve));if(!blob)return alert('이미지를 생성하지 못했어요.')
+if(share&&navigator.share&&window.File){try{let files=[new File([blob],name,{type:'image/png'})];if(navigator.canShare?.({files})){await navigator.share({files});return}}catch(e){if(e.name==='AbortError')return}}
+downloadFile(blob,name);if(share)alert('직접 공유를 지원하지 않아 이미지 저장으로 전환했어요.')}
+function staffCaption(c){return c===-1?'전체 회원':c===TEAM.adminIdx?'대표 직속':!live[c]?defaults[c]+' · 중지':defaults[c]===crew[c]?crew[c]:defaults[c]+' · '+crew[c]}
+function setRosterCoach(value){passRosterFilter='';ownerFilter=Number(value);q='';draw()}
+function filterBar(){
+return '<div class=pickOwner><label for=ownerChoice>담당 코치</label><select id=ownerChoice onchange="setRosterCoach(this.value)">'+[-1,...seq(crew.length)].map(c=>'<option value="'+c+'" '+(c===ownerFilter?'selected':'')+'>'+staffCaption(c)+'　'+(consulting?prospects():ids).filter(i=>c===-1||own(i)===c).length+'명</option>').join('')+'</select></div>'}
+function ownSafe(i){return i<0?-1:own(i)}
+function coachSelect(i){return '<label>담당 코치<select name=coach>'+crew.map((v,j)=>!live[j]&&ownSafe(i)!==j?'':'<option value="'+j+'" '+(j===(i<0?(ownerFilter<0?me():ownerFilter):own(i))?'selected':'')+'>'+staffCaption(j)+'</option>').join('')+'</select></label>'}
+function deleteEntry(j){
+let o=m.l[j],mo=o.d.slice(0,7)
+if(closed.has(mo))return alert('이미 정산이 마감된 달이에요.')
+if(confirm('일지를 삭제하면 월별 횟수에서 1회가 빠집니다. 삭제할까요?')){invalidate(mo,o.coach,'일지 삭제');m.l.splice(j,1);show('삭제했어요')}}
+function monthLink(mo){if(sheet.open)sheet.close();month=mo;detail=-1;go(4);scheduleView(admin?TEAM.adminIdx:1)}
+function alerts(){
+let saved=month;month=todayMonth;let missing=admin?totals().tot.missing.length:summary(me()).missing.length;month=saved
+let last=add(todayMonth+'-01',-1).slice(0,7),late=!closed.has(last)&&(admin||!approved[key(me(),last)])
+return (admin&&transferRequests.some(r=>r.state==='대기')?bt('이관 요청 '+transferRequests.filter(r=>r.state==='대기').length+'건 〉','transferInbox()','row'):'')+(newDaily().length?bt('새 수면 · 식단 '+newDaily().length+'건 〉','dailyInbox()','row'):'')+(admin&&refunds.some(r=>r.status==='대기')?bt('환불 요청 '+refunds.filter(r=>r.status==='대기').length+'건 〉','refundInbox()','row'):'')+(late?bt('11월 '+(admin?'정산 마감 필요':'수업 횟수 확인 요청')+' 〉',"monthLink('2026-11')",'row'):'')+(missing?bt('12월 미작성 일지 '+missing+'건 〉',"monthLink('2026-12')",'row'):'')+(pending().length?bt('답장할 메모 '+pending().length+'건 〉','sheet.close();go(3)','row'):'')}
+function alertBox(){
+ const items=managerNoticeCards(), shortcuts=alerts();
+ panel('알림',(shortcuts?box(shortcuts):'')+items+(!shortcuts&&!items?box('확인할 알림이 없어요.'):''));
+}
+function draw(){
+ if(demoLoggedOut){
+   $('header').innerHTML='<span class=logo>BODY OFF GYM</span>';
+   $('nav').innerHTML='';$('nav').hidden=true;
+   $('main').innerHTML=box('<h1>로그아웃했어요</h1><p class=muted>강사용 시안</p>'+bt('시안 다시 열기','resumeDemo()','btn'));
+   return;
+ }
+ $('nav').hidden=false;
+$('header').innerHTML='<div class="line grow"><span class=logo>BODY OFF GYM</span><span class=tag>'+(admin?'ADMIN':'COACH')+'</span></div><button aria-label="알림" class="icon '+(alerts()||unreadManagerNotices()?'dot':'')+'" onclick="alertBox()">'+I(4)+'</button><button aria-label="설정" class="icon moreMenu" onclick="accountMenu()">···</button>'
+$('nav').innerHTML=[0,1,2,4,3].map(n=>'<button class="'+(page===n?'on':'')+'" onclick="go('+n+')">'+I(n===4?10:n)+['홈','회원','수업기록','메모','스케줄'][n]+'</button>').join('')
+let a=stack.at(-1)
+$('main').innerHTML=modeBar()+(a?'<button class=back onclick="back()">'+I(7)+' 이전</button>'+(a.t==='write'?write(a.i):profile(a.i)):page===0?home():page===4?calendarPage():page===3?'<h1>회원 메모</h1>'+Object.keys(msgs).filter(i=>own(i)===me()).sort((a,b)=>!!answers[a]-!!answers[b]).map(memo).join(''):'<h1 class=line><span class=grow>'+(page===1?(admin?'회원 관리':'내 회원'):'수업기록')+'</span>'+(page===1?consulting?bt('＋ 상담 추가','leadForm()','mini hot'):bt('＋ 회원 추가','editInfo(-1)','mini hot'):'')+'</h1>'+(page===1?tabs(['수강 회원','상담 회원'],consulting,'setConsult'):'')+(admin&&page===1?filterBar():'')+'<label class=search>'+I(8)+'<input id=query type=search placeholder="회원 이름 검색"></label>'+(admin&&page===1&&!consulting?monthbar():'')+'<div id=results>'+results()+'</div>')
+let estimate = $('#passEstimate');
+if (estimate) {
+  const form = estimate.closest('form');
+  const refresh = () => {
+    const change = passChange(Object.fromEntries(new FormData(form)));
+    estimate.textContent = change.error || change.message;
+  };
+  form.addEventListener('change',refresh);
+  refresh();
+}
+if($('#query')){$('#query').value=q;$('#query').oninput=e=>{q=e.target.value.trim();$('#results').innerHTML=results()}}
+}
+let passes = new Map();
+let debit = log => log.use ? log.use === '차감' : log.kind !== '체험 PT';
+function usage(i, pass, omit) {
+  const records = data[i].l.filter(log => log !== omit && log.d >= pass.start && log.d <= pass.end && (!pass.stop||log.d<=pass.stop.date));
+  const used = records.filter(debit);
+  const service = used.filter(log => log.kind === '서비스').length;
+  return {records, service, regular: used.length - service, used: used.length, left: pass.regular + pass.service - used.length};
+}
+crew.forEach((_, c) => ids.filter(i => own(i) === c).forEach((i, j) => {
+  const pass = {coachName:crew[c],start:'2026-11-01', end:j % 5 === 1 ? '2026-12-21' : '2027-01-31', paid:'2026-11-01', cost:1600000, regular:20, service:2};
+  const used = usage(i, pass);
+  pass.regular = j % 5 === 2 ? Math.max(1, used.regular + 1) : Math.max(20, used.regular + 4);
+  pass.service = j % 5 === 2 ? used.service + 1 : Math.max(2, used.service);
+  if (j % 5 === 3 && !used.records.some(log => log.d === D && debit(log))) {
+    pass.hold = [D, add(D, 3)];
+    pass.end = add(pass.end, 4);
+  }
+  passes.set(i, [pass]);
+}));
+function passOn(i, date = D) {
+  return passes.get(i)?.find(pass => pass.start <= date && date <= pass.end && (!pass.stop||date<pass.stop.date));
+}
+function passHeld(pass, date = D) {
+  return pass.hold && pass.hold[0] <= date && date <= pass.hold[1];
+}
+function passStatus(pass,left) {
+  if(pass.stop)return '중단';
+  if(left<=0)return '소진';
+  if (passHeld(pass)) return '홀딩 중';
+  if (pass.end < D) return '만료';
+  if (pass.end <= add(D, 7)) return '만료 예정';
+  return '이용 중';
+}
+function passTag(i, compact=false) {
+  const pass = passOn(i) || passes.get(i)?.at(-1);
+  if (!pass) return '<span class=balanceTag>수강권 미등록</span>';
+  const {left} = usage(i, pass);
+  if(retired(i))return '<span class="balanceTag warn">'+passStatus(pass,left)+' · '+md(pass.stop?.date||pass.end)+'</span>';
+  const warning = left <= 3 || pass.end <= add(D, 7);
+  if(compact){
+    return '<span class="balanceTag '+(warning?'warn':'')+'"><span class=rosterRemaining>'+ (passHeld(pass)?'홀딩 · ':'')+'잔여 '+left+'회</span><span class=rosterExpiry>'+md(pass.end)+' 만료</span></span>';
+  }
+  return '<span class="balanceTag '+(warning?'warn':'')+'">'+(passHeld(pass)?'홀딩 중 · ':'')+'잔여 '+left+'회 · '+md(pass.end)+' 만료</span>';
+}
+function passCard(i) {
+  const pass = passOn(i) || passes.get(i)?.at(-1);
+  const register = bt('＋ 새 수강권','passForm('+i+')','mini hot');
+  if (!pass) return box(row('수강권 미등록',register));
+  const b = usage(i, pass), total = pass.regular + pass.service;
+  return '<details class=passCard><summary>'+row('1:1 퍼스널 트레이닝','<span>'+passStatus(pass,b.left)+' ▾</span>')+
+    '<div class="line balance"><span class=grow>잔여 <strong>'+b.left+'</strong>회</span><span>사용 '+b.used+' / 총 '+total+'회</span></div>'+
+    '<div class=passTrack><i style="width:'+100*b.left/total+'%"></i></div>'+
+    '<small>'+pass.start+' ~ '+pass.end+' · 서비스 잔여 '+(pass.service-b.service)+'회</small></summary>'+
+    '<div class=passBody>'+row('정규 사용',b.regular+' / '+pass.regular+'회')+row('서비스 사용',b.service+' / '+pass.service+'회')+
+    row('결제일',pass.paid)+row('결제금액',won(pass.cost)+' · '+esc(pass.method||'수단 미기록'))+
+    row('홀딩 기간',pass.hold?pass.hold.join(' ~ '):'없음')+(pass.holdReason?'<p class=keep>홀딩 사유 · '+esc(pass.holdReason)+'</p>':'')+
+    '<div class="line passActions">'+bt('이용내역','passHistory('+i+')')+
+    (passOn(i)?bt(passHeld(pass)?'홀딩 해제':'홀딩','passHold('+i+')'):'')+register+'</div></div></details>';
+}
+function passHistory(i) {
+  const periods = (passes.get(i)||[]).slice().reverse().map(pass=>{
+    const b = usage(i,pass);
+    const records = b.records.slice().sort((a,b)=>b.d.localeCompare(a.d));
+    const rows = records.map(log=>'<tr><td><time datetime="'+log.d+'">'+md(log.d)+'</time></td><td>'+esc(log.kind)+'</td><td>'+esc(log.status||'진행')+'</td><td><span class="'+(debit(log)?'debited':'notDebited')+'">'+(debit(log)?'1회 차감':'미차감')+'</span></td></tr>').join('');
+    return '<section class="box pad historyPeriod"><b>'+pass.start+' ~ '+pass.end+'</b><p>결제 '+pass.paid+' · '+esc(pass.method||'수단 미기록')+' · '+won(pass.cost)+'</p><p>사용 '+b.used+'회 · 잔여 '+b.left+'회</p>'+
+      (rows?'<table class=historyTable aria-label="수강권 이용내역"><thead><tr><th scope=col>날짜</th><th scope=col>수업 유형</th><th scope=col>상태</th><th scope=col>차감</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p>기록이 없어요.</p>')+'</section>';
+  });
+  panel('수강권 이용내역',periods.join('')||'<p>등록된 수강권이 없어요.</p>');
+}
+function dayCount(start,end) { return 1 + (Date.parse(end)-Date.parse(start))/86400000; }
+function passHold(i) {
+  const pass = passOn(i);
+  if (passHeld(pass)) {
+    if (!confirm('오늘부터 홀딩을 해제할까요? 사용하지 않은 홀딩 일수만큼 만료일이 앞당겨져요.')) return;
+    pass.end = add(pass.end,-dayCount(D,pass.hold[1]));
+    if (pass.hold[0] === D) delete pass.hold;
+    else pass.hold[1] = add(D,-1);
+    draw();
+    return;
+  }
+  if (data[i].l.some(log => log.d === D && debit(log))) return alert('오늘 이미 차감된 수업이 있어요.');
+  panel('홀딩 신청', '<form onsubmit="event.preventDefault();applyPassHold('+i+',this.elements.until.value,this.elements.holdReason.value)">'+
+    '<label>홀딩 마지막 날<input type=date name=until min="'+D+'" value="'+add(D,6)+'" required></label>'+
+    '<label>홀딩 사유<textarea name=holdReason rows=2 maxlength=200 required></textarea></label><p>오늘부터 홀딩 마지막 날까지 포함해 만료일을 연장해요.</p><button class=btn>홀딩 적용</button></form>');
+}
+function applyPassHold(i, date, reason) {
+  const pass = passOn(i);
+  if (!pass || date < D||!reason?.trim()) return alert('기간과 홀딩 사유를 확인해 주세요.');
+  pass.holdReason=reason.trim();
+  pass.hold = [D,date];
+  pass.end = add(pass.end,dayCount(D,date));
+  sheet.close();
+  draw();
+}
+function passForm(i, fromInfo = false) {
+  const field = (label,name,value,type='number') => '<label>'+label+'<input name='+name+' type='+type+' value="'+value+'" required '+(type==='number'?'min="'+(name==='regular'?1:0)+'"':'')+'></label>';
+  panel('새 수강권 시작','<form onsubmit="event.preventDefault();registerPass('+i+',this,'+fromInfo+')"><p>'+esc(names[i])+' · 1:1 퍼스널 트레이닝</p>'+(people[i].prospect?coachAssignment(i):'')+
+    '<div class=pair>'+field('정규 횟수','regular',20)+field('서비스 횟수','service',2)+'</div>'+ '<div class=pair>'+field('결제금액 (원)','cost',1600000)+paymentChoices()+'</div>'+
+    field('결제일','paid',D,'date')+'<div class=pair>'+field('시작일','start',D,'date')+field('만료일','end',add(D,90),'date')+'</div>'+
+    '<p>기존 수강권은 새 시작일 전날 종료돼요. 잔여 횟수는 이월되지 않고 이용내역은 보관돼요.</p><button class=btn>새 수강권 등록</button></form>'+(fromInfo?bt('회원 정보로 돌아가기','info('+i+')','btn'):''));
+}
+function registerPass(i, form, fromInfo = false) {
+  if(demoLoggedOut||!people[i]||(!admin&&own(i)!==me()))return;
+  const pass = Object.fromEntries(new FormData(form));
+  const history = passes.get(i) || [], old = history.at(-1);
+  if(!['현금','카드'].includes(pass.method))return alert('결제수단을 선택해 주세요.');
+  const assigned=people[i].prospect?Number(pass.assigned):own(i);
+  if(!live[assigned]||!crew[assigned])return alert('활성 코치를 선택해 주세요.');
+  if (pass.start > D || pass.end < D || (old && !old.stop && old.start >= pass.start)||(old?.stop&&old.stop.date>pass.start)) return alert('기존 시작일 이후로 오늘을 포함한 이용기간을 입력해 주세요.');
+  for (const field of ['regular','service','cost']) pass[field] = Number(pass[field]);
+  if(!isDateValue(pass.paid)||pass.paid>D||!isDateValue(pass.start)||!isDateValue(pass.end)||
+     !Number.isSafeInteger(pass.cost)||pass.cost<0||!Number.isSafeInteger(pass.regular)||pass.regular<1||
+     !Number.isSafeInteger(pass.service)||pass.service<0)return alert('결제일, 이용기간, 횟수와 금액을 확인해 주세요.');
+  const b = usage(i,pass);
+  if (b.regular > pass.regular || b.service > pass.service) return alert('새 기간에 이미 차감된 횟수를 확인해 주세요.');
+  if (old && !old.stop && old.end >= pass.start) {
+    if (passHeld(old)) return alert('홀딩을 먼저 해제해 주세요.');
+    if (!confirm('기존 수강권을 종료하고 새 수강권을 시작할까요?')) return;
+    old.end = add(pass.start,-1);
+  }
+  pass.coachName=crew[assigned];
+  passes.set(i,[...history,pass]);
+  addManagerNotice('수강권 등록 완료',i,assigned,pass.paid,pass.regular+'회권 · '+pass.method+' · '+won(pass.cost));
+  if(people[i].prospect){
+    const handingOff=!admin&&assigned!==me();
+    people[i].coach=assigned;people[i].prospect=false;ids.unshift(i);consulting=0;q='';sheet.close();
+    if(admin&&ownerFilter>=0)ownerFilter=assigned;
+    if(handingOff){show(crew[assigned]+' 코치에게 상담 기록과 수강권을 넘겼어요.');return;}
+    openMember(i);return
+  }
+  draw();
+  if (fromInfo) info(i);
+  else sheet.close();
+}
+function passChange(log) {
+  if (!log.use) return {message:'차감 여부를 선택해 주세요.'};
+  const old = m.l[idx], destination = passOn(u,log.d), active = passOn(u);
+  const charged = log.use === '차감';
+  if (charged && !destination) return {error:'이 날짜에 유효한 수강권이 없어요.'};
+  if (charged && passHeld(destination, log.d)) return {error:'홀딩 기간에는 차감할 수 없어요.'};
+  if (charged) {
+    const b = usage(u,destination,old);
+    if (log.kind === '서비스' ? b.service >= destination.service : b.regular >= destination.regular) {
+      return {error:'해당 수업 유형의 잔여 횟수가 없어요.'};
+    }
+  }
+  if (!active) return {message:charged?'선택 날짜의 수강권에서 1회 차감':'미차감'};
+  const before = usage(u,active).left;
+  const after = usage(u,active,old).left - Number(charged && active === destination);
+  return {message:'현재 수강권 잔여 '+before+'회 → '+after+'회'};
+}
+let passAlerts = ['잔여 3회 이하','7일 이내 만료','7일 이내 홀딩 종료'];
+function passAlertMembers(index) {
+  return staffIds().filter(i => {
+    const pass = passOn(i);
+    return pass && [usage(i,pass).left <= 3, pass.end <= add(D,7), passHeld(pass) && pass.hold[1] <= add(D,7)][index];
+  });
+}
+function passNotices() {
+  return title('수강권 알림') + box(passAlerts.map((label,index) => '<button class=row onclick="setFilter('+(5+index)+')"><span class=grow>'+label+'</span><b>'+passAlertMembers(index).length+'명</b>'+I(6)+'</button>').join(''));
+}
+
+let payrollRates = new Map();
+let payrollAccount = new Map();
+let payrollRecords = new Map();
+let payrollKey = c => key(c)+"/"+(payrollAccount.get(c)||0);
+let won = value => Number(value).toLocaleString('ko-KR')+'원';
+let monthName = value => value.slice(0,4)+'년 '+Number(value.slice(5))+'월';
+let moneyInput = (label, name, value=0) => '<label>'+label+'<input name="'+name+'" type=number inputmode=numeric min=0 max=9999999999 step=1 required value="'+value+'"></label>';
+let payrollState = record => record?.paidOn ? '지급 완료' : record ? '확정' : '확정 대기';
+function payrollInputs(form) {
+  if (!form.checkValidity()) return null;
+  const values = Object.fromEntries(new FormData(form));
+  return Object.fromEntries(Object.entries(values).map(([name,value])=>[name,name==='memo'?value.trim():name==='mode'?value:Number(value)]));
+}
+let staffPalette = [
+  ['라벤더','#aa91dd','#e9dffd'], ['민트','#68bc98','#cef6e2'],
+  ['피치','#ee9986','#ffdbd2'], ['스카이블루','#77bade','#dff3fe'],
+  ['버터 옐로','#bea050','#faedbd'], ['로즈','#d481aa','#f8deeb'],
+  ['세이지','#88a668','#e1edcc'], ['샌드','#b5916d','#f2e2d0'],
+  ['더스티 블루','#7d8fbd','#dfe7fa'], ['살구','#d79a55','#fbe3c9']
+];
+function staffDot(c) {
+  return '<i class=staffDot aria-hidden=true style="'+tone(c)+'"></i>';
+}
+function staffRateSummary(c) {
+  const rate=payrollRates.get(c);
+  return '<p class=staffRateSummary>'+(rate?'기본급 '+won(rate.base)+' · '+(rate.mode==='pct'&&rate.rules?.length?'횟수별 규칙 '+rate.rules.length+'개':'수업 1회 '+ruleRate(rate)):'정산 단가 미설정')+'</p>';
+}
+function colorUsed(dot,except){
+ return paint.some((assigned,i)=>i!==except&&assigned===dot);
+}
+function colorSlotTaken(dot,except){
+ const hasFreeColor=staffPalette.some(([,candidate])=>!colorUsed(candidate,except));
+ return hasFreeColor&&colorUsed(dot,except);
+}
+function staffColorField(c=-1) {
+  const firstFree=staffPalette.findIndex(([,dot])=>!colorUsed(dot,c));
+  const current=c>=0?staffPalette.findIndex(([,dot])=>paint[c]===dot):-1;
+  const chosen=current>=0?current:Math.max(firstFree,0);
+  return '<fieldset class=staffColors><legend>강사 구분 색상</legend><div class=staffSwatches>'+
+    staffPalette.map(([name,dot,tint],i)=>{
+      const used=colorSlotTaken(dot,c);
+      const label=name+(used?' · 사용 중':'');
+      return '<label class="'+(used?'colorInUse':'')+'" title="'+label+'" style="--c:'+dot+';--tint:'+tint+'"><input aria-label="'+label+
+        '" name=staffColor type=radio value="'+i+'" '+(i===chosen?'checked':'')+' '+(used?'disabled':'')+' required><span aria-hidden=true></span></label>';
+    }).join('')+'</div><small class=subline>'+(firstFree<0?'팔레트의 모든 색상이 배정되어 색상을 함께 사용할 수 있어요.':'현재 배정된 색상은 흐리게 표시돼요.')+'</small></fieldset>';
+}
+function ruleRate(rule) {return rule.mode==='pct'?rule.pct+'%':won(rule.rate);}
+function packageRuleMarkup(rule={mode:'pct'}) {
+  const percent=rule.mode==='pct';
+  return '<fieldset class=packageRule data-package-rule><legend>수강권 규칙</legend><div class=pair>'+
+    '<label>수강권 정규 횟수<input data-count type=number inputmode=numeric min=1 step=1 required placeholder="예: 12" value="'+(rule.count??'')+'"></label>'+
+    '<label>계산 방식<select data-mode onchange="showRuleAmount(this.closest(&quot;fieldset&quot;))"><option value=fixed>회당 고정 단가</option><option value=pct '+(percent?'selected':'')+'>회당 금액의 비율</option></select></label></div>'+
+    '<label data-fixed '+(percent?'hidden':'')+'>회당 단가 (원)<input type=number data-rate min=0 step=1 inputmode=numeric value="'+(rule.rate??'')+'" '+(percent?'disabled':'required')+'></label>'+
+    '<label data-percent '+(percent?'':'hidden')+'>적용 비율 (%)<input type=number data-pct min=0 max=100 step=.1 inputmode=decimal value="'+(rule.pct??'')+'" '+(percent?'required':'disabled')+'></label>'+
+    '<button type=button class=mini onclick="removePackageRule(this)">규칙 삭제</button></fieldset>';
+}
+function showRuleAmount(block) {
+  const isPercent=block.querySelector('[data-mode]').value==='pct';
+  for(const [selector,visible] of [['[data-fixed]',!isPercent],['[data-percent]',isPercent]]){
+    const label=block.querySelector(selector), input=label.querySelector('input');
+    label.hidden=!visible;input.disabled=!visible;input.required=visible;
+  }
+}
+function addPackageRule() {
+  const list=$('#packageRules');
+  list.insertAdjacentHTML('beforeend',packageRuleMarkup());
+  list.lastElementChild.querySelector('input').focus();
+}
+function removePackageRule(button) {
+  const list=$('#packageRules');
+  button.closest('[data-package-rule]').remove();
+  if(!list.children.length)addPackageRule();
+}
+function changeStaffPayMode(select) {
+  const percent=select.value==='pct';
+  const form=select.form;
+  const fixed=form.querySelector('[data-staff-fixed]');
+  const rules=form.querySelector('[data-staff-rules]');
+  fixed.hidden=fixed.disabled=percent;
+  rules.hidden=rules.disabled=!percent;
+  const error=form.querySelector('#packageError');
+  error.textContent='';
+}
+function readPackageRules(form) {
+  return [...form.querySelectorAll('[data-package-rule]')].map(block=>{
+    const count=Number(block.querySelector('[data-count]').value);
+    const mode=block.querySelector('[data-mode]').value;
+    return mode==='pct'
+      ? {count,mode,pct:Number(block.querySelector('[data-pct]').value)}
+      : {count,mode,rate:Number(block.querySelector('[data-rate]').value)};
+  });
+}
+function payrollSettings(c,fromStaff=false) {
+  if (!admin || !crew[c]) return;
+  const rate=payrollRates.get(c) || {base:0,rate:0};
+  const percent=rate.mode==='pct';
+  const ruleRows=rate.rules?.length?rate.rules.map(packageRuleMarkup).join(''):packageRuleMarkup();
+  panel('강사 설정','<form onsubmit="savePayrollSettings(event,'+c+','+fromStaff+')"><p><b>'+staffDot(c)+esc(crew[c])+'</b></p>'+
+    moneyInput('월 기본급 (원)','base',rate.base)+
+    '<label>수업료 방식<select name=mode onchange="changeStaffPayMode(this)"><option value=fixed>회당 고정 단가</option><option value=pct '+(percent?'selected':'')+'>수강권 회당 금액의 비율</option></select></label>'+
+    '<fieldset data-staff-fixed '+(percent?'hidden disabled':'')+'>'+moneyInput('회당 고정 단가 (원)','rate',rate.rate)+'</fieldset>'+
+    '<fieldset data-staff-rules '+(percent?'':'hidden disabled')+'>'+
+    '<div class=title><h2 class=grow>수강권 횟수별 정산</h2>'+bt('＋ 규칙 추가','addPackageRule()','mini hot')+'</div>'+
+    '<p class=subline>수강권의 정규 등록 횟수에 맞는 규칙을 적용해요.</p>'+
+    '<div id=packageRules>'+ruleRows+'</div><p id=packageError role=alert class=warn></p></fieldset>'+staffColorField(c)+
+    '<button class=btn>강사 설정 저장</button></form>'+
+    bt('돌아가기',fromStaff?'settings()':'openPayroll('+c+')','back'));
+}
+function savePayrollSettings(event,c,fromStaff=false) {
+  event.preventDefault();
+  if (!admin || !crew[c]) return;
+  const values=payrollInputs(event.target);
+  const color=values&&staffPalette[values.staffColor];
+  if(!color||colorSlotTaken(color[1],c)){ $('#packageError').textContent='사용 가능한 색상칩을 선택해 주세요.';return; }
+  const saved=payrollRates.get(c);
+  const percent=values.mode==='pct';
+  const rules=percent?readPackageRules(event.target):saved?.rules||[];
+  if(new Set(rules.map(rule=>rule.count)).size!==rules.length){
+    $('#packageError').textContent='같은 횟수의 규칙은 하나만 저장할 수 있어요.';
+    return;
+  }
+  payrollRates.set(c,{base:values.base,rate:percent?saved?.rate??0:values.rate,mode:values.mode,pct:0,rules});
+  paint[c]=color[1];
+  tints[c]=color[2];
+  show(crew[c]+' 강사 설정을 저장했어요.');
+  if (fromStaff) settings();
+  else openPayroll(c);
+}
+function payrollBreakdown(record) {
+  return '<dl class=payBreakdown><div><dt>기본급</dt><dd>'+won(record.base)+'</dd></div>'+
+    '<div><dt>수업료 <small>'+record.count+'회 · '+(record.mode==='pct'&&record.rules?.length?'횟수별 적용':ruleRate(record))+'</small></dt><dd>'+won(record.classPay??record.count*record.rate)+'</dd></div>'+
+    '<div><dt>보너스'+(record.memo?'<small>'+esc(record.memo)+'</small>':'')+'</dt><dd>'+won(record.bonus)+'</dd></div></dl>';
+}
+function payrollCard(record,c) {
+  const state=payrollState(record);
+  return '<section class="box pad payout"><div class=line><h2 class=grow>'+esc(record.name)+' · '+monthName(record.month)+'</h2><span class="pill '+(record.paidOn?'level2':'level1')+'">'+state+'</span></div>'+
+    '<small>공제 전 정산액</small><div class=payoutAmount>'+won(record.amount)+'</div>'+payrollBreakdown(record)+(admin&&record.lines?.length?payrollDetails(record,'확정된 회차별 수업료'):'')+
+    (record.paidOn?'<div class=paidDetails><b>지급 '+won(record.paidAmount)+'</b><span>'+record.paidOn+'</span></div>':'')+
+    (admin && summary(c).total!==record.count?'<p class=warn>확정 후 인정 횟수가 변경됐어요. 현재 '+summary(c).total+'회 · 확정 '+record.count+'회</p>':'')+'</section>';
+}
+function personalPayroll(c) {
+  if (!admin && c!==me()) return '';
+  const record=payrollRecords.get(payrollKey(c));
+  if (record) return payrollCard(record,c)+(admin?bt('정산 내역 관리','openPayroll('+c+')','mini hot'):'');
+  return admin?bt('이번 달 지급액 계산','openPayroll('+c+')','mini hot'):
+    box(row('이번 달 정산','<span class="pill level1">확정 대기</span>'));
+}
+function payrollOverview() {
+  const coachIndexes=staffIndexes().filter(c=>live[c]||payrollRecords.has(payrollKey(c))||summary(c).logs.length);
+  const records=[...payrollRecords.values()].filter(record=>record.month===month);
+  const archived=records.filter(record=>record.account!==(payrollAccount.get(record.coach)||0));
+  const pending=records.filter(record=>!record.paidOn).reduce((sum,record)=>sum+record.amount,0);
+  const paidTotal=records.filter(record=>record.paidOn).reduce((sum,record)=>sum+record.paidAmount,0);
+  return title('코치별 지급 관리')+'<section class="box pad payrollOverview"><div class="pair payrollTotals"><div><small>확정 · 지급 전</small><b>'+won(pending)+'</b></div><div><small>지급 완료</small><b>'+won(paidTotal)+'</b></div></div>'+
+    coachIndexes.map(c=>{
+      const record=payrollRecords.get(payrollKey(c));
+      return '<button class=payrollRow onclick="openPayroll('+c+')"><span class=grow><b>'+staffDot(c)+esc(crew[c])+'</b><small>인정 '+summary(c).total+'회</small></span>'+
+        '<span>'+(record?'<b>'+won(record.paidOn?record.paidAmount:record.amount)+'</b><small>'+payrollState(record)+'</small>':'이번 달 지급액 계산')+'</span></button>';
+    }).join('')+archived.map(record=>'<div class=payrollRow><span class=grow><b>'+esc(record.name)+'</b><small>이전 강사 계정 · '+payrollState(record)+'</small></span><b>'+won(record.paidOn?record.paidAmount:record.amount)+'</b></div>').join('')+'</section>';
+}
+function openPayroll(c) {
+  if (!admin || !crew[c]) return;
+  const record=payrollRecords.get(payrollKey(c));
+  const settings=bt('강사 설정','payrollSettings('+c+')','mini');
+  if (record) {
+    const actions=record.paidOn?'': '<div class=pair>'+bt('지급 완료','payrollPayForm('+c+')','btn')+bt('확정 취소','reopenPayroll('+c+')','btn')+'</div>';
+    panel('월 정산 내역',payrollCard(record,c)+actions+settings);
+    return;
+  }
+  const rate=payrollRates.get(c);
+  if (!rate) {
+    panel('이번 달 지급액 계산',box('<b>'+esc(crew[c])+' · '+labelMonth()+'</b><p>인정 수업 '+summary(c).total+'회</p><p>이 코치의 기본급과 수업 단가를 먼저 설정해 주세요.</p>')+settings);
+    return;
+  }
+  const counts=summary(c), calc=lessonPay(c,counts,rate);
+  const warning=counts.missing.length ? '미작성 일정 '+counts.missing.length+'건이 있어요. 아래 계산은 현재 저장된 인정 횟수를 기준으로 해요.' :
+    counts.logs.length&&!approved[key(c)]?'코치의 횟수 확인을 기다리고 있어요.':'';
+  panel('이번 달 지급액 계산','<form onsubmit="confirmPayroll(event,'+c+')"><div class=line><b class=grow>'+esc(crew[c])+' · '+labelMonth()+'</b>'+settings+'</div>'+
+    (warning?'<p class=payrollNotice>'+warning+'</p>':'')+payrollBreakdown({...rate,count:counts.total,bonus:0,classPay:calc.classPay})+
+    (rate.mode==='pct'?'<small>비율제 기준은 결제금액 ÷ 정규 등록 횟수예요. 이 방식에서 서비스·체험 PT의 수업료는 0원이에요.</small>':'')+payrollDetails(calc,'회차별 산출 내역')+
+    (calc.issues.length?'<p class=warn>정산 기준 확인 필요 · '+calc.issues.map(esc).join(', ')+'</p>':'')+
+    moneyInput('이번 달 보너스 (원)','bonus')+'<label>보너스 메모<input name=memo maxlength=80 placeholder="선택 입력"></label>'+
+    '<div class=payoutEstimate><span>공제 전 정산액</span><output aria-live=polite>'+won(rate.base+calc.classPay)+'</output></div>'+
+    '<button class=btn>정산액 확정</button></form>');
+  const form=sheet.querySelector('form');
+  form.elements.bonus.oninput=()=>{
+    form.querySelector('output').textContent=won(rate.base+calc.classPay+(Number(form.elements.bonus.value)||0));
+  };
+}
+function confirmPayroll(event,c) {
+  event.preventDefault();
+  if (!admin || payrollRecords.has(payrollKey(c))) return;
+  const rate=payrollRates.get(c), values=payrollInputs(event.target);
+  if (!rate || !values) return;
+  const counts=summary(c), calc=lessonPay(c,counts,rate), amount=rate.base+calc.classPay+values.bonus;
+  if(calc.issues.length)return alert('수강권 연결과 해당 횟수의 정산 규칙을 확인해 주세요.');
+  if (!Number.isSafeInteger(amount) || amount<0) return alert('입력한 금액을 확인해 주세요.');
+  const message=labelMonth()+' '+crew[c]+' 코치 정산액 '+won(amount)+'을 확정할까요? 이 금액이 코치의 월별 현황에 표시돼요.';
+  if (!confirm(message)) return;
+  payrollRecords.set(payrollKey(c),{...rate,...values,name:crew[c],coach:c,account:payrollAccount.get(c)||0,month,count:counts.total,amount,classPay:calc.classPay,lines:calc.lines,groups:calc.groups});
+  audit.unshift(month+' · '+crew[c]+' '+won(amount)+' 정산액 확정');
+  draw();
+  openPayroll(c);
+}
+function reopenPayroll(c) {
+  const record=payrollRecords.get(payrollKey(c));
+  if (!admin || !record || record.paidOn || !confirm('정산 확정을 취소하고 다시 계산할까요?')) return;
+  payrollRecords.delete(payrollKey(c));
+  audit.unshift(month+' · '+crew[c]+' 정산액 확정 취소');
+  draw();
+  openPayroll(c);
+}
+function payrollPayForm(c) {
+  const record=payrollRecords.get(payrollKey(c));
+  if (!admin || !record || record.paidOn) return;
+  const date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  panel('지급 완료 기록','<form onsubmit="recordPayrollPayment(event,'+c+')"><p><b>'+esc(record.name)+'</b> · '+monthName(record.month)+'</p>'+
+    '<p>실제로 보낸 금액과 지급일을 기록해 주세요.</p>'+
+    moneyInput('실제 지급액 (원)','paidAmount',record.amount)+'<label>지급일<input name=paidOn type=date value="'+date+'" required></label>'+
+    '<button class=btn>지급 완료 저장</button></form>'+bt('정산 내역으로','openPayroll('+c+')','back'));
+}
+function recordPayrollPayment(event,c) {
+  event.preventDefault();
+  const record=payrollRecords.get(payrollKey(c)), form=event.target;
+  if (!admin || !record || record.paidOn || !form.checkValidity()) return;
+  record.paidAmount=Number(form.elements.paidAmount.value);
+  record.paidOn=form.elements.paidOn.value;
+  audit.unshift(month+' · '+crew[c]+' '+won(record.paidAmount)+' 지급 완료');
+  draw();
+  openPayroll(c);
+}
+
+let consulting=0
+let stages=['상담 중','체험 PT 예정','체험 PT 완료','보류']
+function prospect(name,coach){
+ let i=names.length;names.push(name);people.push({name,coach,kind:'웰니스러버',goal:'',sex:'',age:'',note:'',number:'',history:[],prospect:true})
+ data[i]={c:[],l:[],p:[],f:[],h:[],a:[],r:[]};return i
+}
+;['정여름','윤하늘','문예진','이해원','최하람'].forEach((name,j)=>{
+ let p=people[prospect(name,Math.min(3,j))]
+ p.history.push({date:add(D,-4),stage:stages[0],body:'평일 저녁 주 2회 희망 · 움직임 개선'})
+ if(j!==4)p.history.unshift({date:D,stage:stages[j%2?2:1],body:j%2?'체험 완료 · 목요일 저녁 시간 문의':'다음 주 체험 예정'})
+})
+let prospects=()=>people.flatMap((p,i)=>p.prospect?[i]:[])
+function setConsult(n){passRosterFilter='';consulting=n;q='';draw()}
+function leadList(){
+ let ls=prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&names[i].includes(q))
+ return title('상담 · 체험 PT '+ls.length+'명')+ (ls.map(i=>{
+ let x=people[i].history[0]
+ return box(row(esc(names[i])+' <span class=stage>'+x.stage+'</span>',bt('기록 보기','leadForm('+i+')'))+'<p class=keep>'+esc(x.body)+'</p>'+row('<small>'+md(x.date)+' · '+esc(crew[own(i)])+'</small>',bt('수강 회원 전환','passForm('+i+')','mini hot')))
+ }).join('')||empty)
+}
+function timeline(i){return (people[i]?.history||[]).map(x=>'<div class=entry><small>'+x.date+' · '+x.stage+'</small><p class=keep>'+esc(x.body)+'</p></div>').join('')}
+function leadForm(i=-1){
+ let p=people[i]
+ panel(p?esc(p.name)+' · 상담 기록':'상담 회원 추가','<form onsubmit="event.preventDefault();saveLead(this,'+i+')">'+(p?'':'<label>이름<input name=full required maxlength=30></label>'+(admin?coachSelect(-1):''))+'<div class=pair><label>상담일<input type=date required name=date max="'+D+'" value="'+D+'"></label><label>진행 단계<select name=stage>'+stages.map(x=>'<option '+(x===p?.history[0]?.stage?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div><label>상담 내용<textarea required name=body rows=3 placeholder="운동 목표, 희망 시간, 체험 내용"></textarea></label><button class=btn>상담 기록 저장</button></form>'+(p?title('지난 상담')+timeline(i)+bt('수강권 등록 후 전환','passForm('+i+')','btn'):''))
+}
+function saveLead(form,i){
+ let f=Object.fromEntries(new FormData(form))
+ if(!f.body.trim()||i<0&&!f.full.trim())return alert('이름과 상담 내용을 확인해 주세요.')
+ if(i<0)i=prospect(f.full.trim(),admin?+f.coach:me())
+ let p=people[i];p.history.unshift({date:f.date,stage:f.stage,body:f.body.trim()});p.history.sort((a,b)=>b.date.localeCompare(a.date))
+ q='';sheet.close();show('상담 기록을 저장했어요.')
+}
+function copyLesson(form){
+ let el=form.elements,o=m.l.filter(x=>x.d<el.d.value&&attended(x)&&x.name).sort((a,b)=>b.d.localeCompare(a.d))[0]
+ if(!o)return alert('이 날짜 전에 진행한 수업이 없어요.')
+ let a=el.namedItem('name'),b=el.namedItem('sets')
+ if((a.value||b.value)&&!confirm(o.d+' 수업의 운동과 세트로 바꿀까요?'))return
+ a.value=o.name;b.value=o.sets||'';a.dispatchEvent(new Event('input',{bubbles:true}))
+ form.querySelector('.copied').textContent=md(o.d)+' 운동 · 세트 불러옴'
+}
+let breaks=[];
+let meetings=[];
+function dayOff(c,d){return breaks.find(x=>(x.c===-1||x.c===c)&&x.start<=d&&d<=x.end)}
+function offPanel(){
+ let list=breaks.map((x,j)=>!admin&&x.c!==me()&&x.c!==-1?'':box(row(x.c<0?'센터 휴무':esc(crew[x.c])+' 휴무',admin||x.c===me()?bt('해제','restoreDay('+j+')'):'')+'<p>'+x.start+' ~ '+x.end+'</p>'+esc(x.label))).join('')
+ panel('휴무 설정','<form onsubmit="event.preventDefault();saveBreak(this)"><label>대상<select name=c><option value="'+me()+'">내 휴무</option>'+(admin?'<option value="-1">센터 전체 · 공휴일</option>':'')+'</select></label><div class=pair><label>시작일<input type=date name=start onchange="if(this.value>this.form.elements.end.value)this.form.elements.end.value=this.value" value="'+chosen+'" required></label><label>종료일<input type=date name=end value="'+chosen+'" required></label></div><label>표시명<input name=label placeholder="예) 설 연휴" maxlength=24></label><button class=btn>기간 일괄 휴무</button></form>'+title('등록된 휴무')+(list||empty))
+}
+function saveBreak(form){
+ let x=Object.fromEntries(new FormData(form));x.c=+x.c
+ if(x.c!==me()&&!(admin&&x.c===-1))return
+ if(x.start>x.end||x.start<D)return alert('오늘 이후의 기간을 확인해 주세요.')
+ if(breaks.some(b=>x.c===b.c&&x.start<=b.end&&b.start<=x.end))return alert('이미 등록된 휴무와 겹쳐요.')
+ let hit=slots.filter(b=>!b.past&&(x.c<0||x.c===b.coach)&&x.start<=b.d&&b.d<=x.end&&!logged(b))
+ if(hit.length&&!confirm('기존 예약 '+hit.length+'건이 있어요. 예약은 보존하고 다음 예약에서 제외합니다. 일정을 조정해 주세요.'))return
+ breaks.push(x);chosen=x.start;sheet.close();show('휴무를 등록했어요.')
+}
+function restoreDay(j){if((admin||breaks[j].c===me())&&confirm('이 기간의 휴무를 해제할까요?')){breaks.splice(j,1);draw();offPanel()}}
+function offNotice(){
+ let cs=shared?[...selected]:[me()],items=breaks.filter(x=>x.start<=chosen&&chosen<=x.end&&(x.c<0||cs.includes(x.c)))
+ if(!items.length)return ''
+ let n=slots.filter(b=>!b.past&&b.d===chosen&&cs.includes(b.coach)&&dayOff(b.coach,chosen)&&!logged(b)).length
+ return '<div class=offnote>'+items.map(x=>esc(x.c<0?'센터':crew[x.c])+' 휴무 · '+esc(x.label||md(chosen))).join('<br>')+(n?'<br>예약 '+n+'건 일정 조정 필요':'')+'</div>'
+}
+function openings(){
+ let from=chosen<D?D:chosen
+ panel('빈 시간 찾기','<p>내 스케줄 · 7일간 · 08:00–22:00<br>50분 이상 빈 구간을 누르면 수업을 추가할 수 있어요.</p>'+seq(7).map(j=>{
+ let d=add(from,j),ranges=freeTimes(busyTimes(me(),d),480,1320)
+ return '<div class=entry><b>'+md(d)+' '+weekdays[(new Date(d).getUTCDay()+6)%7]+'</b><div class=tools>'+(dayOff(me(),d)?'휴무':closed.has(d.slice(0,7))?'마감':ranges.filter(([a,b])=>Math.min(1320,b)-a>=50).map(([a,b])=>bt(clock(a)+'–'+clock(Math.min(b,1320)),'fillSlot('+j+','+a+')')).join('')||'빈 시간 없음')+'</div></div>'
+ }).join(''))
+}
+function fillSlot(j,a){chosen=add(chosen<D?D:chosen,j);draw();booking();sheet.querySelector('form').elements.time.value=clock(a)}
+function seriesRows(b){return slots.filter(x=>x.id===b.id||b.series&&x.series===b.series&&x.d>=b.d&&x.coach===b.coach)}
+function changeSeries(b,f,draft,warn){
+ let rows=seriesRows(b),delta=(Date.parse(f.d)-Date.parse(b.d))/86400000,ignore=new Set(rows.map(x=>x.id))
+ let items=rows.map(x=>({...x,...draft,d:add(x.d,delta)}))
+ for(let [j,x] of items.entries()){
+ let err=logged(rows[j])||closed.has(rows[j].d.slice(0,7))?'기록 또는 마감된 수업이 있어요.':bookingConflict(x,0,ignore)
+ if(err)return warn.textContent=x.d+' · '+err
+ }
+ if(!confirm(items.length+'회 일정을 함께 바꿀까요?'))return
+ items.forEach((x,j)=>{invalidate(rows[j].d.slice(0,7),me(),'반복 변경');Object.assign(rows[j],x);invalidate(x.d.slice(0,7),me(),'반복 변경')})
+ chosen=f.d;sheet.close();show(items.length+'회 수정 완료')
+}
+function deleteGroup(id){
+ let b=findSlot(id),rows=seriesRows(b)
+ if(rows.some(x=>logged(x)||closed.has(x.d.slice(0,7))))return alert('기록 또는 마감된 수업이 있어요.')
+ if(!confirm('이번 포함 '+rows.length+'회 예약을 삭제할까요?'))return
+ rows.forEach(x=>{invalidate(x.d.slice(0,7),x.coach,'예약 삭제');slots.splice(slots.indexOf(x),1)})
+ sheet.close();show('예약 삭제 완료')
+}
+crew.forEach((_,c)=>{
+ let i=ids.find(i=>own(i)===c)
+ for(let j=0;j<4;j++){
+ let b={i,coach:c,d:add(D,2+7*j),time:clock(600+c*60),len:50,note:'매주 목요일',series:'demo'+c}
+ if(!bookingConflict(b,0))slots.push({...b,id:++serial})
+ }
+})
+function upcoming(i){
+ let b=slots.filter(x=>x.i===i&&!retired(i)&&!x.past&&x.d>=D&&!logged(x)&&!dayOff(x.coach,x.d)).sort((a,b)=>(a.d+a.time).localeCompare(b.d+b.time))[0]
+ return b?'<strong>'+md(b.d)+' ('+weekdays[(new Date(b.d).getUTCDay()+6)%7]+')　'+b.time+' – '+endTime(b)+'</strong><small>'+esc(crew[b.coach])+' 코치 · '+b.len+'분</small>':'<small>예정된 수업이 없어요.</small>'
+}
+function nextCard(i){
+ return box(row('다음 예약',bt('회원앱 미리보기','memberDemo('+i+')'))+'<div class=next>'+upcoming(i)+'</div>'+(people[i].history?fold('상담 · 체험 PT 기록 '+people[i].history.length+'건',timeline(i)):''))
+}
+function memberDemo(i){
+ panel('BODY OFF GYM','<p>회원앱 미리보기 · '+esc(names[i])+'님</p><div class=next><b>다음 수업</b>'+upcoming(i)+'</div>'+title('오늘의 수면 · 식단')+dailyForm(i)+title('내 성장 리포트')+reportComingSoon())
+}
+function growthBody(a){
+ let rows=[],order=(x,y)=>x.d.localeCompare(y.d)
+ function compare(label,arr,fn){
+ let ls=arr.slice().sort(order)
+ if(!ls.length)return
+ let cell=o=>fn(o)+'<small>'+md(o.d)+'</small>'
+ rows.push([esc(label),cell(ls[0]),ls.length===1?'—':cell(ls.at(-1))])
+ }
+ function score(o){
+ let vals=seq(7).map(j=>{let l=o['v'+2*j],r=[0,5].includes(j)?l:o['v'+(2*j+1)];return [l,r].every(n=>n!=null&&n!==''&&Number.isFinite(+n))?Math.min(l,r):NaN})
+ return vals.reduce((a,b)=>a+b,0)
+ }
+ compare('기능평가',a.f.filter(o=>o.pub&&Number.isFinite(score(o))),o=>score(o)+' / 21')
+ for(let name of new Set(a.p.map(x=>x.name)))compare(name+' 통증',a.p.filter(o=>o.name===name&&o.state==='반영'),o=>Number(o.v)+'점')
+ types.forEach((v,j)=>compare(v,a.h.filter(x=>+x.type===j),o=>j===2?timeStr(+o.v):Number(o.v)+' m'))
+ let n=0,total=0
+ for(let j=1;j<=28;j++){
+ let d=add(D,-j)
+ for(let x of a.a)if(x.d<=d&&(!x.end||x.end>=d)&&x.days.includes((new Date(d).getUTCDay()+6)%7)){total++;if(x.log[d])n++}
+ }
+ let count=a.l.filter(o=>attended(o)&&o.d>=add(D,-28)&&o.d<D).length
+ return '<div class=growth><small>'+md(add(D,-28))+' – '+md(add(D,-1))+' · 최근 4주</small><div class=pair><div>참여 수업<strong>'+count+'회</strong></div><div>과제 수행<strong>'+(total?Math.round(n/total*100)+'%':'—')+'</strong><small>'+n+' / '+total+'건</small></div></div><b>전체 기간 변화</b>'+(rows.length?table(['항목','첫 기록','최신'],rows):empty)+'<small>발행한 기능평가와 반영한 통증 기준 · 한 번만 측정한 항목은 첫 기록만 표시해요.</small></div>'
+}
+function growthCard(){
+ return title('성장 리포트',bt('회원앱 미리보기','memberDemo('+u+')'))+box(growthBody(m)+'<label>코치 한마디<textarea id=gcomment rows=2 placeholder="달라진 점과 다음 목표">'+esc(m.comment)+'</textarea></label><div class=tools>'+bt('초안 저장','saveGrowth(false)')+bt(m.growth?'다시 발행':'회원앱에 발행','saveGrowth(true)','mini hot')+(m.growth?bt('발행 취소','unpublishGrowth()'):'')+'</div>')
+}
+function saveGrowth(pub){
+ m.comment=$('#gcomment').value.trim()
+ if(pub)m.growth=growthBody(m)+(m.comment?'<p class=keep>'+esc(m.comment)+'</p>':'')+'<small>'+D+' 발행</small>'
+ show(pub?'회원앱 미리보기에 반영했어요.':'초안을 저장했어요.')
+ if(pub)memberDemo(u)
+}
+function unpublishGrowth(){if(confirm('회원앱에서 성장 리포트를 내릴까요?')){delete m.growth;draw()}}
+
+// Sample-only state. Production needs server-side authorization and storage.
+let refunds = [];
+// Representative notices store the participants as they were when the event took place.
+let managerNotices=[];
+let transferRequests=[];
+function addManagerNotice(kind,i,c,date,detail='',ref=null) {
+  managerNotices.unshift({kind,i,member:names[i],coach:crew[c],date,detail,ref,read:false});
+}
+function unreadManagerNotices(){
+  return admin?managerNotices.filter(n=>!n.read).length:0;
+}
+function managerNoticeCards(){
+  if(!admin)return '';
+  return managerNotices.slice(0,40).map((n,j)=>{
+    const action=n.kind==='환불 요청'&&n.ref.status==='대기'?bt('환불 처리','refundInbox()'):
+      n.kind==='이관 요청'&&n.ref.state==='대기'?bt('담당 강사 지정','transferInbox()'):'';
+    return box(row(esc(n.kind),n.read?'<small>확인함</small>':'<span class=stage>새 알림</span>')+
+      '<p><b>회원 '+esc(n.member)+'</b> · 담당 강사 '+esc(n.coach)+'</p>'+
+      '<p class=keep>'+esc(n.detail)+'</p>'+row('<small>'+n.date+'</small>',action+
+      (n.read?'':bt('확인','readManagerNotice('+j+')'))));
+  }).join('');
+}
+function readManagerNotice(j){
+  if(!admin||!managerNotices[j])return;
+  managerNotices[j].read=true;draw();alertBox();
+}
+function pendingTransfer(i){
+  return transferRequests.find(r=>r.i===i&&r.state==='대기');
+}
+function transferOptions(current,chosen=null,includeUnassigned=false){
+  return '<option value="">'+(includeUnassigned?'대표가 지정':'담당 강사 선택')+'</option>'+
+    crew.map((name,c)=>live[c]&&c!==current?
+      '<option value="'+c+'" '+(chosen===c?'selected':'')+'>'+esc(staffCaption(c))+'</option>':'').join('');
+}
+function transferActions(i){
+  const pending=pendingTransfer(i), p=people[i];
+  const possible=admin||own(i)===me();
+  if(!possible)return '';
+  const action=pending?(admin?bt('이관 처리','transferForm('+i+')'):'<span class=stage>대표 확인 대기</span>'):
+    bt(admin?'회원 이관':'이관 요청','transferForm('+i+')');
+  const history=(p.transfers||[]).slice().reverse().map(x=>'<div class=entry><b>'+esc(x.from)+' → '+esc(x.to)+'</b><small> · '+x.date+'</small>'+
+    (x.note?'<p class=keep>'+esc(x.note)+'</p>':'')+'</div>').join('');
+  return box(row('담당 강사 이관',action)+(history?fold('이관 이력',history):''));
+}
+function transferForm(i){
+  if(!ids.includes(i)||(!admin&&own(i)!==me()))return;
+  const pending=pendingTransfer(i);
+  if(pending&&!admin)return;
+  panel(admin?'회원 이관':'회원 이관 요청',
+    '<form onsubmit="event.preventDefault();submitTransfer('+i+',this)"><p>'+esc(names[i])+' · 현재 '+esc(staffCaption(own(i)))+'</p>'+
+    (pending?'<p class=keep>요청 사유 · '+esc(pending.note||'선택 입력 없음')+'</p>':'')+
+    '<label>'+(admin?'새 담당 강사':'희망 담당 강사')+'<select name=dest '+(admin?'required':'')+'>'+
+      transferOptions(own(i),pending?.desired,!admin)+'</select></label>'+
+    '<label>'+ (pending?'처리 메모':'이관 사유')+' (선택)<textarea name=note maxlength=200 rows=2></textarea></label>'+
+    '<small>'+(admin?'수강권과 기록은 유지돼요. 이미 잡힌 예약은 전체 스케줄에서 확인해 주세요.':'대표가 새 담당 강사를 정하면 이관돼요.')+'</small>'+
+    '<button class=btn>'+(admin?'이관 확정':'대표에게 요청')+'</button></form>'+
+    (pending&&admin?bt('이관 요청 반려','declineTransfer('+i+')'):''));
+}
+function applyMemberTransfer(i,dest,note){
+  const current=own(i), pending=pendingTransfer(i);
+  if(!live[dest]||current===dest)return;
+  (people[i].transfers??=[]).push({from:crew[current],to:crew[dest],date:D,note:note||pending?.note||''});
+  people[i].coach=dest;
+  if(pending)pending.state='이관 완료';
+  addManagerNotice('회원 이관 완료',i,dest,D,crew[current]+' → '+crew[dest]);
+}
+function submitTransfer(i,form){
+  if(!ids.includes(i)||(!admin&&own(i)!==me()))return;
+  const f=Object.fromEntries(new FormData(form));
+  const dest=f.dest===''?null:Number(f.dest);
+  if(dest!==null&&(!live[dest]||dest===own(i)))return alert('다른 활성 강사를 선택해 주세요.');
+  const pending=pendingTransfer(i);
+  if(admin){
+    if(dest===null)return;
+    applyMemberTransfer(i,dest,f.note.trim());
+    show('회원 담당을 변경했어요.');info(i);
+  }else if(!pending){
+    const request={i,from:own(i),desired:dest,note:f.note.trim(),date:D,state:'대기'};
+    transferRequests.unshift(request);
+    addManagerNotice('이관 요청',i,own(i),D,(dest===null?'대표 지정 요청':'희망 강사 '+crew[dest])+(request.note?' · '+request.note:''),request);
+    sheet.close();show('대표에게 회원 이관을 요청했어요.');
+  }
+}
+function transferInbox(){
+  if(!admin)return;
+  panel('회원 이관 요청',transferRequests.map(r=>box(row(esc(names[r.i]),'<span class=stage>'+r.state+'</span>')+
+    '<p>요청 강사 '+esc(crew[r.from])+' · '+r.date+'</p>'+
+    '<p>희망 강사 '+(r.desired==null?'대표 지정':esc(crew[r.desired]))+'</p><p class=keep>'+esc(r.note)+'</p>'+
+    (r.state==='대기'?bt('담당 강사 지정','transferForm('+r.i+')','mini hot'):'')
+  )).join('')||empty);
+}
+function declineTransfer(i){
+  const r=pendingTransfer(i);
+  if(admin&&r&&confirm('이 요청을 반려할까요?')){r.state='반려';draw();transferInbox();}
+}
+function bulkTransferPanel(c){
+  if(!admin)return;
+  const members=ids.filter(i=>own(i)===c);
+  if(!members.length)return;
+  panel('회원 일괄 이관','<form onsubmit="event.preventDefault();submitBulkTransfer('+c+',this)"><p>'+esc(staffCaption(c))+' · '+members.length+'명</p>'+
+    '<label>새 담당 강사<select name=dest required>'+transferOptions(c)+'</select></label>'+
+    '<p>회원 기록과 수강권은 유지돼요. 기존 예약은 전체 스케줄에서 확인해 주세요.</p>'+
+    '<button class=btn>회원 '+members.length+'명 이관</button></form>');
+}
+function submitBulkTransfer(c,form){
+  if(!admin)return;
+  const value=new FormData(form).get('dest');
+  if(value==='')return;
+  const dest=Number(value), members=ids.filter(i=>own(i)===c);
+  if(!live[dest]||dest===c||!members.length)return;
+  if(!confirm(members.length+'명을 '+crew[dest]+' 강사에게 이관할까요?'))return;
+  members.forEach(i=>applyMemberTransfer(i,dest,'일괄 이관'));
+  show(members.length+'명의 담당 강사를 변경했어요.');settings();
+}
+function salesMonthTotals(key){
+ const payments=[...passes].flatMap(([i,records])=>records
+   .filter(p=>p.paid?.slice(0,7)===key).map(p=>({i,p})))
+   .sort((a,b)=>b.p.paid.localeCompare(a.p.paid));
+ const completedRefunds=refunds.filter(r=>r.status==='완료'&&r.completed?.slice(0,7)===key)
+   .sort((a,b)=>b.completed.localeCompare(a.completed));
+ const gross=payments.reduce((sum,{p})=>sum+p.cost,0);
+ const returned=completedRefunds.reduce((sum,r)=>sum+r.actual,0);
+ return {payments,completedRefunds,gross,returned,net:gross-returned};
+}
+
+
+let salesOpen = false;
+let salesMonth = todayMonth;
+
+function coachAssignment(i) {
+  return '<label>수강 담당 코치<select name=assigned required>'+crew.map((name,c)=>
+    live[c]?'<option value="'+c+'" '+(own(i)===c?'selected':'')+'>'+esc(staffCaption(c))+'</option>':''
+  ).join('')+'</select></label>';
+}
+function paymentChoices() {
+  return '<fieldset class=payChoices><legend>결제수단</legend>'+['현금','카드'].map((name,j)=>
+    '<label><input type=radio name=method value="'+name+'" '+(!j?'required':'')+'><span>'+name+'</span></label>'
+  ).join('')+'</fieldset>';
+}
+function lastPass(i) { return passes.get(i)?.at(-1); }
+function retired(i) {
+  const p=lastPass(i);
+  return !!p && (!!p.stop || p.end<D || usage(i,p).left<=0);
+}
+function orderedMembers(list) {return list.slice().sort((a,b)=>Number(retired(a))-Number(retired(b)));}
+function stopActions(i) {
+  const p=lastPass(i);
+  if(!p)return '';
+  if(p.stop)return box(row('수강 중단','<span class=stage>'+ (p.stop.status==='완료'?'환불 처리 완료':'대표 확인 대기')+'</span>')+'<p>'+esc(p.stop.reason)+'</p><small>환불 요청 '+won(p.stop.amount)+' · '+p.stop.date+'</small>');
+  if(!passOn(i))return '';
+  return box(row('수강권 관리',bt('중단 · 환불 요청','stopForm('+i+')')));
+}
+function stopForm(i) {
+  const p=passOn(i);
+  if(!p || (!admin && own(i)!==me()))return;
+  panel('수강 중단 · 환불 요청','<form onsubmit="event.preventDefault();requestRefund('+i+',this)"><p>'+esc(names[i])+' · 결제 '+won(p.cost)+'</p><label>중단 사유<textarea name=reason required maxlength=200></textarea></label><label>환불 요청액 (원)<input type=number name=amount min=0 max="'+p.cost+'" step=1 required></label><p>저장하면 수강권을 중단하고 대표 알림에 환불 요청을 남겨요.</p><button class=btn>중단하고 대표에게 전달</button></form>');
+}
+function isDateValue(value){
+ return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&add(value,0)===value;
+}
+function requestRefund(i,form) {
+  const p=passOn(i), f=Object.fromEntries(new FormData(form)), amount=Number(f.amount);
+  if(!p||(!admin&&own(i)!==me())||!f.reason.trim()||f.amount===''||!Number.isSafeInteger(amount)||amount<0||amount>p.cost)return alert('중단 사유와 환불 요청액을 확인해 주세요.');
+  if(!confirm('수강권을 중단하고 대표에게 전달할까요?'))return;
+  p.stop={i,date:D,amount,reason:f.reason.trim(),requestedBy:me(),coach:own(i),coachName:crew[own(i)],saleDate:p.paid,status:'대기'};
+  refunds.unshift(p.stop);
+  addManagerNotice('환불 요청',i,own(i),D,won(amount)+' · '+f.reason.trim(),p.stop);
+  sheet.close();show('수강권을 중단하고 대표 알림에 남겼어요.');info(i);
+}
+function refundInbox() {
+  if(!admin)return;
+  panel('환불 요청',refunds.map((r,j)=>box(row(esc(names[r.i]),'<span class=stage>'+r.status+'</span>')+'<p>'+won(r.amount)+' · '+r.date+'</p><p class=keep>'+esc(r.reason)+'</p><small>담당 강사 '+esc(r.coachName)+'</small>'+
+    (r.status==='대기'?'<form onsubmit="event.preventDefault();finishRefund('+j+',this)"><label>실제 환불액 (원)<input type=number min=0 step=1 max="'+lastRefundLimit(r)+'" name=amount value="'+r.amount+'" required></label><label>실제 환불일<input type=date name=refundedOn min=+r.saleDate+ max=+D+ value=+D+ required></label><button class=btn>실제 환불 완료 기록</button></form>':'<p>실제 환불 '+won(r.actual)+' · '+r.completed+'</p>'))).join('')||empty);
+}
+function lastRefundLimit(r) {
+  return passes.get(r.i)?.find(p=>p.stop===r)?.cost||0;
+}
+function finishRefund(j,form) {
+  const r=refunds[j], values=new FormData(form), value=values.get('amount'), amount=Number(value);
+  const completed=values.get('refundedOn');
+  if(!isDateValue(completed)||completed>D||completed<r?.saleDate)return alert('실제 환불일을 확인해 주세요.');
+  if(!admin||r?.status!=='대기'||value===''||!Number.isSafeInteger(amount)||amount<0||amount>lastRefundLimit(r))return;
+  if(!confirm('별도로 처리한 환불 '+won(amount)+'을 완료로 기록할까요?'))return;
+  Object.assign(r,{status:'완료',actual:amount,completed});
+  addManagerNotice('수강권 환불 완료',r.i,r.coach,completed,won(amount));
+  managerNotices[0].coach=r.coachName;
+  draw();refundInbox();
+}
+function salesTab() {
+  if(!admin||demoLoggedOut)return;
+  if(salesOpen){salesPanel();return;}
+  panel('대표 전용 매출현황','<form onsubmit="event.preventDefault();unlockSales(this)"><label>매출 화면 비밀번호<input name=pin type=password inputmode=numeric autocomplete=off required></label><small>시안 확인용 비밀번호 2468</small><p id=pinError role=alert></p><button class=btn>열기</button></form>');
+}
+function unlockSales(form) {
+  if(!admin)return;
+  if(new FormData(form).get('pin')!=='2468'){$('#pinError').textContent='비밀번호를 확인해 주세요.';return;}
+  salesOpen=true;salesPanel();
+}
+function salesPanel() {
+  if(!admin||demoLoggedOut||!salesOpen)return;
+  const {payments,completedRefunds,gross,returned,net}=salesMonthTotals(salesMonth);
+  panel('대표 전용 매출현황','<label>조회 월<input type=month value="'+salesMonth+'" onchange="if(this.value){salesMonth=this.value;salesPanel()}"></label>'+
+    box(row('결제 합계',won(gross))+['현금','카드','미기록'].map(name=>row(name,won(payments.filter(({p})=>(p.method||'미기록')===name).reduce((sum,{p})=>sum+p.cost,0)))).join('')+
+        row('완료된 환불',won(returned))+row('환불 반영 금액',won(net))+'<small>결제일과 실제 환불일을 기준으로 각각 집계해요.</small>')+
+    title('결제 · '+payments.length+'건')+(payments.length?table(['결제일','회원 / 강사','결제수단','금액'],payments.map(({i,p})=>
+      [md(p.paid),esc(names[i])+'<small class=salesCoach>'+esc(p.coachName)+'</small>',esc(p.method||'미기록'),won(p.cost)])):empty)+
+    title('완료 환불 · '+completedRefunds.length+'건')+(completedRefunds.length?table(['환불일','회원 / 강사','환불액'],completedRefunds.map(r=>
+      [md(r.completed),esc(names[r.i])+'<small class=salesCoach>'+esc(r.coachName)+'</small>',won(r.actual)])):empty)+
+    bt('잠그기','salesOpen=false;sheet.close()','btn'));
+}
+sheet.addEventListener('close',()=>{if(!sheet.open)salesOpen=false;});
+
+function newDaily() {
+  return staffIds().filter(i=>data[i].daily?.[D]&&!data[i].daily[D].seen);
+}
+function dailyInbox(){
+  panel('회원 수면 · 식단',newDaily().map(i=>box(row(esc(names[i]),bt('확인','ackDaily('+i+')'))+dailyCard(i))).join('')||empty);
+}
+function ackDaily(i){
+  if(!staffIds().includes(i)||!data[i].daily?.[D])return;
+  data[i].daily[D].seen=true;
+  draw();dailyInbox();
+}
+function dailyCard(i,d=D) {
+  const x=data[i].daily?.[d];
+  return box(row('회원이 보낸 수면 · 식단',esc(d))+
+    (x?'<p>수면 '+esc(String(x.hours))+'시간 · '+esc(x.quality)+'</p><p class=keep>'+esc(x.food)+'</p>':'<p class=muted>이 날짜에 전송된 기록이 없어요.</p>')+
+    bt('회원앱 미리보기','memberDemo('+i+')'));
+}
+function dailyForm(i) {
+  const x=data[i].daily?.[D];
+  return '<form onsubmit="event.preventDefault();sendDaily('+i+',this)"><div class=pair><label>수면 시간<input name=hours type=number min=0 max=24 step=.5 value="'+(x?.hours??'')+'" required></label><label>수면의 질<select name=quality>'+['좋음','보통','낮음'].map(v=>'<option '+(x?.quality===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label>오늘 식단<textarea name=food maxlength=300 rows=3 required>'+esc(x?.food)+'</textarea></label><button class=btn>'+(x?'수정해서 코치에게 보내기':'코치에게 보내기')+'</button></form>';
+}
+function sendDaily(i,form) {
+  const f=Object.fromEntries(new FormData(form));
+  f.food=f.food.trim();
+  if(!f.food||f.hours===''||Number(f.hours)<0||Number(f.hours)>24)return alert('수면 시간과 식단을 확인해 주세요.');
+  (data[i].daily??={})[D]=f;
+  draw();memberDemo(i);
+}
+function birthDays() {
+  const found=allIds().filter(i=>people[i].dob?.slice(5)===D.slice(5)&&!retired(i));
+  return found.length?box(row('오늘 생일',found.length+'명')+found.map(i=>bt(esc(names[i]),'openMember('+i+')')).join('')):'';
+}
+function ageOn(dob,d) {
+  if(!dob||dob>d)return '';
+  return Number(d.slice(0,4))-Number(dob.slice(0,4))-Number(d.slice(5)<dob.slice(5));
+}
+
+function lessonPass(i,date) {
+  return (passes.get(i)||[]).find(p=>p.start<=date&&date<=p.end&&(!p.stop||date<=p.stop.date));
+}
+function lessonPay(c,counts,rate) {
+  let classPay=0;
+  const issues=[], lines=[], buckets=new Map(), rules=rate.mode==='pct'?rate.rules||[]:[];
+  for(const log of counts.logs.filter(paid)){
+    const special=log.kind==='서비스'||log.kind==='체험 PT';
+    const pass=lessonPass(log.i,log.d);
+    const packageCount=log.payPackage??pass?.regular;
+    const basis=log.payBasis??(pass&&pass.regular>0?pass.cost/pass.regular:null);
+    const rule=special||!rules.length?rate:rules.find(r=>r.count===packageCount);
+    const label=special?log.kind:packageCount?packageCount+'회권':'수강권 미연결';
+    if(!rule||(!special&&rule.mode==='pct'&&basis==null)){
+      const reason=!packageCount?'수강권 확인':!rule?'횟수 규칙 없음':'회당 금액 확인';
+      issues.push(md(log.d)+' '+names[log.i]+' · '+label+' · '+reason);
+      continue;
+    }
+    const isPercent=rule.mode==='pct';
+    const value=isPercent?(special?0:Math.round(basis*rule.pct/100)):rule.rate;
+    const detail=isPercent?(special?'기본 비율제 · 0원':won(Math.round(basis))+' × '+rule.pct+'%'):ruleRate(rule)+' 고정';
+    const groupKey=label+' · '+ruleRate(rule);
+    const group=buckets.get(groupKey)||{label:groupKey,count:0,total:0};
+    group.count++;group.total+=value;buckets.set(groupKey,group);
+    classPay+=value;
+    lines.push([md(log.d),esc(names[log.i]),label,detail,won(value)]);
+  }
+  return {classPay,issues,lines,groups:[...buckets.values()]};
+}
+function payrollDetails(calc,label) {
+  if(!calc.lines?.length)return '';
+  const groups=calc.groups||[];
+  return (groups.length?table(['수강권 · 규칙','인정 수업','수업료 합계'],groups.map(x=>[esc(x.label),x.count+'회',won(x.total)])):'')+
+    fold(label,table(['날짜','회원','수강권','계산 기준','수업료'],calc.lines));
+}
+function meetingRows(d) {
+  return meetings.filter(x=>x.d===d);
+}
+function busyTimes(c,d) {
+  return slots.filter(v=>!v.past&&v.coach===c&&v.d===d).concat(meetingRows(d)).map(b=>({a:mins(b.time),end:mins(b.time)+b.len})).sort((a,b)=>a.a-b.a);
+}
+function commonMeetingTimes() {
+  const active=crew.map((_,c)=>c).filter(c=>live[c]);
+  const ranges=seq(7).map(j=>{
+    const d=add(chosen<D?D:chosen,j);
+    if(active.some(c=>dayOff(c,d)))return '<div class=entry>'+md(d)+' · 휴무</div>';
+    const busy=active.flatMap(c=>busyTimes(c,d)).sort((a,b)=>a.a-b.a);
+    const free=freeTimes(busy,480,1320).map(([a,b])=>[a,Math.min(b,1320)]).filter(([a,b])=>b-a>=30);
+    return '<div class=entry><b>'+md(d)+'</b><div class=tools>'+(free.map(([a,b])=>bt(clock(a)+'–'+clock(b),"meetingForm('"+d+"','"+clock(a)+"',"+Math.min(60,b-a)+")")).join('')||'30분 이상 공통 빈 시간 없음')+'</div></div>';
+  }).join('');
+  panel('전체 코치 공통 빈 시간','<p>활성 코치 전원 · 7일 · 08:00–22:00</p>'+ranges);
+}
+function meetingFromGap(a,b){meetingForm(chosen,clock(a),Math.min(60,b-a));}
+function meetingForm(d=chosen,time='10:00',len=60) {
+  if(!admin)return;
+  panel('센터 회의 추가','<form onsubmit="event.preventDefault();saveMeeting(this)"><label>회의 이름<input name=label value="센터 회의" maxlength=40 required></label><label>날짜<input type=date name=d min="'+D+'" value="'+(d<D?D:d)+'" required></label><div class=pair><label>시작<input type=time name=time value="'+time+'" required></label><label>시간(분)<input type=number name=len min=15 max=840 value="'+len+'" required></label></div><p>회의 시간은 활성 코치 전원의 일정에 표시돼요.</p><div id=meetingError class=warn role=alert></div><button class=btn>회의 저장</button></form>');
+}
+function saveMeeting(form) {
+  if(!admin)return;
+  const f=Object.fromEntries(new FormData(form)), a=mins(f.time), end=a+Number(f.len);
+  if(!f.label.trim()||f.d<D||!Number.isFinite(end)||end>1320||a<480||Number(f.len)<15||crew.some((_,c)=>live[c]&&(dayOff(c,f.d)||busyTimes(c,f.d).some(x=>x.a<end&&a<x.end)))){$('#meetingError').textContent='08:00–22:00 안에서 모든 코치가 가능한 시간을 선택해 주세요.';return;}
+  meetings.push({...f,len:Number(f.len),label:f.label.trim()});chosen=f.d;sheet.close();show('전체 코치 일정에 회의를 추가했어요.');
+}
+function meetingCards(d) {
+  return meetingRows(d).map(b=>box(row('센터 회의 · '+esc(b.label),admin?bt('삭제','removeMeeting('+meetings.indexOf(b)+')'):'')+'<small>'+b.time+' – '+endTime(b)+' · 전체 코치</small>')).join('');
+}
+function removeMeeting(j) {if(admin&&confirm('전체 코치 일정에서 이 회의를 삭제할까요?')){meetings.splice(j,1);show('회의를 삭제했어요.');}}
+
+</script><script src="config.js"></script><script src="team.js"></script></html>
