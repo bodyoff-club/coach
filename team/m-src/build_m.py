@@ -78,6 +78,8 @@ head = head.replace('BODY OFF TEAM · 강사용 시안', 'BODY OFF TEAM · 강�
 head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head, count=1, flags=re.S) if '<title>' in head else head
 ICON_LINKS = '<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="BODY OFF TEAM"><meta name="apple-mobile-web-app-capable" content="yes">'
 head = head.replace('<title>', ICON_LINKS + '<title>', 1)
+# [12-18] 상단 상태바 색 = 앱 맨 위 배경색 (theme-color·홈 화면 앱). 팝업·전체 화면일 때는 team.js 가 바꿔요
+head = sub1('<meta name=theme-color content="#ffffff">', '<meta name=theme-color content="#fcf9ef">', head)
 page = (head + '<script type="text/plain" id="v37src">' + js + '</script>'
         + '<script src="config.js"></script><script src="exlib.js"></script><script src="team.js"></script>' + tail)
 
@@ -86,19 +88,31 @@ out_dir.mkdir(parents=True, exist_ok=True)
 import json, shutil
 for f in ['icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']:   # 홈 화면 아이콘 = 바디오프짐 B 로고
     shutil.copyfile(HERE.parent / 'icons' / f, out_dir / f)
-(out_dir / 'manifest.webmanifest').write_text(json.dumps({'name': 'BODY OFF TEAM', 'short_name': 'BODY OFF TEAM', 'lang': 'ko', 'id': './', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#000000', 'theme_color': '#ffffff',
+(out_dir / 'manifest.webmanifest').write_text(json.dumps({'name': 'BODY OFF TEAM', 'short_name': 'BODY OFF TEAM', 'lang': 'ko', 'id': './', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#000000', 'theme_color': '#fcf9ef',
     'icons': [{'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'}, {'src': 'maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}, ensure_ascii=False, indent=1), encoding='utf-8')
 (out_dir / 'team.js').write_text((HERE / 'team.js').read_text(encoding='utf-8'), encoding='utf-8')
-# 운동 라이브러리 기본 운동 이름 (PC 코치 대시보드 BASE_EX 그대로) → 과제 이름 검색용. 이름만 써요
+# 운동 라이브러리 기본 운동 (PC 코치 대시보드 BASE_EX·BASE_DOSE 그대로) → 과제 작성 때 검색·선택하면 이름·하는 방법·느낌·중단 기준·권장 횟수를 불러와요
 pc_src = (HERE.parent.parent / 'index.html').read_text(encoding='utf-8')
-m0 = pc_src.index('const BASE_EX = ['); m1 = pc_src.index('\n];', m0)
-names = []
+QS = r"'((?:[^'\\]|\\.)*)'"
+unq = lambda t: t.replace("\\'", "'").replace('\\\\', '\\')
+m0 = pc_src.index('const BASE_EX = ['); m1 = pc_src.index('\n].map(', m0)
+d0 = pc_src.index('const BASE_DOSE = {'); d1 = pc_src.index('\n};', d0)
+dose = {}
+for ln in pc_src[d0:d1].split('\n'):
+    mm = re.match(r"\s*" + QS + r":\s*\[(\d+),\s*" + QS, ln)
+    if mm: dose[unq(mm.group(1))] = [int(mm.group(2)), unq(mm.group(3))]
+lib, seen = [], set()
 for ln in pc_src[m0:m1].split('\n'):
-    mm = re.match(r"\s*\['(?:[^'\\]|\\.)*',\s*'(?:[^'\\]|\\.)*',\s*'((?:[^'\\]|\\.)*)'", ln)
-    if mm and mm.group(1) not in names: names.append(mm.group(1))
-if len(names) < 50: raise SystemExit('운동 라이브러리 이름을 읽지 못했어요 (' + str(len(names)) + ')')
+    if not re.match(r"\s*\['", ln): continue
+    q = [unq(x) for x in re.findall(QS, ln)]
+    if len(q) < 6 or (q[0], q[2]) in seen: continue
+    seen.add((q[0], q[2]))
+    e = {'muscle': q[0], 'where': q[1], 'name': q[2], 'how': q[3], 'feel': q[4], 'stop': q[5]}
+    if q[2] in dose: e['dsets'], e['dose'] = dose[q[2]]
+    lib.append(e)
+if len(lib) < 50: raise SystemExit('운동 라이브러리를 읽지 못했어요 (' + str(len(lib)) + ')')
 import json
-(out_dir / 'exlib.js').write_text('/* 운동 라이브러리 기본 운동 이름 (PC BASE_EX, 빌드할 때 만들어요) */\nwindow.TEAM_EXLIB = ' + json.dumps(names, ensure_ascii=False) + ';\n', encoding='utf-8')
+(out_dir / 'exlib.js').write_text('/* 운동 라이브러리 기본 운동 (PC BASE_EX·BASE_DOSE, 빌드할 때 만들어요). 센터에서 직접 추가한 운동·영상은 서버 데이터에서 합쳐요 */\nwindow.TEAM_EXLIB = ' + json.dumps(lib, ensure_ascii=False) + ';\n', encoding='utf-8')
 (out_dir / 'config.js').write_text(
     '/* 서버 주소 (빌드할 때 정해져요) */\n'
     f"window.TEAM_API = '{api}';\nwindow.TEAM_ENV = '{env}';\n", encoding='utf-8')

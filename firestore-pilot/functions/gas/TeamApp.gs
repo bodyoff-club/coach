@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -18,6 +18,7 @@ function teamOp_(req, who) {
     case 'tsales': adminOnly_(who); return salesMonth_(req);   // 대표만 (화면에서 비밀번호를 다시 넣어야 불러요)
     case 'talias': return teamLocked_(function () { return teamAlias_(who.slot, req.alias, who); });
     case 'tsched': if (req.act === 'range') return schedRange_(req, who); break;   // 기간 조회는 잠그지 않아요
+    case 'texam': return teamExam_(req, who);   // [12-18] 발행된 검사 결과 보기 (회원앱과 같은 계산·그래프 값)
   }
   // 아래는 쓰기 요청이에요. 한 번에 하나씩 처리해서 중복 클릭·동시 저장이 섞이지 않게 해요
   return teamLocked_(function () {
@@ -1077,4 +1078,28 @@ function schedLeadConverted_(leadId, cid) {
   const ops = crow_('bookings').filter(function (b) { return b.leadId === leadId && !b.clientId; }).map(function (b) { return { op: 'patch', id: b._id, data: { clientId: cid } }; });
   if (ops.length) { applyOps_('bookings', ops); bumpCols_(['bookings']); }
   return ops.length;
+}
+
+/* ── [12-18 진우님] 강사 모바일: 발행된 검사 결과 보기 (읽기만) ──────────────────
+   회원앱(MemberApp.gs memberExtra_)과 같은 함수로 같은 값을 만들어요: 기능평가 = 발행본(apub)만 assessOf_,
+   심폐지구력 = 공개한 결과(results) resultNow_/resultOf_ + cardioOf_. 계산식·평가 기준은 Calc.gs 그대로예요.
+   until(검사일)을 주면 그 발행 검사까지만 비교해요 (첫 검사·직전·선택한 검사). 담당 강사·대표만 볼 수 있어요. */
+function teamExam_(req, who) {
+  const c = lessonOwned_(String(req.cid || ''), who), today = today_();
+  const ISO = /^\d{4}-\d{2}-\d{2}$/, until = ISO.test(String(req.until || '')) && String(req.until) <= today ? String(req.until) : today;
+  const nameOf = function (r) { if (!r) return ''; if (r.examinerSlot && SLOTS[r.examinerSlot]) return slotName_(r.examinerSlot); return String(r.examiner || ''); };
+  const pubs = crow_('apub').filter(function (p) { return p && p.clientId === c._id && p.snap && typeof p.snap === 'object' && ISO.test(String(p.date || '')) && p.date <= today; });
+  const byDate = {};   // 같은 날 발행본이 여러 개면 회원앱처럼 마지막 것 하나 (maByDate_ 와 같은 기준)
+  pubs.forEach(function (p) { const d = String(p.date), at = String(p.at || ''); if (!byDate[d] || at >= String(byDate[d].at || '')) byDate[d] = p; });
+  const list = Object.keys(byDate).sort().reverse().map(function (d) { const p = byDate[d]; return { id: p._id, date: d, at: String(p.at || ''), examiner: nameOf(p.snap) }; });
+  var assess = null, cardio = null, result = null;
+  try { assess = assessOf_(c, until); } catch (e) { assess = null; }
+  if (assess && assess.recs) assess.recs.forEach(function (r) { r.examiner = byDate[r.date] ? nameOf(byDate[r.date].snap) : ''; });
+  try { cardio = cardioOf_(c); } catch (e) { cardio = null; }
+  try { const rs = resultNow_(c); result = rs !== undefined ? rs : resultOf_(c._id); } catch (e) { result = null; }
+  if (result && result.date) {
+    const C = bogCalc_(), ex = crow_('assessments').filter(function (a) { return a.clientId === c._id && String(a.date) === result.date && a.runTest && C.RUN_TESTS[a.runTest]; }).sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); })[0];
+    result.examiner = nameOf(ex);
+  }
+  return { ok: true, cid: c._id, until: until, today: today, type: memberType_(c), pubs: list, assess: assess, cardio: cardio, result: result };
 }

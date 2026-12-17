@@ -15,7 +15,7 @@
   const ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', CLOSED: '정산 마감된 달이에요. 대표가 마감을 해제해야 고칠 수 있어요.', NOT_READY: '모든 강사의 횟수 확인과 미작성 일지 정리가 끝나고, 그 달이 지나야 마감할 수 있어요.', MISSING_LOGS: '미작성 일지가 있어요. 일지를 먼저 작성해 주세요.', NO_LOGS: '이 달에 정산할 수업일지가 없어요.', PAID: '지급 완료된 달은 마감을 해제할 수 없어요.', NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '오래된 달은 정산 화면에서 다룰 수 없어요.', BAD_MONTH: '이 달은 아직 확인할 수 없어요.', HAS_ISSUES: '정산 기준 확인 필요 항목을 먼저 해결해 주세요.', CONFIRMED: '확정된 정산이에요. 확정 취소 후 바꿀 수 있어요.', NOT_CONFIRMED: '확정되지 않은 정산이에요.', NEED_WHY: '사유를 적어 주세요.', USE_PAY_SETTING: '급여 설정은 적용 시작 월과 함께 저장해 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '권한이 중지된 강사예요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
-  const READS = { tall: 1, tsales: 1, all: 1, ver: 1 };
+  const READS = { tall: 1, tsales: 1, all: 1, ver: 1, texam: 1 };
   async function rpc(req) {
     if (!API) throw new Error('NO_SERVER');
     req.as = 'coach'; req.pass = req._pass || T.pass; delete req._pass;
@@ -195,7 +195,7 @@
       const logs = TL[cid] || [];
       a.a = (TK[cid] || []).slice().sort((p, q) => (p.order || 0) - (q.order || 0)).map(t => {
         const log = {}; logs.filter(l => l.taskId === t._id).forEach(l => { log[l.date] = l.setsDone == null ? true : l.setsDone >= Math.max(1, Math.min(6, Math.round(+t.sets) || 1)); });
-        return { _id: t._id, name: t.name || '', d: t.start || '', end: t.end || '', sets: t.sets || 1, reps: t.dose || '', days: (Array.isArray(t.days) && t.days.length ? t.days : [0, 1, 2, 3, 4, 5, 6]).map(jsDayToV).sort().join(''), note: t.how || '', feel: t.feel || '', stop: t.stop || '', video: t.video || '', log, raw: t };
+        return { _id: t._id, name: t.name || '', d: t.start || '', end: t.end || '', sets: t.sets || 1, reps: t.dose || '', days: (Array.isArray(t.days) && t.days.length ? t.days : [0, 1, 2, 3, 4, 5, 6]).map(jsDayToV).sort().join(''), note: String(t.how || '').split(' / ').join('\n'), feel: t.feel || '', stop: t.stop || '', video: t.video || '', log, raw: t };
       });
       // 메모 (최근 14일, 최신 1건)
       const ms = (MS[cid] || []).filter(x => x.text && x.date >= add(T.today, -14)).sort((p, q) => q.date.localeCompare(p.date));
@@ -318,7 +318,7 @@
     } else if (z === 'a') {
       const old = prev && prev.raw || null, id = old ? prev._id : newId();
       const days = String(o.days || '').split('').map(vDayToJs).sort();
-      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').trim(), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.length }) });
+      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.length }) });
       delete ops[0].data._id;
     } else if (z === 'p') {
       const pt = (painPointsByView.front.concat(painPointsByView.back)).find(p => p.label === o.name);
@@ -669,7 +669,7 @@
     ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e5e2d8;padding-top:max(10px,env(safe-area-inset-top))"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(names[u]) + ' · ' + (tab === 'cardio' ? '심폐지구력' : '기능평가') + '</b><button class=mini type=button id=examClose style="width:auto;flex:none;padding:8px 16px">닫기</button></div>'
       + '<iframe title="' + (tab === 'cardio' ? '심폐지구력' : '기능평가') + '" style="flex:1;border:0;width:100%" src="../pc/?embed=' + tab + '&cid=' + encodeURIComponent(cid) + (open ? '&open=' + encodeURIComponent(open) : '') + '"></iframe>';
     document.body.appendChild(ov);
-    document.getElementById('examClose').onclick = () => { ov.remove(); reload(); };   // 닫으면 저장·발행 결과를 다시 받아요
+    document.getElementById('examClose').onclick = () => { ov.remove(); T.exRes = {}; reload(); };   // 닫으면 저장·발행 결과를 다시 받아요
   };
 
   /* ── v37 함수 덮어쓰기 ── */
@@ -681,8 +681,8 @@
     W.stopActions = () => ''; W.dailyCard = () => '';
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
     W.exams = () => {   // 운동검사: 기능평가 · 심폐지구력(따로) · 결과리포트(준비 중). 입력·자동평가·저장은 PC 와 같은 코드를 모바일 배치로 띄워요
-      const k = s === 1 ? 1 : s === 2 ? 2 : 0, cid = cidOf(u), R = T.raw || {};
-      const tabsHtml = tabs(['기능평가', '심폐지구력', '결과리포트'], k, 'sub', 'memberAssessmentTabs');
+      const k = s === 1 ? 1 : s === 2 ? 2 : s === 3 ? 3 : 0, cid = cidOf(u), R = T.raw || {};
+      const tabsHtml = tabs(['기능평가', '심폐지구력', '검사 결과', '결과리포트'], k, 'sub', 'memberAssessmentTabs');
       const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext'];
       const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
       const isRun = key => /^run/.test(key), val = v => v !== undefined && v !== null && v !== '';
@@ -691,7 +691,8 @@
       const pubOf = r => { const p = (R.apub || []).find(x => x._id === r._id); return !p ? '미발행' : p.snap && key(p.snap) !== key(r) ? '🟠 재발행 필요' : '발행 완료'; };
       const line = (r, txt, tab) => '<button type=button class=row onclick="TEAM.openExam(\'' + tab + '\',\'' + esc(r._id) + '\')"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(r.examiner) + '</small>' : '') + '</span><small>' + txt + '</small></button>';
       let body;
-      if (k === 2) body = reportComingSoon();
+      if (k === 3) body = reportComingSoon();
+      else if (k === 2) body = T.examResult(cid);   // [12-18] 발행된 검사 결과 (회원앱과 같은 값·그래프)
       else if (k === 1) {
         const runs = rs.filter(r => val(r.runDist) || val(r.runTime));
         body = box(runs.length ? runs.slice(0, 10).map(r => line(r, esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)), 'cardio')).join('') : '<p class=muted>아직 심폐지구력 기록이 없어요.</p>') + bt('+ 심폐지구력 기록', "TEAM.openExam('cardio','new')", 'btn');
@@ -701,6 +702,94 @@
       }
       return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabsHtml + body + '</div>';
     };
+    /* ── [12-18 진우님] 검사 결과: 발행된 기능평가·공개한 심폐지구력을 회원앱과 같은 값·그래프로 (읽기만) ──
+       값은 서버 texam 이 회원앱과 같은 함수(assessOf_·cardioOf_·resultNow_)로 만들어요. 화면 모양은 v37·회원앱 그래프 그대로 */
+    T.exRes = {}; T.exSel = {}; T.exCardio = {};
+    const shortD = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
+    T.examLoad = async (cid, until) => {
+      const key = cid + '|' + (until || '');
+      if (T.exRes[key] && T.exRes[key].busy) return;
+      T.exRes[key] = { busy: true };
+      try { T.exRes[key] = await rpc({ op: 'texam', cid, until: until || '' }); }
+      catch (e) { T.exRes[key] = { err: e.message === 'BAD_OP' ? '서버를 업데이트한 뒤에 볼 수 있어요.' : e.message === 'FORBIDDEN' ? '담당 회원만 볼 수 있어요.' : '불러오지 못했어요. (' + e.message + ')' }; }
+      if (cidOf(u) === cid && s === 2) draw();
+    };
+    T.examPick = (cid, d) => { T.exSel[cid] = d; draw(); };
+    T.examCardioTab = (cid, i) => { T.exCardio[cid] = i; draw(); };
+    T.examResult = cid => {
+      const until = T.exSel[cid] || '', key = cid + '|' + until, X = T.exRes[key];
+      if (!X) { T.examLoad(cid, until); return box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>'); }
+      if (X.busy) return box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>');
+      if (X.err) return box('<p class=muted role=status>' + esc(X.err) + '</p>' + bt('다시 불러오기', "TEAM.exRes['" + esc(key) + "']=null;draw()", 'mini'));
+      const pubs = X.pubs || [], sel = until || (pubs[0] && pubs[0].date) || '';
+      const picker = pubs.length ? '<section class="box pad exPick"><div class=line><b class=grow>발행된 검사</b><small>' + pubs.length + '건</small></div><div class=exPickList role=listbox aria-label="발행된 검사 선택">' +
+        pubs.map(p => '<button type=button role=option aria-selected="' + (p.date === sel) + '" class="' + (p.date === sel ? 'sel' : '') + '" onclick="TEAM.examPick(\'' + esc(cid) + '\',\'' + esc(p.date) + '\')"><b>' + esc(shortD(p.date)) + '</b><small>' + esc(p.examiner || '검사자 미기록') + '</small></button>').join('') + '</div></section>' : '';
+      return picker + examRadar(X, sel) + examCardio(X, cid) + '<p class="muted exNote">회원앱과 같은 발행본·같은 계산으로 보여 드려요. 검사를 고친 뒤 다시 발행하지 않으면 예전 발행본 그대로예요.</p>';
+    };
+    function examRadar(X, sel) {
+      const A = X.assess;
+      if (!A || !A.n || !A.axes || !A.axes.length) return box('<p class=muted>아직 발행된 기능평가 결과가 없어요. 기능평가 탭에서 검사를 발행하면 여기와 회원앱에 함께 보여요.</p>');
+      const n = A.n, recs = A.recs, latest = recs[recs.length - 1], axes = A.axes, isPicked = X.until !== X.today && latest.date === sel && (X.pubs || [])[0] && X.pubs[0].date !== sel;
+      const label = r => r.kind === 'first' ? '첫 검사' : r.kind === 'previous' ? '직전' : n === 1 ? '첫 검사' : isPicked ? '선택 검사' : '최신';
+      const cx = 180, cy = 158, radius = 98, angles = axes.map((_, i) => (i / axes.length) * Math.PI * 2 - Math.PI / 2);
+      const pt = (a, d) => [(cx + Math.cos(a) * d).toFixed(1), (cy + Math.sin(a) * d).toFixed(1)];
+      const poly = vals => angles.map((a, i) => vals[i] == null ? null : pt(a, radius * vals[i] / 100).join(',')).filter(Boolean).join(' ');   // 측정하지 않은 영역은 건너뛰어요 (회원앱과 같아요)
+      const rings = [25, 50, 75, 100].map(v => '<polygon class=radar-grid points="' + poly(axes.map(() => v)) + '"/>').join('');
+      const spokes = angles.map(a => { const [x, y] = pt(a, radius); return '<line class=radar-spoke x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '"/>'; }).join('');
+      const labels = axes.map((ax, i) => { const [x, ry] = pt(angles[i], 126), bits = ax.split(' '), yy = Number(ry), lines = bits.length > 1 ? [bits.slice(0, -1).join(' '), bits[bits.length - 1]] : bits; return '<text x="' + x + '" text-anchor="middle">' + lines.map((l, j) => '<tspan x="' + x + '" y="' + (yy + 3 + j * 12 - (lines.length - 1) * 6) + '">' + esc(l) + '</tspan>').join('') + '</text>'; }).join('');
+      const valsOf = r => axes.map(a => r.s[a]);
+      const shapes = recs.map(r => { const k = n === 1 ? 'latest' : r.kind; if (valsOf(r).filter(v => v != null).length < 2) return ''; return '<polygon class="radar-' + k + '" points="' + poly(valsOf(r)) + '" fill="' + (k === 'latest' ? 'url(#exRadarFill)' : 'none') + '" stroke-width="' + (k === 'latest' ? 2.5 : 1.6) + '" stroke-linejoin="round"/>'; }).join('');
+      const markers = angles.map((a, i) => { if (latest.s[axes[i]] == null) return ''; const [x, y] = pt(a, radius * latest.s[axes[i]] / 100); return '<circle class=radar-points cx="' + x + '" cy="' + y + '" r="3"/>'; }).join('');
+      const legend = recs.map(r => '<span class="radar-key--' + (n === 1 ? 'latest' : r.kind) + '"><i aria-hidden="true"></i><strong>' + label(r) + '</strong> ' + r.no + '차 · ' + esc(shortD(r.date)) + '</span>').join('');
+      const few = axes.length < 3;
+      const head = '<tr><th scope=col>항목</th>' + recs.map(r => '<th scope=col>' + label(r) + '<br><small>' + esc(shortD(r.date)) + '</small></th>').join('') + '</tr>';
+      const rows = axes.map(a => '<tr><th scope=row>' + esc(a) + '</th>' + recs.map(r => '<td>' + (r.s[a] == null ? '–' : r.s[a]) + '</td>').join('') + '</tr>').join('');
+      const who = recs.map(r => label(r) + ' ' + esc(shortD(r.date)) + ' · ' + esc(r.examiner || '검사자 미기록')).join('<br>');
+      return '<figure class=radar-card><div class=radar-card-head><div><h2>기능평가 변화</h2><p class=radar-cohort>' + (A.type === 'general' ? '웰니스러버' : '선수') + ' 항목 · 발행된 검사</p></div><p class=radar-latest-date>' + latest.no + '차 · ' + esc(shortD(latest.date)) + '</p></div>' +
+        (few ? '<p class=cardio-caption>측정한 항목이 3개 미만이라 그래프는 그리지 않아요. 아래 항목별 점수에서 확인해 주세요.</p>' : '<svg class=radar-chart viewBox="0 0 360 320" role="img" aria-label="기능평가 항목별 검사 비교 방사형 그래프"><defs><radialGradient id="exRadarFill"><stop offset="0" stop-color="#ffdf6f" stop-opacity=".33"/><stop offset="1" stop-color="#ffcf46" stop-opacity=".14"/></radialGradient></defs>' + rings + spokes + shapes + markers + labels + '<text x="180" y="308" text-anchor="middle" class=radar-label-caption>0–100점</text></svg>') +
+        '<figcaption class=radar-key>' + legend + '</figcaption><p class=exWho>' + who + '</p></figure>' +
+        '<details class="box pad radar-details" open><summary>항목별 점수 보기</summary><table class=radar-values><thead>' + head + '</thead><tbody>' + rows + '</tbody></table><p class="muted exSmall">' + (A.type === 'general' ? '점수는 움직임 검사(FMS)와 앵클 런지 기록을 0~100점으로 바꾼 값이에요. 좌우가 있는 검사는 약한 쪽을 반영해요.' : '점수는 상세 검사 기록을 0~100점으로 바꾼 값이에요. 좌우가 있는 검사는 약한 쪽을 반영해요.') + ' 측정하지 않은 항목은 0점으로 그리지 않아요.</p></details>';
+    }
+    const CT = [{ key: '5분', title: '5분 테스트', unit: '달린 거리 (m)', time: false, step: 100 }, { key: '12분', title: '12분 테스트', unit: '달린 거리 (m)', time: false, step: 100 }, { key: '2.4km', title: '2.4km 테스트', unit: '완주 시간 (분:초) · 짧을수록 빠른 기록', time: true, step: 30 }];
+    const fmtM = v => new Intl.NumberFormat('ko-KR').format(v) + ' m', fmtT = v => Math.floor(v / 60) + ':' + String(Math.round(v % 60)).padStart(2, '0');
+    const dms = d => Date.parse(d + 'T00:00:00Z');
+    function cardioChart(all, P) {   // 회원앱 renderCardioTestChart 와 같은 그래프 (최근 4회)
+      const fmt = P.time ? fmtT : fmtM, recs = all.slice(-4);
+      if (!recs.length) return '<figure class=cardio-test-chart><h2>' + P.title + '</h2><p class=cardio-caption>아직 기록이 없어요.</p></figure>';
+      const vals = recs.map(r => r.v), low = Math.max(0, Math.floor(Math.min(...vals) / P.step) * P.step), high = Math.max(low + P.step * 2, Math.ceil(Math.max(...vals) / P.step) * P.step);
+      const f0 = dms(recs[0].date), f1 = dms(recs[recs.length - 1].date);
+      const x = d => f0 === f1 ? 179 : 55 + (dms(d) - f0) / (f1 - f0) * 245, y = v => 94 - (v - low) / (high - low) * 76;
+      const pts = recs.map(r => ({ x: x(r.date), y: y(r.v) }));
+      let curve = 'M' + pts[0].x + ' ' + pts[0].y;
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], sp = (b.x - a.x) * .38; curve += ' C' + (a.x + sp) + ' ' + a.y + ' ' + (b.x - sp) + ' ' + b.y + ' ' + b.x + ' ' + b.y; }
+      const lp = pts[pts.length - 1];
+      const grid = [low, Math.round((low + high) / 2), high].map(v => '<line class=cardio-test-grid x1="51" x2="305" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="45" y="' + (y(v) + 4) + '" text-anchor="end">' + fmt(v).replace(' m', '') + '</text>').join('');
+      const marks = recs.map((r, i) => '<circle class="cardio-test-dot' + (i === recs.length - 1 ? ' is-latest' : '') + '" cx="' + x(r.date) + '" cy="' + y(r.v) + '" r="3.5"/>').join('');
+      const step = Math.ceil(recs.length / 5), labels = recs.map((r, i) => i % step === 0 || i === recs.length - 1 ? '<text x="' + x(r.date) + '" y="115" text-anchor="middle">' + shortD(r.date) + '</text>' : '').join('');
+      const grad = '<defs><linearGradient id=exCardioFill x2="0%" y2="100%"><stop offset="0%" stop-color="#9b927b" stop-opacity=".22"/><stop offset="100%" stop-color="#9b927b" stop-opacity="0"/></linearGradient></defs>';
+      const area = pts.length > 1 ? '<path d="' + curve + ' L' + lp.x + ' 94 L' + pts[0].x + ' 94 Z" fill="url(#exCardioFill)"/>' : '';
+      const rows = all.map((r, i) => '<tr><th scope=row>' + (i + 1) + '차 · ' + esc(r.date) + '</th><td>' + fmt(r.v) + '</td></tr>').reverse().join('');
+      return '<figure class=cardio-test-chart><div class=cardio-test-chart-head><div><h2>' + P.title + '</h2><p class=cardio-caption>' + P.unit + '</p><p class=cardio-caption>최근 ' + recs.length + '회</p></div><strong>' + fmt(recs[recs.length - 1].v) + '</strong></div><svg viewBox="0 0 320 125" role="img" aria-label="' + P.title + ' 최근 ' + recs.length + '회 선그래프">' + grad + grid + area +
+        '<line class=cardio-test-guide x1="' + lp.x + '" x2="' + lp.x + '" y1="15" y2="94"/>' + (pts.length > 1 ? '<path class=cardio-test-line d="' + curve + '"/>' : '') + '<circle cx="' + lp.x + '" cy="' + lp.y + '" r="8" fill="#f7d970" fill-opacity=".28"/>' + marks + labels +
+        '</svg><details class=cardio-test-log><summary>전체 날짜별 기록 보기 · ' + all.length + '회</summary><table class=radar-values><thead><tr><th scope=col>검사 날짜</th><th scope=col>기록</th></tr></thead><tbody>' + rows + '</tbody></table></details></figure>';
+    }
+    function examCardio(X, cid) {
+      const r = X.result;
+      if (!r) return box('<p class=muted>아직 회원앱에 공개한 심폐지구력 결과가 없어요. 심폐지구력 탭에서 결과를 공개하면 여기와 회원앱에 함께 보여요.</p>');
+      const ti = CT.findIndex(t => t.key === r.short), sel = T.exCardio[cid] != null ? T.exCardio[cid] : ti >= 0 ? ti : 0, P = CT[sel];
+      const all = (X.cardio || []).filter(x => x.t === P.key).sort((a, b) => a.date.localeCompare(b.date));
+      const health = r.hfzTxt ? ['건강 체력 기준', r.hfzTxt, '추정 최대산소섭취량 ' + r.vo2 + ' mL/kg/min'] : ['최대산소섭취량', r.vo2 == null ? '–' : r.vo2 + ' mL/kg/min', '달리기 기록으로 추정한 값이에요'];
+      const hero = '<section class="history-card history-chart-card cardio-hero"><div class=cardio-hero-top><h2>최신 심폐지구력</h2><span>' + (X.type === 'general' ? '웰니스러버' : '선수') + '</span></div><p class=cardio-test-meta>' + esc(shortD(r.date)) + ' 검사 · ' + esc(r.test) + ' · 검사자 ' + esc(r.examiner || '미기록') + '</p>' +
+        (r.change ? '<p class=cardio-change>지난 검사(' + esc(shortD(r.change.prevDate)) + ') 대비 ' + esc(r.change.dTxt) + ' · ' + esc(r.change.txt) + '</p>' : '') +
+        '<dl class=cardio-metrics><div><dt>기록</dt><dd>' + esc(r.recTxt) + '</dd></div><div><dt>페이스</dt><dd>' + esc(r.paceTxt) + '</dd></div><div><dt>' + health[0] + '</dt><dd>' + esc(health[1]) + '</dd><small>' + esc(health[2]) + '</small></div></dl></section>';
+      const tabsC = '<div class=cardio-test-tabs role=tablist aria-label="심폐지구력 테스트 선택">' + CT.map((t, i) => '<button type=button role=tab aria-selected="' + (i === sel) + '" tabindex="' + (i === sel ? 0 : -1) + '" onclick="TEAM.examCardioTab(\'' + esc(cid) + '\',' + i + ')">' + t.key + '</button>').join('') + '</div>';
+      const compare = '<section class="box cardio-compare-card"><h2 class=cardio-compare-title>기록 비교</h2><div class=cardio-test-folder>' + tabsC + '<div role=tabpanel>' + cardioChart(all, P) + '</div></div></section>';
+      const zones = (r.zones || []).length ? box('<h2 class=exH>운동 구간</h2><p class=cardio-caption>최신 검사로 계산한 운동 강도 구간이에요.</p><div class=cardio-zone-list>' + r.zones.map(z => '<details class=cardio-zone><summary><span>' + esc(z.name) + '</span></summary><dl>' + [['야외 페이스', z.pace], ['심박수', z.hr ? z.hr + ' bpm' : ''], ['운동 강도 (RPE)', z.rpe]].filter(f => f[1]).map(f => '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl></details>').join('') + '</div>') : '';
+      const goal = r.goalTxt ? '<section class="box pad cardio-goal"><h2 class=exH>다음 목표</h2><strong>' + esc(r.short + ' ' + r.goalTxt) + '</strong><p class=cardio-caption>' + esc([r.goalNote, r.retest ? '재검사 권장 ' + r.retest : ''].filter(Boolean).join(' · ')) + '</p></section>' : '';
+      const cmp = r.cmp && r.lvIdx != null && r.lvIdx >= 0;
+      const peer = cmp ? '<details class="box pad cardio-peer"><summary><span>' + (r.kind === 'youth' ? '일반 청소년과 비교' : '같은 성별·연령과 비교') + '</span> <span class=cardio-caption>참고</span></summary><p class=cardio-peer-value>' + esc(r.pctTxt + (r.lvTxt ? ' · ' + r.lvTxt + ' 등급' : '')) + '</p><p class=cardio-caption>' + esc([r.group, r.fitAge ? (r.kind === 'youth' ? '심폐 나이 (참고) ' : '심폐 나이 ') + r.fitAge + (r.fitAgeSub ? ' (' + r.fitAgeSub + ')' : '') : '', r.kind === 'youth' ? '일반 청소년 자료와 견준 참고값' : ''].filter(Boolean).join(' · ')) + '</p><div class=cardio-peer-track style="--peer-position:' + Math.max(2, Math.min(98, r.pos || 0)) + '%" aria-hidden=true></div><div class=cardio-peer-axis aria-hidden=true><span>낮은 쪽</span><span>높은 쪽</span></div></details>' : '';
+      return '<h2 class="exH exSec">심폐지구력</h2>' + hero + compare + zones + goal + peer;
+    }
     W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
  
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
@@ -1346,11 +1435,11 @@
           '<p class=muted><small>회원이 직접 보내지 못한 날은 강사가 대신 입력·수정할 수 있어요. 수강권 차감·급여와는 상관없어요.</small></p>';
         return h.replace(tail, extra + tail);
       }
-      if (z === 'a') {   // 과제 이름: 운동 라이브러리(PC 기본 운동 + 센터에서 추가한 운동) 검색·선택 → 이름만 들어가요. 직접 입력도 그대로
-        const own = (T.raw && T.raw.exercises || []).filter(e => e && !e.vidFor && e.name).map(e => String(e.name));
-        const names = [...new Set((W.TEAM_EXLIB || []).concat(own))].sort((p, q) => p.localeCompare(q, 'ko'));
-        h = h.replace(/<datalist id=lib>[\s\S]*?<\/datalist>/, '<datalist id=lib>' + names.map(x => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>')
-          .replace(/(<input name="name" type="text" value="[^"]*" required list=lib)/, '$1 placeholder="운동 라이브러리에서 검색하거나 직접 입력" autocomplete=off');
+      if (z === 'a') {   // [12-18] 과제 이름: 운동 라이브러리 검색·선택(화면 안 목록) → 운동명·하는 방법·영상·느낌·중단 기준 자동 입력. 직접 입력도 그대로
+        h = h.replace(/<datalist id=lib>[\s\S]*?<\/datalist>/, '')
+          .replace(/(<input name="name" type="text" value="[^"]*" required) list=lib>/, '$1 placeholder="운동 이름 검색 또는 직접 입력" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=done role=combobox aria-autocomplete=list aria-expanded=false aria-controls=exLib onfocus="TEAM.exFocus(this)" oninput="TEAM.exShow(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();TEAM.exHide();this.blur()}">')
+          .replace(/(<input name="name"[^>]*>)<\/label>/, '$1</label><div id=exLib class=exLib role=listbox aria-label="운동 라이브러리" hidden></div><small id=exLibNote class=exLibNote aria-live=polite>라이브러리에서 고르면 하는 방법·영상 링크·느낌·중단 기준을 함께 불러와요.</small>')
+          .replace('<label>하는 방법<textarea name="note">', '<label>하는 방법 <small class=muted>(한 줄에 한 단계)</small><textarea name="note" rows=4>');
         return h;
       }
       if (z === 'l') {   // 수업일지: 수면·식단 입력 없음. 하단 버튼 = 임시저장 / 수업 완료 및 전송 (일반 운동기록은 기록 저장)
@@ -1479,6 +1568,127 @@
       reload();
     };
   }
+
+  /* ── [12-18 진우님] 아이폰 상단 상태바 색 = 지금 화면 배경색 (팝업이 열리면 같이 어둡게, 홈 화면 앱 포함) ──
+     Safari 26 은 theme-color 대신 body 배경·맨 위 고정 요소 색으로 상태바를 칠하고, 예전 iOS·홈 화면 앱은 theme-color 를 써요 → 둘 다 맞춰요 */
+  const SB = { top: '#fcf9ef', white: '#ffffff', dim: [17, 17, 17, 0x77 / 255] };   // dim = v37 dialog::backdrop #1117
+  const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const blend = (h, d) => '#' + hex2(h).map(c => Math.round(c * (1 - d[3]) + d[0] * d[3]).toString(16).padStart(2, '0')).join('');
+  let sbLast = '';
+  function syncTop() {
+    const app = document.getElementById('app'), exam = document.getElementById('examOverlay');
+    let c = exam ? SB.white : app && app.classList.contains('white') ? SB.white : SB.top;
+    if (!exam && document.querySelector('dialog[open]')) c = blend(c, SB.dim);
+    const host = (!exam && document.querySelector('dialog[open]')) || document.body, cur = document.getElementById('sbar');
+    if (c === sbLast && cur && cur.parentNode === host) return; sbLast = c;
+    let m = document.querySelector('meta[name=theme-color]'); if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+    m.setAttribute('content', c);
+    document.documentElement.style.backgroundColor = c; document.body.style.backgroundColor = c;
+    const old = document.getElementById('sbar'), el = document.createElement('div');   // 새 요소로 바꿔 끼워야 Safari 가 색을 다시 읽어요
+    el.id = 'sbar'; el.setAttribute('aria-hidden', 'true'); el.style.backgroundColor = c;
+    const dlg = !exam && document.querySelector('dialog[open]');   // 팝업이 열려 있으면 팝업 안(맨 위 층)에 넣어서 배경 어둡게 한 것과 겹쳐 두 번 어두워지지 않게
+    if (old) old.remove();
+    (dlg || document.body).appendChild(el);
+  }
+  T.syncTop = syncTop;
+  let sbT = 0; const sbKick = () => { cancelAnimationFrame(sbT); sbT = requestAnimationFrame(syncTop); };
+  new MutationObserver(sbKick).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'class'] });
+  document.addEventListener('close', sbKick, true);
+
+  /* ── [12-18 진우님] 모바일 입력칸·팝업 공통 모양 + 검사 결과·운동 라이브러리 선택 화면 ── */
+  document.head.insertAdjacentHTML('beforeend', '<style id=teamFix3>' +
+    'html,body{background:' + SB.top + '}' +
+    '#sbar{position:fixed;left:0;right:0;top:0;width:100vw;height:env(safe-area-inset-top,0px);z-index:9998;pointer-events:none;margin:0;padding:0}' +   // 상태바 아래(가려진 영역)만 칠해요. 홈 화면 앱처럼 그 영역이 없으면 높이 0
+
+    // 입력칸: 높이·모서리·여백 통일. iOS 날짜·시간 칸이 칸 밖으로 넘치거나 높이가 달라지는 것 막기
+    '#app :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select),#sheet :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select){box-sizing:border-box;height:48px;min-height:48px;margin:6px 0 0;padding:0 12px;border:1px solid #dfddd6;border-radius:12px;font-size:16px;line-height:46px;width:100%;max-width:100%;min-width:0;background-color:#fff}' +
+    '#app .search input,#app input.mono{height:auto;min-height:0;line-height:inherit;margin:0;padding:0;border:0}' +
+    'input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){-webkit-appearance:none;appearance:none;display:block;text-align:left;min-inline-size:0}' +
+    'input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.4em;line-height:1.4}' +
+    'input::-webkit-datetime-edit{padding:0;line-height:1.4}' +
+    'select{-webkit-appearance:none;appearance:none;padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27 viewBox=%270 0 12 8%27%3E%3Cpath d=%27M1 1.5l5 5 5-5%27 fill=%27none%27 stroke=%27%23777%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;background-size:12px 8px}' +
+    '#app textarea,#sheet textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:6px 0 0;padding:12px;border:1px solid #dfddd6;border-radius:12px;font-size:16px;line-height:1.55;min-height:96px}' +
+    '#sheet{box-sizing:border-box;padding:20px 18px;overflow-x:hidden}#sheet form>*,#sheet .pair>*{min-width:0}' +
+    '#sheet label,#app form label{margin:12px 0 0}' +
+    '#app .pair,#sheet .pair,.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px!important;row-gap:0!important;align-items:end}.pair>*{min-width:0}#sheet .pair label,.pair label{margin:12px 0 0}' +
+    '.pair input,.pair select{width:100%}' +
+    '.pick label,.dietPick label{position:relative}.pick input,.dietPick input{left:0;top:0;width:1px;height:1px;margin:0}' +   // 숨긴 선택 단추가 팝업 오른쪽 밖으로 나가 가로로 밀리던 것
+    // 검사 결과
+    '.exPick .exPickList{display:flex;gap:7px;overflow-x:auto;padding:4px 0 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.exPick .exPickList::-webkit-scrollbar{display:none}' +
+    '.exPick .exPickList button{flex:0 0 auto;display:grid;gap:2px;text-align:left;min-width:86px;padding:9px 12px;border:1px solid #e1ddd0;border-radius:13px;background:#fff;color:#2b2a2d}.exPick .exPickList button b{font-size:15px}.exPick .exPickList button small{font-size:11.5px;color:#77736a;white-space:nowrap}' +
+    '.exPick .exPickList button.sel{background:#2a292c;border-color:#2a292c;color:#fff}.exPick .exPickList button.sel small{color:#ffe17b}' +
+    '.exWho{margin:8px 5px 2px;font-size:11.5px;line-height:1.6;color:#d9d4c4}.exNote{font-size:12px;line-height:1.6;margin:10px 4px 4px}.exSmall{font-size:11.5px;line-height:1.6;margin-top:8px}' +
+    '.exH{font-size:15px;margin:0 0 6px}.exSec{margin:22px 4px 10px;font-size:16px}' +
+    '.memberAssessment .radar-values{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;text-align:center}.memberAssessment .radar-values th,.memberAssessment .radar-values td{padding:7px 2px;border-top:1px solid #eeebe1}.memberAssessment .radar-values th:first-child{width:38%;text-align:left}.memberAssessment .radar-values td:last-child{color:#896215;font-weight:720}.memberAssessment .radar-values small{font-weight:400;color:#8a857a}' +
+    '.cardio-change{margin:6px 0 0;font-size:12px;color:#e6dfcd}' +
+    '.cardio-zone-list{display:grid;gap:5px;margin-top:8px}.cardio-zone{border:1px solid #eee7d7;border-radius:10px;background:#fcfaf4}' +
+    '.cardio-zone summary,.cardio-peer summary{padding:8px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:7px;cursor:pointer;list-style:none;font-size:13px;font-weight:680}.cardio-zone summary::-webkit-details-marker,.cardio-peer summary::-webkit-details-marker{display:none}' +
+    '.cardio-zone summary::after,.cardio-peer summary::after{content:"+";color:#786b50}.cardio-zone[open] summary::after,.cardio-peer[open] summary::after{content:"−"}' +
+    '.cardio-zone dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}.cardio-zone dl div{display:grid;gap:3px;padding:6px;border-radius:7px;background:#f3eee2;overflow-wrap:anywhere}.cardio-zone dt{color:#6a6050;font-size:11px}.cardio-zone dd{color:#2f2b22;margin:0;font-size:12px;font-weight:650}' +
+    '.cardio-goal{background:#fff3c3!important;border-color:#eee0a8!important}.cardio-goal strong{display:block;margin:4px 0;font-size:21px;color:#31291a}' +
+    '.cardio-peer summary{padding:0;min-height:32px}.cardio-peer-value{margin:4px 0;font-size:17px;color:#52421f;font-weight:740}.cardio-peer-track{height:7px;margin:8px 0 3px;border-radius:99px;position:relative;background:#efebe1}.cardio-peer-track::before{position:absolute;inset:0 auto 0 0;width:var(--peer-position);border-radius:99px;background:#e7ba38;content:""}.cardio-peer-track::after{position:absolute;top:-2px;left:var(--peer-position);width:2px;height:11px;background:#5d4817;content:""}.cardio-peer-axis{display:flex;justify-content:space-between;color:#696256;font-size:10px}' +
+    '.tabs.memberAssessmentTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.memberAssessmentTabs button{white-space:nowrap;padding-inline:2px;min-width:0;font-size:14px;letter-spacing:-.04em}' +
+    // 운동 라이브러리 고르기 (목록은 입력칸 바로 아래 화면 안에, 키보드에 가리지 않게)
+    '.exLib{margin:6px 0 0;border:1px solid #e1ddd0;border-radius:14px;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:min(46vh,320px)}.exLib[hidden]{display:none}' +
+    '.exLib button{display:block;width:100%;text-align:left;padding:11px 14px;border:0;border-top:1px solid #f0ede5;background:none;color:#232326;font-size:15px;line-height:1.35}.exLib button:first-child{border-top:0}.exLib button small{display:block;font-size:12px;color:#86827a;margin-top:2px}.exLib button:active,.exLib button:focus-visible{background:#fff6d5}' +
+    '.exLib .exLibEmpty{padding:12px 14px;font-size:13px;color:#77736a;line-height:1.5}.exLibNote{display:block;margin:6px 2px 0;font-size:12.5px;line-height:1.55;color:#6e6a60}' +
+    '</style>');
+  syncTop();
+
+  /* ── [12-18 진우님] 과제: 운동 라이브러리 검색·선택 → 운동명·하는 방법·영상 링크·느낌·중단 기준(+권장 횟수) 자동 입력 ──
+     PC 운동 라이브러리와 같은 목록(PC 기본 예시 운동 + 센터에서 직접 추가한 운동, 예시 운동에 붙인 영상 포함).
+     불러온 내용은 이 과제에만 복사돼요. 과제에서 고쳐도 라이브러리 원본은 바뀌지 않아요. 직접 입력도 그대로 돼요. */
+  const exNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+  T.exLibrary = () => {
+    const docs = (T.raw && T.raw.exercises) || [], vids = {}, key = e => (e.muscle || '') + '|' + e.name;
+    docs.filter(e => e && e.vidFor).forEach(e => { vids[e.vidFor] = e; });
+    const base = (window.TEAM_EXLIB || []).map(e => typeof e === 'string' ? { name: e } : e);
+    const mine = docs.filter(e => e && !e.vidFor && e.name).map(e => { const o = Object.assign({}, e), b = base.find(x => x.name === e.name); if (!o.dose && b && b.dose) { o.dose = b.dose; o.dsets = o.dsets || b.dsets; } return o; }), own = new Set(mine.map(key));
+    return base.filter(e => !own.has(key(e))).concat(mine).map(e => { const v = vids[key(e)]; return e.video || !v ? e : Object.assign({}, e, { video: v.video || '' }); })
+      .sort((p, q) => String(p.name).localeCompare(String(q.name), 'ko'));
+  };
+  T.exShow = inp => {
+    const box = document.getElementById('exLib'); if (!box) return;
+    const q = exNorm(inp.value), all = T.exLib = T.exLibrary();
+    const hit = q ? all.filter(e => exNorm(e.name).includes(q) || exNorm(e.muscle).includes(q) || exNorm(e.where).includes(q)) : all;
+    box.innerHTML = hit.length ? hit.map(e => '<button type=button role=option data-ex="' + esc(e.name) + '|' + esc(e.muscle || '') + '">' + esc(e.name) + (e.where || e.muscle ? '<small>' + esc([e.muscle, e.where].filter(Boolean).join(' · ')) + '</small>' : '') + '</button>').join('')
+      : '<div class=exLibEmpty>라이브러리에 없는 운동이에요. 이름을 그대로 쓰면 직접 입력한 과제로 저장돼요.</div>';
+    box.hidden = false; box.scrollTop = 0;
+    inp.setAttribute('aria-expanded', 'true');
+  };
+  T.exHide = () => { const box = document.getElementById('exLib'); if (box) box.hidden = true; const i = document.querySelector('#taskForm input[name=name],form input[name=name][aria-controls=exLib]'); if (i) i.setAttribute('aria-expanded', 'false'); };
+  T.exFocus = inp => {   // 입력칸을 화면 위쪽으로 올려서, 키보드가 올라와도 아래 목록이 보이게
+    T.exShow(inp);
+    setTimeout(() => { try { inp.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { inp.scrollIntoView(true); } T.exFit(); }, 280);
+  };
+  T.exFit = () => {   // 키보드가 차지한 만큼 목록 높이를 줄여요 (visualViewport)
+    const box = document.getElementById('exLib'); if (!box || box.hidden) return;
+    const vv = window.visualViewport, h = vv ? vv.height + vv.offsetTop : innerHeight, top = box.getBoundingClientRect().top;
+    box.style.maxHeight = Math.max(150, Math.min(320, Math.floor(h - top - 12))) + 'px';
+  };
+  if (window.visualViewport) { visualViewport.addEventListener('resize', () => T.exFit()); visualViewport.addEventListener('scroll', () => T.exFit()); }
+  T.exApply = (f, e) => {
+    const auto = f._exAuto || {}, put = (name, v) => {
+      const el = f.elements[name]; if (!el) return false; v = String(v || '');
+      if (el.value.trim() && el.value !== (auto[name] || '')) return el.value !== v;   // 직접 고친 칸은 그대로 둬요
+      el.value = v; auto[name] = v; return false;
+    };
+    f.elements.name.value = e.name;
+    const kept = [put('note', String(e.how || '').split(' / ').map(x => x.trim()).filter(Boolean).join('\n')), put('video', e.video || ''), put('feel', e.feel || ''), put('stop', e.stop || '')].some(Boolean);
+    if (f.elements.reps && !f.elements.reps.value.trim() && e.dose) { f.elements.reps.value = e.dose; auto.reps = e.dose; }
+    if (f.elements.sets && e.dsets && (!f.elements.sets.value || f.elements.sets.value === String(auto.sets || '') || (!f._exTouchedSets && f.elements.sets.value === '2'))) { f.elements.sets.value = e.dsets; auto.sets = String(e.dsets); }
+    f._exAuto = auto;
+    const n = document.getElementById('exLibNote');
+    if (n) n.textContent = '‘' + e.name + '’ 내용을 불러왔어요. 이 과제에서 고쳐도 운동 라이브러리 원본은 바뀌지 않아요.' + (kept ? ' 직접 고친 칸은 그대로 두었어요.' : '') + (e.video ? '' : ' (영상 링크 없음)');
+    T.exHide();
+  };
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest && ev.target.closest('#exLib button[data-ex]');
+    if (b) { const [nm, mu] = b.dataset.ex.split('|'), e = (T.exLib || T.exLibrary()).find(x => x.name === nm && (x.muscle || '') === mu) || (T.exLib || []).find(x => x.name === nm); const f = b.closest('form'); if (e && f) T.exApply(f, e); return; }
+    if (!(ev.target.closest && ev.target.closest('#exLib,input[aria-controls=exLib]'))) T.exHide();
+  });
+  document.addEventListener('focusin', ev => { if (ev.target && ev.target.closest && !ev.target.closest('#exLib') && ev.target.getAttribute('aria-controls') !== 'exLib') T.exHide(); });
+  document.addEventListener('input', ev => { if (ev.target && ev.target.name === 'sets' && ev.target.form) ev.target.form._exTouchedSets = true; });
 
   /* ── 시작 ── */
   // 앱으로 돌아왔을 때: 휴대폰이 깨어난 직전에는 네트워크가 아직 안 붙어 실패하기 쉬워서 1.5초 뒤에, 30초 이상 떠나 있었고 진행 중인 요청이 없을 때만 다시 받아요
