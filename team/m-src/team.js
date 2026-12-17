@@ -567,7 +567,7 @@
     };
     const payWarn = a => {
       const p = a.pay, out = [];
-      if (p.issues.length) out.push('<p class=warn>정산 기준 확인 필요 ' + p.issues.length + '건 · ' + esc([...new Set(p.issues.map(x => x.issue))].join(', ')) + (admin ? ' ' + bt('강사 설정', 'payrollSettings(' + T.cI(a.slot) + ')', 'mini') : '') + '</p>');
+      if (p.issues.length && !p.snap) out.push('<p class=warn>정산 기준 확인 필요 ' + p.issues.length + '건 · ' + esc([...new Set(p.issues.map(x => x.issue))].join(', ')) + (admin ? ' ' + bt('강사 설정', 'payrollSettings(' + T.cI(a.slot) + ')', 'mini') : '') + '</p>');
       if (p.changed) out.push('<p class=warn>확정 뒤 수업 기록이나 기준이 바뀌었어요. 확정 금액은 그대로이고, 반영하려면 확정 취소 후 다시 확정해 주세요. (현재 계산 ' + won(p.total) + ')</p>');
       if (admin && p.costChanged && !p.snap) out.push('<p class=warn>결제금액이 바뀐 수강권 수업 ' + p.costChanged + '건 ' + bt('변경 예상 보기', 'TEAM.payRebase(' + payReg(a) + ')', 'mini') + '</p>');
       return out.join('');

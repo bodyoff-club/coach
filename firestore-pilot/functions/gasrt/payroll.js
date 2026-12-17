@@ -165,10 +165,15 @@ function payCoachOf_(ym, slot, gen) {
   e.sig = paySig_([], []); payAmounts_(e, ym); return e;   // 수업이 없어도 기본급만 있는 달
 }
 function paySnap_(a) { return { total: a.pay.total, base: a.pay.base, lessons: a.pay.lessons, cats: a.pay.cats, bonus: a.pay.bonus, deduct: a.pay.deduct, sig: a.sig, setting: a.setting,
-  lines: a.logs.map(function (l) { return { id: l.id, date: l.date, name: l.name, kind: l.kind, status: l.status, salary: l.salary, cat: l.cat, passType: l.passType, regular: l.regular, unit: l.unit, rule: l.rule, amount: l.amount }; }) }; }
+  lines: a.logs.map(function (l) { return { id: l.id, date: l.date, name: l.name, kind: l.kind, status: l.status, salary: l.salary, cat: l.cat, passType: l.passType, regular: l.regular, unit: l.unit, rule: l.rule, amount: l.amount, src: l.src, slot: l.slot }; }) }; }
 
 function teamPay_(req, who) {
   const act = String(req.act || 'month');
+  if (act === 'setHist') {   // 급여 설정 이력 (대표): 적용 시작 월별 기준
+    adminOnly_(who); const slot = String(req.slot || ''); if (teamCodes_().indexOf(slot) < 0) throw new Error('BAD_SLOT');
+    const st = staffRow_(slot), row = payRow_('set~' + payKey_(slot, st.gen));
+    return { ok: true, slot: slot, gen: st.gen, hist: row && row.hist ? row.hist : st.pay ? [{ from: payFrom_(), pay: st.pay, at: '', by: '', why: '이전 설정' }] : [] };
+  }
   if (act === 'setPreview' || act === 'setting') { adminOnly_(who); return act === 'setting' ? teamLocked_(function () { return paySetting_(req, who, act); }) : paySetting_(req, who, act); }
   const ym = payYm_(req.ym);
   payOldCheck_(ym);

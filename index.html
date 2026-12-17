@@ -1893,21 +1893,21 @@ function schedAction(a, t) {
   return false;
 }
 /* ───────── 렌더 ───────── */
-const VIEWS = [['list', '고객 목록'], ['pass', '수강권'], ['sched', '스케줄'], ['app', '회원앱'], ['lib', '운동 라이브러리'], ['set', '설정']];
+const VIEWS = [['list', '고객 목록'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '급여 정산'], ['app', '회원앱'], ['lib', '운동 라이브러리'], ['set', '설정']];
 function renderAll() {
   const lo = $('logoutBtn'); if (lo) lo.hidden = !(store && authState === 'ok');
   if (EMBED && authState === 'login') { $('main').innerHTML = '<div class="empty"><strong>로그인이 필요해요</strong>이 창을 닫고 모바일 화면에서 다시 로그인해 주세요.</div>'; return; }
   if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
   if (view === 'set' && ME && !isAdminView()) view = 'list';
-  if ((view === 'pass' || view === 'sched' || view === 'app') && TEAMX.off) view = 'list';
-  $('tabs').innerHTML = VIEWS.filter(v => (v[0] !== 'set' || !ME || isAdminView()) && ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app') || (!TEAMX.off && ME))).map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
+  if ((view === 'pass' || view === 'sched' || view === 'app' || view === 'pay') && TEAMX.off) view = 'list';
+  $('tabs').innerHTML = VIEWS.filter(v => (v[0] !== 'set' || !ME || isAdminView()) && ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay') || (!TEAMX.off && ME))).map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
   const s = $('syncState');
   s.textContent = !store && COLS.every(c => loaded[c]) ? '저장 기능 없음 · 이 창을 닫으면 사라져요' : timedOut ? '서버 연결 중…' : !COLS.every(c => loaded[c]) ? '불러오는 중…' : (ME && !isAdminView() ? esc(ME.name) + ' · ' : '') + D.clients.length + '명 관리 중' + (store && !online ? ' · 연결 확인 중…' : '');
   let html;
   if (!COLS.every(c => loaded[c]) && !timedOut) html = '<div class="empty"><strong>불러오는 중이에요</strong>잠시만 기다려 주세요.</div>';
   else if (EMBED) html = view === 'detail' && cur() ? vEmbed() : '<div class="empty"><strong>회원을 찾을 수 없어요</strong>담당 회원이 아니거나 삭제된 회원이에요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
-  else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'app' ? vApp() : vList(); }
+  else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
   $('main').innerHTML = html + (painSheet ? vPainSheet() : '') + (noteSheet ? vNoteSheet() : '');
 }
 
@@ -2409,6 +2409,210 @@ function appAction(a, t) {
     case 'appAllow': appSet(id, { allow: v === '1' }, '저장했어요'); return true;
   }
   return false;
+}
+/* ── 급여 정산 (12-17 진우님 Q1~Q13). 계산은 모두 서버(tpay)가 해요: PC·모바일·CSV 같은 숫자.
+   대표 = 전체 현황·강사별 비교·상세·조정·확정·지급 완료·마감·CSV·급여 설정 / 강사 = 본인 횟수·예상 급여·상세·확인만 ── */
+const PAY_ERR = { CLOSED: '마감된 달이에요. 마감 해제 후 고칠 수 있어요.', NOT_READY: '마감 조건이 아직 안 됐어요.', MISSING_LOGS: '일지를 안 쓴 지난 예약이 있어요.', NO_LOGS: '이 달에 정산할 수업이 없어요.', PAID: '지급 완료된 기록이 있어 바꿀 수 없어요.',
+  NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '정산 범위 밖의 달이에요 (2026년 12월 수업부터).', BAD_MONTH: '고를 수 없는 달이에요.', HAS_ISSUES: '정산 기준 확인이 필요한 수업이 있어 확정할 수 없어요.', CONFIRMED: '확정된 정산이에요. 확정 취소 후 바꿔 주세요.',
+  NOT_CONFIRMED: '확정되지 않은 정산이에요.', NEED_WHY: '사유를 적어 주세요.', BAD_PAY: '금액·비율을 확인해 주세요.', FORBIDDEN: '대표만 할 수 있어요.', STOPPED: '중지된 강사예요.', NO_CHANGE: '바뀐 내용이 없어요.', BAD_OP: '지금 연결된 서버에는 급여 정산이 없어요.' };
+const PAY_CATS = [['reg', '정규 수업'], ['svc', '서비스 수업'], ['trial', '체험 수업'], ['noshow', '당일 취소·노쇼 급여 인정']], PAY_ST = { draft: '확정 대기', confirmed: '확정', paid: '지급 완료' };
+const payStaffN = s => staffName(s.code);
+const PAYX = { ym: '', data: {}, open: '', cat: '', ask: null, set: null, more: {} };
+const payYmNow = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+const payYmAdd = (ym, n) => { const t = +ym.slice(0, 4) * 12 + (+ym.slice(5)) - 1 + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+const payYmL = ym => ym.slice(0, 4) + '년 ' + (+ym.slice(5)) + '월';
+const payK = a => a.slot + '~' + a.gen, paySum = xs => (xs || []).reduce((n, x) => n + Number(x.amount || 0), 0);
+const paySrc = a => a.pay.snap || a.pay;   // 확정된 정산은 확정 때 금액
+const payErr = e => PAY_ERR[e.message] || ('처리하지 못했어요 (' + e.message + ')');
+async function payLoad(ym, force) {
+  if (!force && PAYX.data[ym] && !PAYX.data[ym].stale) return;
+  PAYX.data[ym] = Object.assign(PAYX.data[ym] || {}, { loading: true });
+  try { PAYX.data[ym] = await rpc({ op: 'tpay', act: 'month', ym }); } catch (e) { PAYX.data[ym] = { err: e.message }; }
+  renderAll();
+}
+async function payDo(req, msg) {
+  try { PAYX.data[PAYX.ym] = await rpc(Object.assign({ op: 'tpay', ym: PAYX.ym }, req)); PAYX.ask = null; toast(msg || '처리했어요'); }
+  catch (e) { toast(payErr(e)); }
+  renderAll();
+}
+function payTableRow(a, prev) {
+  const s = paySrc(a), c = s.cats, adm = isAdminView(), pv = prev && prev.coaches ? prev.coaches.find(x => payK(x) === payK(a)) : null, pt = pv ? paySrc(pv).total : null;
+  const diff = pt == null ? '<span class="muted">-</span>' : (s.total - pt === 0 ? '±0' : (s.total > pt ? '+' : '−') + won(Math.abs(s.total - pt)));
+  const ack = a.ack ? (a.ack.valid ? '<span class="chip ok">확인</span>' : '<span class="chip warn">재확인 필요</span>') : a.logs.length ? '<span class="chip none">대기</span>' : '';
+  return `<tr class="click${PAYX.open === payK(a) ? ' sel' : ''}" data-act="payOpen" data-id="${esc(payK(a))}"><td><b>${esc(a.alias)}</b>${a.pay.issues.length && !a.pay.snap ? ` <span class="chip danger">확인 필요 ${a.pay.issues.length}</span>` : ''}${a.missing.length ? ` <span class="chip warn">미작성 ${a.missing.length}</span>` : ''}</td>
+    <td>${a.total}회</td><td>${won(s.base)}</td>${PAY_CATS.map(([k]) => `<td>${c[k].n}회<br><b>${won(c[k].amount)}</b></td>`).join('')}<td>${won(paySum(s.bonus))}</td><td>${paySum(s.deduct) ? '−' + won(paySum(s.deduct)) : won(0)}</td>
+    <td><b>${won(s.total)}</b>${a.pay.changed ? '<br><span class="chip warn">확정 뒤 변경</span>' : ''}</td>${adm ? `<td class="small">${diff}</td>` : ''}<td><span class="chip ${a.pay.state === 'paid' ? 'ok' : a.pay.state === 'confirmed' ? 'ok' : 'none'}">${PAY_ST[a.pay.state]}</span></td><td>${ack}</td></tr>`;
+}
+function payLineTbl(a) {
+  const adm = isAdminView(), cat = PAYX.cat, src = a.pay.snap ? a.pay.snap.lines || a.logs : a.logs;
+  const ls = src.filter(l => !cat || l.cat === cat || (cat === 'none' && l.cat === 'none'));
+  const staffOpts = sel => PX.staff.filter(s => s.code === 'admin' || s.active !== false).map(s => `<option value="${esc(s.code)}"${s.code === sel ? ' selected' : ''}>${esc(payStaffN(s))}</option>`).join('');
+  const rows = ls.map(l => {
+    const t = adm && !a.pay.snap && !(PAYX.data[PAYX.ym] || {}).closed && PAYX.ask && PAYX.ask.k === 'teacher' && PAYX.ask.id === l.id;
+    return `<tr><td>${esc(l.date)}</td><td>${esc(l.name)}</td><td>${esc(l.kind)}${l.status && l.status !== '진행' ? ' · ' + esc(l.status) : ''}</td><td>${l.passType ? esc(l.passType) + ' ' + l.regular + '회권' : '<span class="muted">-</span>'}</td>
+      <td>${l.unit != null ? won(l.unit) : '-'}${l.newUnit != null ? `<br><span class="chip warn">변경 ${won(l.newUnit)}</span>` : ''}</td><td>${esc(l.rule || '')}</td><td><b>${l.cat === 'none' ? '0원' : l.amount == null ? '-' : won(l.amount)}</b>${l.newAmount != null && l.newAmount !== l.amount ? `<br><span class="small muted">재계산 시 ${won(l.newAmount)}</span>` : ''}</td>
+      <td>${l.cat === 'none' ? '<span class="chip none">미인정</span>' : l.issue ? `<span class="chip danger">${esc(l.issue)}</span>` : '<span class="chip ok">인정</span>'}</td><td class="small">${esc(l.src || '')}</td>
+      ${adm ? `<td>${t ? `<select id="payTeach">${staffOpts(l.slot)}</select><input id="payTeachWhy" maxlength="100" placeholder="사유 (선택)" style="max-width:140px"><button class="btn small primary" data-act="payTeacherGo" data-id="${esc(l.id)}">지정</button><button class="btn small" data-act="payCancel">취소</button>` : a.pay.snap ? '' : `<button class="btn small" data-act="payTeacher" data-id="${esc(l.id)}">수업 강사</button>`}</td>` : ''}</tr>`;
+  }).join('');
+  const f = (k, l) => `<button class="btn small${cat === k ? ' primary' : ''}" data-act="payCat" data-v="${k}">${l}</button>`;
+  return `<div class="bar" style="flex-wrap:wrap">${f('', '전체')}${PAY_CATS.map(([k, l]) => f(k, l)).join('')}${f('none', '급여 미인정 (0원)')}</div>
+    <div class="scroll"><table class="grid"><thead><tr><th>날짜</th><th>회원</th><th>유형</th><th>수강권 · 정규 횟수</th><th>회당 기준</th><th>적용 규칙</th><th>지급액</th><th>인정 여부</th><th>강사 기준</th>${adm ? '<th></th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="10" class="muted">해당 수업이 없어요</td></tr>'}</tbody></table></div>
+    <p class="small muted">합계 ${won(ls.reduce((n, l) => n + (l.cat === 'none' ? 0 : l.amount || 0), 0))} · 강사 기준: 대표 지정 → 예약 강사 → 일지 강사 순서예요. 회원 이관·담당 변경과 관계없이 실제 수업한 강사에게 들어가요.</p>`;
+}
+function payMoneyEdit(a) {
+  const p = a.pay, row = (k, x, i) => `<div class="bar"><input type="number" min="0" step="1" data-pay="${k}a" data-i="${i}" value="${x ? x.amount : ''}" placeholder="금액 (원)" style="max-width:150px"><input data-pay="${k}w" data-i="${i}" maxlength="100" value="${esc(x ? x.why : '')}" placeholder="사유" style="max-width:320px"></div>`;
+  const list = (k, xs, n) => { const l = (xs || []).slice(); while (l.length < n) l.push(null); return l.map((x, i) => row(k, x, i)).join(''); };
+  return `<div class="panel"><h3>기본급 조정 · 보너스 · 기타 차감 <span class="muted small">세전 금액만 다뤄요 (3.3%·4대보험 제외). 금액마다 사유가 필요해요.</span></h3>
+    <p class="small muted" style="margin:0 0 6px">기본급 설정 ${p.baseSet == null ? '미설정' : won(p.baseSet)} · 이 달만 바꾸려면 금액과 사유를 적어 주세요 (강사 설정은 그대로).</p>
+    <div class="bar"><input type="number" min="0" step="1" id="payBaseA" value="${p.baseAdj ? p.baseAdj.amount : ''}" placeholder="이 달 기본급 (비우면 설정값)" style="max-width:220px"><input id="payBaseW" maxlength="100" value="${esc(p.baseAdj ? p.baseAdj.why : '')}" placeholder="사유 (입사·퇴사·교체 등)" style="max-width:320px"></div>
+    <h4 style="margin:10px 0 4px">보너스</h4>${list('b', p.bonus, Math.max(1, (p.bonus || []).length) + (PAYX.more.b || 0))}<button class="btn small" data-act="payMore" data-v="b">＋ 보너스 추가</button>
+    <h4 style="margin:10px 0 4px">기타 차감</h4>${list('d', p.deduct, Math.max(1, (p.deduct || []).length) + (PAYX.more.d || 0))}<button class="btn small" data-act="payMore" data-v="d">＋ 기타 차감 추가</button>
+    <div class="bar" style="margin-top:10px"><button class="btn primary small" data-act="payAdjSave">저장</button></div></div>`;
+}
+function paySetPanel() {   // 급여 설정 (대표): 모바일 강사 설정과 같은 7항목 + 적용 시작 월. 저장 전 예상 금액 확인
+  const S = PAYX.set; if (!S) return '';
+  const st = PX.staff.find(x => x.code === S.slot) || {}, r = S.pay, mode = r.mode === 'pct' ? 'pct' : 'fixed', v = x => x == null ? '' : x;
+  const rules = (r.rules && r.rules.length ? r.rules : [{}]).map((x, i) => `<div class="bar"><input type="number" min="1" step="1" data-rule="c" data-i="${i}" value="${v(x.count)}" placeholder="등록 횟수" style="max-width:120px">회권 →<input type="number" min="0" ${mode === 'pct' ? 'max="100" step="0.1"' : 'step="1"'} data-rule="v" data-i="${i}" value="${v(mode === 'pct' ? x.pct : x.rate)}" placeholder="${mode === 'pct' ? '비율 %' : '회당 금액 원'}" style="max-width:150px"></div>`).join('');
+  const months = []; for (let m = (PAYX.data[PAYX.ym] || {}).from || '2026-12', to = payYmAdd(payYmNow(), 2); m <= to; m = payYmAdd(m, 1)) months.push(m);
+  const pv = S.preview ? `<div class="msg"><b>${payYmL(S.from)} 수업부터 적용하면</b>${appTbl(['달', '지금', '적용 뒤', '비고'], S.preview.map(d => [payYmL(d.ym), won(d.before), d.kept ? won(d.before) : won(d.after), d.kept ? (d.state === 'paid' ? '지급 완료' : '확정됨') + ' · 변경 없음' : d.issuesAfter ? '기준 확인 필요 ' + d.issuesAfter + '건' : d.before === d.after ? '변경 없음' : '바뀜']))}
+      <div class="bar"><button class="btn primary small" data-act="paySetGo">이대로 저장</button><button class="btn small" data-act="paySetBack">다시 고치기</button></div></div>` : '';
+  return `<div class="panel"><h3>급여 설정 · ${esc(staffName(S.slot))} <span class="muted small">대표만 볼 수 있어요. 확정·지급된 달은 바뀌지 않아요.</span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 14px"><label>월 기본급 (원)<input type="number" min="0" step="1" id="psBase" value="${v(r.base) || 0}"></label>
+    <label>정규 수업 정산 방식<select id="psMode" onchange="psModeChange()"><option value="fixed">고정 금액</option><option value="pct"${mode === 'pct' ? ' selected' : ''}>비율 (%)</option></select></label>
+    <label>${mode === 'pct' ? '기본 정산 비율 (%)' : '기본 회당 단가 (원)'}<input type="number" min="0" ${mode === 'pct' ? 'max="100" step="0.1"' : 'step="1"'} id="psDef" value="${v(mode === 'pct' ? r.pct : r.rate)}" placeholder="미설정"></label>
+    <label>서비스 수업 단가 (원)<input type="number" min="0" step="1" id="psSvc" value="${v(r.svcRate)}" placeholder="미설정"></label>
+    <label>체험 수업 단가 (원)<input type="number" min="0" step="1" id="psTrial" value="${v(r.trialRate)}" placeholder="미설정"></label>
+    <label>적용 시작 월<select id="psFrom">${months.map(m => `<option value="${m}"${m === S.from ? ' selected' : ''}>${payYmL(m)} 수업부터</option>`).join('')}</select></label></div>
+    <h4 style="margin:10px 0 4px">수강권 횟수별 정산 <span class="muted small">등록 횟수가 정확히 같은 규칙 → 기본값 순서. 비워 둔 칸은 저장하지 않아요.${mode === 'pct' ? ' 비율은 회당 기준(결제금액 ÷ 정규 횟수)에 곱해요.' : ''}</span></h4>${rules}
+    <button class="btn small" data-act="psRule">＋ 추가</button>${S.err ? `<p class="small" style="color:var(--danger)">${esc(S.err)}</p>` : ''}
+    <div class="bar" style="margin-top:10px"><button class="btn primary small" data-act="paySetPreview">예상 금액 보기</button><button class="btn small" data-act="paySetClose">닫기</button></div>${pv}
+    ${(S.hist || []).length ? `<details><summary class="small">설정 이력 ${S.hist.length}건</summary>${appTbl(['적용 시작', '방식', '기본', '서비스', '체험', '기본급', '저장'], S.hist.slice().reverse().map(h => [payYmL(h.from), h.pay.mode === 'pct' ? '비율' : '고정', h.pay.mode === 'pct' ? v(h.pay.pct) + '%' : h.pay.rate == null ? '미설정' : won(h.pay.rate), h.pay.svcRate == null ? '미설정' : won(h.pay.svcRate), h.pay.trialRate == null ? '미설정' : won(h.pay.trialRate), won(h.pay.base), esc(String(h.at || '').slice(0, 16).replace('T', ' '))]))}</details>` : ''}</div>`;
+}
+function payReadSet() {   // 화면 값 → 설정 (빈칸 = 미설정)
+  const S = PAYX.set, val = id => { const x = String(($(id) || {}).value || '').trim(); return x === '' ? null : Number(x); }, mode = ($('psMode') || {}).value === 'pct' ? 'pct' : 'fixed';
+  const cs = [...document.querySelectorAll('[data-rule="c"]')], vs = [...document.querySelectorAll('[data-rule="v"]')];
+  const rules = cs.map((c, i) => ({ count: c.value === '' ? null : Number(c.value), v: vs[i].value === '' ? null : Number(vs[i].value) })).filter(x => x.count != null || x.v != null);
+  S.from = ($('psFrom') || {}).value || S.from;
+  S.pay = { base: val('psBase') || 0, mode, svcRate: val('psSvc'), trialRate: val('psTrial'), rules: rules.map(x => mode === 'pct' ? { count: x.count, pct: x.v } : { count: x.count, rate: x.v }) };
+  S.pay[mode === 'pct' ? 'pct' : 'rate'] = val('psDef');
+  if (rules.some(x => x.count == null || x.v == null)) return '횟수별 규칙은 횟수와 ' + (mode === 'pct' ? '비율' : '금액') + '을 함께 입력해 주세요.';
+  if (new Set(rules.map(x => x.count)).size !== rules.length) return '같은 횟수의 규칙은 하나만 저장할 수 있어요.';
+  return '';
+}
+function payCsv(v) {
+  const cell = x => typeof x === 'number' ? String(x) : '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+  const rows = [['강사', '상태', '기본급', '정규 횟수', '정규 금액', '서비스 횟수', '서비스 금액', '체험 횟수', '체험 금액', '노쇼 인정 횟수', '노쇼 인정 금액', '보너스', '기타 차감', '세전 급여', '지급일', '지급액']];
+  v.coaches.forEach(a => { const s = paySrc(a), c = s.cats; rows.push([a.alias, PAY_ST[a.pay.state], s.base, c.reg.n, c.reg.amount, c.svc.n, c.svc.amount, c.trial.n, c.trial.amount, c.noshow.n, c.noshow.amount, paySum(s.bonus), paySum(s.deduct), s.total, a.pay.paidOn || '', a.pay.paidAmount == null ? '' : a.pay.paidAmount]); });
+  rows.push([]); rows.push(['강사', '날짜', '회원', '유형', '상태', '수강권', '정규 횟수', '회당 기준', '적용 규칙', '지급액', '인정 여부']);
+  v.coaches.forEach(a => (a.pay.snap ? a.pay.snap.lines || a.logs : a.logs).forEach(l => rows.push([a.alias, l.date, l.name, l.kind, l.status, l.passType || '', l.regular == null ? '' : l.regular, l.unit == null ? '' : l.unit, l.rule || l.issue || '', l.cat === 'none' ? 0 : l.amount == null ? '' : l.amount, l.cat === 'none' ? '미인정' : l.issue ? '확인 필요' : '인정'])));
+  rows.push([]); rows.push(['강사', '구분', '금액', '사유']);
+  v.coaches.forEach(a => { const s = paySrc(a); if (a.pay.baseAdj) rows.push([a.alias, '기본급 조정', a.pay.baseAdj.amount, a.pay.baseAdj.why]); (s.bonus || []).forEach(x => rows.push([a.alias, '보너스', x.amount, x.why])); (s.deduct || []).forEach(x => rows.push([a.alias, '기타 차감', x.amount, x.why])); });
+  const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const el = document.createElement('a'); el.href = url; el.download = 'BODYOFF_급여정산_' + v.ym + (v.trial ? '_검증' : '') + '.csv'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function vPay() {
+  if (TEAMX.off) return '<div class="panel empty"><strong>급여 정산은 새 서버에서 써요</strong></div>';
+  if (!PAYX.ym) PAYX.ym = payYmAdd(payYmNow(), -1) < '2026-12' ? payYmNow() : payYmAdd(payYmNow(), -1);
+  const ym = PAYX.ym, adm = isAdminView(), v = PAYX.data[ym];
+  if (!v) setTimeout(() => payLoad(ym), 0);
+  if (adm && !PAYX.data[payYmAdd(ym, -1)] && ym > '2026-12') setTimeout(() => payLoad(payYmAdd(ym, -1)), 0);
+  const nav = `<div class="bar"><button class="btn small" data-act="payMonth" data-n="-1">‹ 이전 달</button><b style="font-size:17px">${payYmL(ym)}</b><button class="btn small" data-act="payMonth" data-n="1"${ym >= payYmNow() ? ' disabled' : ''}>다음 달 ›</button><span class="grow"></span>
+    ${adm && v && v.coaches ? '<button class="btn small" data-act="payCsv">세무사용 CSV</button>' : ''}<button class="btn small" data-act="payRefresh">새로고침</button></div>`;
+  const head = `<h2>급여 정산</h2>${nav}`;
+  if (!v || v.loading) return head + '<div class="panel empty"><strong>불러오는 중이에요</strong></div>';
+  if (v.err) return head + `<div class="panel empty"><strong>${esc(payErr({ message: v.err }))}</strong></div>`;
+  const note = v.trial ? `<div class="msg"><b>검증 기간</b> · ${+ym.slice(5)}월은 새 시스템 검증 기간이에요. 실제 급여는 기존 방식대로 지급하고, 여기서는 자동 계산·상세 비교와 시험 확정·마감·해제만 해요. 공식 정산은 ${payYmL(v.officialFrom)} 수업부터예요.</div>` : '';
+  const list = v.coaches.filter(a => a.logs.length || a.missing.length || a.pay.state !== 'draft' || (adm && a.pay.base));
+  const prev = adm ? PAYX.data[payYmAdd(ym, -1)] : null;
+  const S = (f) => list.reduce((n, a) => n + f(a), 0);
+  const cards = adm ? `<div class="sum">${[['세전 급여 합계', won(v.total)], ['확정', won(S(a => a.pay.state !== 'draft' ? paySrc(a).total : 0))], ['지급 완료', won(S(a => a.pay.state === 'paid' ? Number(a.pay.paidAmount || 0) : 0))], ['인정 수업', S(a => a.total) + '회'], ['확인 필요', S(a => a.pay.snap ? 0 : a.pay.issues.length) + '건'], ['미작성 예약', S(a => a.missing.length) + '건'], ['전월 합계', prev && prev.coaches ? won(prev.total) : '-']].map(([k, x]) => `<div class="panel" style="margin:0;padding:10px 12px"><span class="small muted" style="display:block">${k}</span><b style="font-size:17px;white-space:nowrap">${x}</b></div>`).join('')}</div>` : '';
+  const closeBar = adm ? (v.closed ? `<div class="msg">${v.close && v.close.trial ? '검증용 ' : ''}마감됨 · ${esc(String(v.close && v.close.at || '').slice(0, 16).replace('T', ' '))} · 이 달 수업일지·예약은 잠겨 있어요.
+      ${PAYX.ask && PAYX.ask.k === 'reopen' ? `<input id="payWhy" maxlength="100" placeholder="해제 사유 (필수)" style="max-width:280px"><button class="btn small danger" data-act="payReopenGo">마감 해제</button><button class="btn small" data-act="payCancel">취소</button>` : '<button class="btn small" data-act="payAsk" data-v="reopen">마감 해제</button>'}</div>`
+    : `<div class="bar"><span class="small muted">마감 조건: 수업 있는 강사 모두 횟수 확인 · 미작성 예약 0 · 기준 미설정·계산 오류 0 · 지난달까지</span><span class="grow"></span><button class="btn small primary" data-act="payClose"${v.ready ? '' : ' disabled'}>${v.trial ? '검증용 ' : ''}정산 마감</button></div>`) : '';
+  const tbl = `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>강사</th><th>인정</th><th>기본급</th>${PAY_CATS.map(([, l]) => `<th>${l}</th>`).join('')}<th>보너스</th><th>기타 차감</th><th>세전 합계</th>${adm ? '<th>전월 대비</th>' : ''}<th>상태</th><th>횟수 확인</th></tr></thead>
+    <tbody>${list.map(a => payTableRow(a, prev)).join('') || `<tr><td colspan="13" class="muted">이 달에 정산할 수업이 없어요</td></tr>`}</tbody></table></div>`;
+  const a = list.find(x => payK(x) === PAYX.open) || (!adm ? list[0] : null);
+  let det = '';
+  if (a) {
+    const p = a.pay, st = p.state, warn = [];
+    if (p.issues.length && !p.snap) warn.push(`<div class="msg">정산 기준 확인 필요 ${p.issues.length}건 · ${esc([...new Set(p.issues.map(x => x.issue))].join(', '))}. 확인 전에는 임의로 계산하지 않아요.${adm && a.slot !== '?' ? ' <button class="btn small" data-act="paySet" data-id="' + esc(a.slot) + '">급여 설정</button>' : ''}</div>`);
+    if (p.changed) warn.push(`<div class="msg">확정 뒤 수업 기록이나 기준이 바뀌었어요. 확정 금액(${won(p.snap.total)})은 그대로예요.${st === 'paid' ? ' 지급 완료된 정산이라 바뀌지 않아요.' : ' 반영하려면 확정 취소 후 다시 확정해 주세요.'} (현재 계산 ${won(p.total)}${p.issues.length ? ' · 기준 확인 필요 ' + p.issues.length + '건' : ''})</div>`);
+    if (adm && p.costChanged && !p.snap) warn.push(`<div class="msg">결제금액이 바뀐 수강권 수업 ${p.costChanged}건 · 상세의 '재계산 시' 금액을 확인한 뒤 반영해 주세요. ${[...new Set(a.logs.filter(l => l.newUnit != null).map(l => l.passId))].map(id => `<button class="btn small" data-act="payRebase" data-id="${esc(id)}">${esc((a.logs.find(l => l.passId === id) || {}).name || '')} 수강권 재계산</button>`).join('')}</div>`);
+    if (a.missing.length) warn.push(`<div class="msg">일지 미작성 예약 ${a.missing.length}건: ${a.missing.map(m => esc(mdn(m.date) + ' ' + m.time + ' ' + m.name)).join(', ')}</div>`);
+    const ask = PAYX.ask || {};
+    let acts = '';
+    if (adm && a.slot !== '?') {
+      if (st === 'paid') acts = `<p class="muted small">지급 완료 · ${esc(p.paidOn)} · ${won(p.paidAmount)}${v.trial ? ' (검증용 기록)' : ''}</p>`;
+      else if (st === 'confirmed') acts = ask.k === 'paid' ? `<input type="date" id="payOn" value="${todayISO()}" style="max-width:170px"><input type="number" id="payAmt" min="0" step="1" value="${p.snap ? p.snap.total : p.total}" style="max-width:160px"><button class="btn small primary" data-act="payPaidGo">지급 완료 기록</button><button class="btn small" data-act="payCancel">취소</button>`
+        : ask.k === 'unconfirm' ? `<input id="payWhy" maxlength="100" placeholder="확정 취소 사유 (필수)" style="max-width:280px"><button class="btn small danger" data-act="payUnconfirmGo">확정 취소</button><button class="btn small" data-act="payCancel">취소</button>`
+        : `<button class="btn small primary" data-act="payAsk" data-v="paid">지급 완료</button><button class="btn small" data-act="payAsk" data-v="unconfirm">확정 취소</button>`;
+      else acts = `<button class="btn small primary" data-act="payConfirm"${p.issues.length ? ' disabled' : ''}>${v.trial ? '검증용 ' : ''}정산액 확정 (${won(p.total)})</button>${v.closed ? '' : `<button class="btn small" data-act="payAsk" data-v="adj">기본급 조정 · 보너스 · 기타 차감</button>`}<button class="btn small" data-act="paySet" data-id="${esc(a.slot)}">급여 설정</button>`;
+    }
+    if (!adm) acts = a.ack && a.ack.valid ? `<p class="muted small">${payYmL(ym)} 정산 ${a.total}회 확인 완료</p>` : `<button class="btn small primary" data-act="payAck"${a.missing.length || v.closed || ym >= payYmNow() ? ' disabled' : ''}>${payYmL(ym)} 정산 ${a.total}회 확인 완료</button>${ym >= payYmNow() ? '<span class="small muted">달이 끝난 뒤 확인할 수 있어요</span>' : ''}`;
+    const hist = adm && (p.recLog || []).length ? `<details><summary class="small">이 강사 처리 이력 ${p.recLog.length}건</summary>${appTbl(['일시', '처리', '전', '후', '사유'], p.recLog.slice().reverse().map(e => [esc(String(e.at).slice(0, 16).replace('T', ' ')), esc(e.act), e.before == null ? '' : typeof e.before === 'number' ? won(e.before) : esc(JSON.stringify(e.before)), e.after == null ? '' : typeof e.after === 'number' ? won(e.after) : esc(JSON.stringify(e.after)), esc(e.why || '')]))}</details>` : '';
+    det = `<div class="panel"><h3>${esc(a.alias)} · ${payYmL(ym)} <span class="chip ${st === 'draft' ? 'none' : 'ok'}">${adm ? PAY_ST[st] : st === 'draft' ? '예상 급여' : PAY_ST[st]}</span></h3>
+      ${warn.join('')}<div class="bar" style="flex-wrap:wrap">${acts}</div>${payLineTbl(a)}${hist}</div>${adm && ask.k === 'adj' && st === 'draft' ? payMoneyEdit(a) : ''}`;
+  }
+  const log = adm && (v.log || []).length ? `<div class="panel"><details><summary>정산 처리 이력 ${v.log.length}건</summary>${appTbl(['일시', '처리자', '처리', '강사', '전', '후', '사유'], v.log.slice().reverse().map(e => [esc(String(e.at).slice(0, 16).replace('T', ' ')), esc(staffName(e.by) || e.by || ''), esc(e.act), esc(e.slot ? staffName(e.slot) || e.slot : ''), e.before == null ? '' : typeof e.before === 'number' ? won(e.before) : esc(String(e.before)), e.after == null ? '' : typeof e.after === 'number' ? won(e.after) : esc(String(e.after)), esc(e.why || '')]))}</details></div>` : '';
+  const setBtns = adm ? `<div class="bar" style="flex-wrap:wrap"><span class="small muted">급여 설정</span>${PX.staff.filter(s => s.code === 'admin' || s.active !== false).map(s => `<button class="btn small${PAYX.set && PAYX.set.slot === s.code ? ' primary' : ''}" data-act="paySet" data-id="${esc(s.code)}">${esc(payStaffN(s))}${s.pay ? '' : ' (미설정)'}</button>`).join('')}</div>` : '';
+  return head + note + cards + closeBar + tbl + (adm ? '<p class="small muted">강사를 누르면 수업별 상세가 열려요. 금액은 모두 서버가 계산해요 (모바일·CSV 같은 숫자). 세전 금액이며 3.3%·4대보험은 넣지 않아요.</p>' : '') + det + setBtns + paySetPanel() + log;
+}
+function payAction(a, t) {
+  const id = t.dataset.id, v = t.dataset.v, V = PAYX.data[PAYX.ym] || {}, A = (V.coaches || []).find(x => payK(x) === PAYX.open) || (!isAdminView() ? (V.coaches || [])[0] : null);
+  const reqA = A ? { slot: A.slot, gen: A.gen } : {};
+  switch (a) {
+    case 'payMonth': PAYX.ym = payYmAdd(PAYX.ym, +t.dataset.n); PAYX.open = ''; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
+    case 'payRefresh': PAYX.data = {}; renderAll(); return true;
+    case 'payOpen': PAYX.open = PAYX.open === id ? '' : id; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
+    case 'payCat': PAYX.cat = v; renderAll(); return true;
+    case 'payAsk': PAYX.ask = { k: v }; PAYX.more = {}; renderAll(); return true;
+    case 'payCancel': PAYX.ask = null; renderAll(); return true;
+    case 'payCsv': payCsv(V); return true;
+    case 'payAck': payDo({ act: 'ack' }, '확인했어요'); return true;
+    case 'payClose': if (confirm(payYmL(PAYX.ym) + ' 정산을 ' + (V.trial ? '검증용으로 ' : '') + '마감할까요? 이 달 수업일지·예약이 잠겨요.')) payDo({ act: 'close' }, '마감했어요'); return true;
+    case 'payReopenGo': { const why = String(($('payWhy') || {}).value || '').trim(); if (!why) { toast('해제 사유를 적어 주세요'); return true; } payDo({ act: 'reopen', why }, '마감을 해제했어요. 강사 재확인이 필요해요'); return true; }
+    case 'payConfirm': if (A && confirm(A.alias + ' 강사 ' + payYmL(PAYX.ym) + ' 정산액 ' + won(A.pay.total) + '을 확정할까요?')) payDo(Object.assign({ act: 'confirm' }, reqA), '확정했어요'); return true;
+    case 'payUnconfirmGo': { const why = String(($('payWhy') || {}).value || '').trim(); if (!why) { toast('확정 취소 사유를 적어 주세요'); return true; } payDo(Object.assign({ act: 'unconfirm', why }, reqA), '확정을 취소했어요'); return true; }
+    case 'payPaidGo': payDo(Object.assign({ act: 'paid', paidOn: ($('payOn') || {}).value, paidAmount: Number(($('payAmt') || {}).value) }, reqA), '지급 완료로 기록했어요'); return true;
+    case 'payTeacher': PAYX.ask = { k: 'teacher', id }; renderAll(); return true;
+    case 'payTeacherGo': payDo({ act: 'teacher', id, slot: ($('payTeach') || {}).value, why: ($('payTeachWhy') || {}).value || '' }, '수업 강사를 지정했어요'); return true;
+    case 'payRebase': { const why = prompt('결제금액 변경을 이 수강권의 미확정 정산에 반영할까요? 사유를 적어 주세요.'); if (why && why.trim()) payDo({ act: 'rebase', passId: id, why: why.trim() }, '재계산했어요'); return true; }
+    case 'payMore': payKeep(); PAYX.more[v] = (PAYX.more[v] || 0) + 1; renderAll(); payKeep(true); return true;
+    case 'payAdjSave': {
+      const ga = (k, i) => document.querySelector(`[data-pay="${k}"][data-i="${i}"]`);
+      const read = k => [...document.querySelectorAll(`[data-pay="${k}a"]`)].map(el => ({ amount: el.value === '' ? 0 : Number(el.value), why: String((ga(k + 'w', el.dataset.i) || {}).value || '').trim() })).filter(x => x.amount > 0 || x.why);
+      const bonus = read('b'), deduct = read('d'), ba = String(($('payBaseA') || {}).value || '').trim(), bw = String(($('payBaseW') || {}).value || '').trim();
+      if (bonus.concat(deduct).some(x => !x.why || !(x.amount > 0)) || (ba !== '' && !bw)) { toast('금액과 사유를 함께 적어 주세요'); return true; }
+      payDo(Object.assign({ act: 'adj', baseAdj: ba === '' ? null : { amount: Number(ba), why: bw }, bonus, deduct }, reqA), '저장했어요'); return true;
+    }
+    case 'paySet': { const st = PX.staff.find(x => x.code === id); if (!st) return true; 
+      PAYX.set = { slot: id, pay: JSON.parse(JSON.stringify(st.pay || {})), from: PAYX.ym < payYmNow() ? payYmNow() : PAYX.ym, hist: null }; renderAll();
+      rpc({ op: 'tpay', act: 'setHist', slot: id }).then(r => { if (PAYX.set && PAYX.set.slot === id) { PAYX.set.hist = r.hist; renderAll(); } }, () => {}); return true; }
+    case 'paySetClose': PAYX.set = null; renderAll(); return true;
+    case 'psRule': payReadSet(); PAYX.set.pay.rules = (PAYX.set.pay.rules || []).concat([{}]); renderAll(); return true;
+    case 'paySetBack': PAYX.set.preview = null; renderAll(); return true;
+    case 'paySetPreview': {
+      const e = payReadSet(); PAYX.set.err = e; if (e) { renderAll(); return true; }
+      rpc({ op: 'tpay', act: 'setPreview', slot: PAYX.set.slot, from: PAYX.set.from, pay: PAYX.set.pay }).then(r => { PAYX.set.preview = r.preview || []; PAYX.set.err = ''; renderAll(); }, er => { PAYX.set.err = payErr(er); renderAll(); });
+      return true;
+    }
+    case 'paySetGo': {
+      const S = PAYX.set;
+      rpc({ op: 'tpay', act: 'setting', slot: S.slot, from: S.from, pay: S.pay }).then(async () => { toast('급여 설정을 저장했어요'); PAYX.set = null; PAYX.data = {}; try { await teamFull(); } catch (e2) {} renderAll(); }, er => { S.err = payErr(er); S.preview = null; renderAll(); });
+      return true;
+    }
+  }
+  return false;
+}
+let payKept = null;   // ＋ 추가로 다시 그릴 때 적던 값 유지
+function payKeep(put) {
+  if (!put) { payKept = [...document.querySelectorAll('[data-pay], #payBaseA, #payBaseW')].map(el => [el.id || el.dataset.pay + ':' + el.dataset.i, el.value]); return; }
+  (payKept || []).forEach(([k, val]) => { const el = k.includes(':') ? document.querySelector(`[data-pay="${k.split(':')[0]}"][data-i="${k.split(':')[1]}"]`) : $(k); if (el) el.value = val; }); payKept = null;
+}
+function psModeChange() {   // 방식 바꾸면 그 방식 칸만 (기본값·규칙은 단위가 달라 비워요)
+  const S = PAYX.set; if (!S) return; const old = S.pay.mode === 'pct' ? 'pct' : 'fixed'; payReadSet(); const m = S.pay.mode;
+  if (m !== old) { S.pay.mode = m; S.pay.rules = []; delete S.pay.rate; delete S.pay.pct; S.preview = null; }
+  renderAll();
 }
 /* ── 기능검사 발행: 회원 앱 "운동검사 → 기능검사"에 올라가요 (결과 리포트 발행과 따로예요) ──
    발행하면 그 순간의 검사 내용을 apub 탭에 복사해요. 검사를 고쳐 저장만 하면 회원 화면은 그대로이고, 다시 발행해야 바뀌어요. */
@@ -3582,6 +3786,7 @@ document.addEventListener('click', async e => {
     if (/^(pass|pf)/.test(a) && a !== 'passOpen' && a !== 'passRefundGo' && c && passAction(a, t, c)) return;
     if (/^sched/.test(a) && schedAction(a, t)) return;
     if (/^app[A-Z]/.test(a) && appAction(a, t)) return;
+    if (/^(pay|ps)[A-Z]/.test(a) && payAction(a, t)) return;
     switch (a) {
       case 'passOpen': openClient(id, 'pass'); break;
       case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } break; }
