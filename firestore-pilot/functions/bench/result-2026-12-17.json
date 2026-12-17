@@ -53,52 +53,97 @@
     }
    },
    "after": {
+    "importSettleOnce": {
+     "ms": 1415,
+     "reads": 3812,
+     "kb": 1155.3,
+     "gzKb": 55.6,
+     "ok": true
+    },
     "coldAdminTall": {
-     "ms": 256,
-     "reads": 106,
-     "kb": 1980.7,
+     "ms": 274,
+     "reads": 110,
+     "kb": 2044.9,
+     "gzKb": 111.6,
      "ok": true,
-     "heapMB": 6.6,
+     "heapMB": 7.4,
      "clients": 50,
      "training": 1714
     },
     "warmAdminPartial": {
-     "ms": 8,
+     "ms": 10,
      "reads": 1,
      "kb": 2.2,
+     "gzKb": 0.8,
      "ok": true
     },
     "warmLessonComplete": {
-     "ms": 46,
+     "ms": 54,
      "reads": 3,
-     "kb": 365.8,
+     "kb": 382.5,
+     "gzKb": 18.9,
      "ok": true,
      "leftAfter": 15
     },
-    "warmPassAdd": {
-     "ms": 103,
+    "warmLessonCompleteDelta": {
+     "ms": 50,
      "reads": 3,
-     "kb": 1406.3,
+     "kb": 32,
+     "gzKb": 3.2,
+     "ok": true,
+     "delta": true
+    },
+    "warmPassAddDelta": {
+     "ms": 55,
+     "reads": 3,
+     "kb": 6.1,
+     "gzKb": 1.6,
+     "ok": true,
+     "delta": true
+    },
+    "warmAdminSince": {
+     "ms": 7,
+     "reads": 1,
+     "kb": 2.4,
+     "gzKb": 0.9,
+     "ok": true,
+     "members": 0
+    },
+    "coldAdminLite": {
+     "ms": 274,
+     "reads": 110,
+     "kb": 1158.3,
+     "gzKb": 56.3,
+     "ok": true,
+     "heapMB": 6.3
+    },
+    "detail": {
+     "ms": 9,
+     "reads": 1,
+     "kb": 51.3,
+     "gzKb": 5.2,
      "ok": true
     },
     "coldMemberLessons": {
-     "ms": 96,
-     "reads": 57,
+     "ms": 33,
+     "reads": 8,
      "kb": 18.5,
+     "gzKb": 1.5,
      "ok": true,
-     "heapMB": -6.2,
+     "heapMB": -4.6,
      "lessons": 36
     },
     "coldStaffTall": {
-     "ms": 112,
-     "reads": 68,
-     "kb": 479.6,
+     "ms": 140,
+     "reads": 72,
+     "kb": 495,
+     "gzKb": 28.7,
      "ok": true,
-     "heapMB": 1.7,
+     "heapMB": 1.9,
      "clients": 12
     },
     "memberYear": {
-     "ms": 133,
+     "ms": 96,
      "reads": 602,
      "records": 601
     }
@@ -156,52 +201,97 @@
     }
    },
    "after": {
+    "importSettleOnce": {
+     "ms": 4753,
+     "reads": 7612,
+     "kb": 2315.1,
+     "gzKb": 107.6,
+     "ok": true
+    },
     "coldAdminTall": {
-     "ms": 513,
-     "reads": 206,
-     "kb": 3968.2,
+     "ms": 569,
+     "reads": 210,
+     "kb": 4096.5,
+     "gzKb": 213.8,
      "ok": true,
-     "heapMB": 13.8,
+     "heapMB": 14.6,
      "clients": 100,
      "training": 3429
     },
     "warmAdminPartial": {
-     "ms": 13,
+     "ms": 11,
      "reads": 1,
      "kb": 2.2,
+     "gzKb": 0.8,
      "ok": true
     },
     "warmLessonComplete": {
-     "ms": 73,
+     "ms": 91,
      "reads": 3,
-     "kb": 701.6,
+     "kb": 733.7,
+     "gzKb": 33.9,
      "ok": true,
      "leftAfter": 15
     },
-    "warmPassAdd": {
-     "ms": 195,
+    "warmLessonCompleteDelta": {
+     "ms": 74,
      "reads": 3,
-     "kb": 2809.3,
+     "kb": 32,
+     "gzKb": 3.2,
+     "ok": true,
+     "delta": true
+    },
+    "warmPassAddDelta": {
+     "ms": 86,
+     "reads": 3,
+     "kb": 6.1,
+     "gzKb": 1.6,
+     "ok": true,
+     "delta": true
+    },
+    "warmAdminSince": {
+     "ms": 9,
+     "reads": 1,
+     "kb": 2.4,
+     "gzKb": 0.9,
+     "ok": true,
+     "members": 0
+    },
+    "coldAdminLite": {
+     "ms": 499,
+     "reads": 210,
+     "kb": 2318.1,
+     "gzKb": 108.3,
+     "ok": true,
+     "heapMB": 12.4
+    },
+    "detail": {
+     "ms": 11,
+     "reads": 1,
+     "kb": 59.6,
+     "gzKb": 5.8,
      "ok": true
     },
     "coldMemberLessons": {
-     "ms": 202,
-     "reads": 107,
+     "ms": 42,
+     "reads": 8,
      "kb": 18.5,
+     "gzKb": 1.5,
      "ok": true,
-     "heapMB": -12.5,
+     "heapMB": -9.2,
      "lessons": 36
     },
     "coldStaffTall": {
-     "ms": 251,
-     "reads": 131,
-     "kb": 995.7,
+     "ms": 238,
+     "reads": 135,
+     "kb": 1027.8,
+     "gzKb": 55.3,
      "ok": true,
-     "heapMB": 3.7,
+     "heapMB": 3.9,
      "clients": 25
     },
     "memberYear": {
-     "ms": 219,
+     "ms": 161,
      "reads": 602,
      "records": 601
     }
@@ -259,66 +349,97 @@
     }
    },
    "after": {
+    "importSettleOnce": {
+     "ms": 38883,
+     "reads": 22812,
+     "kb": 6950.6,
+     "gzKb": 307.9,
+     "ok": true
+    },
     "coldAdminTall": {
-     "ms": 1985,
-     "reads": 612,
-     "kb": 11912,
-     "gzKb": 569.3,
+     "ms": 1410,
+     "reads": 610,
+     "kb": 12297.1,
+     "gzKb": 624.8,
      "ok": true,
-     "heapMB": 43.7,
+     "heapMB": 45.4,
      "clients": 300,
      "training": 10286
     },
     "warmAdminPartial": {
-     "ms": 26,
+     "ms": 20,
      "reads": 1,
      "kb": 2.2,
      "gzKb": 0.8,
      "ok": true
     },
     "warmLessonComplete": {
-     "ms": 203,
+     "ms": 191,
      "reads": 3,
-     "kb": 2099.1,
-     "gzKb": 79,
+     "kb": 2195.4,
+     "gzKb": 88.8,
      "ok": true,
      "leftAfter": 15
     },
     "warmLessonCompleteDelta": {
-     "ms": 207,
+     "ms": 170,
      "reads": 3,
-     "kb": 30.7,
-     "gzKb": 3,
+     "kb": 32,
+     "gzKb": 3.2,
      "ok": true,
      "delta": true
     },
-    "warmPassAdd": {
-     "ms": 640,
+    "warmPassAddDelta": {
+     "ms": 200,
      "reads": 3,
-     "kb": 8419.7,
-     "gzKb": 337.8,
+     "kb": 6.1,
+     "gzKb": 1.6,
+     "ok": true,
+     "delta": true
+    },
+    "warmAdminSince": {
+     "ms": 22,
+     "reads": 1,
+     "kb": 2.4,
+     "gzKb": 0.9,
+     "ok": true,
+     "members": 0
+    },
+    "coldAdminLite": {
+     "ms": 1313,
+     "reads": 610,
+     "kb": 6953.6,
+     "gzKb": 308.5,
+     "ok": true,
+     "heapMB": 36.8
+    },
+    "detail": {
+     "ms": 8,
+     "reads": 1,
+     "kb": 92.7,
+     "gzKb": 8,
      "ok": true
     },
     "coldMemberLessons": {
-     "ms": 92,
+     "ms": 77,
      "reads": 8,
      "kb": 18.5,
      "gzKb": 1.5,
      "ok": true,
-     "heapMB": -37.6,
+     "heapMB": -28,
      "lessons": 36
     },
     "coldStaffTall": {
-     "ms": 918,
+     "ms": 702,
      "reads": 385,
-     "kb": 2977.6,
-     "gzKb": 139.3,
+     "kb": 3073.8,
+     "gzKb": 150.8,
      "ok": true,
-     "heapMB": 11.2,
+     "heapMB": 11.6,
      "clients": 75
     },
     "memberYear": {
-     "ms": 674,
+     "ms": 413,
      "reads": 602,
      "records": 601
     }

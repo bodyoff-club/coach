@@ -31,6 +31,8 @@ const row = (x, extra) => Object.assign({ ms: x.t.total, reads: x.t.reads, kb: x
 async function scenario(E, db, N) {
   const out = {};
   const mk = () => new E(db, opts);
+  // 0) (개선 후) 데이터를 옮긴 뒤 첫 실행: 끝난 수강권 사용 횟수를 한 번 확정해 저장 (이후엔 다시 안 읽어요)
+  if (E.prototype.shapeOut) { const s0 = await coach(mk(), 'admin', { op: 'tall', full: true, lite: 1 }); out.importSettleOnce = row(s0); }
   // 1) 서버가 막 켜진 상태에서 대표 전체 조회
   let h0 = heap(); let e = mk();
   let x = await coach(e, 'admin', { op: 'tall', full: true });
