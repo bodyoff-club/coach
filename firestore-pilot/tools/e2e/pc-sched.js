@@ -60,14 +60,50 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await m.evaluate(() => breaks.length) === 1, '모바일에 PC 휴무 반영');
   // 모바일에서 예약 → PC 부분 갱신
   await m.evaluate(d => { go(4); chosen = d; draw(); }, add(3));
-  await m.click('button:has-text("＋ 수업 추가")'); await m.selectOption('select[name=member]', { index: 1 }); await m.fill('input[name=time]', '11:00');
+  await m.click('button:has-text("＋ 일정 추가")'); await m.selectOption('select[name=member]', { index: 1 }); await m.fill('input[name=time]', '11:00');
   await m.click('#sheet button.btn:has-text("저장")'); await m.waitForTimeout(1500);
   await pc.evaluate(() => poll()); await pc.waitForTimeout(1500);
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.time === '11:00'), add(3)), 'PC 에 모바일 예약 반영 (20초 확인 = 바뀐 탭만)');
   // 지난 예약 → 수업일지 열기
   const pv = await pc.evaluate(() => SX.bookings.find(b => b.coach === ME.slot)._id);
   await pc.evaluate(id => { view = 'sched'; SF = { kind: 'book', id }; renderAll(); }, pv);
-  ok(await pc.locator('[data-act=schedDel]').count() >= 1, '수정 화면 삭제 버튼');
+  ok(await pc.locator('[data-act=schedCancelForm]').count() >= 1, '수정 화면 취소 · 삭제 버튼');
+  // 유형: 개인일정(제목)·상담 회원 체험
+  await pc.evaluate(d => { SF = null; schedWeek = mondayOf(d); renderAll(); }, add(5));
+  await pc.click('[data-act=schedNew]');
+  ok(await pc.locator('[data-act=schedType][data-v=정규].primary').count() === 1, 'PC 유형 기본 정규');
+  await pc.click('[data-act=schedType][data-v=개인일정]');
+  ok(await pc.locator('#sfMember').count() === 0 && await pc.locator('#sfTitle').count() === 1, '개인일정: 회원 대신 제목');
+  await pc.fill('#sfTitle', '병원'); await pc.fill('#sfDate', add(5)); await pc.fill('#sfTime', '07:00');
+  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.type === '개인일정' && b.title === '병원'), add(5)), 'PC 개인일정 저장');
+  ok(await pc.locator('td div:has-text("병원") .tchip').count() >= 1, '시간표에 작은 유형 칩');
+  await pc.evaluate(async () => { await rpc({ op: 'tlead', name: 'PC체험', entry: { date: todayISO(), stage: '상담 중', body: '문의' } }); await teamFull(); renderAll(); });
+  await pc.click('[data-act=schedNew]'); await pc.click('[data-act=schedType][data-v=체험]');
+  const lv = await pc.locator('#sfMember option:has-text("· 상담 회원")').first().getAttribute('value').catch(() => '');
+  ok(!!lv, '체험: 상담 회원 선택 가능');
+  await pc.selectOption('#sfMember', lv); await pc.fill('#sfDate', add(5)); await pc.fill('#sfTime', '12:00');
+  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.type === '체험' && b.leadId), add(5)), 'PC 상담 회원 체험 예약');
+  // 오늘 예약 → 당일 취소·노쇼 (차감·급여 선택)
+  const mem3 = await pc.evaluate(() => D.clients.filter(c => ownerCode(c) === ME.slot)[2]._id);
+  await pc.click('[data-act=schedNew]'); await pc.selectOption('#sfMember', mem3); await pc.fill('#sfDate', td); await pc.fill('#sfTime', '06:00');
+  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  const tb = await pc.evaluate(m => (SX.bookings.find(b => b.clientId === m && b.date === todayISO()) || {})._id, mem3);
+  await pc.evaluate(id => { SF = { kind: 'book', id }; renderAll(); }, tb); await pc.click('[data-act=schedCancelForm]');
+  ok(await pc.locator('[data-act=schedPickF][data-v=noshow].primary').count() === 1, '오늘 예약: 당일 취소·노쇼 기본');
+  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(300);
+  ok(/각각 골라/.test(await pc.locator('.panel .msg').first().textContent()), '차감·급여 선택 안 하면 안내');
+  await pc.click('[data-act=schedPickF][data-v=차감]'); await pc.click('[data-act=schedPickF][data-v=제외]');
+  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1800);
+  const ns = await pc.evaluate(m => { const b = SX.bookings.find(x => x.clientId === m && x.date === todayISO()), r = D.training.find(x => x.clientId === m && x.date === todayISO()); return [b && b.state, r && r.status, r && r.use, r && r.salary].join(); }, mem3);
+  ok(ns === '노쇼,당일 취소·노쇼,차감,제외', 'PC 노쇼 → 수업일지 ' + ns);
+  // 앞날 예약 사전 취소
+  const fb = await pc.evaluate(m => (SX.bookings.find(b => b.clientId === m && b.date > todayISO() && !b.series) || {})._id, mem);
+  await pc.evaluate(id => { SF = { kind: 'cancel', id }; renderAll(); }, fb);
+  ok(await pc.locator('[data-act=schedPickF][data-v=noshow]').isDisabled(), '앞날 예약은 노쇼 불가');
+  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  ok(!(await pc.evaluate(id => SX.bookings.some(b => b._id === id), fb)), 'PC 사전 취소');
   // 대표: 다른 강사 예약 보기, 회의, 운영 시간
   const a = await pcLogin('adminPW1');
   await a.click('#tabs [data-v=sched]'); await a.click('[data-act=schedMode][data-v=all]');
