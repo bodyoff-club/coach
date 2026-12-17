@@ -54,3 +54,16 @@ function mstateGet_(cid) {
   if (!st.reads || typeof st.reads !== 'object') st.reads = {};
   return st;
 }
+
+/* [조회 범위 밖 수강권] 끝난 지 오래된 수강권은 그 기간 수업을 매번 읽지 않아요.
+   대신 서버가 한 번 계산해 둔 사용 횟수(확정값)를 씁니다. 그 수강권이나 그 기간 수업이 바뀌면 다시 계산해요. */
+function __usageOf_(cid) { return planOf_(cid).by; }
+if (typeof planOf_ === 'function' && typeof __HOST !== 'undefined' && typeof __HOST.frozen === 'function') {
+  planOf_ = (function (orig) {
+    return function (cid) {
+      const pl = orig(cid), fz = __HOST.frozen(cid);
+      if (fz && !pl.__fz) { pl.__fz = true; Object.keys(fz).forEach(function (id) { if (pl.by[id]) pl.by[id] = Object.assign({}, pl.by[id], fz[id], { refundWait: pl.by[id].refundWait }); }); }
+      return pl;
+    };
+  })(planOf_);
+}

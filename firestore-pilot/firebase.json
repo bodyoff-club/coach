@@ -2,7 +2,7 @@
   "functions": [
     { "source": "functions", "codebase": "pilot", "runtime": "nodejs22", "ignore": ["node_modules", ".git", "test", "*.log", ".env.local"] }
   ],
-  "firestore": { "rules": "firestore.rules" },
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
   "hosting": [
     { "target": "team", "public": "hosting/out/team", "ignore": ["firebase.json", "**/.*"],
       "headers": [{ "source": "**/*.@(html|js|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }, { "source": "**", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }] },

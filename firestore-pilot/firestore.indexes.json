@@ -1,0 +1,10 @@
+{
+  "indexes": [
+    { "collectionGroup": "recs", "queryScope": "COLLECTION_GROUP", "fields": [ { "fieldPath": "c", "order": "ASCENDING" }, { "fieldPath": "col", "order": "ASCENDING" }, { "fieldPath": "id", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "recs", "fieldPath": "j", "indexes": [] },
+    { "collectionGroup": "members", "fieldPath": "j", "indexes": [] },
+    { "collectionGroup": "members", "fieldPath": "fz", "indexes": [] }
+  ]
+}

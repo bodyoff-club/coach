@@ -77,6 +77,57 @@ class Engine2 {
     (passRows || []).forEach(j => { let p; try { p = JSON.parse(j); } catch (e) { return; } if (p.clientId !== cid) return; if (p.end && p.end < old) return; const s = [p.from, p.start, p.paid].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''))).sort()[0]; if (s && s < lf) lf = s; });
     return lf < floor ? floor : lf;
   }
+  // 수업 조회 기간보다 먼저 시작해서 이미 끝난 수강권 (그 기간 수업이 메모리에 다 없어요)
+  oldPasses(rows, lf, today) {
+    const t = rows.get('passes'), out = [], old = addDays(today, -PASS_GRACE_DAYS); if (!t) return out;
+    t.forEach((x, id) => { let p; try { p = JSON.parse(x.j); } catch (e) { return; } const s = [p.from, p.start, p.paid].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (p.end && p.end < old && s && s < lf) out.push(id); });
+    return out;
+  }
+  // 그 수강권 기간의 수업만 원본에서 읽어 .gs 계산으로 사용 횟수를 확정해요 (수강권마다 한 번)
+  async settle(cid, rows, ids, fz, mv) {
+    let lo = '9999', hi = '0000';
+    ids.forEach(id => { const p = JSON.parse(rows.get('passes').get(id).j); const s = [p.from, p.start, p.paid].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (s < lo) lo = s; if (p.end > hi) hi = p.end; });
+    const q = await this.recs(cid).where('d', '>=', lo).where('d', '<=', hi).get(); this.reads += q.size;
+    const ext = new Map(); rows.forEach((t, col) => ext.set(col, new Map(t)));
+    q.forEach(d => { const x = d.data(); if (!LESSON_COLS.has(x.col)) return; if (!ext.has(x.col)) ext.set(x.col, new Map()); ext.get(x.col).set(x.id, { j: x.j, d: x.d }); });
+    const snap = await this.propsRef.get(); this.reads++;
+    const props = (snap.exists && snap.data().p) || {};
+    for (let k = 0; k < 3; k++) {
+      const keep = this.m.get(cid); this.m.set(cid, { v: 'settle', lf: '', rows: ext, fz: {} });
+      const run = { props: Object.assign({}, props), propsDirty: {}, reads: new Set(), writes: new Map(), bumped: new Set(), members: new Set(), delMember: new Map(), scope: [cid], logs: [], partial: null, missing: new Set() };
+      let by; try { by = this.exec(run, null, 'RUN', { fn: '__usageOf_', args: [cid] }); } finally { if (keep) this.m.set(cid, keep); else this.m.delete(cid); }
+      if (run.missing.size) { await Promise.all([...run.missing].map(c => this.loadGlobal(c, props['V_' + c] || '0'))); continue; }
+      const up = [];
+      ids.forEach(id => { if (by && by[id]) { const u = Object.assign({}, by[id]); delete u.refundWait; fz[id] = u; up.push(new FieldPath('fz', id), u); } });
+      if (up.length) await this.root.collection('members').doc(enc(cid)).update(...up).catch(() => { /* 다음에 다시 계산 */ });
+      return;
+    }
+  }
+  // 저장 뒤에도 유효한 확정값만 남겨요 (그 수강권이나 그 기간 수업이 바뀌면 지워서 다음에 다시 계산)
+  fzAfter(cid, run, rows) {
+    const mm = this.m.get(cid), fz = Object.assign({}, (mm && mm.fz) || {});
+    const pw = run.writes.get('passes'), tw = ['training', 'lessonpub', 'lessonacks'].map(c => run.writes.get(c)).filter(Boolean);
+    Object.keys(fz).forEach(id => {
+      if (pw && pw.has(id)) { delete fz[id]; return; }
+      const pr = rows.get('passes') && rows.get('passes').get(id); if (!pr) { delete fz[id]; return; }
+      const end = JSON.parse(pr.j).end || '9999';
+      tw.forEach(w => w.forEach((x, rid) => { const d = x ? x.d : (rid.match(/\d{4}-\d{2}-\d{2}/) || ['0000'])[0]; if (d <= end) delete fz[id]; }));
+    });
+    return fz;
+  }
+  // 조회 기간 밖의 예전 기록을 고치거나 지우는 요청이면, 그 문서를 먼저 찾아 메모리에 올려요 (누적 기록 화면에서 예전 수업 수정 등)
+  async preloadOld(req, scope) {
+    if (!req || typeof req !== 'object') return;
+    const want = [];
+    if (req.op === 'batch' && Array.isArray(req.ops)) req.ops.slice(0, 600).forEach(o => { if (o && MEMBER_SET.has(o.col) && typeof o.id === 'string' && (o.op === 'del' || o.op === 'patch' || o.op === 'put')) want.push([o.col, o.id]); });
+    if (req.op === 'tlesson' && typeof req.id === 'string' && req.id) LESSON_COLS.forEach(c => want.push([c, req.id]));
+    const inScope = new Set(scope), have = (col, id) => scope.some(c => { const mm = this.m.get(c), t = mm && mm.rows.get(col); return !!(t && t.has(id)); });
+    const miss = want.filter(([col, id]) => !have(col, id)).slice(0, 50);
+    await Promise.all(miss.map(async ([col, id]) => {
+      const q = await this.db.collectionGroup('recs').where('c', '==', this.C).where('col', '==', col).where('id', '==', id).limit(2).get(); this.reads += Math.max(1, q.size);
+      q.forEach(d => { const mem = d.ref.parent.parent.id, cid = mem.startsWith('b64.') ? Buffer.from(mem.slice(4), 'base64url').toString() : mem; const mm = this.m.get(cid); if (!mm || !inScope.has(cid)) return; if (!mm.rows.has(col)) mm.rows.set(col, new Map()); const x = d.data(); mm.rows.get(col).set(x.id, { j: x.j, d: x.d }); });
+    }));
+  }
   // 회원 한 명이 쓰는 공통 탭 문서 (회원 목록·로그인 정보는 문서 ID = 회원 ID). 탭 버전이 같으면 다시 읽지 않아요
   async partialGlobals(cid, props) {
     const out = {}, need = [];
@@ -136,7 +187,10 @@ class Engine2 {
           q.forEach(d => { const x = d.data(); if (LOG_COLS.has(x.col) && x.d < logFrom) return; if (LESSON_COLS.has(x.col) && x.d < lf) return; put(x.col, x.id, x.j, x.d); });
         }
         if (!lf) lf = this.lessonFrom(cid, [], today);
-        this.m.set(cid, { v: mv[cid] || '0', lf: b && b.lf && b.lf < lf ? b.lf : lf, rows });
+        const fz = Object.assign({}, (b && b.fz) || {});
+        const old = this.oldPasses(rows, lf, today).filter(id => !fz[id]);
+        if (old.length) await this.settle(cid, rows, old, fz, mv);
+        this.m.set(cid, { v: mv[cid] || '0', lf: b && b.lf && b.lf < lf ? b.lf : lf, rows, fz });
       }));
     }
   }
@@ -212,7 +266,8 @@ class Engine2 {
           if (prevMember && prevMember !== mem) { run.members.add(prevMember); run.delMember.set(col + '\u0001' + id, prevMember); }
         });
       },
-      bumped(cols) { cols.forEach(c => run.bumped.add(c)); }
+      bumped(cols) { cols.forEach(c => run.bumped.add(c)); },
+      frozen(cid) { const mm = self.m.get(cid); return mm && mm.fz && Object.keys(mm.fz).length ? mm.fz : null; }
     };
   }
 
@@ -271,6 +326,7 @@ class Engine2 {
       const today = kstToday();
       const scope = this.scopeOf(req, props);
       await timed(this.loadMembers(scope, mv, today));
+      if (!memberOnly) await timed(this.preloadOld(req, scope));
       let partial = null;
       if (memberOnly && scope.length === 1) partial = await timed(this.partialGlobals(scope[0], props));
       else if (memberOnly && req.op === 'login' && req.memberNo) partial = await timed(this.loginGlobals(String(req.memberNo), props));
@@ -330,7 +386,8 @@ class Engine2 {
             if (cid === '_none') return;
             const rows = this.overlay(cid, run); run.newRows.set(cid, rows);
             const b = this.bundleOf(cid, today, rows);
-            tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: stamp, u: now }); n++;
+            const fz = this.fzAfter(cid, run, rows); (run.newFz = run.newFz || new Map()).set(cid, fz);
+            tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: stamp, u: now, fz }); n++;
             nmv[cid] = stamp;
           });
           if (n > 480) throw new Error('TOO_MANY_WRITES');
@@ -345,6 +402,8 @@ class Engine2 {
         throw e;
       }
       this._commitMem(run, newPd);
+      // 저장으로 지워진 확정값(오래된 수강권 사용 횟수)은 바로 다시 계산해요
+      for (const [cid, fz] of (run.newFz || new Map())) { const rows = run.newRows.get(cid), mm = this.m.get(cid); const old = this.oldPasses(rows, (mm && mm.lf) || kstToday(), kstToday()).filter(id => !fz[id]); if (old.length) await timed(this.settle(cid, rows, old, fz, newPd.mv)); }
       if (typeof result === 'string' && result.indexOf('"sync"') >= 0) {
         try {
           const o = JSON.parse(result);
@@ -393,7 +452,7 @@ class Engine2 {
       m.forEach((x, id) => { if (x === null) c.rows.delete(id); else c.rows.set(id, x.j); });
       c.ver = pd.p['V_' + col] || '0';
     });
-    (run.newRows || new Map()).forEach((rows, cid) => { const mm = this.m.get(cid); this.m.set(cid, { v: pd.mv[cid], lf: mm ? mm.lf : '', rows }); });
+    (run.newRows || new Map()).forEach((rows, cid) => { const mm = this.m.get(cid); this.m.set(cid, { v: pd.mv[cid], lf: mm ? mm.lf : '', rows, fz: (run.newFz && run.newFz.get(cid)) || {} }); });
   }
 
   // 회원 한 명의 전체 기록 (누적 기록 화면용). 강사는 담당 회원만
