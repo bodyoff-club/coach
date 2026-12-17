@@ -24,7 +24,9 @@ const LOG_COLS = new Set(['checkins', 'tlogs', 'msgs', 'notes', 'pains', 'selfpa
 const PASS_GRACE_DAYS = 90, LOG_DAYS = 90, LESSON_MIN_DAYS = 120, LESSON_MAX_DAYS = 730, BUNDLE_MAX = 900000;
 const ALWAYS = '9999-12-31';
 const PUB = 'pub~';
-const PARTIAL_COLS = ['clients', 'creds'];   // 회원앱 요청이 본인 문서만 읽는 공통 탭
+const PARTIAL_COLS = ['clients', 'creds'];
+const LITE_HEAVY = new Set(['assessments', 'results', 'reports', 'rx', 'snapshots', 'apub']);   // 회원 목록 요약에서 빼는 탭 (회원을 열면 받아요)
+const LITE_LOG_DAYS = 14;   // 회원앱 요청이 본인 문서만 읽는 공통 탭
 
 const enc = id => (id === '.' || id === '..' || id.startsWith('__') || id.includes('/') || Buffer.byteLength(id) > 600) ? 'b64.' + Buffer.from(id).toString('base64url') : id;
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -324,7 +326,8 @@ class Engine2 {
       const stale = [...this.g.entries()].filter(([c, v]) => v.ver !== (props['V_' + c] || '0')).map(([c]) => c);
       await timed(Promise.all(stale.map(c => this.loadGlobal(c, props['V_' + c] || '0'))));
       const today = kstToday();
-      const scope = this.scopeOf(req, props);
+      let scope = this.scopeOf(req, props);
+      if (req && req.detail && req.clientId) scope = scope.includes(String(req.clientId)) ? [String(req.clientId)] : [];   // 회원 상세: 그 회원만
       await timed(this.loadMembers(scope, mv, today));
       if (!memberOnly) await timed(this.preloadOld(req, scope));
       let partial = null;
@@ -340,7 +343,7 @@ class Engine2 {
       }
       const hasWrites = [...run.writes.values()].some(m => m.size) || Object.keys(run.propsDirty).length;
       const done = extra => ({ result, t: Object.assign({ total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: this.reads - r0, scope: scope.length }, extra || {}), logs: run.logs });
-      if (!hasWrites) return done();
+      if (!hasWrites) { if (req && req.op === 'tall' && req.full && typeof result === 'string') result = this.shapeOut(result, req, props, mv, false); return done(); }
       if (!release) { const a = Date.now(); release = await this.writeLock(); waitMs = Date.now() - a; attempts--; continue; }   // 차례가 오면 최신 상태로 한 번 더 실행해서 저장
       // 범위 밖 회원에게 쓴 경우(예: 가상 데이터 넣기) 그 회원 묶음을 먼저 읽어 둬요
       const outside = [...run.members].filter(c => c !== '_none' && !this.m.has(c));
@@ -356,8 +359,9 @@ class Engine2 {
           run.members.forEach(c => { if ((cmv[c] || '0') !== (mv[c] || '0')) throw new Conflict(); });
           Object.keys(run.propsDirty).forEach(k => { if (!/^(V_|VER$)/.test(k) && (cp[k] || null) !== (props[k] || null)) throw new Conflict(); });
           const stamp = Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex');
+          const seq = String((Number(cp.SEQ) || 0) + 1);   // 센터 저장 순번 (회원별 '언제 바뀌었나'를 시계 대신 순번으로)
           const wrote = c => { const w = run.writes.get(c); return !!(w && w.size); };
-          const np = Object.assign({}, cp); Object.keys(run.propsDirty).forEach(k => {
+          const np = Object.assign({}, cp, { SEQ: seq }); Object.keys(run.propsDirty).forEach(k => {
             if (/^V_/.test(k) && !wrote(k.slice(2))) return;   // 실제로 바꾸지 않은 탭의 버전은 올리지 않아요 (다른 요청이 괜히 다시 실행되지 않게)
             if (k in run.props) np[k] = run.props[k]; else delete np[k];
           });
@@ -387,8 +391,8 @@ class Engine2 {
             const rows = this.overlay(cid, run); run.newRows.set(cid, rows);
             const b = this.bundleOf(cid, today, rows);
             const fz = this.fzAfter(cid, run, rows); (run.newFz = run.newFz || new Map()).set(cid, fz);
-            tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: stamp, u: now, fz }); n++;
-            nmv[cid] = stamp;
+            tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: seq, u: now, fz }); n++;
+            nmv[cid] = seq;
           });
           if (n > 480) throw new Error('TOO_MANY_WRITES');
           tx.set(this.propsRef, { p: np, mv: nmv });
@@ -404,39 +408,51 @@ class Engine2 {
       this._commitMem(run, newPd);
       // 저장으로 지워진 확정값(오래된 수강권 사용 횟수)은 바로 다시 계산해요
       for (const [cid, fz] of (run.newFz || new Map())) { const rows = run.newRows.get(cid), mm = this.m.get(cid); const old = this.oldPasses(rows, (mm && mm.lf) || kstToday(), kstToday()).filter(id => !fz[id]); if (old.length) await timed(this.settle(cid, rows, old, fz, newPd.mv)); }
-      if (typeof result === 'string' && result.indexOf('"sync"') >= 0) {
-        try {
-          const o = JSON.parse(result);
-          // 화면에 주는 버전 도장을 실제 저장된 값으로 (바꾸지 않은 탭은 예전 도장 그대로)
-          if (o.sync && o.sync.vers) { Object.keys(o.sync.vers).forEach(k => { if (k !== 'today') o.sync.vers[k] = newPd.p['V_' + k] || '0'; }); result = JSON.stringify(o); }
-          if (req && req.delta === 1 && req.vers) { const d = this.deltaSync(result, run, props, req.vers); if (d) result = d; }
-        } catch (e) { /* 그대로 전체 */ }
-      } this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
+      if (typeof result === 'string' && req && req.op === 'tall' && req.full) result = this.shapeOut(result, req, newPd.p, newPd.mv, false);   // 조회 중 서버가 저장한 경우(처음 한 번 정리 등)
+      else if (typeof result === 'string' && result.indexOf('"sync"') >= 0) result = this.shapeOut(result, req, newPd.p, newPd.mv, true);
+      this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
       return done({ writes: [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size, wait: waitMs });
     } } finally { if (release) release(); }
   }
-  // 저장 응답의 동기화(sync)를 '바뀐 회원 것만'으로 줄여요. 화면이 가진 버전 이후 바뀐 게 이번 저장뿐일 때만 (아니면 null → 예전처럼 전체)
-  deltaSync(result, run, props, vers) {
-    const out = JSON.parse(result), sy = out && out.sync;
-    if (!sy || !sy.ok || !sy.partial || !sy.all || !sy.all.data || !sy.vers) return null;
-    const wrote = new Set([...run.writes.entries()].filter(([, m]) => m.size).map(([c]) => c));
-    if (wrote.has('clients') || wrote.has('staff') || wrote.has('creds')) return null;   // 담당 범위·권한이 바뀔 수 있는 저장은 전체로
-    for (const k of Object.keys(sy.vers)) {
-      if (sy.vers[k] === vers[k]) continue;
-      if (!wrote.has(k) || (props['V_' + k] || '0') !== vers[k]) return null;   // 다른 사람이 바꾼 탭이 있어요
+  /* 화면으로 보내는 TEAM 데이터 다듬기 (화면이 요청할 때만, 예전 화면·Apps Script 서버와 호환)
+     since: 화면이 마지막으로 받은 저장 순번 → 그 뒤 바뀐 회원 것만 (delta). 다른 강사가 저장해도 그 회원 것만 받아요
+     lite : 회원 목록용 요약 → 최근 기록만, 검사·리포트 등은 빼요. open 에 적은 회원(열어 본 회원)은 전부 */
+  shapeOut(result, req, p, mv, isSync) {
+    let o; try { o = JSON.parse(result); } catch (e) { return result; }
+    const T = isSync ? o && o.sync : o;
+    if (!T || !T.all || !T.all.data) return result;
+    if (T.vers) Object.keys(T.vers).forEach(k => { if (k !== 'today') T.vers[k] = p['V_' + k] || '0'; });   // 실제 저장된 버전 도장
+    T.seq = Number(p.SEQ) || 0;
+    const mOf = r => String(r.clientId || r._id || '');
+
+    const since = req && req.since != null && req.since !== '' ? Number(req.since) : null;
+    if (since != null && isFinite(since) && T.partial && !T.all.data.clients) {
+      const ch = new Set(Object.keys(mv || {}).filter(c => Number(mv[c]) > since));
+      const delta = { members: [...ch], cols: {}, arrays: [], maps: [] };
+      Object.keys(T.all.data).forEach(col => { if (MEMBER_SET.has(col) && Array.isArray(T.all.data[col])) { T.all.data[col] = T.all.data[col].filter(r => ch.has(mOf(r))); delta.cols[col] = 'member'; } });
+      ['passes', 'lessonDrafts'].forEach(k => { if (Array.isArray(T[k])) { T[k] = T[k].filter(r => ch.has(String(r.clientId))); delta.arrays.push(k); } });
+      if (T.passPlan && typeof T.passPlan === 'object') { const x = {}; Object.keys(T.passPlan).forEach(c => { if (ch.has(c)) x[c] = T.passPlan[c]; }); T.passPlan = x; delta.maps.push('passPlan'); }
+      if (T.lessonState && typeof T.lessonState === 'object') { const x = {}; Object.keys(T.lessonState).forEach(id => { const e = T.lessonState[id]; if (e && ch.has(String(e.clientId))) x[id] = e; }); T.lessonState = x; delta.maps.push('lessonState'); }
+      T.delta = delta;
     }
-    const mem = new Set([...run.members].filter(c => c !== '_none'));
-    const delta = { members: [...mem], cols: {}, arrays: [], maps: [] };
-    Object.keys(sy.all.data).forEach(col => {
-      const rows = sy.all.data[col]; if (!Array.isArray(rows) || !wrote.has(col)) return;
-      if (MEMBER_SET.has(col)) { sy.all.data[col] = rows.filter(r => mem.has(String(r.clientId))); delta.cols[col] = 'member'; }
-      else { const w = run.writes.get(col), ids = new Set([...w.keys()]); sy.all.data[col] = rows.filter(r => ids.has(r._id)); delta.cols[col] = { del: [...w.entries()].filter(([, x]) => x === null).map(([id]) => id) }; }
-    });
-    ['passes', 'lessonDrafts'].forEach(k => { if (Array.isArray(sy[k])) { sy[k] = sy[k].filter(r => mem.has(String(r.clientId))); delta.arrays.push(k); } });
-    if (sy.passPlan && typeof sy.passPlan === 'object') { const o = {}; Object.keys(sy.passPlan).forEach(c => { if (mem.has(c)) o[c] = sy.passPlan[c]; }); sy.passPlan = o; delta.maps.push('passPlan'); }
-    if (sy.lessonState && typeof sy.lessonState === 'object') { const o = {}; Object.keys(sy.lessonState).forEach(id => { const e = sy.lessonState[id]; if (e && mem.has(String(e.clientId))) o[id] = e; }); sy.lessonState = o; delta.maps.push('lessonState'); }
-    sy.delta = delta;
-    return JSON.stringify(out);
+    if (req && req.lite && !req.detail) {
+      const today = kstToday(), keep = new Set((Array.isArray(req.open) ? req.open : []).slice(0, 30).map(String));
+      const m1 = today.slice(0, 7) + '-01', prevM = addDays(m1, -1).slice(0, 7) + '-01', lessonFrom = prevM < addDays(today, -30) ? prevM : addDays(today, -30), logFrom = addDays(today, -LITE_LOG_DAYS);
+      const D = T.all.data;
+      Object.keys(D).forEach(col => {
+        if (!Array.isArray(D[col]) || !MEMBER_SET.has(col)) return;
+        if (LITE_HEAVY.has(col)) { D[col] = D[col].filter(r => keep.has(mOf(r))); return; }
+        const from = LESSON_COLS.has(col) ? lessonFrom : col === 'checkins' || col === 'tlogs' ? logFrom : null;
+        if (!from) return;
+        const last = {};
+        if (col === 'checkins') D[col].forEach(r => { const c = mOf(r); if (!last[c] || String(r.date) > String(last[c].date)) last[c] = r; });   // 회원마다 가장 최근 컨디션 1건은 남겨요 (목록의 '최근 입력')
+        D[col] = D[col].filter(r => keep.has(mOf(r)) || dateOf(col, r._id, r) >= from || last[mOf(r)] === r);
+      });
+      if (T.lessonState) Object.keys(T.lessonState).forEach(id => { const e = T.lessonState[id]; if (!e || keep.has(String(e.clientId))) return; if (String(e.date) < lessonFrom && e.confirm === '확인 완료' && e.inquiry !== '문의 접수') delete T.lessonState[id]; });
+      if (Array.isArray(T.passes)) T.passes = T.passes.map(x => { if (keep.has(String(x.clientId)) || !x.usage || !x.usage.ids) return x; const u = Object.assign({}, x.usage); delete u.ids; return Object.assign({}, x, { usage: u }); });
+      T.lite = { lessonFrom, logFrom, heavy: [...LITE_HEAVY], open: [...keep] };
+    }
+    return JSON.stringify(o);
   }
   writeLock() {
     let rel; const mine = new Promise(r => { rel = r; });
