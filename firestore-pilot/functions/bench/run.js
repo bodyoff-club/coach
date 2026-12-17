@@ -2,7 +2,7 @@
 // 개선 전(Engine, 전체 로드) vs 개선 후(Engine2, 필요한 회원·기간만) 비교
 //   사용: FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node --expose-gc bench/run.js 50 100 300 1000
 //   결과: bench/result-<날짜>.json
-const path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs'), zlib = require('zlib');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { Engine } = require('../gasrt/engine');
@@ -23,10 +23,10 @@ async function wipe(db) { for (const c of await db.listCollections()) await db.r
 async function call(e, body) {
   const r = await e.handle(JSON.stringify(body));
   const s = typeof r.result === 'string' ? r.result : JSON.stringify(r.result);
-  return { o: JSON.parse(s), t: r.t, kb: Math.round(Buffer.byteLength(s) / 102.4) / 10 };
+  return { o: JSON.parse(s), t: r.t, kb: Math.round(Buffer.byteLength(s) / 102.4) / 10, gzKb: Math.round(zlib.gzipSync(s, { level: 5 }).length / 102.4) / 10 };
 }
 const coach = (e, slot, o) => call(e, Object.assign({ as: 'coach', pass: PASS[slot] }, o));
-const row = (x, extra) => Object.assign({ ms: x.t.total, reads: x.t.reads, kb: x.kb, ok: x.o.ok !== false ? true : x.o.error }, extra || {});
+const row = (x, extra) => Object.assign({ ms: x.t.total, reads: x.t.reads, kb: x.kb, gzKb: x.gzKb, ok: x.o.ok !== false ? true : x.o.error }, extra || {});
 
 async function scenario(E, db, N) {
   const out = {};
@@ -42,6 +42,13 @@ async function scenario(E, db, N) {
   const rec = { clientId: 'b0002', date: today, ex: '스쿼트 3×10', sets: '', rpe: 7, mins: 50, painNote: '', vas: null, coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' };
   x = await coach(e, 'step3', { op: 'tlesson', act: 'complete', clientId: 'b0002', id: '', draftId: '', reqId: 'bench-' + N, rec, vers });
   out.warmLessonComplete = row(x, { leftAfter: x.o.debit && x.o.debit.leftAfter });
+  // 3-2) 같은 저장을 '바뀐 회원만' 응답으로 (개선 후 서버만)
+  if (E.prototype.deltaSync) {
+    const v2 = x.o.sync && x.o.sync.vers;
+    const rec2 = Object.assign({}, rec, { clientId: 'b0006', date: today });
+    const y = await coach(e, 'step3', { op: 'tlesson', act: 'complete', clientId: 'b0006', id: '', draftId: '', reqId: 'benchd-' + N, rec: rec2, vers: v2, delta: 1 });
+    out.warmLessonCompleteDelta = row(y, { delta: !!(y.o.sync && y.o.sync.delta) });
+  }
   // 4) 수강권 등록
   const d = { type: 'new', regular: 10, service: 0, cost: 700000, payments: [{ method: '카드', amount: 700000 }], paid: today, startMode: 'after', days: 60 };
   x = await coach(e, 'admin', { op: 'tpass', act: 'add', clientId: 'b0003', data: d, reqId: 'benchp-' + N, vers }); out.warmPassAdd = row(x);

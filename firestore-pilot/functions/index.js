@@ -8,6 +8,7 @@ const { defineSecret, defineString } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const fs = require('fs');
+const zlib = require('zlib');
 const crypto = require('crypto');
 const { Platform } = require('./gasrt/platform');   // 센터별 엔진(Engine2)으로 나눠 보내는 플랫폼 층
 
@@ -73,5 +74,10 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
     console.error(e);
   }
   res.set('Content-Type', 'application/json; charset=utf-8');
-  res.status(200).send(JSON.stringify(out));
+  const txt = JSON.stringify(out);
+  // 응답이 크면 압축해서 보내요 (브라우저가 알아서 풀어요). JSON 은 보통 1/8~1/10 로 줄어요
+  if (txt.length > 8000 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+    res.set('Content-Encoding', 'gzip'); res.set('Vary', 'Accept-Encoding');
+    res.status(200).send(zlib.gzipSync(Buffer.from(txt, 'utf8'), { level: 5 }));
+  } else res.status(200).send(txt);
 });

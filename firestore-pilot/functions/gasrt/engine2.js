@@ -276,7 +276,7 @@ class Engine2 {
       else if (memberOnly && req.op === 'login' && req.memberNo) partial = await timed(this.loginGlobals(String(req.memberNo), props));
       const run = { props: Object.assign({}, props), propsDirty: {}, reads: new Set(), writes: new Map(), bumped: new Set(), members: new Set(), delMember: new Map(), scope, logs: [], partial, missing: new Set() };
       const a = Date.now();
-      const result = this.exec(run, body, method, params);
+      let result = this.exec(run, body, method, params);
       gasMs += Date.now() - a;
       if (run.missing.size) {   // 아직 안 읽은 공통 탭이 필요했어요 → 읽고 다시 실행 (서버가 켜진 뒤 탭마다 한 번)
         await timed(Promise.all([...run.missing].map(c => this.loadGlobal(c, props['V_' + c] || '0'))));
@@ -344,9 +344,40 @@ class Engine2 {
         }
         throw e;
       }
-      this._commitMem(run, newPd); this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
+      this._commitMem(run, newPd);
+      if (typeof result === 'string' && result.indexOf('"sync"') >= 0) {
+        try {
+          const o = JSON.parse(result);
+          // 화면에 주는 버전 도장을 실제 저장된 값으로 (바꾸지 않은 탭은 예전 도장 그대로)
+          if (o.sync && o.sync.vers) { Object.keys(o.sync.vers).forEach(k => { if (k !== 'today') o.sync.vers[k] = newPd.p['V_' + k] || '0'; }); result = JSON.stringify(o); }
+          if (req && req.delta === 1 && req.vers) { const d = this.deltaSync(result, run, props, req.vers); if (d) result = d; }
+        } catch (e) { /* 그대로 전체 */ }
+      } this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
       return done({ writes: [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size, wait: waitMs });
     } } finally { if (release) release(); }
+  }
+  // 저장 응답의 동기화(sync)를 '바뀐 회원 것만'으로 줄여요. 화면이 가진 버전 이후 바뀐 게 이번 저장뿐일 때만 (아니면 null → 예전처럼 전체)
+  deltaSync(result, run, props, vers) {
+    const out = JSON.parse(result), sy = out && out.sync;
+    if (!sy || !sy.ok || !sy.partial || !sy.all || !sy.all.data || !sy.vers) return null;
+    const wrote = new Set([...run.writes.entries()].filter(([, m]) => m.size).map(([c]) => c));
+    if (wrote.has('clients') || wrote.has('staff') || wrote.has('creds')) return null;   // 담당 범위·권한이 바뀔 수 있는 저장은 전체로
+    for (const k of Object.keys(sy.vers)) {
+      if (sy.vers[k] === vers[k]) continue;
+      if (!wrote.has(k) || (props['V_' + k] || '0') !== vers[k]) return null;   // 다른 사람이 바꾼 탭이 있어요
+    }
+    const mem = new Set([...run.members].filter(c => c !== '_none'));
+    const delta = { members: [...mem], cols: {}, arrays: [], maps: [] };
+    Object.keys(sy.all.data).forEach(col => {
+      const rows = sy.all.data[col]; if (!Array.isArray(rows) || !wrote.has(col)) return;
+      if (MEMBER_SET.has(col)) { sy.all.data[col] = rows.filter(r => mem.has(String(r.clientId))); delta.cols[col] = 'member'; }
+      else { const w = run.writes.get(col), ids = new Set([...w.keys()]); sy.all.data[col] = rows.filter(r => ids.has(r._id)); delta.cols[col] = { del: [...w.entries()].filter(([, x]) => x === null).map(([id]) => id) }; }
+    });
+    ['passes', 'lessonDrafts'].forEach(k => { if (Array.isArray(sy[k])) { sy[k] = sy[k].filter(r => mem.has(String(r.clientId))); delta.arrays.push(k); } });
+    if (sy.passPlan && typeof sy.passPlan === 'object') { const o = {}; Object.keys(sy.passPlan).forEach(c => { if (mem.has(c)) o[c] = sy.passPlan[c]; }); sy.passPlan = o; delta.maps.push('passPlan'); }
+    if (sy.lessonState && typeof sy.lessonState === 'object') { const o = {}; Object.keys(sy.lessonState).forEach(id => { const e = sy.lessonState[id]; if (e && mem.has(String(e.clientId))) o[id] = e; }); sy.lessonState = o; delta.maps.push('lessonState'); }
+    sy.delta = delta;
+    return JSON.stringify(out);
   }
   writeLock() {
     let rel; const mine = new Promise(r => { rel = r; });

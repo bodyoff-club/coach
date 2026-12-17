@@ -17,6 +17,9 @@ window.TEAM_API = '$API';
 window.TEAM_ENV = 'test';
 document.addEventListener('DOMContentLoaded', function () { var b = document.createElement('div'); b.textContent = 'Firestore 시험 서버'; b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#e8590c;color:#fff;font:600 11px/1 sans-serif;padding:5px 8px;border-radius:10px;opacity:.9;pointer-events:none'; document.body.appendChild(b); });
 JS
+cp delta.js out/team/m/delta.js   # 저장 응답 줄이기 (바뀐 회원만 받아서 합치기)
+sed -i 's#<script src="config.js"></script>#<script src="config.js"></script><script src="delta.js"></script>#' out/team/m/index.html
+grep -q 'src="delta.js"' out/team/m/index.html || { echo "m/index.html 에 delta.js 를 넣지 못했어요"; exit 1; }
 sed -i "s#$OLD#$API#g" out/team/pc/index.html
 # CLUB (회원앱)
 cp -r club-src/. out/club/
