@@ -196,6 +196,13 @@ html.embed, .embed body { background: #eae9e5; }
 .embed .msave .mbtn { margin: 0; }
 .embed .mrow { display: flex; align-items: center; gap: 6px; padding: 11px 0; border-bottom: 1px solid #eee; }
 .embed .mrow:last-child { border-bottom: 0; }
+.embed .mrec { border-bottom: 1px solid #eee; padding-bottom: 6px; }
+.embed .mrec .mrow { border-bottom: 0; }
+.embed .mrec:last-child { border-bottom: 0; }
+.embed .mrec summary { cursor: pointer; color: #595853; padding: 2px 0 4px; }
+.embed .mareas { display: grid; gap: 2px; margin-top: 6px; }
+.embed .marow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f1f0ec; font-size: 14px; }
+.embed .marow:last-child { border-bottom: 0; }
 .embed .mrow .grow { flex: 1; min-width: 0; }
 .embed .mpill { border-radius: 12px; padding: 5px 9px; font-size: 12px; background: #f3f2ef; white-space: nowrap; }
 .embed .mmini { padding: 8px 10px; border-radius: 12px; border: 1px solid #e4e1da; background: #fff; font-size: 13px; white-space: nowrap; }
@@ -2001,6 +2008,11 @@ const RUN_KEYS = RUN_FIELDS.map(f => f.k);
 const hasRun = r => r.runDist !== undefined && r.runDist !== null && r.runDist !== '' || !!r.runTime;
 const hasFunc = (c, r) => activeTests(c).filter(t => !isRunT(t)).some(t => t.fields.some(f => r[f.k] !== undefined && r[f.k] !== null && r[f.k] !== ''));
 const myName = () => { const n = ME && SLOT_LIST.find(x => x.code === ME.slot); return n ? n.name : ''; };
+// 영역별 결과: PC '영역별 점수'와 같은 값(axScore · pchip). 측정하지 않은 영역은 '미측정'(0점 아님), 임시 기준 영역은 표시만 달아요
+function embAreas(c, k) {
+  const sc = axScore(c, k);
+  return `<div class="mareas">${isWL(c) ? `<div class="marow"><span>FMS 합계</span><b>${k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21'}</b></div>` : ''}${axDef(c).map(a => `<div class="marow"><span>${esc(a[0])}${isTempAx(c, a[0]) ? ' <small class="muted">임시 기준</small>' : ''}</span>${sc[a[0]] === null || sc[a[0]] === undefined ? '<span class="muted">미측정</span>' : pchip(sc[a[0]])}</div>`).join('')}<div class="marow"><span>관찰</span><b>${obsOf(c, k)}</b></div></div>`;
+}
 function embOpen(c, id) {
   const r = id && D.assessments.find(x => x._id === id && x.clientId === c._id);
   if (r) { drafts.as = Object.assign({}, r); drafts.as.shIR = shLeg(r.shIR, r.hand); drafts.as.shER = shLeg(r.shER, r.hand); asEditId = id; }
@@ -2023,14 +2035,15 @@ function asFormM(c, run) {
   }
   const body = ['height', 'weight', 'sit', 'hand'].map(k => INFO_FIELDS.find(f => f.k === k));
   const cards = tests.map((t, i) => `<section class="mcard mf"><div class="mtest-h"><b>${run ? '' : (i + 1) + '. '}${esc(shortTitle(t))}</b>${t.noFlag ? '' : `<span id="fl-${t.flag}">${fchip(null)}</span>`}</div><div class="mgrid">${t.fields.map(f => afield(f, d[f.k])).join('')}</div>${run ? '' : `<input class="mob" data-d="as.${obKey(t)}" maxlength="200" value="${esc(d[obKey(t)] || '')}" placeholder="관찰소견 (선택)">`}${t.hint ? `<div id="hint-${t.no}" class="small"></div>` : ''}${t.calc && !t.table ? `<div class="mcalc">${t.calc.map(x => `<span>${esc(x[0])} <b id="cv-${x[1]}">-</b></span>`).join('')}</div>` : ''}</section>`).join('');
-  return `<div class="mcard"><div class="mtest-h"><b>${run ? '심폐지구력' : '기능평가'} ${asEditId ? '수정' : '입력'}</b><span class="mpill">${esc(c.name)}</span></div>${embHead(d, d._need)}${!run && ath ? `<div class="mf mgrid">${body.map(f => afield(f, d[f.k])).join('')}</div>` : ''}${run ? '' : '<div class="mcalc" id="asLive"></div>'}</div>
+  return `<div class="mcard"><div class="mtest-h"><b>${run ? '심폐지구력' : '기능평가'} ${asEditId ? '수정' : '입력'}</b><span class="mpill">${esc(c.name)}</span></div>${embHead(d, d._need)}${!run && ath ? `<div class="mf mgrid">${body.map(f => afield(f, d[f.k])).join('')}</div>` : ''}</div>
     ${setBar}${cards}
+    ${run ? '' : '<section class="mcard"><div class="mtest-h"><b>영역별 결과</b><span class="mpill">입력하면 바로 계산</span></div><div id="asAreas"></div></section>'}
     <div class="msave"><button class="mbtn" data-act="asSave"${canWrite ? '' : ' disabled'}>저장</button><button class="mbtn sub" data-act="asCancel">취소</button></div>`;
 }
 function embFuncList(c) {
   const rs = D.assessments.filter(x => x.clientId === c._id && hasFunc(c, x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const rows = rs.map(r => { const k = calc(r, PAR), pub = apubOf(r._id);
-    return `<div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(r.examiner || '')}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill">${pub ? '발행됨' : '미발행'}</span><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button><button class="mmini" data-act="${pub ? 'asUnpub' : 'asPub'}" data-id="${esc(r._id)}">${pub ? '발행 취소' : '발행'}</button></div>`; }).join('');
+    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(r.examiner || '')}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill">${pub ? '발행됨' : '미발행'}</span><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button><button class="mmini" data-act="${pub ? 'asUnpub' : 'asPub'}" data-id="${esc(r._id)}">${pub ? '발행 취소' : '발행'}</button></div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
   return `<div class="mcard"><div class="mtest-h"><b>기능평가 기록</b></div>${rows || '<p class="muted">아직 기능평가 기록이 없어요.</p>'}</div><button class="mbtn" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 새 기능평가</button>`;
 }
 function embRunList(c) {
@@ -3408,6 +3421,7 @@ function scoreTable(c, k, date) {
 function updateAsLive() {
   const c = cur(), k = calc(drafts.as, PAR);
   activeTests(c).forEach(t => { if (!t.noFlag) { const f = $('fl-' + t.flag); if (f) f.innerHTML = flagChip(k, t.flag); } (t.calc || []).forEach(x => { const s = $('cv-' + x[1]); if (s) s.textContent = fv(k[x[1]], x[2]); }); if (t.hint) { const h = $('hint-' + t.no); if (h) h.innerHTML = t.hint(c, k); } });
+  const ar = $('asAreas'); if (ar) ar.innerHTML = embAreas(c, k);   // 모바일 운동검사 화면에만 있어요
   const l = $('asLive');
   if (l && isWL(c)) l.innerHTML = `<span>FMS 합계 <b>${k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21'}</b></span> <span>가장 낮은 영역 ${lowAx(c, k)}</span> <span>좌우 균형 ${pchip(k.wl['좌우 균형'])}</span> <span>관찰 <b>${obsOf(c, k)}</b></span>`;
   else if (l) l.innerHTML = `<span>나이 <b>${k.age === null ? '-' : fx(k.age, 1) + '세'}</b></span> <span>성장 단계(추정) <b>${esc(k.mstage || '-')}</b></span> <span>가장 낮은 영역 ${lowAx(c, k)}</span> <span>좌우 균형 ${pchip(k.at['좌우 균형'])}</span> <span>관찰 <b>${obsOf(c, k)}</b></span>`;

@@ -16,7 +16,7 @@
 // 코치 앱의 영역 이름·순서와 같아요 (coach index.html 의 WLAX · ATAX)
 const MA_AX_GENERAL_ = ['하체 가동성', '발목 가동성', '한발 지지력', '좌우 균형', '반사적 코어', '몸통 안정성', '상체 근력', '어깨 가동성', '한 발 균형', '체간 지구력', '심폐지구력'];
 const MA_AX_ATHLETE_ = ['발목 가동성', '고관절 가동성', '어깨 가동성', '스쿼트·정렬', '착지 조절', '동적 균형', '코어 지구력', '코어 파워', '종아리 지구력', '점프력', '한 발 순발력', '측방 민첩성', '상체 순발력', '악력', '상체 안정성', '심폐지구력', '좌우 균형'];
-const MA_VERSION_ = 'memberapp-2026-12-17.1';   // 12-17 근육통(sore) 분리 · PR 11(발행 분리) + PR 10(임시 기준 영역 제외·심폐 비교 문구 최신 계산)
+const MA_VERSION_ = 'memberapp-2026-12-17.2';   // 12-17 근육통(sore) 분리 · PR 11(발행 분리) + PR 10(임시 기준 영역 제외·심폐 비교 문구 최신 계산)
 /** 직접 실행용: 이 프로젝트에 들어 있는 Calc.gs·MemberApp.gs 버전을 실행 로그에 보여줘요 (아무것도 바꾸지 않아요) */
 function serverFileVersions() {
   Logger.log('Calc.gs: ' + (typeof BOG_CALC_VERSION_ !== 'undefined' ? BOG_CALC_VERSION_ : '버전 표시 없음(2026-12-16 이전 파일)') + ' · MemberApp.gs: ' + MA_VERSION_);
@@ -115,7 +115,8 @@ function assessOf_(c, today) {
     .map(function (p) { return Object.assign({}, p.snap, { clientId: c._id, date: String(p.date), updatedAt: String(p.at || '') }); });
   const rows = maByDate_(pubs);
   const type = memberType_(c), tmp = type === 'general' ? MA_TMP_GENERAL_ : MA_TMP_ATHLETE_, C = bogCalc_();
-  const axes = (type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_).filter(function (a) { return tmp.indexOf(a) < 0; });
+  // 12-17 진우님: 임시 기준 영역도 운영 코치 리포트처럼 모두 포함(웰니스러버 11개). 측정한 영역만 그려요(미측정은 0점 아님)
+  const axes = type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_;
   const scored = [];
   rows.forEach(function (r) {
     var k; try { k = C.calc(r, C.P); } catch (e) { return; }
@@ -129,7 +130,7 @@ function assessOf_(c, today) {
   const pick = n === 1 ? [[0, 'latest']] : n === 2 ? [[0, 'first'], [1, 'latest']] : [[0, 'first'], [n - 2, 'previous'], [n - 1, 'latest']];
   const recs = pick.map(function (p) { return { no: p[0] + 1, kind: p[1], date: scored[p[0]].date, s: scored[p[0]].s }; });
   const latest = recs[recs.length - 1].s;
-  return { type: type, n: n, axes: axes.filter(function (a) { return latest[a] !== undefined; }), recs: recs };
+  return { type: type, n: n, axes: axes.filter(function (a) { return recs.some(function (r) { return r.s[a] !== undefined; }); }), recs: recs };   // 보여 주는 검사 중 하나라도 측정한 영역 (PC radarAxes 와 같은 방식)
 }
 
 /* 심폐지구력 기록: 코치가 결과를 회원 앱에 공개했을 때만, 공개한 검사 날짜까지의 기록을 보여줘요.

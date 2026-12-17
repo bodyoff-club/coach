@@ -37,8 +37,8 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   ok(!/검사 순서대로 입력하세요|FMS는 동작마다|추천 측정 순서|막대를 머리 위로/.test(formTxt), '검사 설명·기준 안내 문구 없음');
   await fr.locator('[data-d="as.ankL"]').fill('9'); await fr.locator('[data-d="as.ankR"]').fill('12');
   await pg.waitForTimeout(300);
-  const live = await fr.locator('#asLive').innerText();
-  ok(live.length > 0, '입력 중 자동평가(Calc) = ' + live.replace(/\s+/g, ' ').slice(0, 60));
+  const live = await fr.locator('#asAreas').innerText();
+  ok(/발목 가동성/.test(live) && /미측정/.test(live), '입력 중 영역별 결과(Calc) = ' + live.replace(/\s+/g, ' ').slice(0, 80));
   await pg.screenshot({ path: '/tmp/e2e/exam-m-form.png' });
   await fr.locator('[data-act=asSave]').click();
   await fr.locator('[data-act=asPub]').first().waitFor({ timeout: 15000 });
