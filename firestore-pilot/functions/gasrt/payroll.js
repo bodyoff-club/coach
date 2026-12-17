@@ -77,13 +77,14 @@ function payMonth_(ym) {
   trainingNow_().forEach(function (r) {
     if (!r.kind || String(r.date || '').slice(0, 7) !== ym) return;   // 일반 운동기록(수업 유형 없음)·임시저장은 정산에 넣지 않아요
     const b = bk[r.clientId + '|' + r.date];
-    var slot = String(r.teacher || (b && b.coach) || r.coach || ''), gen = Number(r.teacher ? r.teacherGen : b && b.coach ? b.gen : r.gen) || 0;
-    const src = r.teacher ? '대표 지정' : b && b.coach ? '예약 강사' : '일지 강사';
+    // 지급 대상 = 대표 지정 → 일지 저장 때 고정한 강사(예약 강사, 예약 없으면 작성 강사) → (예전 기록) 예약 강사 → 담당 강사
+    var slot = String(r.teacher || r.payTo || (b && b.coach) || r.coach || ''), gen = Number(r.teacher ? r.teacherGen : r.payTo ? r.payToGen : b && b.coach ? b.gen : r.gen) || 0;
+    const src = r.teacher ? '대표 지정' : r.payTo ? (r.paySrc || '예약 강사') : b && b.coach ? '예약 강사' : '담당 강사';
     if (slot && !gen) gen = staffRow_(slot).gen;
     const p = r.passId ? passes[r.passId] : null, bs = r.passId && r.basis ? r.basis : null;
     const l = { id: r._id, date: r.date, clientId: r.clientId, name: names[r.clientId] || String(r.name || ''), kind: r.kind, status: r.status || '진행', use: r.use || '', salary: r.salary || '',
       passId: r.passId || '', passType: bs ? (bs.passType === 'migrate' ? '이관' : '신규') : '', regular: bs && bs.regular != null ? Number(bs.regular) : null, unit: bs && bs.unit != null ? Number(bs.unit) : null,
-      slot: slot, src: src, coach: String(r.coach || '') };
+      slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
     l.cat = !payPaid_(r) ? 'none' : !payAttended_(r) ? 'noshow' : payType_(r.kind);
     if (p && bs && Number(p.regular) > 0) { const nu = Math.round(Number(p.cost || 0) / Number(p.regular)); if (nu !== l.unit) l.newUnit = nu; }   // 결제금액이 바뀐 수강권 (대표 확인 후 재계산)
     get(slot || '?', slot ? gen : 0).logs.push(l);
@@ -165,7 +166,7 @@ function payCoachOf_(ym, slot, gen) {
   e.sig = paySig_([], []); payAmounts_(e, ym); return e;   // 수업이 없어도 기본급만 있는 달
 }
 function paySnap_(a) { return { total: a.pay.total, base: a.pay.base, lessons: a.pay.lessons, cats: a.pay.cats, bonus: a.pay.bonus, deduct: a.pay.deduct, sig: a.sig, setting: a.setting,
-  lines: a.logs.map(function (l) { return { id: l.id, date: l.date, name: l.name, kind: l.kind, status: l.status, salary: l.salary, cat: l.cat, passType: l.passType, regular: l.regular, unit: l.unit, rule: l.rule, amount: l.amount, src: l.src, slot: l.slot }; }) }; }
+  lines: a.logs.map(function (l) { return { id: l.id, date: l.date, name: l.name, kind: l.kind, status: l.status, salary: l.salary, cat: l.cat, passType: l.passType, regular: l.regular, unit: l.unit, rule: l.rule, amount: l.amount, src: l.src, slot: l.slot, writer: l.writer }; }) }; }
 
 function teamPay_(req, who) {
   const act = String(req.act || 'month');
@@ -197,8 +198,9 @@ function teamPay_(req, who) {
       const slot = String(req.slot || ''); if (teamCodes_().indexOf(slot) < 0) throw new Error('BAD_SLOT');
       const st = staffRow_(slot), before = payMonth_(ym).filter(function (a) { return a.logs.some(function (l) { return l.id === id; }); })[0];
       [[before && before.slot, before && before.gen], [slot, st.gen]].forEach(function (x) { if (!x[0] || x[0] === '?') return; const rr = payRow_('rec~' + ym + '~' + payKey_(x[0], x[1])); if (rr && rr.state && rr.state !== 'draft') throw new Error('CONFIRMED'); });
-      applyOps_('training', [{ op: 'patch', id: id, data: { teacher: slot, teacherGen: st.gen } }]); bumpCols_(['training']);
-      payLog_(ym, { at: now, by: who.slot, act: '수업 강사 지정', id: id, before: before ? before.alias : '', after: st.alias, why: String(req.why || '').slice(0, 100) });
+      const why = String(req.why || '').slice(0, 100);
+      applyOps_('training', [{ op: 'patch', id: id, data: { teacher: slot, teacherGen: st.gen, teacherLog: (r.teacherLog || []).concat([{ at: now, by: who.slot, from: before ? before.slot : '', to: slot, why: why }]).slice(-20) } }]); bumpCols_(['training']);
+      payLog_(ym, { at: now, by: who.slot, act: '수업 강사 지정', id: id, before: before ? before.alias : '', after: st.alias, why: why });
       return payView_(ym, who);
     }
     if (act === 'rebase') {   // 결제금액 수정 → 미확정 정산의 회당 기준 다시 계산 (대표 확인 뒤, 전후 기록)
@@ -306,6 +308,14 @@ teamOp_ = function (req, who) {
     const d = String((req.rec && req.rec.date) || ''); if (d && payClosed_(d.slice(0, 7))) throw new Error('CLOSED');
     const id = String(req.id || ''); if (id) { const old = trainingNow_().filter(function (r) { return r._id === id; })[0]; if (old && payClosed_(String(old.date).slice(0, 7))) throw new Error('CLOSED'); }
   }
+  if (req.op === 'tlesson' && req.act === 'complete') {   // 작성자 기록 · 대표가 쓰면 실제 진행 강사 지정 가능
+    PAY_WHO_ = who;
+    try {
+      const out = PAY_TOP0_(req, who);
+      if (who.role === 'admin' && req.teacher) { const d = String((req.rec && req.rec.date) || ''), id = out && (out.id || (out.rec && out.rec._id)) || String(req.id || '') || String(req.clientId || '') + '_' + d; payTeachOps_([{ col: 'training', op: 'patch', id: id, data: { teacher: String(req.teacher) } }], who, true); }
+      return out;
+    } finally { PAY_WHO_ = null; }
+  }
   if (req.op === 'tstaff' && req.pay != null) throw new Error('USE_PAY_SETTING');   // 급여 설정은 적용 시작 월과 함께 tpay setting 으로
   return PAY_TOP0_(req, who);
 };
@@ -320,8 +330,61 @@ guardOps_ = function (ops, who) {
       if ((old && old.date && payClosed_(String(old.date).slice(0, 7))) || (nd && payClosed_(String(nd).slice(0, 7)))) throw new Error('CLOSED');
     });
   }
-  tr.forEach(function (o) { if (o.data && (o.data.teacher !== undefined || o.data.teacherGen !== undefined)) throw new Error('FORBIDDEN'); });   // 수업 강사 지정은 tpay teacher 로만
-  return PAY_GUARD0_(ops, who);
+  payTeachOps_(tr, who);
+  PAY_WHO_ = who;
+  try { return PAY_GUARD0_(ops, who); } finally { if (!tr.length) PAY_WHO_ = null; }   // 저장(applyOps_)까지 작성자를 알아야 해요 → applyOps_ 뒤 비워요
+};
+
+/* 실제 진행 강사 (12-17 진우님): 저장 때 지급 대상을 고정해요 (예약 강사, 예약 없으면 작성 강사). 회원 담당이 바뀌어도 지난 수업은 그대로.
+   작성자(writer)는 따로 기록. 대표만 실제 진행 강사(teacher)를 지정·변경하고, 바꿀 때마다 이력(teacherLog·정산 이력)을 남겨요. */
+var PAY_WHO_ = null;
+const PAY_KEEP_ = ['writer', 'writerGen', 'payTo', 'payToGen', 'paySrc', 'teacher', 'teacherGen', 'teacherLog'];
+function payTeachOps_(tr, who, apply) {
+  if (!tr.length) return;
+  const ex = docsById_('training', tr.map(function (o) { return o.id; })), now = new Date().toISOString(), isAdmin = who.role === 'admin';
+  tr.forEach(function (o) {
+    if (!o.data || typeof o.data !== 'object') return;
+    const old = ex[o.id] || {}, want = o.data.teacher;
+    delete o.data.teacherGen; delete o.data.teacherLog;
+    if (want === undefined || String(want || '') === String(old.teacher || '')) { delete o.data.teacher; return; }   // 그대로 (저장 때 예전 값 유지)
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    const slot = String(want || '');
+    if (slot && teamCodes_().indexOf(slot) < 0) throw new Error('BAD_SLOT');
+    const ym = String(o.data.date || old.date || '').slice(0, 7), st = slot ? staffRow_(slot) : null;
+    if (ym && payClosed_(ym)) throw new Error('CLOSED');
+    const before = ym ? payMonth_(ym).filter(function (a) { return a.logs.some(function (l) { return l.id === o.id; }); })[0] : null;
+    [[before && before.slot, before && before.gen], [slot, st && st.gen]].forEach(function (x) { if (!ym || !x[0] || x[0] === '?') return; const rr = payRow_('rec~' + ym + '~' + payKey_(x[0], x[1])); if (rr && rr.state && rr.state !== 'draft') throw new Error('CONFIRMED'); });
+    o.data.teacher = slot || null; o.data.teacherGen = st ? st.gen : null;
+    o.data.teacherLog = (old.teacherLog || []).concat([{ at: now, by: who.slot, from: before ? before.slot : '', to: slot, why: '일지 저장 때 지정' }]).slice(-20);
+    if (ym && old._id) payLog_(ym, { at: now, by: who.slot, act: '수업 강사 지정', id: o.id, before: before ? before.alias : '', after: st ? st.alias : '자동', why: '일지 저장 때 지정' });
+  });
+  if (apply) { applyOps_('training', tr.filter(function (o) { return o.data && o.data.teacherLog; })); bumpCols_(['training']); }
+}
+function payStamp_(ops) {
+  const W = ops.filter(function (o) { return o.op === 'put' && o.data && typeof o.data === 'object'; });   // 사람이 저장하는 put 만 (시스템 patch 는 그대로)
+  if (!W.length) return;
+  const ex = docsById_('training', W.map(function (o) { return o.id; }));
+  var bk = null;
+  W.forEach(function (o) {
+    const old = ex[o.id] || null, d = o.data;
+    if (old) PAY_KEEP_.forEach(function (k) { if (d[k] === undefined && old[k] != null) d[k] = old[k]; });   // 화면이 모르는 칸도 다시 저장할 때 지우지 않아요
+    const kind = d.kind !== undefined ? d.kind : old && old.kind, date = String(d.date || (old && old.date) || ''), cid = String(d.clientId || (old && old.clientId) || '');
+    if (PAY_WHO_ && !(old && old.writer) && d.writer === undefined && kind) { d.writer = PAY_WHO_.slot; d.writerGen = staffRow_(PAY_WHO_.slot).gen; }
+    const moved = old && old.date && d.date && old.date !== d.date;
+    if (kind && cid && date && (!(old && old.payTo) || moved) && (d.payTo === undefined || moved)) {
+      if (!bk) { bk = {}; schedLive_('bookings').forEach(function (b) { if (b.clientId && b.coach && b.type !== '개인일정') bk[b.clientId + '|' + b.date] = b; }); }
+      const b = bk[cid + '|' + date], w = d.writer || (old && old.writer);
+      if (b) { d.payTo = b.coach; d.payToGen = Number(b.gen) || staffRow_(b.coach).gen; d.paySrc = '예약 강사'; }
+      else if (w) { d.payTo = w; d.payToGen = d.writerGen || (old && old.writerGen) || staffRow_(w).gen; d.paySrc = '작성 강사'; }
+    }
+  });
+}
+var PAY_APPLY0_ = applyOps_;
+applyOps_ = function (col, ops) {
+  if (col === 'training' && Array.isArray(ops) && ops.length) { try { payStamp_(ops); } catch (e) { if (e && /CLOSED|FORBIDDEN|BAD_SLOT|CONFIRMED/.test(e.message)) throw e; } }
+  const out = PAY_APPLY0_.apply(this, arguments);
+  if (col === 'training') PAY_WHO_ = null;
+  return out;
 };
 
 /* 강사 급여 설정 검사 (12-17 진우님 Q1·Q3·Q4) — 원본 payOk_ 대신

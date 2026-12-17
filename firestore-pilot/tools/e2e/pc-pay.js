@@ -12,7 +12,7 @@ const won = v => Number(v).toLocaleString('ko-KR') + '원';
   const all = await api(A, { op: 'tall', full: true }), D = (all.all || all).data;
   const c1 = D.clients.find(c => c.owner === 'step1' && !c.heldAsLead), c2 = D.clients.find(c => c.owner === 'admin' && !c.heldAsLead);
   const tr = (c, d, o) => ({ col: 'training', op: 'put', id: c._id + '_' + d, data: Object.assign({ clientId: c._id, date: d, ex: '수업', status: '진행', kind: '정규 PT', use: '차감', coach: c.owner, gen: 1 }, o) });
-  ok((await api(A, { op: 'batch', ops: [tr(c1, PREV + '-03'), tr(c1, PREV + '-05', { kind: '서비스' }), tr(c1, PREV + '-07', { status: '당일 취소·노쇼', salary: '인정' }), tr(c1, PREV + '-09', { status: '당일 취소·노쇼', salary: '제외', use: '미차감' }), tr(c2, PREV + '-04')] })).ok, '지난달 수업일지');
+  ok((await api(S1, { op: 'batch', ops: [tr(c1, PREV + '-03'), tr(c1, PREV + '-05', { kind: '서비스' }), tr(c1, PREV + '-07', { status: '당일 취소·노쇼', salary: '인정' }), tr(c1, PREV + '-09', { status: '당일 취소·노쇼', salary: '제외', use: '미차감' })] })).ok && (await api(A, { op: 'batch', ops: [tr(c2, PREV + '-04')] })).ok, '지난달 수업일지');
   let v = await api(A, { op: 'tpay', act: 'month', ym: PREV });
   for (const a of v.coaches) if (a.logs.length && a.slot !== '?') await api(A, { op: 'tpay', act: 'setting', slot: a.slot, from: PREV, pay: { base: a.slot === 'step1' ? 1000000 : 0, mode: 'fixed', rate: 30000, rules: [], svcRate: 10000, trialRate: 20000 } });
   v = await api(A, { op: 'tpay', act: 'month', ym: PREV });
@@ -47,7 +47,8 @@ const won = v => Number(v).toLocaleString('ko-KR') + '원';
   await m.click('tr[data-act=payOpen]:has-text("' + v.coaches.find(a => a.slot === 'admin').alias + '")'); await m.waitForTimeout(300);
   await m.click('[data-act=payTeacher]'); await m.selectOption('#payTeach', 'step1'); await m.fill('#payTeachWhy', '대신 수업'); await m.click('[data-act=payTeacherGo]'); await m.waitForTimeout(1500);
   const v2 = await api(A, { op: 'tpay', act: 'month', ym: PREV });
-  ok(v2.coaches.find(a => a.slot === 'step1').logs.some(l => l.id === c2._id + '_' + PREV + '-04' && l.src === '대표 지정'), '수업 강사 지정 → 그 강사에게');
+  const l2 = v2.coaches.find(a => a.slot === 'step1').logs.find(l => l.id === c2._id + '_' + PREV + '-04');
+  ok(l2 && l2.src === '대표 지정' && l2.writer === 'admin' && l2.teacherLog.slice(-1)[0].why === '대신 수업', '실제 진행 강사 지정 → 그 강사에게 · 작성자 따로 · 변경 이력');
   // 조정: 보너스 2건 (＋ 추가) · 기타 차감
   await m.click('tr[data-act=payOpen]:has-text("' + s1.alias + '")'); await m.waitForTimeout(300);
   await m.click('[data-act=payAsk][data-v=adj]'); await m.waitForTimeout(200);

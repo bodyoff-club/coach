@@ -2084,7 +2084,7 @@ const TR_STATUS = ['진행', '당일 취소·노쇼'], TR_KIND = ['정규 PT', '
 const trLessonDefault = (kind, status) => ({ use: kind === '체험 PT' ? '미차감' : '차감', salary: status === '진행' && kind !== '서비스' ? '인정' : '제외' });
 const trBlank = d => ({ date: d || todayISO(), sleepH: '', sleepQ: '', diet: '', dietMemo: '', ex: '', sets: '', rpe: '', mins: TR_MINS, painNote: '', vas: '', coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' });
 function trDraft(c) { if (!drafts.tr) drafts.tr = trBlank(); if (!drafts.tr.reqId) drafts.tr.reqId = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); return drafts.tr; }   // 새 기록은 항상 빈 양식 (같은 날짜 기록은 누적 기록에서 [수정])
-const trFrom = r => { const d = trBlank(r.date); d._id = r._id; Object.keys(d).forEach(k => { if (k !== 'date' && r[k] != null) d[k] = String(r[k]); }); if (!r.kind) Object.assign(d, { status: '', kind: '', use: '', salary: '' }); return d; };   // 예전 기록은 수업 칸 '미지정' 그대로
+const trFrom = r => { const d = trBlank(r.date); d._id = r._id; d.teacher = r.teacher || ''; Object.keys(d).forEach(k => { if (k !== 'date' && r[k] != null) d[k] = String(r[k]); }); if (!r.kind) Object.assign(d, { status: '', kind: '', use: '', salary: '' }); return d; };   // 예전 기록은 수업 칸 '미지정' 그대로
 function trNum(v, lo, hi) { if (v === '' || v == null) return null; const n = Number(v); return isFinite(n) && n >= lo && n <= hi ? n : NaN; }
 // 수업 칸 입력 (상태·유형·수강권 차감·급여 정산·처리 메모)
 // 수업 구분 (한 칸) ↔ 저장 값 kind·status. 일반 운동기록 = kind 없음 (차감·급여 미반영)
@@ -2094,7 +2094,8 @@ function trLessonFields(d) {
   const sel = (label, k, list) => `<label>${label}<select data-d="tr.${k}">${list.map(v => `<option value="${v}"${d[k] === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`, ty = trTypeOf(d);
   const type = `<label>수업 구분<select data-d="tr.type">${TR_TYPES.map(([v, n]) => `<option value="${v}"${ty === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   return type + (!d.kind ? '<p class="muted small" style="grid-column:1/-1;margin:0">일반 운동기록은 수강권 차감과 급여 정산에 들어가지 않아요. 수면·식단·컨디션만 적으면 자동으로 일반 운동기록이 돼요.</p>' :
-    sel('수강권', 'use', TR_USE) + sel('급여 정산', 'salary', TR_PAY) + `<label>처리 메모 (선택)<input data-d="tr.reason" maxlength="200" value="${esc(d.reason)}" placeholder="예: 당일 취소, 서비스 제공"></label>`);
+    sel('수강권', 'use', TR_USE) + sel('급여 정산', 'salary', TR_PAY) + `<label>처리 메모 (선택)<input data-d="tr.reason" maxlength="200" value="${esc(d.reason)}" placeholder="예: 당일 취소, 서비스 제공"></label>`
+    + (isAdminView() && !TEAMX.off ? `<label>실제 진행 강사<select data-d="tr.teacher"><option value="">자동 · 예약 강사 (예약 없으면 작성자)</option>${PX.staff.filter(s => s.code === 'admin' || s.active !== false).map(s => `<option value="${esc(s.code)}"${d.teacher === s.code ? ' selected' : ''}>${esc(staffName(s.code))}</option>`).join('')}</select></label>` : ''));
 }
 // 하단 버튼: 수업 = 임시저장 / 수업 완료 및 전송 (완료된 수업 수정은 '수정 완료 및 전송'), 일반 운동기록 = 저장
 function trButtons(d, editRow) {
@@ -2451,13 +2452,13 @@ function payLineTbl(a) {
     const t = adm && !a.pay.snap && !(PAYX.data[PAYX.ym] || {}).closed && PAYX.ask && PAYX.ask.k === 'teacher' && PAYX.ask.id === l.id;
     return `<tr><td>${esc(l.date)}</td><td>${esc(l.name)}</td><td>${esc(l.kind)}${l.status && l.status !== '진행' ? ' · ' + esc(l.status) : ''}</td><td>${l.passType ? esc(l.passType) + ' ' + l.regular + '회권' : '<span class="muted">-</span>'}</td>
       <td>${l.unit != null ? won(l.unit) : '-'}${l.newUnit != null ? `<br><span class="chip warn">변경 ${won(l.newUnit)}</span>` : ''}</td><td>${esc(l.rule || '')}</td><td><b>${l.cat === 'none' ? '0원' : l.amount == null ? '-' : won(l.amount)}</b>${l.newAmount != null && l.newAmount !== l.amount ? `<br><span class="small muted">재계산 시 ${won(l.newAmount)}</span>` : ''}</td>
-      <td>${l.cat === 'none' ? '<span class="chip none">미인정</span>' : l.issue ? `<span class="chip danger">${esc(l.issue)}</span>` : '<span class="chip ok">인정</span>'}</td><td class="small">${esc(l.src || '')}</td>
+      <td>${l.cat === 'none' ? '<span class="chip none">미인정</span>' : l.issue ? `<span class="chip danger">${esc(l.issue)}</span>` : '<span class="chip ok">인정</span>'}</td><td class="small">${esc(l.src || '')}${l.writer && l.writer !== l.slot ? '<br><span class="muted">작성 ' + esc(staffName(l.writer)) + '</span>' : ''}</td>
       ${adm ? `<td>${t ? `<select id="payTeach">${staffOpts(l.slot)}</select><input id="payTeachWhy" maxlength="100" placeholder="사유 (선택)" style="max-width:140px"><button class="btn small primary" data-act="payTeacherGo" data-id="${esc(l.id)}">지정</button><button class="btn small" data-act="payCancel">취소</button>` : a.pay.snap ? '' : `<button class="btn small" data-act="payTeacher" data-id="${esc(l.id)}">수업 강사</button>`}</td>` : ''}</tr>`;
   }).join('');
   const f = (k, l) => `<button class="btn small${cat === k ? ' primary' : ''}" data-act="payCat" data-v="${k}">${l}</button>`;
   return `<div class="bar" style="flex-wrap:wrap">${f('', '전체')}${PAY_CATS.map(([k, l]) => f(k, l)).join('')}${f('none', '급여 미인정 (0원)')}</div>
-    <div class="scroll"><table class="grid"><thead><tr><th>날짜</th><th>회원</th><th>유형</th><th>수강권 · 정규 횟수</th><th>회당 기준</th><th>적용 규칙</th><th>지급액</th><th>인정 여부</th><th>강사 기준</th>${adm ? '<th></th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="10" class="muted">해당 수업이 없어요</td></tr>'}</tbody></table></div>
-    <p class="small muted">합계 ${won(ls.reduce((n, l) => n + (l.cat === 'none' ? 0 : l.amount || 0), 0))} · 강사 기준: 대표 지정 → 예약 강사 → 일지 강사 순서예요. 회원 이관·담당 변경과 관계없이 실제 수업한 강사에게 들어가요.</p>`;
+    <div class="scroll"><table class="grid"><thead><tr><th>날짜</th><th>회원</th><th>유형</th><th>수강권 · 정규 횟수</th><th>회당 기준</th><th>적용 규칙</th><th>지급액</th><th>인정 여부</th><th>지급 기준 · 작성자</th>${adm ? '<th></th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="10" class="muted">해당 수업이 없어요</td></tr>'}</tbody></table></div>
+    <p class="small muted">합계 ${won(ls.reduce((n, l) => n + (l.cat === 'none' ? 0 : l.amount || 0), 0))} · 지급 대상: 일지 저장 때 예약 강사(예약 없으면 작성자)로 정해지고, 대체 수업이면 대표가 실제 진행 강사로 바꿔요(이력 저장). 회원 이관·담당 변경과 관계없이 그대로예요.</p>`;
 }
 function payMoneyEdit(a) {
   const p = a.pay, row = (k, x, i) => `<div class="bar"><input type="number" min="0" step="1" data-pay="${k}a" data-i="${i}" value="${x ? x.amount : ''}" placeholder="금액 (원)" style="max-width:150px"><input data-pay="${k}w" data-i="${i}" maxlength="100" value="${esc(x ? x.why : '')}" placeholder="사유" style="max-width:320px"></div>`;
@@ -3836,6 +3837,7 @@ document.addEventListener('click', async e => {
       case 'trDraftSave': case 'trDone': {   // 임시저장 / 수업 완료 및 전송 — 서버가 한 번에 처리 (같은 수업 ID 유지, 중복 차감·발행 없음)
         const d0 = trDraft(c), b = trBuild(c, d0); if (b.err) { toast(b.err); break; }
         const req = a === 'trDraftSave' ? { op: 'tlesson', act: 'draft', clientId: c._id, id: d0.draftId || '', rec: b.rec } : { op: 'tlesson', act: 'complete', clientId: c._id, id: d0._id || '', draftId: d0.draftId || '', reqId: d0.reqId || '', rec: b.rec };
+        if (a === 'trDone' && isAdminView() && d0.teacher && d0.teacher !== ((d0._id && (D.training.find(x => x._id === d0._id) || {}).teacher) || '')) req.teacher = d0.teacher;   // 대표가 쓸 때 실제 진행 강사 지정 (이력은 서버)
         if (trBusy) break; trBusy = true; t.disabled = true;
         if (a === 'trDone' && !d0._id && D.training.some(x => x.clientId === c._id && x.date === b.rec.date)) { trBusy = false; toast('이 날짜에는 이미 기록이 있어요. 누적 기록에서 [수정]해 주세요'); break; }
         try { await rpc(req); toast(a === 'trDraftSave' ? '임시저장했어요. 회원앱에는 보이지 않아요' : d0._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요'); drafts.tr = null; }

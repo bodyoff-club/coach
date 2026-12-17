@@ -13,8 +13,8 @@ const PREV = new Date(Date.parse(CUR + '-01T00:00:00Z') - 864e5).toISOString().s
   const all = await api(PASS.admin, { op: 'tall', full: true }), D = (all.all || all).data;
   const c1 = D.clients.find(c => c.owner === 'step1' && !c.heldAsLead), c2 = D.clients.find(c => c.owner === 'admin' && !c.heldAsLead);
   const tr = (c, d, o) => ({ col: 'training', op: 'put', id: c._id + '_' + d, data: Object.assign({ clientId: c._id, date: d, ex: '수업', status: '진행', kind: '정규 PT', use: '차감', coach: c.owner, gen: 1 }, o) });
-  const w = await api(PASS.admin, { op: 'batch', ops: [tr(c1, PREV + '-03'), tr(c1, PREV + '-05', { kind: '서비스' }), tr(c1, PREV + '-07', { status: '당일 취소·노쇼', salary: '인정' }), tr(c2, PREV + '-04')] });
-  ok(w.ok, '지난달 수업일지 4건 넣기 ' + (w.error || ''));
+  const w = await api(PASS.step1, { op: 'batch', ops: [tr(c1, PREV + '-03'), tr(c1, PREV + '-05', { kind: '서비스' }), tr(c1, PREV + '-07', { status: '당일 취소·노쇼', salary: '인정' })] }), w2 = await api(PASS.admin, { op: 'batch', ops: [tr(c2, PREV + '-04')] });
+  ok(w.ok && w2.ok, '지난달 수업일지 4건 넣기 (작성 강사 = 지급 대상) ' + (w.error || w2.error || ''));
   let v0 = await api(PASS.admin, { op: 'tpay', act: 'month', ym: PREV });
   ok(v0.ok, '지난달 정산 조회 (서버 PAY_FROM=' + PREV + ' 필요) ' + (v0.error || ''));
   // 시험 기준: 고정 금액 방식 (수강권 연결 없이도 계산). step1 기본급 100만 원

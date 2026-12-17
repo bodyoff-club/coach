@@ -304,6 +304,7 @@
         const draftId = T.draftId; T.draftId = '';
         T.reqId = T.reqId || ('q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));   // 같은 요청을 다시 보내도 한 번만 저장·차감
         const req = mode === 'draft' ? { op: 'tlesson', act: 'draft', clientId: cid, id: draftId || '', rec } : { op: 'tlesson', act: 'complete', clientId: cid, id: prev && prev._id || '', draftId: draftId || '', reqId: T.reqId, rec };
+        if (admin && mode !== 'draft' && o.teacher && o.teacher !== (old.teacher || '')) req.teacher = o.teacher;   // 대표가 쓸 때 실제 진행 강사 지정 (이력은 서버)
         T.busy++;
         teamOp(req, mode === 'draft' ? '임시저장했어요. 회원앱에는 보이지 않아요' : prev && prev._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요')
           .then(async r => { T.reqId = ''; T.busy--; T.busy++; const ok = await reload(); if (ok && mode !== 'draft' && r && r.id && !m.l.some(x => x._id === r.id)) alert('서버에는 저장됐지만 화면에 아직 보이지 않아요. 잠시 뒤 새로고침해 주세요.'); })
@@ -594,7 +595,7 @@
         + '</section>' + box(fold('정산 처리 이력', (v.log || []).slice().reverse().map(e => '<p><small>' + esc(String(e.at).slice(5, 16).replace('T', ' ')) + ' · ' + esc(crew[T.cI(e.by)] || e.by) + '</small><br>' + esc(e.act) + (e.slot ? ' · ' + esc(crew[T.cI(e.slot)] || e.slot) : '') + (e.before != null || e.after != null ? ' · ' + wonN(e.before) + ' → ' + wonN(e.after) : '') + (e.why ? ' · ' + esc(e.why) : '') + '</p>').join('') || empty));
     };
     T.payCoach = k => { const a = T.payA[k]; panel(esc(a.alias) + ' · ' + labelMonth(), payTable(a) + payWarn(a) + payActions(a)); };
-    const lineRow = (l, a) => '<div class=logrow><span class=grow>' + esc(md(l.date)) + ' · ' + esc(l.name) + '<small>' + esc(l.kind) + (l.status && l.status !== '진행' ? ' · ' + esc(l.status) : '') + (l.passType ? ' · ' + l.passType + ' ' + l.regular + '회권' : '') + (l.unit != null ? ' · 회당 기준 ' + won(l.unit) : '') + (l.rule ? ' · ' + esc(l.rule) : '') + (l.src && l.src !== '일지 강사' ? ' · ' + l.src : '') + (l.issue ? ' · <b class=warn>' + esc(l.issue) + '</b>' : '') + (l.newUnit != null ? ' · 결제금액 변경 → ' + won(l.newUnit) + ' (예상 ' + wonN(l.newAmount) + ')' : '') + '</small></span><b>' + (l.amount == null ? '–' : won(l.amount)) + '<small>' + (l.cat === 'none' ? '급여 미인정' : '급여 인정') + '</small></b>' + (admin && a && !a.pay.snap && !(PAY[month] || {}).closed && l.id ? bt('강사', 'TEAM.payTeacher(\'' + l.id + '\')', 'mini') : '') + '</div>';
+    const lineRow = (l, a) => '<div class=logrow><span class=grow>' + esc(md(l.date)) + ' · ' + esc(l.name) + '<small>' + (l.src ? esc(l.src) + (l.writer && l.writer !== l.slot ? ' · 작성 ' + esc(crew[T.cI(l.writer)] || l.writer) : '') + ' · ' : '') + esc(l.kind) + (l.status && l.status !== '진행' ? ' · ' + esc(l.status) : '') + (l.passType ? ' · ' + l.passType + ' ' + l.regular + '회권' : '') + (l.unit != null ? ' · 회당 기준 ' + won(l.unit) : '') + (l.rule ? ' · ' + esc(l.rule) : '') + (l.src && l.src !== '일지 강사' ? ' · ' + l.src : '') + (l.issue ? ' · <b class=warn>' + esc(l.issue) + '</b>' : '') + (l.newUnit != null ? ' · 결제금액 변경 → ' + won(l.newUnit) + ' (예상 ' + wonN(l.newAmount) + ')' : '') + '</small></span><b>' + (l.amount == null ? '–' : won(l.amount)) + '<small>' + (l.cat === 'none' ? '급여 미인정' : '급여 인정') + '</small></b>' + (admin && a && !a.pay.snap && !(PAY[month] || {}).closed && l.id ? bt('강사', 'TEAM.payTeacher(\'' + l.id + '\')', 'mini') : '') + '</div>';
     T.payLines = (k, cat) => {
       const a = T.payA[k], src = a.pay.snap ? a.pay.snap.lines : a.logs, ls = src.filter(l => l.cat === cat), none = cat === 'noshow' ? src.filter(l => l.cat === 'none' && l.status !== '진행') : src.filter(l => l.cat === 'none' && l.status === '진행' && (cat === 'reg' ? !['서비스', '체험 PT'].includes(l.kind) : l.kind === (cat === 'svc' ? '서비스' : '체험 PT')));
       panel(esc(a.alias) + ' · ' + (CATS.find(x => x[0] === cat) || [])[1], (ls.map(l => lineRow(l, a)).join('') || empty) + (none.length ? fold('급여 미인정 ' + none.length + '건 (0원)', none.map(l => lineRow(l, a)).join('')) : '') + '<p class=subline>합계 ' + won(ls.reduce((n, l) => n + (l.amount || 0), 0)) + (a.pay.snap ? ' · 확정 당시 내역' : '') + '</p>');
@@ -1271,7 +1272,8 @@
         const bar = '<div class=lessonBar data-plain="' + (plain ? 1 : 0) + '">' + (done ? '' : '<button class=draftBtn name=mode value=draft>임시저장</button>') +
           '<button class=doneBtn name=mode value=done>' + (done ? '수정 완료 및 전송' : '수업 완료 및 전송') + '</button><button class=plainBtn name=mode value=plain>기록 저장</button></div>' +
           (T.draftId ? '<p class=muted><small><span class=draftTag>임시저장</span> 이어서 작성 중이에요. 회원앱에는 아직 보이지 않아요.</small></p>' : done ? '' : '<p class=muted><small>수업 완료 및 전송을 누르면 수강권 차감·급여·수업 횟수에 반영되고 회원앱에 자동으로 보내져요.</small></p>');
-        return h.replace(tail, bar + '</form>');
+        const tsel = admin && !plain ? '<label>실제 진행 강사 <small class=muted>(대체 수업일 때만 바꿔 주세요)</small><select name=teacher><option value="">자동 · 예약 강사 (예약 없으면 작성자)</option>' + T.codes.map((code, c) => crew[c] ? '<option value="' + esc(code) + '"' + ((o.raw && o.raw.teacher) === code ? ' selected' : '') + '>' + esc(crew[c]) + '</option>' : '').join('') + '</select></label>' : '';
+        return h.replace(tail, tsel + bar + '</form>');
       }
       return h;
     };

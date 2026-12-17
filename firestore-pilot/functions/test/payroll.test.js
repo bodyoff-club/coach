@@ -34,10 +34,13 @@ test.before(async () => {
   assert.strictEqual((await call({ op: 'pilotSeed', pass: A })).ok, true);
   await setFrom(PREV);   // 시험: 지난달을 정산 시작 월로
   const cl = (id, owner) => ({ col: 'clients', op: 'put', id, data: { name: '정산 ' + id, owner, type: '웰니스러버', createdAt: T } });
-  const r = await coach(A, { op: 'batch', ops: [cl('c1', 'step1'), cl('c2', 'admin'), cl('c3', 'step1'), cl('c4', 'step1'),
+  assert.ok((await coach(A, { op: 'batch', ops: [cl('c1', 'step1'), cl('c2', 'admin'), cl('c3', 'step1'), cl('c4', 'step1')] })).ok);
+  const r1 = await coach(A, { op: 'batch', ops: [tr('c2', day(4)), tr('c2', day(8))] });
+  assert.ok(r1.ok, JSON.stringify(r1));
+  const r = await coach(S1, { op: 'batch', ops: [
     tr('c1', day(3)), tr('c1', day(5), { kind: '서비스' }), tr('c1', day(7), { status: '당일 취소·노쇼', salary: '인정', use: '차감' }),
     tr('c1', day(9), { status: '당일 취소·노쇼', salary: '제외', use: '미차감' }), tr('c1', day(11), { kind: '체험 PT', use: '미차감' }), tr('c1', day(13), { kind: '' }),
-    tr('c3', day(4)), tr('c4', day(6)), tr('c2', day(4)), tr('c2', day(8)) ] });
+    tr('c3', day(4)), tr('c4', day(6)) ] });
   assert.ok(r.ok, JSON.stringify(r));
   const ps = (cid, id, regular, service, cost, type) => ({ op: 'put', id, data: { clientId: cid, type: type || 'new', regular, service, cost, paid: day(1), start: day(1), end: CUR + '-28', startMode: 'date', from: day(1), used0: { regular: 0, service: 0 }, coach: 'step1', gen: 1, by: 'admin', createdAt: new Date().toISOString(), log: [] } });
   await run('applyOps_', ['passes', [ps('c1', 'P1', 20, 2, 2000000), ps('c3', 'P3', 10, 0, 500000, 'migrate'), ps('c4', 'P4', 30, 0, 1000000)]]);
@@ -98,8 +101,8 @@ test('강사는 본인 것만 (금액 포함) · 다른 강사·합계 없음 ·
     assert.strictEqual((await coach(S1, { op: 'tpay', act, ym: PREV, slot: 'step1', gen: 1 })).error, 'FORBIDDEN', act);
 });
 
-test('실제 수업 강사: 대표 지정 → 그 강사에게 · 화면 저장으로는 못 바꿈', async () => {
-  assert.strictEqual((await coach(A, { op: 'batch', ops: [{ col: 'training', op: 'patch', id: 'c2_' + day(8), data: { teacher: 'step1' } }] })).error, 'FORBIDDEN');
+test('실제 수업 강사: 대표 지정 → 그 강사에게 · 강사는 못 바꿈', async () => {
+  assert.strictEqual((await coach(S1, { op: 'batch', ops: [{ col: 'training', op: 'patch', id: 'c1_' + day(3), data: { teacher: 'admin' } }] })).error, 'FORBIDDEN');
   const r = await pay({ act: 'teacher', id: 'c2_' + day(8), slot: 'step1', why: '대체 수업' });
   assert.ok(r.ok, JSON.stringify(r));
   const s = mine(r, 'step1'), l = line(s, 'c2_' + day(8));
@@ -108,6 +111,43 @@ test('실제 수업 강사: 대표 지정 → 그 강사에게 · 화면 저장�
   assert.strictEqual(l.issue, '수강권 연결 없음', '비율 방식인데 수강권 없음 → 임의 계산 안 함');
   await pay({ act: 'teacher', id: 'c2_' + day(8), slot: 'admin', why: '되돌림' });
   assert.ok(r.log.some(e => e.act === '수업 강사 지정'));
+  const doc = (await run('trainingNow_', [])).find(x => x._id === 'c2_' + day(8));
+  assert.deepStrictEqual(doc.teacherLog.map(x => [x.from, x.to, x.why]), [['admin', 'step1', '대체 수업'], ['step1', 'admin', '되돌림']], '지급 대상 변경 이력');
+});
+
+test('지급 대상 기본값: 예약 강사 → (예약 없으면) 작성 강사 · 작성자 따로 기록 · 담당 변경에도 유지 · 다시 저장해도 지정 유지', async () => {
+  const d1 = day(15), d2 = day(16), d3 = day(17);
+  // 예약은 step1, 일지는 대표가 씀 → 지급 = 예약 강사(step1), 작성자 = admin
+  await run('applyOps_', ['bookings', [{ op: 'put', id: 'BKp', data: { date: d1, time: '10:00', len: 50, coach: 'step1', gen: 1, clientId: 'c2', type: '정규', state: '' } }]]); await run('bumpCols_', [['bookings']]);
+  assert.ok((await coach(A, { op: 'batch', ops: [tr('c2', d1), tr('c2', d2)] })).ok);
+  let v = await month(A), L = id => v.coaches.flatMap(a => a.logs.map(l => Object.assign({ who: a.slot }, l))).find(l => l.id === id);
+  assert.deepStrictEqual([L('c2_' + d1).who, L('c2_' + d1).src, L('c2_' + d1).writer], ['step1', '예약 강사', 'admin']);
+  assert.deepStrictEqual([L('c2_' + d2).who, L('c2_' + d2).src, L('c2_' + d2).writer], ['admin', '작성 강사', 'admin'], '예약 없이 쓴 수업 = 작성 강사');
+  // 예약을 나중에 바꾸거나 지워도 저장 때 정한 지급 대상 유지
+  await run('applyOps_', ['bookings', [{ op: 'del', id: 'BKp' }]]); await run('bumpCols_', [['bookings']]);
+  v = await month(A); assert.strictEqual(L('c2_' + d1).who, 'step1');
+  // 회원 담당 변경 (c1: step1 → admin) → 지난 수업 지급 대상 그대로
+  const before = L('c1_' + day(3)).who;
+  assert.ok((await coach(A, { op: 'ttransfer', ids: ['c1'], to: 'admin', note: '시험', bookings: 'keep' })).ok);
+  v = await month(A); assert.strictEqual(L('c1_' + day(3)).who, before, '담당 변경에도 유지');
+  assert.ok((await coach(A, { op: 'ttransfer', ids: ['c1'], to: 'step1', note: '되돌림', bookings: 'keep' })).ok);
+  // 대표가 쓰면서 실제 진행 강사 지정 → 이력 · 다시 저장(teacher 없이)해도 유지
+  assert.ok((await coach(A, { op: 'batch', ops: [tr('c2', d3, { teacher: 'step1' })] })).ok);
+  v = await month(A); assert.deepStrictEqual([L('c2_' + d3).who, L('c2_' + d3).src], ['step1', '대표 지정']);
+  assert.ok((await coach(A, { op: 'batch', ops: [tr('c2', d3, { ex: '수업 수정' })] })).ok);
+  v = await month(A); assert.strictEqual(L('c2_' + d3).who, 'step1', '다시 저장해도 지정 유지');
+  assert.strictEqual(L('c2_' + d3).teacherLog.length, 1);
+  // 수업 완료(tlesson)로 쓸 때도: 강사가 쓰면 작성자 기록, 강사가 teacher 를 보내도 무시 · 대표는 지정 가능
+  const d4 = day(18), d5 = day(19);
+  const t1 = await coach(S1, { op: 'tlesson', act: 'complete', clientId: 'c3', teacher: 'admin', rec: { date: d4, ex: '수업', status: '진행', kind: '정규 PT', use: '차감', salary: '인정' } });
+  assert.ok(t1.ok, JSON.stringify(t1));
+  const t2 = await coach(A, { op: 'tlesson', act: 'complete', clientId: 'c3', teacher: 'step1', rec: { date: d5, ex: '수업', status: '진행', kind: '정규 PT', use: '차감', salary: '인정' } });
+  assert.ok(t2.ok, JSON.stringify(t2));
+  v = await month(A);
+  assert.deepStrictEqual([L('c3_' + d4).who, L('c3_' + d4).src, L('c3_' + d4).writer], ['step1', '작성 강사', 'step1'], '강사가 보낸 teacher 는 무시');
+  assert.deepStrictEqual([L('c3_' + d5).who, L('c3_' + d5).src, L('c3_' + d5).writer], ['step1', '대표 지정', 'admin']);
+  await run('applyOps_', ['training', [{ op: 'del', id: 'c3_' + d4 }, { op: 'del', id: 'c3_' + d5 }]]); await run('passSettle_', ['c3']);
+  await run('applyOps_', ['training', [{ op: 'del', id: 'c2_' + d1 }, { op: 'del', id: 'c2_' + d2 }, { op: 'del', id: 'c2_' + d3 }]]); await run('bumpCols_', [['training']]);
 });
 
 test('기본급 조정·보너스·기타 차감 (사유 필수, 설정은 그대로)', async () => {
