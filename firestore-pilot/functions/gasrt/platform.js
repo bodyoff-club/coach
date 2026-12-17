@@ -166,19 +166,20 @@ class Platform {
     return { ok: true };
   }
 
-  // 매일 앱 푸시: 센터 설정 push.dailyHour(한국 시각, 0~23)가 지금 시각인 센터만 오늘의 과제를 보내요
-  async pushDaily(hour) {
+  // 정기 알림: 매시 정각에 불려요(hour = 한국 시각). 앱 푸시를 켠 센터마다 그 센터 설정(오늘의 과제·컨디션·수업 전날 안내 시각)과 맞는 알림만 보내요
+  async notifyHourly(hour) {
     await this.config();
     const q = await this.db.collection('centers').where('status', '==', 'active').get(), done = [];
     for (const d of q.docs) {
       const x = d.data();
-      if (!x.push || x.push.on !== true || Number(x.push.dailyHour) !== hour) continue;
+      if (!x.push || x.push.on !== true) continue;
       const c = await this.center(d.id);
-      try { await c.eng.handle(null, 'RUN', { fn: 'pushDaily', args: [] }); done.push(d.id); } catch (e) { console.error('pushDaily', d.id, e); }
+      try { const r = await c.eng.handle(null, 'RUN', { fn: 'notifyHourly_', args: [hour] }); const o = r.result || {}; if (o.task || o.cond || o.remind) done.push(d.id); } catch (e) { console.error('notifyHourly', d.id, e); }
     }
     await this.flush(true);
     return done;
   }
+  pushDaily(hour) { return this.notifyHourly(hour); }
 
   // 센터별 사용량: 메모리에 모았다가 1분에 한 번 이하로 더해요 (요청마다 쓰지 않게)
   async flush(force) {

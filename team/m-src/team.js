@@ -647,6 +647,24 @@
       if (!confirm(defaults[c] + ' 슬롯을 새 강사에게 발급할까요? 이전 강사의 기록·급여와는 분리돼요.')) return;
       try { await teamOp({ op: 'tgrant', code: T.codes[c] }, '권한을 발급했어요'); await reload(); settings(); } catch (e) { alert(errMsg(e)); }
     };
+    // 회원앱 알림 설정 (대표). 새 서버에서만 보여요 (예전 서버는 BAD_OP → 숨김)
+    const NOTI = [['task', '오늘의 운동과제', '오늘 과제가 있는 회원에게', true], ['cond', '컨디션 작성 안내', '오늘 컨디션을 안 쓴 회원에게', true], ['remind', '수업 전날 예약 안내', '다음 날 예약이 있는 회원에게', true],
+      ['lesson', '수업일지 도착', '', false], ['reply', '코치님 답장 도착', '', false], ['booking', '수업 예약 등록·변경·취소', '', false], ['pass', '수강권 등록·재등록', '', false], ['report', '기능평가·결과 리포트 발행', '', false]];
+    async function notifyBox() {
+      const box = document.getElementById('notifyBox'); if (!box) return;
+      let r; try { r = await rpc({ op: 'tnotify' }); } catch (e) { box.remove(); return; }
+      const hours = h => Array.from({ length: 24 }, (_, i) => '<option value=' + i + (i === h ? ' selected' : '') + '>' + (i < 12 ? '오전 ' : '오후 ') + (i % 12 || 12) + '시</option>').join('');
+      box.innerHTML = '<details class=notifySet><summary>회원앱 알림 설정</summary><form onsubmit="notifySave(event)" style="display:grid;gap:8px;margin-top:8px">' +
+        (r.push && !r.push.ready ? '<p class=muted>앱 푸시가 아직 준비되지 않았어요 (' + esc(r.push.why || '') + '). 알림함에는 기록돼요.</p>' : '') +
+        '<b>정기 알림 (한국 시간)</b>' + NOTI.filter(x => x[3]).map(x => '<label style="display:flex;gap:8px;align-items:center"><input type=checkbox name=' + x[0] + '_on' + (r.cfg[x[0]].on ? ' checked' : '') + '><span style="flex:1">' + x[1] + '<br><small class=muted>' + x[2] + '</small></span><select name=' + x[0] + '_hour style="width:auto;flex:none">' + hours(r.cfg[x[0]].hour) + '</select></label>').join('') +
+        '<b>즉시 알림</b>' + NOTI.filter(x => !x[3]).map(x => '<label style="display:flex;gap:8px;align-items:center"><input type=checkbox name=' + x[0] + '_on' + (r.cfg[x[0]].on ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') +
+        '<small class=muted>푸시는 알림을 켠 회원에게만 가요. 수강이 끝났거나 환불한 회원은 정기 알림에서 빠져요.</small><button class=btn>알림 설정 저장</button></form></details>';
+    }
+    W.notifySave = async e => {
+      e.preventDefault(); const f = e.target.elements, cfg = {};
+      NOTI.forEach(x => { cfg[x[0]] = { on: f[x[0] + '_on'].checked }; if (x[3]) cfg[x[0]].hour = Number(f[x[0] + '_hour'].value); });
+      try { await teamOp({ op: 'tnotify', act: 'set', cfg }, '알림 설정을 저장했어요'); } catch (er) { alert(errMsg(er)); }
+    };
     W.addStaffForm = async () => {
       const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
       // 새 서버(Firestore)는 대표가 여기서 강사 계정 비밀번호를 정해요. 예전 Apps Script 서버는 BAD_OP → 아래 예전 안내
@@ -788,7 +806,8 @@
     W.unreadManagerNotices = () => admin ? managerNotices.filter(n => !n.read).length : 0;
     W.readManagerNotice = j => { const n = managerNotices[j]; if (!admin || !n) return; n.read = true; draw(); alertBox(); if (n.id) teamOp({ op: 'tread', ids: [n.id] }).catch(() => {}); };
     const origSettings = W.settings;
-    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); }); sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '<small>걸린 시간 = 버튼을 누른 뒤 서버 응답까지. 서버 처리 = 그중 Apps Script 안에서 데이터를 읽고 계산한 시간이에요.</small></details>'); };
+    W.settings = () => { origSettings(); sheet.querySelectorAll('p.muted').forEach(x => { if (/시안/.test(x.textContent)) x.remove(); });
+      if (admin) sheet.insertAdjacentHTML('beforeend', '<div id=notifyBox></div>'), notifyBox(); sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '<small>걸린 시간 = 버튼을 누른 뒤 서버 응답까지. 서버 처리 = 그중 Apps Script 안에서 데이터를 읽고 계산한 시간이에요.</small></details>'); };
     // 상담 회원
     W.saveLead = async (form, i) => {
       const f = Object.fromEntries(new FormData(form));

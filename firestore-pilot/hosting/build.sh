@@ -27,7 +27,8 @@ cat > out/club/preview/config.js <<JS
 // [Firestore 시험] 개발 프로젝트 $P 의 시험 서버에 연결해요. 운영·테스트 Apps Script 와 따로예요.
 self.BOG_API = '$API';
 self.BOG_PREVIEW_SERVER = 'team';
-self.BOG_PREVIEW = true; // 저장 이름 bogp_ (운영 bog_ 와 따로), 앱 푸시 끔, 서비스워커 저장 안 함
+self.BOG_PREVIEW = true; // 저장 이름 bogp_ (운영 bog_ 와 따로), 서비스워커 저장 안 함
+self.BOG_PUSH = true;    // 새 서버: 앱 푸시 켜기·알림함·알림 누르면 해당 화면 (push-sw.js)
 if (self.document) document.addEventListener('DOMContentLoaded', function () { var b = document.createElement('div'); b.textContent = 'Firestore 시험 서버'; b.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99999;background:#e8590c;color:#fff;font:600 11px/1 sans-serif;padding:5px 8px;border-radius:10px;opacity:.9;pointer-events:none'; document.body.appendChild(b); });
 JS
 sed -i "s#https://script.google.com\"#$ORIGIN\"#; s#<link rel=\"preconnect\" href=\"https://script.google.com\">#<link rel=\"preconnect\" href=\"$ORIGIN\">#" out/club/index.html

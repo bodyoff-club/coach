@@ -83,10 +83,10 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
   } else res.status(200).send(txt);
 });
 
-// 매일 앱 푸시: 매시 정각에 깨어나서, 센터 설정 push.dailyHour 가 지금(한국 시각)인 센터만 오늘의 과제 알림을 보내요.
-// (예전 Apps Script 의 pushDaily 시간 트리거 대신. 센터마다 시간을 문서로 바꿀 수 있어요. push.on 이 아니면 아무것도 하지 않아요)
+// 정기 알림: 매시 정각에 깨어나서, 센터마다 대표 설정(오늘의 과제 8시·컨디션 20시·수업 전날 안내 18시 기본)과 시각이 맞는 알림만 보내요.
+// (예전 Apps Script 시간 트리거 대신. push.on 이 아닌 센터는 아무것도 하지 않아요)
 exports.pushHourly = onSchedule({ schedule: '0 * * * *', timeZone: 'Asia/Seoul', region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', maxInstances: 1, timeoutSeconds: 120 }, async () => {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-  const done = await getPlatform().pushDaily(hour);
-  if (done.length) console.log('pushDaily', hour, done.join(','));
+  const done = await getPlatform().notifyHourly(hour);
+  if (done.length) console.log('notifyHourly', hour, done.join(','));
 });

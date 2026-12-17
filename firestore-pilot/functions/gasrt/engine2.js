@@ -16,11 +16,11 @@ const vm = require('vm');
 const { makeGlobals } = require('./shims');
 
 // 회원별로 나누는 탭 (나머지는 센터 공통)
-const MEMBER_COLS = ['passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
+const MEMBER_COLS = ['inbox', 'passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
 const MEMBER_SET = new Set(MEMBER_COLS);
 // 기간을 나눠 읽는 탭: 수업 관련은 '아직 끝나지 않은 수강권 시작일'부터(차감 계산에 필요), 일상 기록은 최근 90일
 const LESSON_COLS = new Set(['training', 'lessonpub', 'lessonacks']);
-const LOG_COLS = new Set(['checkins', 'tlogs', 'msgs', 'notes', 'pains', 'selfpain']);
+const LOG_COLS = new Set(['inbox', 'checkins', 'tlogs', 'msgs', 'notes', 'pains', 'selfpain']);
 const PASS_GRACE_DAYS = 90, LOG_DAYS = 90, LESSON_MIN_DAYS = 120, LESSON_MAX_DAYS = 730, BUNDLE_MAX = 900000;
 const ALWAYS = '9999-12-31';
 const PUB = 'pub~';
@@ -42,6 +42,15 @@ const memberOf = (col, id, o) => String((o && o.clientId) || ((col === 'results'
 
 // 평가 알고리즘(Calc.gs)으로 계산되는 기록: 저장할 때 그때의 알고리즘 버전(cv = 버전@해시)을 문서에 함께 남겨요. 기존 기록은 건드리지 않아요
 const CALC_COLS = new Set(['assessments', 'results', 'apub', 'reports']);
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//;
+function postPush(r) {
+  return new Promise(res => {
+    if (!PUSH_HOST.test(String(r.url || ''))) { res({ code: 0 }); return; }
+    const u = new URL(r.url);
+    const req = require('https').request({ method: 'POST', hostname: u.hostname, path: u.pathname + u.search, headers: Object.assign({ 'Content-Length': '0' }, r.headers || {}), timeout: 8000 }, resp => { resp.resume(); resp.on('end', () => res({ code: resp.statusCode || 0 })); });
+    req.on('timeout', () => req.destroy(new Error('TIMEOUT'))); req.on('error', () => res({ code: 0 })); req.end();
+  });
+}
 class Conflict extends Error { constructor() { super('CONFLICT'); } }
 
 class Engine2 {
@@ -284,11 +293,25 @@ class Engine2 {
   exec(run, body, method, params) {
     const g = makeGlobals(run, this.opts);
     g.__HOST = this.host(run);
+    g.__pushLater = reqs => { (run.pushQ = run.pushQ || []).push(...reqs); };   // 알림 푸시: 저장이 끝난 뒤에 보내요 (notify.js)
     const ctx = vm.createContext(g);
     this.src.scripts.forEach(s => s.runInContext(ctx));
     if (method === 'RUN') return ctx[params.fn].apply(null, params.args || []);
     const out = ctx.doPost({ postData: { contents: body, type: 'text/plain' }, parameter: {} });
     return out && out._text != null ? out._text : JSON.stringify(out);
+  }
+
+  // 알림 깨우기 신호 보내기 (저장이 끝난 뒤). 같은 기기에 같은 알림은 한 번만. 404·410(앱 삭제·알림 끔)은 등록을 지워요
+  async sendPushes(q) {
+    const seen = new Set(), list = q.filter(r => { const k = r.url + '|' + r.key; if (seen.has(k)) return false; seen.add(k); return true; });
+    let codes;
+    try {
+      if (this.opts.pushSender) codes = this.opts.pushSender(list.map(r => ({ url: r.url, headers: r.headers, key: r.key })));
+      else codes = await Promise.all(list.map(r => postPush(r)));
+    } catch (e) { console.error('push', e); return; }
+    const gone = list.filter((r, i) => codes[i] && (codes[i].code === 404 || codes[i].code === 410)).map(r => r.sub);
+    this.pushStats = (this.pushStats || 0) + list.length;
+    if (gone.length) (this.goneQ = this.goneQ || []).push(...gone);   // 저장 차례(잠금)가 끝난 뒤 handle 에서 정리해요
   }
 
   // 회원의 저장 뒤 내용 (메모리 + 이번 요청의 저장). 공유 메모리는 저장이 끝난 뒤에만 바꿔요
@@ -319,6 +342,11 @@ class Engine2 {
   }
 
   async handle(body, method = 'POST', params = {}) {
+    const r = await this.handle0(body, method, params);
+    if (this.goneQ && this.goneQ.length) { const g = this.goneQ.splice(0); await this.handle0(null, 'RUN', { fn: 'notifyGone_', args: [g] }).catch(e => console.error('push gone', e)); }
+    return r;
+  }
+  async handle0(body, method = 'POST', params = {}) {
     const t0 = Date.now(), r0 = this.reads; this.reqs++;
     let dbMs = 0, gasMs = 0, attempts = 0;
     const timed = async p => { const a = Date.now(); try { return await p; } finally { dbMs += Date.now() - a; } };
@@ -327,7 +355,7 @@ class Engine2 {
     try { for (;;) {
       if (++attempts > 12) throw new Error('BUSY');
       const snap = await timed(this.propsRef.get()); this.reads++;
-      const pd = snap.exists ? snap.data() : {}, props = pd.p || {}, mv = pd.mv || {};
+      const pd = snap.exists ? snap.data() : {}, props = pd.p || {}, mv = pd.mv || {}, cvw = Object.assign({}, mv, pd.rv || {});   // cvw = 화면용 회원 버전 (알림함만 바뀐 회원은 강사 화면에 다시 보내지 않아요)
       // 회원앱 요청은 센터 공통 탭을 통째로 읽지 않아요: 본인 회원 문서·로그인 문서만, 그 밖의 탭은 실제로 쓰일 때만
       const memberOnly = method !== 'RUN' && !!req && req.as !== 'coach';
       if (!memberOnly) await timed(this.warmGlobals(props));
@@ -352,7 +380,7 @@ class Engine2 {
       }
       const hasWrites = [...run.writes.values()].some(m => m.size) || Object.keys(run.propsDirty).length;
       const done = extra => ({ result, t: Object.assign({ total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: this.reads - r0, scope: scope.length }, extra || {}), logs: run.logs });
-      if (!hasWrites) { if (req && req.op === 'tall' && req.full && typeof result === 'string') result = this.shapeOut(result, req, props, mv, false); return done(); }
+      if (!hasWrites) { if (req && req.op === 'tall' && req.full && typeof result === 'string') result = this.shapeOut(result, req, props, cvw, false); return done(); }
       if (!release) { const a = Date.now(); release = await this.writeLock(); waitMs = Date.now() - a; attempts--; continue; }   // 차례가 오면 최신 상태로 한 번 더 실행해서 저장
       // 범위 밖 회원에게 쓴 경우(예: 가상 데이터 넣기) 그 회원 묶음을 먼저 읽어 둬요
       const outside = [...run.members].filter(c => c !== '_none' && !this.m.has(c));
@@ -393,7 +421,8 @@ class Engine2 {
             });
           });
           // 회원 묶음 다시 쓰기 (회원당 문서 1개)
-          const nmv = Object.assign({}, cmv);
+          const nmv = Object.assign({}, cmv), nrv = Object.assign({}, cur.rv || {});
+          const real = new Set(); run.writes.forEach((m, col) => { if (col === 'inbox' || !MEMBER_SET.has(col)) return; m.forEach((x, id) => { const mem = x ? x.m : run.delMember.get(col + '\u0001' + id); if (mem) real.add(mem); const old = run.delMember.get(col + '\u0001' + id); if (old) real.add(old); }); });
           run.newRows = new Map();
           run.members.forEach(cid => {
             if (cid === '_none') return;
@@ -402,10 +431,11 @@ class Engine2 {
             const fz = this.fzAfter(cid, run, rows); (run.newFz = run.newFz || new Map()).set(cid, fz);
             tx.set(this.root.collection('members').doc(enc(cid)), { c: this.C, j: b.j, lf: b.lf, v: seq, u: now, fz }); n++;
             nmv[cid] = seq;
+            if (real.has(cid)) delete nrv[cid]; else nrv[cid] = cur.rv && cur.rv[cid] != null ? cur.rv[cid] : (cmv[cid] || '0');   // 알림함만 바뀜 → 화면용 버전은 그대로
           });
           if (n > 480) throw new Error('TOO_MANY_WRITES');
-          tx.set(this.propsRef, { p: np, mv: nmv });
-          newPd = { p: np, mv: nmv };
+          tx.set(this.propsRef, { p: np, mv: nmv, rv: nrv });
+          newPd = { p: np, mv: nmv, rv: nrv };
         }));
       } catch (e) {
         if (e instanceof Conflict) continue;
@@ -415,10 +445,11 @@ class Engine2 {
         throw e;
       }
       this._commitMem(run, newPd);
+      if (run.pushQ && run.pushQ.length) await this.sendPushes(run.pushQ);
       // 저장으로 지워진 확정값(오래된 수강권 사용 횟수)은 바로 다시 계산해요
       for (const [cid, fz] of (run.newFz || new Map())) { const rows = run.newRows.get(cid), mm = this.m.get(cid); const old = this.oldPasses(rows, (mm && mm.lf) || kstToday(), kstToday()).filter(id => !fz[id]); if (old.length) await timed(this.settle(cid, rows, old, fz, newPd.mv)); }
-      if (typeof result === 'string' && req && req.op === 'tall' && req.full) result = this.shapeOut(result, req, newPd.p, newPd.mv, false);   // 조회 중 서버가 저장한 경우(처음 한 번 정리 등)
-      else if (typeof result === 'string' && result.indexOf('"sync"') >= 0) result = this.shapeOut(result, req, newPd.p, newPd.mv, true);
+      if (typeof result === 'string' && req && req.op === 'tall' && req.full) result = this.shapeOut(result, req, newPd.p, Object.assign({}, newPd.mv, newPd.rv), false);   // 조회 중 서버가 저장한 경우(처음 한 번 정리 등)
+      else if (typeof result === 'string' && result.indexOf('"sync"') >= 0) result = this.shapeOut(result, req, newPd.p, Object.assign({}, newPd.mv, newPd.rv), true);
       this.writesN += [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size + 1;
       return done({ writes: [...run.writes.values()].reduce((a, m) => a + m.size, 0) + run.members.size, wait: waitMs });
     } } finally { if (release) release(); }

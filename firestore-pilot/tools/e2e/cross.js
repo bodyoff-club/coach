@@ -92,7 +92,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await c.reload(); await c.waitForSelector('#nextLesson:not([hidden])', { timeout: 20000 }).catch(() => {});
   const nl = await c.evaluate(() => { const b = document.getElementById('nextLesson'); return b && !b.hidden ? b.innerText.replace(/\s+/g, ' ') : ''; });
   ok(/다음 수업/.test(nl) && /09:00/.test(nl), '회원앱 홈 다음 수업 1건: ' + nl);
-  const bell = await c.evaluate(() => [...document.querySelectorAll('#homeAlertList [data-sched-go]')].map(b => b.innerText.replace(/\s+/g, ' ')));
+  const bell = await c.evaluate(() => [...document.querySelectorAll('#homeAlertList [data-sched-go], #homeAlertList [data-inbox-id*="bk~"]')].map(b => b.innerText.replace(/\s+/g, ' ')));
   ok(bell.some(t => /취소/.test(t)) && bell.some(t => /바뀌었/.test(t)), '회원앱 알림: 예약 변경·취소 ' + bell.length + '건');
   await c.waitForTimeout(3500); await c.evaluate(() => { if (document.getElementById('fortune').open && window.closeFortune) closeFortune(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }); await c.waitForTimeout(600);
   await c.click('#nextLesson'); await c.waitForTimeout(800);

@@ -44,6 +44,7 @@ function loadSources(dir, opts) {
   const files = [['Calc.gs', read('Calc.gs')], ['Code.gs', code], ['MemberApp.gs', read('MemberApp.gs')], ['TeamApp.gs', read('TeamApp.gs')]];
   if (opts.extra) opts.extra.forEach(f => files.push([path.basename(f), fs.readFileSync(f, 'utf8')]));
   files.push(['store-override.js', fs.readFileSync(path.join(__dirname, 'store-override.js'), 'utf8')]);
+  files.push(['notify.js', fs.readFileSync(path.join(__dirname, 'notify.js'), 'utf8')]);   // 회원앱 알림함·푸시 (저장 함수를 감싸요, 새 서버 전용)
   const calcHash = crypto.createHash('sha256').update(read('Calc.gs')).digest('hex').slice(0, 12);
   const calcVer = (read('Calc.gs').match(/BOG_CALC_VERSION_\s*=\s*'([^']*)'/) || [])[1] || '';
   return { scripts: files.map(([name, src]) => new vm.Script(src, { filename: name })), calcHash, calcVer };

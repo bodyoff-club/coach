@@ -1491,6 +1491,10 @@ body.is-login { background-color: #f8f7f3; }
 .alert-item b { font-size: 14px; }
 .alert-item small { grid-column: 2; font-size: 12px; color: #7a6d50; }
 .alert-item span { grid-column: 2; font-size: 13px; color: #4b4436; word-break: keep-all; }
+.alert-item.is-read { background: #fff; border-color: #eee; }
+.alert-item.is-read::before { background: transparent; }
+.alert-all { width: 100%; margin-top: 2px; padding: 9px 12px; border: 0; border-radius: 12px; background: transparent; color: #7a6d50; font-size: 13px; font-weight: 700; text-align: center; }
+.inbox-list { display: grid; gap: 8px; margin: 8px 0; }
 .alert-item i { grid-column: 3; grid-row: 1 / span 3; align-self: center; font-style: normal; font-size: 16px; color: #7a6d50; }
 
 /* 오늘 쿠키를 열었으면 홈의 다시 보기 아이콘을 숨겨요 (다음 날 새 쿠키) */
@@ -2194,12 +2198,15 @@ const rqId = d => TOKEN.slice(-12) + '|' + d;
 const isRead = m => readQ[rqId(m.date)] === m.key;
 const unreadReplies = () => ((S && S.memos) || []).filter(m => m.reply && m.unread && !isRead(m));
 function renderAlert() {
-  const need = !!S && !condDone(), un = S ? unreadReplies() : [], lw = waitingLessons(), pn = passNotice(), sv = schedNewEvents();
-  $('homeAlertBadge').hidden = !(need || un.length || lw.length || pn || sv.length);
-  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건', pn && pn.title, sv.length && '예약 변경·취소 ' + sv.length + '건'].filter(Boolean).join(', '));
-  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0 || !!pn || sv.length > 0;
-  $('homeAlertList').innerHTML = sv.slice(0, 5).map(ev => '<button type="button" class="alert-item" data-sched-go="1"><b>' + (ev.kind === '취소' ? '수업 예약이 취소됐어요' : '수업 예약이 바뀌었어요') + '</b><small>' + esc(String(ev.at || '').slice(0, 10)) + '</small><span>' + esc(ev.text) + '</span><i aria-hidden="true">›</i></button>').join('') + (pn ? '<button type="button" class="alert-item" data-pass-open="' + esc(pn.id) + '"><b>' + esc(pn.title) + '</b><small>' + esc(pn.sub) + '</small><span>' + esc(pn.text) + '</span><i aria-hidden="true">›</i></button>' : '') + lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
-    (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
+  const ib = inboxUnread(), byInbox = !!INBOX;   // 새 서버: 예약 변경·코치님 답장은 알림함 항목으로 보여요 (같은 내용이 두 번 나오지 않게)
+  const ibL = new Set(ib.filter(x => x.kind === 'lesson' && x.go).map(x => x.go.id));   // 같은 수업은 알림함 항목 하나로
+  const need = !!S && !condDone(), un = S && !byInbox ? unreadReplies() : [], lw = waitingLessons().filter(l => !ibL.has(l.lessonId)), pn = passNotice(), sv = byInbox ? [] : schedNewEvents();
+  $('homeAlertBadge').hidden = !(need || un.length || lw.length || pn || sv.length || ib.length);
+  $('homeNotificationsButton').setAttribute('aria-label', ['알림', ib.length && '새 알림 ' + ib.length + '개', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건', pn && pn.title, sv.length && '예약 변경·취소 ' + sv.length + '건'].filter(Boolean).join(', '));
+  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0 || !!pn || sv.length > 0 || ib.length > 0;
+  $('homeAlertList').innerHTML = ib.slice(0, 5).map(inboxItemHtml).join('') + sv.slice(0, 5).map(ev => '<button type="button" class="alert-item" data-sched-go="1"><b>' + (ev.kind === '취소' ? '수업 예약이 취소됐어요' : '수업 예약이 바뀌었어요') + '</b><small>' + esc(String(ev.at || '').slice(0, 10)) + '</small><span>' + esc(ev.text) + '</span><i aria-hidden="true">›</i></button>').join('') + (pn ? '<button type="button" class="alert-item" data-pass-open="' + esc(pn.id) + '"><b>' + esc(pn.title) + '</b><small>' + esc(pn.sub) + '</small><span>' + esc(pn.text) + '</span><i aria-hidden="true">›</i></button>' : '') + lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+    (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '') +
+    (byInbox && INBOX.items.length ? '<button type="button" class="alert-all" data-inbox-all="1">알림 전체 보기' + (ib.length > 5 ? ' (새 알림 ' + ib.length + '개)' : '') + ' ›</button>' : '');
   const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
   $('replyBubble').hidden = !showReply;
   if (showReply) hideBibiMessage();
@@ -2679,6 +2686,55 @@ async function loadPasses() {
   if (S) renderAlert();
   if (S && LESSONS && LESSONS.length) renderHistory();   // 수업 카드의 '지금 남은 횟수'
 }
+/* ───────── 알림함 (새 서버 tinbox) ─────────
+   수업일지·코치님 답장·예약 등록/변경/취소·수강권·기능평가·리포트·오늘의 과제·컨디션·수업 전날 안내가 서버 알림함에 쌓여요.
+   안 읽은 알림은 종 모양에 빨간 점. 누르면 읽음으로 바뀌고 그 화면으로 가요. 예전 서버(BAD_OP)면 알림함 없이 예전처럼 보여요. */
+let INBOX = null;
+const inboxUnread = () => (INBOX ? INBOX.items.filter(x => !x.read) : []);
+const inboxWhen = at => { const d = new Date(at); if (isNaN(d)) return ''; const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return korDate(k.slice(0, 10)) + ' ' + k.slice(11, 16); };
+function inboxItemHtml(x) { return '<button type="button" class="alert-item' + (x.read ? ' is-read' : '') + '" data-inbox-id="' + esc(x.id) + '"><b>' + esc(x.title) + '</b><small>' + esc(inboxWhen(x.at)) + '</small><span>' + esc(x.body) + '</span><i aria-hidden="true">›</i></button>'; }
+async function loadInbox() {
+  try { const r = await capi({ op: 'tinbox' }); INBOX = { items: Array.isArray(r.items) ? r.items : [], unread: Number(r.unread) || 0 }; }
+  catch (e) { if (e.message === 'BAD_OP') INBOX = null; }
+  if (S) renderAlert();
+}
+async function inboxRead(ids, all) {
+  if (!INBOX) return;
+  INBOX.items.forEach(x => { if (all || ids.includes(x.id)) x.read = true; });
+  if (S) renderAlert();
+  try { await capi(all ? { op: 'tinboxRead', all: true } : { op: 'tinboxRead', ids }); } catch (e) { /* 다음에 불러올 때 다시 맞춰요 */ }
+}
+// 알림을 누르면 그 화면으로 (앱 푸시 알림을 눌렀을 때도 같아요)
+function goTarget(go) {
+  if (!go || !S) return;
+  closeHomePopovers(); try { if ($('detail').open) $('detail').close(); } catch (e) { /* 무시 */ }
+  const v = go.v, id = go.id ? String(go.id) : '';
+  if (v === 'lesson') { if (lessonsList().some(x => x.lessonId === id)) goLesson(id); else { showPage('history', true); selectHistoryTab('journal'); loadLessons().then(() => goLesson(id)).catch(() => {}); } }
+  else if (v === 'msg') goReply(go.date || '');
+  else if (v === 'booking') openSched();
+  else if (v === 'pass') { passSel = id || passSel; renderPassBody(); $('passDialog').showModal(); loadPasses(); }
+  else if (v === 'assess') showPage('assessment', true);
+  else if (v === 'report') openReport(id, go.title || '결과 리포트');
+  else if (v === 'cond') showPage('condition', true);
+  else showPage('home', true);
+}
+function openInboxAll() {
+  closeHomePopovers();
+  const L = INBOX ? INBOX.items : [];
+  openDetail('알림', (L.some(x => !x.read) ? '<button type="button" class="alert-all" data-inbox-readall="1">모두 읽음으로 표시</button>' : '') + '<div class="inbox-list">' + (L.length ? L.map(inboxItemHtml).join('') : '<p class="home-alert-empty">알림이 없어요.</p>') + '</div><p class="settings-note">최근 60일 알림이에요.</p>');
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-inbox-id]');
+  if (a) { const x = INBOX && INBOX.items.find(i => i.id === a.dataset.inboxId); if (!x) return; if (!x.read) inboxRead([x.id]); goTarget(x.go); return; }
+  if (e.target.closest('[data-inbox-all]')) { openInboxAll(); return; }
+  if (e.target.closest('[data-inbox-readall]')) { inboxRead([], true); openInboxAll(); }
+});
+// 앱 푸시 알림을 눌러서 열었을 때: 주소의 ?go=… 또는 서비스워커가 보낸 메시지
+let pendingGo = null;
+try { const q = new URLSearchParams(location.search); if (q.get('go')) { pendingGo = { go: JSON.parse(q.get('go')), id: q.get('nid') || '' }; history.replaceState(null, '', location.pathname); } } catch (e) { pendingGo = null; }
+function runPendingGo() { if (!pendingGo || !S) return; const p = pendingGo; pendingGo = null; if (p.id) inboxRead([p.id]); goTarget(p.go); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.type === 'bog-go') { pendingGo = { go: d.go, id: d.id || '' }; if (S) { loadInbox(); runPendingGo(); } } });
+
 /* ───────── 수업 예약 (TEAM 서버 tnext) ─────────
    홈 수강권 카드 위에 '다음 수업' 한 줄 → 누르면 앞으로의 예약 전체 + 최근 30일 변경·취소 안내.
    예약이 바뀌거나 취소되면 홈 알림(종 모양)에 보여요. 본 알림은 이 기기에 기억해요. 서버에 없는 요청(BAD_OP)이면 숨겨요. */
@@ -3141,7 +3197,7 @@ function installHtml() {
   const and = '<h3>갤럭시·안드로이드</h3>' + (instEvt ? '<button type="button" class="inst-btn" data-inst="go">바로 설치하기</button>' : '') + '<ol class="how-steps"><li><b>크롬</b>이나 <b>삼성 인터넷</b>으로 이 주소를 열어요.</li><li>메뉴(<b>⋮</b> 또는 <b>≡</b>)를 눌러요.</li><li><b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러요.</li></ol>';
   return inapp + (IS_IOS ? ios + and : and + ios) + '<p class="inst-note">아이콘으로 앱을 처음 열 때 회원번호와 비밀번호를 한 번 더 입력해 주세요. 그다음부터는 자동으로 로그인돼요.</p><button type="button" class="inst-btn inst-copy" data-inst="copy">링크 복사하기</button>';
 }
-const PUSHST = { sup: ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window) && !PREVIEW, on: false, known: false, busy: false, msg: '', synced: '' };
+const PUSHST = { sup: ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window) && (!PREVIEW || !!window.BOG_PUSH), on: false, known: false, busy: false, msg: '', synced: '' };
 function keyBytes(b64u) { const p = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/'), raw = atob(p + '===='.slice(p.length % 4 || 4)), o = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) o[i] = raw.charCodeAt(i); return o; }
 function keyIs(sub, b64u) { try { const a = new Uint8Array(sub.options.applicationServerKey), b = keyBytes(b64u); return a.length === b.length && a.every((v, i) => v === b[i]); } catch (e) { return true; } }
 async function pushSync() {
@@ -3180,11 +3236,11 @@ async function pushLeave(tk) {
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); PUSHST.on = false; PUSHST.known = false; PUSHST.synced = ''; if (!sub) return; const ep = sub.endpoint; await sub.unsubscribe(); if (tk) capi({ op: 'punsub', endpoint: ep, token: tk }).catch(() => {}); } catch (e) { /* 무시 */ }
 }
 function pushRow() {
-  if (!S || !S.push || !S.push.on || TOKEN.indexOf('s1.') !== 0 || PREVIEW) return '';
+  if (!S || !S.push || !S.push.on || TOKEN.indexOf('s1.') !== 0 || (PREVIEW && !window.BOG_PUSH)) return '';
   const standalone = IS_STANDALONE;
-  if (!PUSHST.sup) return IS_IOS && !standalone ? '<p class="settings-note">아이폰은 홈 화면에 추가한 앱에서만 과제 알림을 켤 수 있어요.</p>' : '';
+  if (!PUSHST.sup) return IS_IOS && !standalone ? '<p class="settings-note">아이폰은 홈 화면에 추가한 앱에서만 앱 알림을 켤 수 있어요.</p>' : '';
   if (!PUSHST.known) return '';
-  return (PUSHST.on ? '<button class="home-settings-link" type="button" data-push="off"' + (PUSHST.busy ? ' disabled' : '') + '>과제 알림 끄기</button>' : '<button class="home-settings-link" type="button" data-push="on"' + (PUSHST.busy ? ' disabled' : '') + '>' + (PUSHST.busy ? '켜는 중…' : '과제 알림 받기') + '</button>') +
+  return (PUSHST.on ? '<button class="home-settings-link" type="button" data-push="off"' + (PUSHST.busy ? ' disabled' : '') + '>앱 알림 끄기</button>' : '<button class="home-settings-link" type="button" data-push="on"' + (PUSHST.busy ? ' disabled' : '') + '>' + (PUSHST.busy ? '켜는 중…' : '앱 알림 받기') + '</button>') +
     (PUSHST.msg ? '<p class="settings-warn" role="alert">' + esc(PUSHST.msg) + '</p>' : '');
 }
 
@@ -3212,7 +3268,7 @@ async function load(first) {
     const mk = String((r.member && r.member.no) || ls.get(NKEY) || TOKEN.slice(-12)) + '|' + r.today, pf = ls.get(FKEY + 'p'), po = ls.get(FKEY + 'op');
     if (po === mk && !r.fortuneOpened) { r.fortuneOpened = r.fortuneSeen = true; capi({ op: 'mfortune', open: true }).then(() => ls.del(FKEY + 'op'), () => {}); }
     else if (pf === mk && !r.fortuneSeen) { r.fortuneSeen = true; capi({ op: 'mfortune' }).then(() => ls.del(FKEY + 'p'), () => {}); }
-    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); loadPasses(); loadSched(); pushSync(); scheduleMidnight();
+    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); loadPasses(); loadSched(); loadInbox(); pushSync(); scheduleMidnight(); runPendingGo();
     if (first) { speakAsBibi('안녕하세요, 비비예요!'); scheduleBibiMessage(); }
     maybeAutoFortune(); flushReads();
   } catch (e) {
@@ -3312,6 +3368,7 @@ document.addEventListener('visibilitychange', () => {
 })();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
   if (!PREVIEW) { navigator.serviceWorker.register('./sw.js').catch(() => { /* 없어도 동작해요 */ }); return; }
+  if (window.BOG_PUSH) { navigator.serviceWorker.register('push-sw.js', { scope: './' }).catch(() => { /* 무시 */ }); return; }   // 새 서버: 앱 푸시 받기·알림 누르면 해당 화면 (화면은 저장하지 않아요)
   // 검수 주소: 운영 앱의 저장본(서비스워커)과 섞이지 않게 preview 폴더 전용 서비스워커(저장 안 함)를 써요
   navigator.serviceWorker.register('preview/sw.js', { scope: 'preview/' }).catch(() => { /* 무시 */ });
 });
