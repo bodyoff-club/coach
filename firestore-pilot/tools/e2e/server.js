@@ -12,7 +12,8 @@ const PASS = { admin: 'adminPW1', step1: 'step1PW1', staff2: 'staff2PW1', staff1
 const E = new (process.env.GAS ? Engine : Engine2)(db, { center: 'bodyoff', gasDir: F + '/gas', slotPasses: PASS, extra: [F + '/gasrt/seed-pilot.js'] });
 const ROOT = process.argv[2];
 const LOG = [];
-E.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [{ pass: PASS.admin }] }).then(() => console.log('seeded'), e => console.log('seed fail', e));
+let SEED = null;
+E.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [{ pass: PASS.admin }] }).then(r => { SEED = r.result; console.log('seeded'); }, e => console.log('seed fail', e));
 http.createServer(async (req, res) => {
   if (req.url.startsWith('/api')) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -22,6 +23,7 @@ http.createServer(async (req, res) => {
     catch (e) { res.writeHead(200); res.end(JSON.stringify({ ok: false, error: String(e.message) })); }
     return;
   }
+  if (req.url === '/seed') { res.end(JSON.stringify(SEED)); return; }
   if (req.url === '/log') { res.end(JSON.stringify(LOG.splice(0))); return; }
   let f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
   fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(d); });
