@@ -4,6 +4,8 @@
 function pilotSeedHttp_(req) {
   const who = auth_(req && req.pass);
   if (who.role !== 'admin') throw new Error('FORBIDDEN');
+  // 실제 회원이 있는 센터에는 가상 회원을 넣지 않아요 (가상 회원 p01~p30 만 있거나 빈 센터일 때만)
+  if (rows_('clients').some(function (c) { return !/^p\d{2}$/.test(String(c._id)); })) throw new Error('HAS_REAL_DATA');
   return pilotSeed_();
 }
 function pilotSeed_() {

@@ -17,13 +17,16 @@ initializeApp();
 const SLOT_PASSES = defineSecret('SLOT_PASSES');                 // {"admin":"…","step1":"…",…} 테스트 비밀번호 (저장소에 넣지 않아요)
 const CUSTOMER_SITE = defineString('CUSTOMER_SITE', { default: '' });   // 회원앱 주소 (회원 안내문에 들어가요)
 const COACH_SITE = defineString('COACH_SITE', { default: '' });
-const BUILD = '[Firestore 시험] 2026-12-17 멀티센터·회원별 읽기';
+const BUILD_LABEL = defineString('BUILD_LABEL', { default: '' });   // 점검 화면에 보이는 배포 이름 (운영: release.sh 가 넣어요)
+const BUILD_DEFAULT = '[Firestore 시험] 2026-12-17 멀티센터·회원별 읽기';
+let BUILD = BUILD_DEFAULT;
 const CALC_SRC = fs.readFileSync(path.join(__dirname, 'gas', 'Calc.gs'), 'utf8');
 const CALC = { ver: (CALC_SRC.match(/BOG_CALC_VERSION_\s*=\s*'([^']*)'/) || [])[1] || '', hash: crypto.createHash('sha256').update(CALC_SRC).digest('hex').slice(0, 12) };
 
 let platform = null;
 function getPlatform() {
   if (platform) return platform;
+  try { BUILD = BUILD_LABEL.value() || BUILD_DEFAULT; } catch (e) { BUILD = BUILD_DEFAULT; }
   let slots = null;
   try { slots = JSON.parse(SLOT_PASSES.value() || 'null'); } catch (e) { slots = null; }
   platform = new Platform(getFirestore(), {
