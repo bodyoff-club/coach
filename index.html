@@ -168,6 +168,11 @@ tr.click:hover td { background: var(--soft); }
 .tchips button { border: 1px solid var(--line); background: #fff; font: inherit; width: 40px; height: 36px; border-radius: 10px; cursor: pointer; }
 .tchips button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
 .tchips button.wide { width: auto; padding: 0 12px; }
+.embed .top { display: none; }
+.embed .wrap { padding: 10px 10px 40px; max-width: none; }
+.embed .two { grid-template-columns: 1fr; }
+.embed .panel { padding: 12px; overflow-x: auto; }
+.embed .scroll, .embed table.grid { overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -1148,6 +1153,9 @@ const loaded = {}; let canWrite = true, timedOut = false;
 const API = String(window.BOG_API || '');
 const GRUN = !!API;
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+// 모바일 TEAM 화면이 기능평가·결과 리포트를 이 화면 그대로 띄울 때 (?embed=assess|report&cid=회원ID). 같은 주소라 모바일 로그인(teamPass)을 그대로 써요
+const EMBED = (() => { try { const q = new URLSearchParams(location.search), e = q.get('embed'); return (e === 'assess' || e === 'report') && q.get('cid') ? { tab: e, cid: q.get('cid') } : null; } catch (e) { return null; } })();
+if (EMBED) document.documentElement.classList.add('embed');
 // 고객 데이터는 이 폰에 저장하지 않아요. 예전 버전이 남겨 둔 보관 데이터가 있으면 지워요
 const wipeOld = () => { try { if (window.indexedDB) indexedDB.deleteDatabase('bog-coach'); } catch (e) { /* 무시 */ } };
 wipeOld();
@@ -1545,7 +1553,7 @@ document.addEventListener('focusout', () => {
 async function boot() {
   const bm = document.getElementById('bootmsg'); if (bm) bm.remove();
   if (!GRUN) { COLS.forEach(c => { loaded[c] = true; }); renderAll(); return; }
-  PASS = lsGet('coachPass') || '';
+  PASS = (EMBED ? lsGet('teamPass') || lsGet('coachPass') : lsGet('coachPass')) || '';
   if (!PASS) { authState = 'login'; renderAll(); return; }
   renderAll();                      // "불러오는 중" 만 보이고, 서버가 확인해 주기 전에는 고객 정보가 보이지 않아요
   await enter(PASS, true);
@@ -1556,11 +1564,13 @@ async function enter(pw, silent) {
     try { const tm = await rpc({ op: 'tall', full: true }); if (tm.all) { applyTeam(tm); r = tm.all; } } catch (e) { if (e.message === 'BAD_PASS' || e.message === 'LOCKED' || e.message === 'SETUP') throw e; TEAMX.off = true; }   // TEAM 서버면 한 번에 (예전 서버면 아래 all)
     if (!r) { r = await rpc({ op: 'all' }); applyAll(r); }
     authState = 'ok'; loginMsg = '';
-    try { localStorage.setItem('coachPass', pw); } catch (e) { /* 무시 */ }
-    startPoll(); renderAll();
+    if (!EMBED) try { localStorage.setItem('coachPass', pw); } catch (e) { /* 무시 */ }
+    startPoll();
+    if (EMBED) { openClient(EMBED.cid, EMBED.tab); return; }
+    renderAll();
   } catch (e) {
     authState = 'login'; PASS = '';
-    if (e.message === 'BAD_PASS') { try { localStorage.removeItem('coachPass'); } catch (e2) { /* 무시 */ } }
+    if (e.message === 'BAD_PASS' && !EMBED) { try { localStorage.removeItem('coachPass'); } catch (e2) { /* 무시 */ } }
     loginMsg = ({ BAD_PASS: silent ? '저장된 비밀번호가 맞지 않아요. 다시 입력해 주세요.' : '비밀번호가 맞지 않아요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', SETUP: '아직 비밀번호가 설정되지 않았어요. Code.gs 맨 위 PASSCODE를 바꾸고 새 버전으로 다시 배포해 주세요.' })[e.message] || ('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요. (' + e.message + ')');
     renderAll();
   }
@@ -1886,6 +1896,7 @@ function schedAction(a, t) {
 const VIEWS = [['list', '고객 목록'], ['pass', '수강권'], ['sched', '스케줄'], ['app', '회원앱'], ['lib', '운동 라이브러리'], ['set', '설정']];
 function renderAll() {
   const lo = $('logoutBtn'); if (lo) lo.hidden = !(store && authState === 'ok');
+  if (EMBED && authState === 'login') { $('main').innerHTML = '<div class="empty"><strong>로그인이 필요해요</strong>이 창을 닫고 모바일 화면에서 다시 로그인해 주세요.</div>'; return; }
   if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
   if (view === 'set' && ME && !isAdminView()) view = 'list';
   if ((view === 'pass' || view === 'sched' || view === 'app') && TEAMX.off) view = 'list';
@@ -1894,6 +1905,7 @@ function renderAll() {
   s.textContent = !store && COLS.every(c => loaded[c]) ? '저장 기능 없음 · 이 창을 닫으면 사라져요' : timedOut ? '서버 연결 중…' : !COLS.every(c => loaded[c]) ? '불러오는 중…' : (ME && !isAdminView() ? esc(ME.name) + ' · ' : '') + D.clients.length + '명 관리 중' + (store && !online ? ' · 연결 확인 중…' : '');
   let html;
   if (!COLS.every(c => loaded[c]) && !timedOut) html = '<div class="empty"><strong>불러오는 중이에요</strong>잠시만 기다려 주세요.</div>';
+  else if (EMBED) html = view === 'detail' && cur() ? vEmbed() : '<div class="empty"><strong>회원을 찾을 수 없어요</strong>담당 회원이 아니거나 삭제된 회원이에요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
   else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'app' ? vApp() : vList(); }
   $('main').innerHTML = html + (painSheet ? vPainSheet() : '') + (noteSheet ? vNoteSheet() : '');
@@ -1946,6 +1958,12 @@ function vList() {
       <p class="muted small">특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`}`;
 }
 
+// 모바일에서 띄운 기능평가·결과 리포트: 머리글·탭 없이 그 탭 내용만 (계산·저장·발행은 PC 와 같은 코드)
+function vEmbed() {
+  const c = cur();
+  if (LITE && !DETAIL.includes(c._id)) { setTimeout(() => loadDetail(c._id), 0); return '<div class="empty"><strong>불러오는 중이에요</strong>' + esc(c.name) + ' 회원의 기록을 받고 있어요.</div>'; }
+  return (dtab === 'report' ? tReport(c) : tAssess(c));
+}
 function vDetail() {
   const c = cur(), s = stat(c._id);
   const L = s.latest;
@@ -3869,6 +3887,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 
 boot();
 </script>
-<script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* 없어도 동작해요 */ }); }); }</script>
+<script>if ('serviceWorker' in navigator && !/[?&]embed=/.test(location.search)) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* 없어도 동작해요 */ }); }); }</script>
 </body>
 </html>
