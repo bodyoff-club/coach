@@ -1662,10 +1662,10 @@ let PUSHI = { ready: false, subs: {} }, pushBusy = new Set(), pushSent = {};   /
 const isAdminView = () => !!(ME && ME.role === 'admin');
 const ownerCode = c => (c && c.owner) || 'admin';
 const slotLabel = code => { const s = SLOT_LIST.find(x => x.code === code); return s ? s.name : '미배정'; };
-const tabOf = c => SLOT_LIST.some(s => s.code === ownerCode(c)) ? ownerCode(c) : '_none';
-const slotTabs = () => { const t = SLOT_LIST.map(s => ({ code: s.code, name: s.name })); if (D.clients.some(c => tabOf(c) === '_none')) t.push({ code: '_none', name: '미배정' }); return t; };
+const tabOf = c => c.heldAsLead ? '_lead' : SLOT_LIST.some(s => s.code === ownerCode(c)) ? ownerCode(c) : '_none';   // heldAsLead = 기존 체험PT 회원 → 대표의 상담 회원 (정식 회원과 따로)
+const slotTabs = () => { const t = SLOT_LIST.map(s => ({ code: s.code, name: s.name })); if (D.clients.some(c => tabOf(c) === '_none')) t.push({ code: '_none', name: '미배정' }); if (D.clients.some(c => c.heldAsLead)) t.push({ code: '_lead', name: '상담 회원(체험PT)' }); return t; };
 const visClients = () => {              // 관리자: 고른 담당자 탭의 회원만 · 직원: 서버가 이미 본인 회원만 보내줘요
-  if (!isAdminView()) return D.clients;
+  if (!isAdminView()) return D.clients.filter(c => !c.heldAsLead);
   if (!slotTabs().some(t => t.code === slotTab)) slotTab = 'admin';
   return D.clients.filter(c => tabOf(c) === slotTab);
 };
@@ -1780,7 +1780,7 @@ function sfView() {
       <label class="small">사유 <input id="sfReason" maxlength="200" style="width:100%" value="${esc(SF.reason || '')}" placeholder="선택 입력"></label>${foot('확인')}</div>`;
   }
   const type = SF.type || (b ? sType(b) : '정규'), priv = type === '개인일정';
-  const pool = (adm ? D.clients : D.clients.filter(c => ME && ownerCode(c) === ME.slot)).slice().sort((x, y) => x.name.localeCompare(y.name));
+  const pool = (adm ? D.clients.filter(c => !c.heldAsLead) : D.clients.filter(c => ME && ownerCode(c) === ME.slot && !c.heldAsLead)).slice().sort((x, y) => x.name.localeCompare(y.name));
   const leads = type === '체험' || (b && b.leadId && !b.clientId) ? PX.leads.filter(l => !l.clientId && (adm || (ME && l.owner === ME.slot))) : [];
   const cid = SF.cid != null ? SF.cid : b ? (b.clientId || (b.leadId ? 'L:' + b.leadId : '')) : '';
   const fd = SF.d || (b ? b.date : todayISO()), ft = SF.t || (b ? b.time : '10:00'), fl = SF.len || (b ? b.len : 50), fn = SF.note != null ? SF.note : b ? b.note || '' : '', ftl = SF.title != null ? SF.title : b ? b.title || '' : '';

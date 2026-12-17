@@ -1,0 +1,6 @@
+{
+  "name": "bodyoff-migrate",
+  "private": true,
+  "description": "운영 시트 복제본 → Firestore 이전 도구 (맥에서만 실행, 회원 데이터는 저장소에 넣지 않아요)",
+  "dependencies": { "exceljs": "^4.4.0" }
+}

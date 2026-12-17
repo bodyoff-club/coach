@@ -297,10 +297,13 @@ function leadConvert_(req, who) {
   if (l.clientId) return { ok: true, clientId: l.clientId, already: true };   // 두 번 눌러도 회원은 한 명만
   const owner = String(req.owner || l.owner);   // 전환할 때 담당 강사 선택 (강사가 다른 강사에게 넘길 수도 있어요)
   if (owner !== 'admin' && (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped || !slotActive_(owner))) throw new Error('BAD_OWNER');
-  const same = rows_('clients').filter(function (c) { return normName_(c.name) === normName_(l.name); });
+  // 기존 체험PT 회원에서 옮겨 온 상담 회원(fromClient): 같은 회원 ID 를 되살려서 예전 측정·메모·기록을 그대로 이어요
+  const held = l.fromClient ? rows_('clients').filter(function (c) { return c._id === l.fromClient; })[0] : null;
+  const same = rows_('clients').filter(function (c) { return !c.heldAsLead && normName_(c.name) === normName_(l.name); });
   if (same.length && req.force !== true) return { ok: false, error: 'DUP_NAME', count: same.length };   // 같은 이름 회원이 있으면 한 번 더 확인받아요
-  const cid = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // PC 화면과 같은 회원 ID 형식
-  applyOps_('clients', [{ op: 'put', id: cid, data: { name: l.name, type: l.kind || '웰니스러버', sport: '', sex: '', age: null, note: '', createdAt: today_(), owner: owner, leadId: id } }]);
+  const cid = held ? held._id : 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // PC 화면과 같은 회원 ID 형식
+  if (held) applyOps_('clients', [{ op: 'patch', id: cid, data: { owner: owner, leadId: id, heldAsLead: null, convertedAt: today_() } }]);
+  else applyOps_('clients', [{ op: 'put', id: cid, data: { name: l.name, type: l.kind || '웰니스러버', sport: '', sex: '', age: null, note: '', createdAt: today_(), owner: owner, leadId: id } }]);
   const o = {}; Object.keys(l).forEach(function (k) { if (k !== '_id') o[k] = l[k]; });
   o.clientId = cid; o.convertedAt = today_(); o.convertedBy = who.slot;
   applyOps_('leads', [{ op: 'put', id: id, data: o }]);

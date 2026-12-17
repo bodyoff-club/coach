@@ -168,7 +168,7 @@
     const leadOf = {}; (tm.leads || []).forEach(l => { if (l.clientId) leadOf[l.clientId] = l; });
     T.byIdx.forEach((cid, i) => {
       const c = D0.clients.find(x => x._id === cid);
-      if (!c) { names[i] = ''; people[i] = { name: '', kind: '', coach: -2, gone: true }; data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] }; return; }
+      if (!c || c.heldAsLead) { names[i] = ''; people[i] = { name: '', kind: '', coach: -2, gone: true };   /* heldAsLead = 기존 체험PT 회원 → 상담 회원으로 보여요 */ data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] }; return; }
       names[i] = c.name || '';
       const cr = creds[cid], lead = leadOf[cid];
       people[i] = { _id: cid, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };

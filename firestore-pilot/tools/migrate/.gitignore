@@ -1,0 +1,9 @@
+node_modules/
+# 회원 데이터·비밀값은 절대 저장소에 넣지 않아요
+*.xlsx
+*.csv
+*.json
+!package.json
+!package-lock.json
+out/
+data/
