@@ -13,7 +13,8 @@ cd ../../functions && npm install
 1. 구글 드라이브에서 운영 시트를 열고 **파일 → 사본 만들기** (이름 예: `[복제] 바디오프짐 2026-12-17`). 원본은 그대로 둬요.
 2. 사본에서 **파일 → 다운로드 → Microsoft Excel(.xlsx)** → `~/bodyoff-migrate/copy-YYYYMMDD.xlsx`
 3. 운영 Apps Script → 프로젝트 설정 → 스크립트 속성에서 `SECRET`, `VAPID_PUBLIC`, `VAPID_PRIVATE` 값을 `~/bodyoff-migrate/props.json` 에 적어요.
-   `{"SECRET":"…","VAPID_PUBLIC":"…","VAPID_PRIVATE":"…"}`  → SECRET 이 같으면 회원앱이 다시 로그인하지 않아도 돼요.
+   `{"SECRET":"…","VAPID_PUBLIC":"…","VAPID_PRIVATE":"…"}`
+   운영에 VAPID 키가 없으면(바디오프짐: 앱 푸시를 켠 적 없음) `node vapid.js ~/bodyoff-migrate/props.json` 으로 새로 만들어요 (값은 출력하지 않아요).  → SECRET 이 같으면 회원앱이 다시 로그인하지 않아도 돼요.
 
 4. 운영 Apps Script 편집기에서 **Code.gs 전체를 복사** → `~/bodyoff-migrate/Code.gs` 로 저장 (강사 비밀번호·앱 푸시 설정을 읽어요. 이 맥에만 둬요)
    ```

@@ -135,3 +135,17 @@ test('운영 Code.gs → slots.json: 쓰는 계정만 비밀번호 유지, 체�
   assert.strictEqual(p.rows.find(r => r.slot === 'step3').why, '앞 자리와 같은 비밀번호');
   assert.deepStrictEqual(p.push, { on: true, subject: 'mailto:me@x.kr', dailyHour: null });
 });
+
+test('vapid.js: 새 키는 Code.gs 서명과 짝이 맞아요 · 있으면 그대로', () => {
+  const { fill } = require('../../tools/migrate/vapid');
+  const r = fill({ SECRET: 's' });
+  assert.ok(r.made && r.o.SECRET === 's' && Buffer.from(r.o.VAPID_PRIVATE, 'base64url').length === 32 && Buffer.from(r.o.VAPID_PUBLIC, 'base64url').length === 65);
+  assert.strictEqual(fill(r.o).made, false);
+  // Code.gs pushSetup 의 짝 확인(vapidPub_)으로 검사
+  const vm = require('vm'), fs = require('fs');
+  const { makeGlobals } = require('../gasrt/shims');
+  const run = { props: { VAPID_PRIVATE: r.o.VAPID_PRIVATE, VAPID_PUBLIC: r.o.VAPID_PUBLIC }, propsDirty: {}, logs: [] };
+  const ctx = vm.createContext(makeGlobals(run, {}));
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'gas', 'Code.gs'), 'utf8').replace(/on: false,/, 'on: true,'), ctx);
+  assert.strictEqual(vm.runInContext('pushSetup()', ctx), r.o.VAPID_PUBLIC);
+});
