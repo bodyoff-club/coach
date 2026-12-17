@@ -16,7 +16,7 @@ const vm = require('vm');
 const { makeGlobals } = require('./shims');
 
 // 회원별로 나누는 탭 (나머지는 센터 공통)
-const MEMBER_COLS = ['inbox', 'passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
+const MEMBER_COLS = ['inbox', 'appstate', 'passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
 const MEMBER_SET = new Set(MEMBER_COLS);
 // 기간을 나눠 읽는 탭: 수업 관련은 '아직 끝나지 않은 수강권 시작일'부터(차감 계산에 필요), 일상 기록은 최근 90일
 const LESSON_COLS = new Set(['training', 'lessonpub', 'lessonacks']);
@@ -173,6 +173,13 @@ class Engine2 {
       out.clients = c.clients;
     }
     return out;
+  }
+  loginCid(memberNo, partial) {
+    const no = memberNo.replace(/\s/g, '').toLowerCase().slice(0, 20);
+    if (partial && partial.creds) return partial.creds.size === 1 ? [...partial.creds.keys()][0] : '';
+    const g = this.g.get('creds'); if (!g) return '';
+    const hit = []; g.rows.forEach((j, id) => { try { if (String(JSON.parse(j).memberNo || '').replace(/\s/g, '').toLowerCase() === no) hit.push(id); } catch (e) { /* 건너뜀 */ } });
+    return hit.length === 1 ? hit[0] : '';
   }
   passRowsIn(rows) { const t = rows && rows.get('passes'); return t ? [...t.values()].map(x => x.j) : []; }   // 수강권은 회원 묶음 안에 있어요
   // 회원 묶음 읽기 (여러 명 한 번에). 묶음이 너무 크거나 기간이 더 필요하면 원본을 기간으로 조회해요
@@ -370,6 +377,10 @@ class Engine2 {
       let partial = null;
       if (memberOnly && scope.length === 1) partial = await timed(this.partialGlobals(scope[0], props));
       else if (memberOnly && req.op === 'login' && req.memberNo) partial = await timed(this.loginGlobals(String(req.memberNo), props));
+      if (memberOnly && req.op === 'login' && req.memberNo && !scope.length) {   // 로그인: 회원앱 이용 상태(수강권) 확인용으로 그 회원 묶음 1문서만
+        const lc = this.loginCid(String(req.memberNo), partial);
+        if (lc) { scope = [lc]; await timed(this.loadMembers(scope, mv, today)); }
+      }
       const run = { props: Object.assign({}, props), propsDirty: {}, reads: new Set(), writes: new Map(), bumped: new Set(), members: new Set(), delMember: new Map(), scope, logs: [], partial, missing: new Set() };
       const a = Date.now();
       let result = this.exec(run, body, method, params);

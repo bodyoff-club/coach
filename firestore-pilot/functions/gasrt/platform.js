@@ -172,9 +172,9 @@ class Platform {
     const q = await this.db.collection('centers').where('status', '==', 'active').get(), done = [];
     for (const d of q.docs) {
       const x = d.data();
-      if (!x.push || x.push.on !== true) continue;
+      if (hour !== 0 && (!x.push || x.push.on !== true)) continue;   // 0시엔 모든 센터 (회원앱 이용 상태 자동 기록)
       const c = await this.center(d.id);
-      try { const r = await c.eng.handle(null, 'RUN', { fn: 'notifyHourly_', args: [hour] }); const o = r.result || {}; if (o.task || o.cond || o.remind) done.push(d.id); } catch (e) { console.error('notifyHourly', d.id, e); }
+      try { const r = await c.eng.handle(null, 'RUN', { fn: 'notifyHourly_', args: [hour] }); const o = r.result || {}; if (o.task || o.cond || o.remind || (o.access && o.access.changed)) done.push(d.id); } catch (e) { console.error('notifyHourly', d.id, e); }
     }
     await this.flush(true);
     return done;

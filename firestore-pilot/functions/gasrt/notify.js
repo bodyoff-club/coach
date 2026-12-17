@@ -23,6 +23,7 @@ function notifyCfg_() {
     out[k] = { on: v.on == null ? d.on : v.on === true };
     if ('hour' in d) { const h = Number(v.hour); out[k].hour = v.hour != null && h >= 0 && h <= 23 && h === Math.floor(h) ? h : d.hour; }
   });
+  out.grace = [0, 3, 7, 14, 30].indexOf(Number(s.grace)) >= 0 ? Number(s.grace) : 7;   // 수강 종료 유예기간(일). 바디오프짐 기본 7일
   return out;
 }
 function notifyCfgSave_(req) {
@@ -36,6 +37,8 @@ function notifyCfgSave_(req) {
       next[k].hour = h;
     }
   });
+  next.grace = inp.grace == null ? cur.grace : Number(inp.grace);
+  if ([0, 3, 7, 14, 30].indexOf(next.grace) < 0) throw new Error('BAD_VALUE');
   NOTIFY_APPLY0_('settings', [{ op: 'put', id: 'notify', data: Object.assign({ at: new Date().toISOString() }, next) }]); bumpCols_(['settings']);
   return { ok: true, cfg: next };
 }
@@ -55,6 +58,7 @@ function nClip_(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return 
 var NOTIFY_SEEN_ = {};
 function inboxAdd_(cid, kind, key, title, body, go) {
   if (!NOTIFY_LIVE_ || !cid || cid === '_none') return false;
+  if (typeof accessOf_ === 'function' && accessOf_(cid).blocked) return false;   // 이용 정지 회원: 알림함·푸시 모두 멈춰요 (발송 직전 상태 다시 확인)
   const id = cid + '~' + key;
   if (NOTIFY_SEEN_[id]) return false;
   if (rows_('inbox').some(function (r) { return r._id === id; })) { NOTIFY_SEEN_[id] = 1; return false; }
@@ -123,7 +127,7 @@ function notifyScan_(col, ops, before) {
     if (col === 'msgs' && cfg.reply.on && a && a.clientId && String(a.reply || '').trim() && String(a.reply || '') !== String((b && b.reply) || '')) {
       inboxAdd_(a.clientId, 'reply', 'reply~' + o.id + '~' + (a.replyAt || ''), '💬 코치님 답장이 도착했어요', a.reply, { v: 'msg', id: o.id, date: a.date || '' });
     }
-    if (col === 'passes' && cfg.pass.on && !b && a && a.clientId) {
+    if (col === 'passes' && cfg.pass.on && !b && a && a.clientId && !((a.log || [])[0] && a.log[0].act === 'migrate')) {   // 기존 수강권 이관 등록은 알리지 않아요
       const again = rows_('passes').some(function (p) { return p.clientId === a.clientId && p._id !== o.id; });
       inboxAdd_(a.clientId, 'pass', 'pass~' + o.id, again ? '🎫 수강권이 재등록됐어요' : '🎫 수강권이 등록됐어요', 'PT ' + Number(a.regular || 0) + '회' + (Number(a.service) ? ' + 서비스 ' + Number(a.service) + '회' : '') + (a.start ? ' · ' + nDate_(a.start) + ' 시작' : '') + ' 수강권을 확인해 주세요.', { v: 'pass', id: o.id });
     }
@@ -151,7 +155,8 @@ function notifyScan_(col, ops, before) {
 }
 
 /* ── 정기 알림 (매시 정각, hour = 한국 시각) ── */
-function notifyActive_(cid) {   // 수강 종료·환불 회원 제외: 수강권이 있는데 이용 중·홀딩 중·예정이 하나도 없으면 제외 (수강권이 없는 회원은 받아요)
+function notifyActive_(cid, kind) {
+  if (typeof accessRegularOk_ === 'function') return accessRegularOk_(cid, kind || 'task');   // 회원앱 이용 상태와 연동 (access.js)   // 수강 종료·환불 회원 제외: 수강권이 있는데 이용 중·홀딩 중·예정이 하나도 없으면 제외 (수강권이 없는 회원은 받아요)
   const mine = rows_('passes').filter(function (p) { return p.clientId === cid; });
   if (!mine.length) return true;
   const pl = planOf_(cid);
@@ -160,22 +165,24 @@ function notifyActive_(cid) {   // 수강 종료·환불 회원 제외: 수강�
 function notifyHourly_(hour) {
   const cfg = notifyCfg_(), t = today_(), out = { task: 0, cond: 0, remind: 0 };
   if (!NOTIFY_LIVE_) return out;
-  const clients = crow_('clients').filter(function (c) { return !c.heldAsLead; });
+  if (hour === 0 && typeof accessSweep_ === 'function') out.access = accessSweep_();   // 0시: 유예 종료 등 자동 변경 기록
+  if (!pushReady_()) return out;
+  const clients = crow_('clients').filter(function (c) { return !c.heldAsLead || typeof accessRegularOk_ === 'function'; });   // 상담 회원은 이용 승인 때 과제 알림만 (access.js 가 판단)
   if (cfg.task.on && cfg.task.hour === hour) clients.forEach(function (c) {
-    if (!hasPushSub_(c._id) || !notifyActive_(c._id)) return;
+    if (!hasPushSub_(c._id) || !notifyActive_(c._id, 'task')) return;
     const m = pushMsg_(c._id); if (!m || !m.count) return;
     if (inboxAdd_(c._id, 'task', 'task~' + t, '🏃 ' + m.title, m.body, { v: 'tasks' })) out.task++;
   });
   if (cfg.cond.on && cfg.cond.hour === hour) {
     const wrote = {}; rows_('checkins').forEach(function (r) { if (r.date === t) wrote[r.clientId] = 1; });
     clients.forEach(function (c) {
-      if (wrote[c._id] || !hasPushSub_(c._id) || !notifyActive_(c._id)) return;
+      if (wrote[c._id] || !hasPushSub_(c._id) || !notifyActive_(c._id, 'cond')) return;
       if (inboxAdd_(c._id, 'cond', 'cond~' + t, '🌙 오늘 컨디션을 기록해 주세요', String(c.name || '').slice(0, 20) + '님, 오늘 컨디션을 아직 남기지 않았어요. 잠들기 전에 기록해 주세요.', { v: 'cond' })) out.cond++;
     });
   }
   if (cfg.remind.on && cfg.remind.hour === hour) {
     const tm = addDays_(t, 1), ag = schedLive_('agenda'), ok = {}; clients.forEach(function (c) { ok[c._id] = 1; });
-    schedLive_('bookings').filter(function (b) { return b.clientId && ok[b.clientId] && b.date === tm && !b.adjust && b.state !== '노쇼' && !schedOff_(b.coach, b.date, ag); })
+    schedLive_('bookings').filter(function (b) { return b.clientId && ok[b.clientId] && b.date === tm && !b.adjust && b.state !== '노쇼' && !schedOff_(b.coach, b.date, ag) && notifyActive_(b.clientId, 'remind'); })
       .sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); })
       .forEach(function (b) {
         const coach = nCoach_(b.coach);
