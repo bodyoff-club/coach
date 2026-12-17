@@ -12,7 +12,7 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.' };
+  const ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', CLOSED: '정산 마감된 달이에요. 대표가 마감을 해제해야 고칠 수 있어요.', NOT_READY: '모든 강사의 횟수 확인과 미작성 일지 정리가 끝나고, 그 달이 지나야 마감할 수 있어요.', MISSING_LOGS: '미작성 일지가 있어요. 일지를 먼저 작성해 주세요.', NO_LOGS: '이 달에 정산할 수업일지가 없어요.', PAID: '지급 완료된 달은 마감을 해제할 수 없어요.', NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '오래된 달은 정산 화면에서 다룰 수 없어요.', BAD_MONTH: '이 달은 아직 확인할 수 없어요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   const READS = { tall: 1, tsales: 1, all: 1, ver: 1 };
@@ -133,6 +133,7 @@
   const vDayToJs = v => (Number(v) + 1) % 7;
 
   function apply(all, tm) {
+    Object.keys(T.pay || {}).forEach(k => { if (!T.pay[k].loading) delete T.pay[k]; });   // 기록이 바뀌었을 수 있어서 정산 집계는 다시 받아요
     T.lastAll = all; T.lastTm = tm;
     T.raw = all.data; T.notices = tm.notices || []; T.lessonState = tm.lessonState || {}; T.drafts = tm.lessonDrafts || []; T.methods = tm.methods || ['현금', '카드', '계좌이체'];
     T.role = tm.me.role; T.slot = tm.me.slot; T.gen = tm.me.gen;
@@ -518,9 +519,42 @@
       const x = meetings[j]; if (!admin || !x || !confirm('전체 코치 일정에서 이 회의를 삭제할까요?')) return;
       try { await schedCall({ act: 'agendaDel', id: x._id }, '회의를 삭제했어요.'); draw(); } catch (e) { alert(sErr(e)); }
     };
-    // 월별 현황·정산관리 = 급여 정산 단계에서 연결
-    W.monthlyPage = () => box('<p class=muted>월별 현황(수업 횟수·일지 미작성)은 급여 정산 단계에서 연결해요.</p>');
-    W.payPage = () => box('<p class=muted>정산관리는 급여 정산 단계에서 연결해요.</p>');
+    // 월별 현황·정산관리: 집계는 서버(tpay)가 하고 v37 화면(달력·회원별 횟수·미작성)은 그 결과로 그려요. 금액은 진우님 기준 확정 뒤 연결
+    const PAY = T.pay = {};
+    T.payLoad = async ym => {
+      if (PAY[ym]) return; PAY[ym] = { loading: true };
+      try { PAY[ym] = await rpc({ op: 'tpay', act: 'month', ym }); syncPay(ym); }
+      catch (e) { PAY[ym] = { error: e.message }; }
+      draw();
+    };
+    function syncPay(ym) {   // 서버 확인·마감 상태를 v37 상태(approved·closed)로
+      const v = PAY[ym]; if (!v || !v.coaches) return;
+      if (v.closed) closed.add(ym); else closed.delete(ym);
+      Object.keys(approved).forEach(k => { if (k.startsWith(ym + '/')) delete approved[k]; });
+      v.coaches.forEach(a => { if (!a.past && a.ack && a.ack.valid) approved[ym + '/' + T.cI(a.slot)] = true; });
+    }
+    const sum0 = W.summary, mp0 = W.monthlyPage, pp0 = W.payPage, rem0 = T.rem0 || (() => '');
+    W.summary = c => {   // 서버가 센 수업·미작성 예약 = 화면이 보여주는 것 (PC·모바일 같은 기준)
+      const v = PAY[month];
+      if (!v || !v.coaches) { if (!v) T.payLoad(month); return sum0(c); }
+      const code = T.codes[c], logs = [], missing = [], at = id => people.findIndex(p => p && p._id === id);
+      v.coaches.filter(a => a.slot === code && (admin || !a.past)).forEach(a => {
+        a.logs.forEach(l => { const i = at(l.clientId), o = i >= 0 && data[i] ? data[i].l.find(x => x._id === l.id) : null; logs.push(Object.assign({}, o || { name: l.kind, use: l.use }, { d: l.date, kind: l.kind, status: l.status === '진행' ? '' : l.status, salary: l.salary, coach: c, i })); });
+        a.missing.forEach(m => { const b = slots.find(x => x._id === m.id); missing.push(b || { id: -1, d: m.date, time: m.time, coach: c, i: at(m.clientId) }); });
+      });
+      logs.sort((p, q) => q.d.localeCompare(p.d));
+      return stats(logs, missing);
+    };
+    const payNote = () => { const v = PAY[month] || {}; return (v.trial ? box('<b>검증 기간</b><p class=muted>' + Number(month.slice(5)) + '월은 새 시스템 검증 기간이에요. 실제 급여는 기존 방식대로 지급하고, 여기서는 횟수·내역 확인과 시험 마감·해제만 해요. 공식 정산은 2027년 1월 수업부터예요.</p>') : '') + (v.error ? box('<p class=muted>정산 집계를 받지 못했어요. (' + esc(ERR[v.error] || v.error) + ')</p>') : v.loading ? box('<p class=muted>정산 집계를 받는 중이에요…</p>') : ''); };
+    W.monthlyPage = c => payNote() + mp0(c);
+    W.payPage = () => { if (!admin) return ''; const v = PAY[month] || {}; return payNote() + pp0() + (v.closed && detail < 0 ? bt('마감 해제', 'TEAM.payReopen()', 'btn') : ''); };
+    W.personalPayroll = c => (!admin && c !== me()) ? '' : box(row('이번 달 지급액', '<span class="pill level1">금액 기준 확정 전</span>') + '<p class=muted>기본급·수업료 계산 기준이 정해지면 여기에 회차별 금액이 나와요.</p>');
+    W.payrollOverview = () => '';
+    W.payReminder = () => { const last = add(todayMonth + '-01', -1).slice(0, 7); if (last < '2026-12') return ''; if (!PAY[last]) { T.payLoad(last); return ''; } return rem0(); };
+    const payAct = async (req, msg) => { try { PAY[month] = await rpc(Object.assign({ op: 'tpay', ym: month }, req)); syncPay(month); toast(msg); } catch (e) { alert(errMsg(e)); delete PAY[month]; } draw(); };
+    W.confirmMonth = () => { const a = summary(me()); if (!a.logs.length || a.missing.length || closed.has(month)) return; payAct({ act: 'ack' }, '대표 정산표에 반영했어요'); };
+    W.closeMonth = () => { const v = PAY[month]; if (!admin || !v || !v.ready) return; if (!confirm(labelMonth() + (v.trial ? ' 검증용 마감을 할까요? 실제 급여에는 쓰지 않아요. 마감하면 그 달 일지가 잠기고, 마감 해제로 되돌릴 수 있어요.' : ' 정산을 마감하고 일지를 잠글까요?'))) return; payAct({ act: 'close' }, v.trial ? '검증용으로 마감했어요' : '정산을 마감했어요'); };
+    T.payReopen = () => { if (!admin) return; const why = (prompt(labelMonth() + ' 마감을 해제할까요? 사유를 적어 주세요.') || '').trim(); if (!why) return; payAct({ act: 'reopen', why }, '마감을 해제했어요'); };
     // 대표: 센터 운영 시간 (설정 화면 아래)
     T.hoursPanel = () => panel('센터 운영 시간', '<form onsubmit="event.preventDefault();TEAM.saveHours(this)"><p class=muted>빈 시간 찾기와 센터 회의가 이 시간 안에서 계산돼요.</p><div class=pair><label>평일 시작<input type=time name=ws value="' + T.hours.wk[0] + '" required></label><label>평일 끝<input type=time name=we value="' + T.hours.wk[1] + '" required></label></div><div class=pair><label>주말 시작<input type=time name=ss value="' + T.hours.we[0] + '" required></label><label>주말 끝<input type=time name=se value="' + T.hours.we[1] + '" required></label></div><button class=btn>저장</button></form>');
     T.saveHours = async form => {
@@ -546,7 +580,7 @@
   function overrides() {
     const W = window;
     W.modeBar = () => T.role === 'admin' && !admin ? '<div class=mode>' + bt('대표 화면으로 돌아가기', 'switchCoachView(true)', 'active') + '</div>' : '';
-    W.payReminder = () => '';   // 정산 마감 알림은 정산 단계에서 연결
+    T.rem0 = W.payReminder; W.payReminder = () => '';   // 정산 마감 알림: schedUi 의 정산 연결이 서버 마감 상태로 다시 켜요
     W.stopActions = () => ''; W.dailyCard = () => '';
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
     W.exams = () => {   // 입력·계산·발행은 PC 화면의 같은 코드를 전체 화면으로 띄워서 해요 (검사 세트·Calc 중복 없음)

@@ -46,6 +46,7 @@ function loadSources(dir, opts) {
   files.push(['store-override.js', fs.readFileSync(path.join(__dirname, 'store-override.js'), 'utf8')]);
   files.push(['notify.js', fs.readFileSync(path.join(__dirname, 'notify.js'), 'utf8')]);
   files.push(['access.js', fs.readFileSync(path.join(__dirname, 'access.js'), 'utf8')]);   // 회원앱 이용 권한 (수강권 상태 연동, 새 서버 전용)   // 회원앱 알림함·푸시 (저장 함수를 감싸요, 새 서버 전용)
+  files.push(['payroll.js', fs.readFileSync(path.join(__dirname, 'payroll.js'), 'utf8')]);   // 급여 정산·월 마감 (새 서버 전용)
   const calcHash = crypto.createHash('sha256').update(read('Calc.gs')).digest('hex').slice(0, 12);
   const calcVer = (read('Calc.gs').match(/BOG_CALC_VERSION_\s*=\s*'([^']*)'/) || [])[1] || '';
   return { scripts: files.map(([name, src]) => new vm.Script(src, { filename: name })), calcHash, calcVer };
