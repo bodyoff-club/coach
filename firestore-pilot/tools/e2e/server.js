@@ -6,9 +6,10 @@ const R = require('module').createRequire(F + '/index.js');
 const { initializeApp } = R('firebase-admin/app');
 const { getFirestore } = R('firebase-admin/firestore');
 const { Engine2 } = require(F + '/gasrt/engine2');
+const { Engine } = require(F + '/gasrt/engine');   // GAS=1: 기존 Apps Script 와 같은 응답(바뀐 회원만·요약 없음)으로 시험
 const db = getFirestore(initializeApp({ projectId: process.env.PROJ || 'demo-pc' }));
 const PASS = { admin: 'adminPW1', step1: 'step1PW1', staff2: 'staff2PW1', staff1: 'staff1PW1' };
-const E = new Engine2(db, { center: 'bodyoff', gasDir: F + '/gas', slotPasses: PASS, extra: [F + '/gasrt/seed-pilot.js'] });
+const E = new (process.env.GAS ? Engine : Engine2)(db, { center: 'bodyoff', gasDir: F + '/gas', slotPasses: PASS, extra: [F + '/gasrt/seed-pilot.js'] });
 const ROOT = process.argv[2];
 const LOG = [];
 E.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [{ pass: PASS.admin }] }).then(() => console.log('seeded'), e => console.log('seed fail', e));
