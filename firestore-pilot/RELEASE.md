@@ -19,6 +19,12 @@
    printf '{}' | firebase functions:secrets:set SLOT_PASSES --project bodyoff-team --data-file -
    sh release.sh check
    ```
+   center.js·import.js·verify.js·backup.js 는 구글 기본 인증(ADC)으로 Firestore 에 접속해요 (firebase login 과 따로). 한 번만:
+   ```
+   # Google Cloud CLI 설치: https://cloud.google.com/sdk/docs/install
+   gcloud auth application-default login
+   gcloud auth application-default set-quota-project bodyoff-team
+   ```
    (SLOT_PASSES 는 예전 시험용 자리라 빈 값 `{}` 으로 둬요. 실제 비밀번호는 센터 문서에 해시로만 저장돼요.)
 
 ## 1. 서버 배포 (회원 데이터 없음)

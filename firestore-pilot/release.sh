@@ -24,6 +24,7 @@ check)
   echo "▶ firebase 로그인 계정"; firebase login:list 2>/dev/null | grep -i "logged in" || { echo "✗ firebase login 필요"; exit 1; }
   echo "▶ 프로젝트 접근"; firebase projects:list 2>/dev/null | grep -E " $P | $CLUBP " || { echo "✗ $P / $CLUBP 접근 권한 확인"; exit 1; }
   echo "▶ 서버 비밀값 SLOT_PASSES (값은 안 보여요)"; firebase functions:secrets:get SLOT_PASSES --project $P >/dev/null 2>&1 && echo "  있음" || echo "  없음 → printf '{}' | firebase functions:secrets:set SLOT_PASSES --project $P --data-file -"
+  echo "▶ 구글 기본 인증(ADC, center.js·이전 도구용)"; [ -f "$HOME/.config/gcloud/application_default_credentials.json" ] && echo "  있음" || echo "  없음 → gcloud auth application-default login (RELEASE.md 0단계)"
   echo "▶ 서버 점검 주소"; curl -s -m 10 "$API" || echo "(아직 배포 전)"
   echo ""; echo "Blaze 전환·예산 알림·Firestore(asia-northeast3) 생성은 콘솔에서 확인해 주세요."
   ;;
