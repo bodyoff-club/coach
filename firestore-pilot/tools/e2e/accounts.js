@@ -23,19 +23,19 @@ require('fs').mkdirSync('/tmp/e2e', { recursive: true });
   const tb = await txt(m, '.staffTable');
   ok(/강사 구분 이름 상태/.test(tb), '표 머리: 강사 구분 · 이름 · 상태');
   ok(/대표 대표 사용 중/.test(tb) && /강사 1 민지 사용 중/.test(tb) && /강사 2 준호 사용 중/.test(tb), '대표 · 강사 1 민지 · 강사 2 준호 (' + tb + ')');
-  ok(!/강사 3|강사 4|강사 5|예비|스탭/.test(tb), '빈 예비 자리·스탭 명칭 없음');
+  ok(/강사 3 체험PT/.test(tb) && !/강사 4|강사 5|예비|스탭|빈 자리/.test(tb), '빈 예비 자리·스탭 명칭 없음, 번호는 빈칸 없이 1·2·3');
   ok(/＋ 강사 추가/.test(tb), '＋ 강사 추가 줄');
   await m.screenshot({ path: '/tmp/e2e/acc-m-staff.png' });
 
   // 2) ＋ 강사 추가 → 강사 3 · 임시 비밀번호
   await m.evaluate(() => addStaffForm());
-  ok(/강사 3\(으\)로 등록/.test(await txt(m, '#sheet')), '추가 화면: 다음 번호 강사 3 안내');
+  ok(/강사 4\(으\)로 등록/.test(await txt(m, '#sheet')), '추가 화면: 다음 번호 강사 4 안내');
   await m.fill('#sheet input[name=alias]', '민지'); await m.fill('#sheet input[name=pw]', 'temp-3333'); await m.click('#sheet form .btn'); await m.waitForTimeout(800);
   ok(/이미 다른 강사가 쓰는 이름/.test(await txt(m, '#newStaffWarning')), '같은 이름은 막아요');
   await m.fill('#sheet input[name=alias]', '서연'); await m.click('#sheet form .btn');
   await m.waitForFunction(() => { const t = document.querySelector('.staffTable'); return t && /서연/.test(t.textContent); }, null, { timeout: 15000 });
   const tb2 = await txt(m, '.staffTable');
-  ok(/강사 3 서연 사용 중 · 임시 비밀번호/.test(tb2), '강사 3 서연 · 임시 비밀번호 상태');
+  ok(/강사 4 서연 사용 중 · 임시 비밀번호/.test(tb2), '강사 4 서연 · 임시 비밀번호 상태');
   await m.screenshot({ path: '/tmp/e2e/acc-m-added.png' });
 
   // 3) 대표가 강사 2 이름 변경 → 모바일 담당 표시
@@ -88,7 +88,7 @@ require('fs').mkdirSync('/tmp/e2e', { recursive: true });
   await p.click('[data-act=nav][data-v=set]'); await p.waitForSelector('#myAlias');
   await p.waitForFunction(() => /서연/.test(document.querySelector('main').textContent) && /＋ 강사 추가/.test(document.querySelector('main').textContent), null, { timeout: 10000 });
   const pt = (await p.locator('main table.grid').first().innerText()).replace(/\s+/g, ' ');
-  ok(/강사 1 민지/.test(pt) && /강사 2 지훈쌤/.test(pt) && /강사 3 서연 사용 중/.test(pt) && !/강사 4|스탭/.test(pt), 'PC 강사 설정 표 (' + pt.slice(0, 160) + ')');
+  ok(/강사 1 민지/.test(pt) && /강사 2 지훈쌤/.test(pt) && /강사 4 서연 사용 중/.test(pt) && !/강사 5|스탭/.test(pt), 'PC 강사 설정 표 (' + pt.slice(0, 160) + ')');
   await p.screenshot({ path: '/tmp/e2e/acc-pc-set.png', fullPage: true });
   await p.click('tr[data-act=slotOpen][data-id=' + mine.me.slot + ']');
   await p.fill('#slPass', 'reset-2222'); await p.click('[data-act=slotReset]');

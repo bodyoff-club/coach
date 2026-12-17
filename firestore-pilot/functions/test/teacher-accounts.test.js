@@ -66,7 +66,7 @@ test('강사가 정한 이름이 모든 화면에 같게: 로그인 이름·담�
 test('대표 강사 설정: 등록한 강사만 (빈 예비 자리는 숨김), 비밀번호는 보이지 않아요', async () => {
   const l = await coach(ADMIN, { op: 'tslots' });
   assert.ok(l.ok, l.error);
-  assert.deepStrictEqual(l.slots.map(x => [x.code, x.label, x.name]), [['admin', '대표', '배진우'], ['step1', '강사 1', '민지'], ['staff2', '강사 2', '지수'], ['staff1', '체험PT', '체험PT']]);
+  assert.deepStrictEqual(l.slots.map(x => [x.code, x.label, x.name]), [['admin', '대표', '배진우'], ['step1', '강사 1', '민지'], ['staff2', '강사 2', '지수'], ['staff1', '강사 3', '체험PT']], '빈 번호 없이 강사 1·2·3, 예전 자리 이름은 등록한 이름으로');
   assert.strictEqual(l.hidden, 4);
   assert.ok(!/hash|salt|pass"/.test(JSON.stringify(l).replace(/hasPass/g, '')));
   assert.ok(l.slots.find(x => x.code === 'staff2').members > 0);
@@ -76,20 +76,20 @@ test('대표 강사 설정: 등록한 강사만 (빈 예비 자리는 숨김), �
 });
 
 let K3 = '';
-test('＋ 강사 추가: 강사 3 부터 순서대로, 임시 비밀번호 → 첫 로그인 변경 안내', async () => {
+test('＋ 강사 추가: 다음 번호(강사 4)부터 순서대로, 임시 비밀번호 → 첫 로그인 변경 안내', async () => {
   assert.strictEqual((await coach(ADMIN, { op: 'tslotAdd', name: '민지', newPass: 'temp-new-1' })).error, 'DUP_ALIAS');
   assert.strictEqual((await coach(ADMIN, { op: 'tslotAdd', name: '서연', newPass: STEP1 })).error, 'PASS_TAKEN');
   assert.strictEqual((await coach(ADMIN, { op: 'tslotAdd', name: '서연', newPass: '123' })).error, 'PASS_LEN');
   const r = await coach(ADMIN, { op: 'tslotAdd', name: '서연', newPass: 'temp-new-1' });
-  assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.label, '강사 3'); assert.ok(!r.warn, r.warn);
+  assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.label, '강사 4'); assert.ok(!r.warn, r.warn);
   K3 = r.code;
   const r4 = await coach(ADMIN, { op: 'tslotAdd', name: '하준', newPass: 'temp-new-2' });
-  assert.strictEqual(r4.label, '강사 4');
+  assert.strictEqual(r4.label, '강사 5');
   const t = await coach('temp-new-1', { op: 'tall', full: true });
   assert.ok(t.ok, t.error);
   assert.strictEqual(t.me.slot, K3); assert.strictEqual(t.all.me.name, '서연'); assert.strictEqual(t.mustChangePass, true);
   const l = await coach(ADMIN, { op: 'tslots' });
-  assert.deepStrictEqual(l.slots.filter(x => /강사 [34]/.test(x.label)).map(x => [x.label, x.name, x.temp, x.on]), [['강사 3', '서연', true, true], ['강사 4', '하준', true, true]]);
+  assert.deepStrictEqual(l.slots.filter(x => /강사 [45]/.test(x.label)).map(x => [x.label, x.name, x.temp, x.on]), [['강사 4', '서연', true, true], ['강사 5', '하준', true, true]]);
   const ad = await coach(ADMIN, { op: 'tall', full: true });
   assert.ok(ad.all.slots.some(x => x.code === K3 && x.name === '서연'), '담당 지정 목록에도 바로');
   assert.ok(ad.staff.find(x => x.code === K3).color, '색 자동 배정');
@@ -121,11 +121,11 @@ test('비밀번호 분실: 대표가 임시 비밀번호로 초기화 (기존 �
   const t = await coach('reset-temp-3', { op: 'tall', full: true });
   assert.strictEqual(t.mustChangePass, true);
   assert.strictEqual(t.all.me.name, '서연', '이름·기록은 그대로');
-  // 예전 비활성 자리(강사 1, 비밀번호 있음)·숨은 빈 자리(강사 5)도 대표가 열 수 있어요
+  // 예전 비활성 자리(강사 1, 비밀번호 있음)·숨은 빈 자리(→ 다음 번호 강사 6)도 대표가 열 수 있어요
   const r = await coach('admin-pass-2', { op: 'tslotPass', code: 'step5', newPass: 'open-step-5', name: '도윤' });
   assert.ok(r.ok, JSON.stringify(r));
   const l = await coach('admin-pass-2', { op: 'tslots' });
-  assert.ok(l.slots.some(x => x.code === 'step5' && x.label === '강사 5' && x.name === '도윤'));
+  assert.ok(l.slots.some(x => x.code === 'step5' && x.label === '강사 6' && x.name === '도윤'));
 });
 
 test('중지 → 로그인 차단, 이름은 지난 기록에 그대로 · 다시 사용 = 같은 강사(근무 차수 유지)', async () => {
@@ -156,4 +156,20 @@ test('검수 전용 서버(apirc): 요청에 다른 센터를 적어도 검수 �
   assert.strictEqual(n.result.error, 'NO_CENTER');
   const pl = await P.handle(JSON.stringify({ op: 'platform', act: 'centers', pass: 'x' }), { forceCenter: 'tcgym' });
   assert.strictEqual(pl.result.error, 'BAD_OP');
+});
+
+test('운영과 같은 경우: 강사 1 자리가 비어 있고 사람 이름으로 된 자리 → 강사 1 · 강사 2 순서, 이름 그대로', async () => {
+  await createCenter(db, 'likeprod', { name: '시험짐2', legacy: true, slots: {
+    admin: { name: '내 회원', pass: 'lp-admin' }, step1: { name: '스탭1', pass: '' }, staff2: { name: '스탭2', pass: 'lp-staff2' }, step3: { name: '스탭3', pass: '' }, ychoi: { name: '최영기', pass: 'lp-choi1' } } });
+  await db.doc('centers/likeprod/meta/props').set({ p: { SECRET: 'x-' + Date.now() }, mv: {} });
+  const c2 = o => P.handle(JSON.stringify(Object.assign({ center: 'likeprod', as: 'coach' }, o))).then(r => typeof r.result === 'string' ? JSON.parse(r.result) : r.result);
+  assert.ok((await c2({ pass: 'lp-staff2', op: 'talias', alias: '여은택' })).ok);
+  const l = await c2({ pass: 'lp-admin', op: 'tslots' });
+  assert.deepStrictEqual(l.slots.map(x => [x.code, x.label, x.name]), [['admin', '대표', '대표'], ['staff2', '강사 1', '여은택'], ['ychoi', '강사 2', '최영기']]);
+  const a = await c2({ pass: 'lp-admin', op: 'tall', full: true });
+  assert.deepStrictEqual(a.all.slots.filter(x => x.code !== 'admin').map(x => [x.code, x.name, x.def]), [['staff2', '여은택', '강사 1'], ['ychoi', '최영기', '강사 2']], '다른 화면도 같은 번호·이름');
+  assert.strictEqual(a.all.slots.find(x => x.code === 'staff2').old, '스탭2', '예전 검사자 기록 연결');
+  assert.strictEqual((await c2({ pass: 'lp-admin', op: 'tslotAdd', name: '새강사', newPass: 'lp-new-1' })).label, '강사 3');
+  const l2 = await c2({ pass: 'lp-admin', op: 'tslots' });
+  assert.deepStrictEqual(l2.slots.map(x => x.label), ['대표', '강사 1', '강사 2', '강사 3'], '두 번째 열어도 그대로');
 });

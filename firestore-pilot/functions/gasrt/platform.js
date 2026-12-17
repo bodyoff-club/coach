@@ -31,11 +31,12 @@ const SLOT_OPS = { tslots: 1, tslotPass: 1, tslotAdd: 1, tmypass: 1 };
 const ALIAS = /^[가-힣A-Za-z0-9 ]{1,10}$/;
 function slotNo(k, d) {
   if (k === 'admin' || !d) return 0;
+  if (d.no === 0) return 0;   // 0 = 번호 없는 빈 자리 (등록 안 한 예비 자리)
   if (Number.isInteger(d.no) && d.no > 0) return d.no;
   const m = /^(?:스탭|스태프|강사)\s*(\d{1,3})$/.exec(String(d.name || '').trim());
   return m ? Number(m[1]) : 0;
 }
-function slotLabel(k, d) { const n = slotNo(k, d); return k === 'admin' ? '대표' : n ? '강사 ' + n : String((d && d.name) || k).slice(0, 20); }
+function slotLabel(k, d) { const n = slotNo(k, d); return k === 'admin' ? '대표' : n ? '강사 ' + n : d && d.no === 0 ? '빈 자리' : String((d && d.name) || k).slice(0, 20); }
 function normDefs(defs) {
   if (!defs) return null;
   const out = {};
@@ -204,6 +205,20 @@ class Platform {
       return x && x.ok ? '' : String((x && x.error) || 'ERR');
     };
     if (req.op === 'tslots') {
+      // [12-18 진우님] 보이는 강사는 빈 번호 없이 강사 1, 2, 3 … 순서로. 번호(no)만 바꾸고 내부 자리 코드·담당·기록은 그대로예요.
+      //   예전 자리 이름이 사람 이름이었으면(예: '최영기') 그 이름을 등록한 이름으로 옮겨서 화면 이름이 바뀌지 않게 해요
+      if (!req._renumbered) {
+        const order = Object.keys(defs), teach = order.filter(k => k !== 'admin' && shown(k)).sort((a, b) => (slotNo(a, raw[a]) || 999) - (slotNo(b, raw[b]) || 999) || order.indexOf(a) - order.indexOf(b));
+        const up = {};
+        teach.forEach((k, i) => { if (raw[k].no !== i + 1) up['slots.' + k + '.no'] = i + 1; });
+        order.filter(k => k !== 'admin' && !shown(k)).forEach(k => { if (raw[k].no !== 0) up['slots.' + k + '.no'] = 0; });
+        if (Object.keys(up).length) {
+          for (const k of teach) { const nm = String(raw[k].name || '').trim(); if (!(info[k] && (info[k].alias || info[k].stopped)) && !slotNo(k, raw[k]) && ALIAS.test(nm)) await staffSet(k, { alias: nm }); }
+          up.v = Date.now().toString(36);
+          await ref.update(up); done();
+          return this.slotOp(cid, await this.center(cid), slot, Object.assign({}, req, { _renumbered: true }));
+        }
+      }
       const keys = Object.keys(defs).filter(shown).sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : (slotNo(a, defs[a]) || 999) - (slotNo(b, defs[b]) || 999)));
       return { ok: true, hidden: Object.keys(defs).length - keys.length, slots: keys.map(k => { const i = info[k] || {}; return { code: k, label: defs[k].name, name: nameOf(k), on: defs[k].on !== false, hasPass: hasPass(k), temp: !!raw[k].temp, stopped: !!i.stopped, gen: i.gen || 1, members: i.members || 0, leads: i.leads || 0, color: i.color || '' }; }) };
     }
@@ -230,7 +245,7 @@ class Platform {
       const name = req.name != null ? String(req.name).trim() : '';
       if (name) { const bad = nameOk(name, code); if (bad) return { ok: false, error: bad }; }
       const up = { v: Date.now().toString(36) }; up['slots.' + code + '.on'] = true; up['slots.' + code + '.reg'] = true; up['slots.' + code + '.temp'] = true;
-      if (!raw[code].no && slotNo(code, raw[code])) up['slots.' + code + '.no'] = slotNo(code, raw[code]);
+      if (!shown(code) || !slotNo(code, raw[code])) up['slots.' + code + '.no'] = Math.max(0, ...Object.keys(defs).filter(k => k !== 'admin' && shown(k)).map(k => slotNo(k, raw[k]))) + 1;   // 숨어 있던 빈 자리를 열면 다음 번호
       await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
       done();
       const err = name && !(info[code] && info[code].stopped) ? await staffSet(code, { alias: name }) : '';
