@@ -175,7 +175,7 @@
       people[i] = { _id: cid, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
-      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', sore: x.sore || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
+      a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       a.l = (TR[cid] || []).filter(x => x.date).map(x => ({ _id: x._id, d: x.date, name: x.ex || (x.status && x.status !== '진행' ? x.status : ''), sets: x.sets || '', rpe: x.rpe == null ? '' : x.rpe, min: x.mins == null ? '' : x.mins, vas: x.vas == null ? '' : x.vas, area: x.painNote || '', comment: x.coachMemo || '', hours: x.sleepH == null ? null : x.sleepH, sleep: SLEEPQ[x.sleepQ] || null, diet: DIET[x.diet] || null, food: x.dietMemo || null, status: x.status || '', kind: x.kind || '일반 운동기록', use: x.kind ? (x.use || '') : '미차감', salary: x.kind ? (x.salary || '') : '제외' /* kind 없음 = 일반 운동기록 (차감·급여 미반영) */, reason: x.reason || '', coach: x.coach != null ? cI(x.coach) : cI(c.owner || 'admin'), raw: x })).sort((p, q) => q.d.localeCompare(p.d));
       // 통증: 코치가 반영한 기록(pains.hist) + 회원이 알린 확인 전 통증(selfpain)
       (PN[cid] || []).forEach(p => {
@@ -1301,8 +1301,8 @@
       const dd = (l, v) => v === '' || v == null ? '' : '<dt>' + l + '</dt><dd>' + v + '</dd>';
       const list = days.map(d => {
         const j = m.c.findIndex(x => x.d === d), c = m.c[j], g = legacy[d], ms = msgs[d];
-        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + (c && c.sore === 'y' ? ' · 근육통' : '') + '</small></summary><dl>' +
-          (c ? dd('수면 시간', c.sleepH !== '' ? c.sleepH + '시간' : '–') + dd('수면의 질', c.x) + dd('근육 피로도', c.y) + dd('스트레스', c.z) + dd('근육통', c.sore === 'y' ? '있음' : c.sore === 'n' ? '없음' : '–') + dd('식단 관리', c.diet ? esc(DIET[c.diet]) : '–') + dd('식단 메모', esc(c.dietMemo)) : '') +
+        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + '</small></summary><dl>' +
+          (c ? dd('수면 시간', c.sleepH !== '' ? c.sleepH + '시간' : '–') + dd('수면의 질', c.x) + dd('근육 피로도', c.y) + dd('스트레스', c.z) + dd('식단 관리', c.diet ? esc(DIET[c.diet]) : '–') + dd('식단 메모', esc(c.dietMemo)) : '') +
           dd('회원 메모', ms && ms.text ? esc(ms.text) : '') +
           (g ? dd('예전 수업일지 수면·식단', [g.hours != null ? g.hours + '시간' : '', g.sleep, g.diet, g.food].filter(Boolean).map(esc).join(' · ')) : '') + '</dl>' +
           (j >= 0 ? change('c', j) : bt('이 날짜 컨디션 입력', "start('c');datePick('" + d + "')")) + '</details>';
