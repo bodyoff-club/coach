@@ -57,7 +57,7 @@ one_try() {   # 백업 1회 + 복구 검증. 성공하면 FILE 에 파일 경로
   out=$(cd "$TOOLS" && node backup.js --project "$PROJECT" --center "$CENTER" --out "$DAILY" 2>&1); local rc=$?
   if [ $rc -ne 0 ]; then
     if auth_msg "$out"; then fail "구글(Firebase) 인증이 만료됐어요." "터미널: gcloud auth application-default login 후 bodyoff-backup.sh now"; fi
-    log "백업 오류: $(echo "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-300)"; return 1
+    log "백업 오류: $( (echo "$out" | grep -iE 'error|denied|credential|unavailable|timeout|못|없' | grep -viE 'node.js v|warning' | head -n 3; echo "$out" | tail -n 1) | tr '\n' ' ' | cut -c1-300)"; return 1
   fi
   FILE=$(echo "$out" | sed -n "s/.*file: '\(.*\.xlsx\)'.*/\1/p" | head -n 1)
   [ -n "$FILE" ] && [ -f "$FILE" ] || { log "백업 파일 경로를 못 찾음"; return 1; }
