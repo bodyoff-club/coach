@@ -24,7 +24,7 @@ function generate(N, today) {
       if (left === 0) {
         pk++; left = 24; pid = 'BP' + cid + '_' + pk;
         const last = Math.ceil(days.length / 24) === pk;
-        global.passes.push([pid, { clientId: cid, type: pk === 1 ? 'new' : 'renew', regular: 24, service: 0, cost: 24 * 66000, payments: [{ method: '카드', amount: 24 * 66000 }], method: '카드', paid: date, start: date, end: last ? addDays(date, 150) : addDays(date, 85), from: date, used0: { regular: 0, service: 0 }, coach: owner, gen: 1, by: 'admin', createdAt: date + 'T09:00:00.000Z' }]);
+        global.passes.push([pid, { clientId: cid, type: 'new', regular: 24, service: 0, cost: 24 * 66000, payments: [{ method: '카드', amount: 24 * 66000 }], method: '카드', paid: date, start: date, end: last ? addDays(date, 150) : addDays(date, 85), from: date, used0: { regular: 0, service: 0 }, coach: owner, gen: 1, by: 'admin', createdAt: date + 'T09:00:00.000Z' }]);
       }
       left--;
       const id = cid + '_' + date;

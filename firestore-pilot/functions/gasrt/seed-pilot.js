@@ -22,7 +22,7 @@ function pilotSeed_() {
     if (i % 10 === 0) continue;   // 10·20·30번은 수강권 없음 (수강권 등록 검수용)
     const reg = [10, 20, 30][i % 3], paid = dd(-30 - i);
     passes.push({ op: 'put', id: 'PP' + id + 'a', data: { clientId: id, type: 'new', regular: reg, service: 1, cost: reg * 70000, payments: [{ method: '카드', amount: reg * 70000 }], method: '카드', paid: paid, start: paid, end: dd(90), from: paid, used0: { regular: 0, service: 0 }, coach: owner, gen: 1, by: 'admin', createdAt: now } });
-    if (i % 4 === 0) passes.push({ op: 'put', id: 'PP' + id + 'b', data: { clientId: id, type: 'renew', regular: 10, service: 0, cost: 700000, payments: [{ method: '계좌이체', amount: 700000 }], method: '계좌이체', paid: dd(-2), startMode: 'auto', days: 60, end: '', from: '', used0: { regular: 0, service: 0 }, coach: owner, gen: 1, by: 'admin', createdAt: now } });
+    if (i % 4 === 0) passes.push({ op: 'put', id: 'PP' + id + 'b', data: { clientId: id, type: 'new', regular: 10, service: 0, cost: 700000, payments: [{ method: '계좌이체', amount: 700000 }], method: '계좌이체', paid: dd(-2), startMode: 'after', days: 60, start: '', end: '', from: '', used0: { regular: 0, service: 0 }, coach: owner, gen: 1, by: 'admin', createdAt: now } });
     const n = i % 6;   // 지난 수업 0~5회 (차감)
     for (var k = 0; k < n; k++) {
       const date = dd(-3 * (k + 1));
