@@ -14,6 +14,10 @@ mkdir -p team/public/pc
 for f in index.html sw.js manifest.webmanifest icon-192.png icon-512.png maskable-512.png apple-touch-icon.png favicon-32.png; do
   cp "$f" team/public/pc/
 done
+# 강사 앱 아이콘 = 바디오프짐 B 로고 (12-18 진우님). 저장소 맨 위 코치 화면 아이콘은 그대로 두고 TEAM 사본만 바꿔요
+cp team/icons/icon-192.png team/icons/icon-512.png team/icons/maskable-512.png team/icons/apple-touch-icon.png team/icons/favicon-32.png team/public/pc/
+sed "s/^const VERSION = '\([^']*\)';/const VERSION = '\1-tb1';/" team/public/pc/sw.js > team/public/pc/sw.js.tmp && mv team/public/pc/sw.js.tmp team/public/pc/sw.js   # 아이콘 바뀐 것 폰 저장본도 새로
+grep -q -- "-tb1'" team/public/pc/sw.js
 if [ "$ENV" = test ]; then
   # 테스트에서는 PC 화면도 테스트 서버에 연결 (운영 서버 주소를 바꿔 넣어요)
   sed -i "s#$PROD_API#$TEST_API#" team/public/pc/index.html
