@@ -4,6 +4,7 @@
 // 개발 프로젝트(bodyoff-dev) 전용이에요. 운영 Apps Script·시트·bodyoff-team·bodyoff-club 은 건드리지 않아요.
 const path = require('path');
 const { onRequest } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
@@ -80,4 +81,12 @@ exports.api = onRequest({ region: 'asia-northeast3', secrets: [SLOT_PASSES], mem
     res.set('Content-Encoding', 'gzip'); res.set('Vary', 'Accept-Encoding');
     res.status(200).send(zlib.gzipSync(Buffer.from(txt, 'utf8'), { level: 5 }));
   } else res.status(200).send(txt);
+});
+
+// 매일 앱 푸시: 매시 정각에 깨어나서, 센터 설정 push.dailyHour 가 지금(한국 시각)인 센터만 오늘의 과제 알림을 보내요.
+// (예전 Apps Script 의 pushDaily 시간 트리거 대신. 센터마다 시간을 문서로 바꿀 수 있어요. push.on 이 아니면 아무것도 하지 않아요)
+exports.pushHourly = onSchedule({ schedule: '0 * * * *', timeZone: 'Asia/Seoul', region: 'asia-northeast3', secrets: [SLOT_PASSES], memory: '512MiB', maxInstances: 1, timeoutSeconds: 120 }, async () => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const done = await getPlatform().pushDaily(hour);
+  if (done.length) console.log('pushDaily', hour, done.join(','));
 });

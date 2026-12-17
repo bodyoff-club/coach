@@ -37,6 +37,10 @@ function loadSources(dir, opts) {
   if (opts.customerSite != null) setConst('CUSTOMER_SITE', opts.customerSite);
   if (opts.coachSite != null) setConst('COACH_SITE', opts.coachSite);
   setConst('BUILD_', opts.build || '[Firestore 시험]');
+  if (opts.push) {   // [운영] 앱 푸시 켜기·발신 연락처는 센터 설정에서 (코드에 이메일을 넣지 않아요)
+    code = code.replace(/(const PUSH = \{[\s\S]*?\n\s*on:\s*)(true|false)/, (m, a) => a + (opts.push.on === true));
+    if (opts.push.subject && /^(mailto:[^\s'"\\]+@[^\s'"\\]+|https:\/\/[^\s'"\\]+)$/.test(opts.push.subject)) code = code.replace(/(const PUSH = \{[\s\S]*?\n\s*subject:\s*)'[^']*'/, (m, a) => a + JSON.stringify(opts.push.subject));
+  }
   const files = [['Calc.gs', read('Calc.gs')], ['Code.gs', code], ['MemberApp.gs', read('MemberApp.gs')], ['TeamApp.gs', read('TeamApp.gs')]];
   if (opts.extra) opts.extra.forEach(f => files.push([path.basename(f), fs.readFileSync(f, 'utf8')]));
   files.push(['store-override.js', fs.readFileSync(path.join(__dirname, 'store-override.js'), 'utf8')]);

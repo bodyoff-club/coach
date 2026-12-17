@@ -12,7 +12,7 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. Code.gs 의 SLOTS 비밀번호를 바꾸고 다시 배포한 뒤 발급해 주세요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.' };
+  const ERR = { ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   const READS = { tall: 1, tsales: 1, all: 1, ver: 1 };
@@ -647,9 +647,24 @@
       if (!confirm(defaults[c] + ' 슬롯을 새 강사에게 발급할까요? 이전 강사의 기록·급여와는 분리돼요.')) return;
       try { await teamOp({ op: 'tgrant', code: T.codes[c] }, '권한을 발급했어요'); await reload(); settings(); } catch (e) { alert(errMsg(e)); }
     };
-    W.addStaffForm = () => {
+    W.addStaffForm = async () => {
       const free = T.staff.map((s, k) => [s, k]).filter(([s]) => s.code !== 'admin' && s.stopped);
-      panel('강사 추가', free.length ? '<p>중지된 슬롯을 새 강사에게 발급해요.</p>' + free.map(([s, k]) => bt(esc(s.defName) + ' 발급 〉', 'grantDemo(' + k + ')', 'row')).join('') : '<p class=muted>비어 있는 강사 슬롯이 없어요. 슬롯을 늘리려면 Code.gs 의 SLOTS 에 추가하고 다시 배포해야 해요.</p>');
+      // 새 서버(Firestore)는 대표가 여기서 강사 계정 비밀번호를 정해요. 예전 Apps Script 서버는 BAD_OP → 아래 예전 안내
+      let sl = null; try { const r = await rpc({ op: 'tslots' }); sl = r && r.slots; } catch (e) { sl = null; }
+      const off = (sl || []).filter(x => x.code !== 'admin' && (!x.on || !x.hasPass));
+      const offHtml = off.length ? '<p>비어 있는 강사 계정이에요. 비밀번호를 정하면 바로 쓸 수 있어요.</p>' + off.map(x => '<form class=row onsubmit="slotPassSave(event,\'' + esc(x.code) + '\')" style="display:grid;gap:6px;margin:8px 0">' +
+        '<b>' + esc(x.name) + '</b><input name=name placeholder="강사 이름 (선택)" maxlength=20><input name=pw type=password placeholder="새 비밀번호 (6자 이상)" minlength=6 maxlength=40 required autocomplete=new-password>' +
+        '<button class=btn>비밀번호 정하고 열기</button></form>').join('') : '';
+      const stopHtml = free.length ? '<p>중지된 슬롯을 새 강사에게 발급해요.' + (sl ? ' 먼저 아래에서 새 비밀번호를 정해 주세요.' : '') + '</p>' + free.map(([s, k]) => (sl ? '<form class=row onsubmit="slotPassSave(event,\'' + esc(s.code) + '\',' + k + ')" style="display:grid;gap:6px;margin:8px 0"><b>' + esc(s.defName) + '</b><input name=pw type=password placeholder="새 강사 비밀번호 (6자 이상)" minlength=6 maxlength=40 required autocomplete=new-password><button class=btn>비밀번호 바꾸고 발급</button></form>' : bt(esc(s.defName) + ' 발급 〉', 'grantDemo(' + k + ')', 'row'))).join('') : '';
+      panel('강사 추가', (offHtml + stopHtml) || '<p class=muted>비어 있는 강사 슬롯이 없어요.' + (sl ? '' : ' 슬롯을 늘리려면 Code.gs 의 SLOTS 에 추가하고 다시 배포해야 해요.') + '</p>');
+    };
+    W.slotPassSave = async (e, code, grantK) => {
+      e.preventDefault(); const f = e.target.elements, pw = f.pw.value;
+      try {
+        await teamOp({ op: 'tslotPass', code, newPass: pw, name: f.name ? f.name.value.trim() : '' }, '강사 비밀번호를 정했어요');
+        if (grantK != null) await teamOp({ op: 'tgrant', code }, '권한을 발급했어요');
+        await reload(); settings();
+      } catch (er) { alert(errMsg(er)); }
     };
     // 수강권: 차감 규칙은 서버 TeamApp lessonDebit_·passUsage_ 와 같아요. 이관 수강권은 기준일 이후 일지 + 이관 전 사용 횟수(used0)
     W.usage = (i, pass, omit) => {

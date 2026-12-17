@@ -15,6 +15,16 @@ cd ../../functions && npm install
 3. 운영 Apps Script → 프로젝트 설정 → 스크립트 속성에서 `SECRET`, `VAPID_PUBLIC`, `VAPID_PRIVATE` 값을 `~/bodyoff-migrate/props.json` 에 적어요.
    `{"SECRET":"…","VAPID_PUBLIC":"…","VAPID_PRIVATE":"…"}`  → SECRET 이 같으면 회원앱이 다시 로그인하지 않아도 돼요.
 
+4. 운영 Apps Script 편집기에서 **Code.gs 전체를 복사** → `~/bodyoff-migrate/Code.gs` 로 저장 (강사 비밀번호·앱 푸시 설정을 읽어요. 이 맥에만 둬요)
+   ```
+   node slots.js --code ~/bodyoff-migrate/Code.gs --source ~/bodyoff-migrate/<사본>.xlsx --trial staff1
+   ```
+   → 화면엔 자리별 '유지/비활성'과 담당 회원 수만 나와요 (비밀번호는 안 나와요). `slots.json`·`push.json` 이 생겨요 (권한 600).
+   - 사용(on) + 비밀번호 설정된 계정만 비밀번호 그대로 유지, 나머지는 비활성 (대표가 TEAM 설정 → 강사 추가에서 비밀번호를 정하면 열려요)
+   - 체험PT(staff1) 자리는 만들지 않아요. 그 회원은 대표 상담 회원으로 옮겨져요
+   - ⚠ '비활성인데 담당 회원이 있는 자리'가 나오면 이전 전에 확인해요
+   - `push.json` 의 `dailyHour`(매일 오늘의 과제 알림 시각, 0~23)는 정해지면 숫자로. 비워 두면 매일 자동 발송은 안 하고 대표가 직접 보내기만 돼요
+
 ## 2. 조사 (읽기만)
 ```
 node inventory.js ~/bodyoff-migrate/copy-YYYYMMDD.xlsx --slots '{"admin":"내 회원","staff1":"체험PT","step1":"스탭 1","staff2":"스탭 2","step3":"스탭 3","step4":"스탭 4","step5":"스탭 5"}'
@@ -26,7 +36,7 @@ JSON 해석 실패가 있으면 그 탭만 구글 시트에서 CSV 로 내려받
 ```
 # 다른 창: cd firestore-pilot && firebase emulators:start --only firestore --project demo-bodyoff
 export FIRESTORE_EMULATOR_HOST=127.0.0.1:8085
-node ../center.js demo-bodyoff create bodyoff ~/bodyoff-migrate/slots.json 바디오프짐   # 강사 자리·비밀번호 (체험PT 자리는 만들지 않아요)
+node ../center.js demo-bodyoff create bodyoff ~/bodyoff-migrate/slots.json 바디오프짐 --legacy --push ~/bodyoff-migrate/push.json   # 강사 자리·기존 비밀번호 (체험PT 자리는 만들지 않아요)
 echo '["TESTA","TESTB"]' > ~/bodyoff-migrate/exclude.json                             # 조사 결과 확인 후 테스트 회원
 node import.js --project demo-bodyoff --source ~/bodyoff-migrate/copy-YYYYMMDD.xlsx --props ~/bodyoff-migrate/props.json --exclude ~/bodyoff-migrate/exclude.json --trial staff1 --dry
 node import.js …(같은 옵션, --dry 빼고)
@@ -35,7 +45,7 @@ node verify.js --project demo-bodyoff --source ~/bodyoff-migrate/copy-YYYYMMDD.x
 verify = 탭별 건수·문서 내용(해시) 전부 비교, 회원별 담당 일치, 서버 실제 조회, 회원앱 기존 로그인 유지 확인.
 
 ## 4. 실제 프로젝트 (진우님 승인 뒤에만)
-`--project <Blaze 프로젝트ID> --real`. 최종 전환 직전: 운영 입력을 잠깐 멈추고 → 복제본을 새로 만들어 → `--wipe` 로 다시 가져오기 → verify → 회원앱·코치 화면 연결 전환.
+`--project bodyoff-team --real` (center.js 도 `--real`). 앱 푸시는 VAPID 키를 그대로 옮기므로 기존 알림 등록이 이어져요. 서버는 매시 정각에 깨어나 `dailyHour` 가 맞는 센터만 보내요. 최종 전환 직전: 운영 입력을 잠깐 멈추고 → 복제본을 새로 만들어 → `--wipe` 로 다시 가져오기 → verify → 회원앱·코치 화면 연결 전환.
 
 ## 5. 백업 · 되돌리기
 `node backup.js --project <ID>` → `~/bodyoff-backup/<센터>-<시각>.xlsx` (운영 시트와 같은 형식: 탭마다 id·json·updatedAt).

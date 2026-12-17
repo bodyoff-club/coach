@@ -70,13 +70,21 @@ class Platform {
     let eng = hit && hit.key === key ? hit.eng : null;
     if (!eng) {
       // 엔진 안의 .gs 는 '내부 비밀번호'만 알아요. 사람이 입력한 비밀번호는 여기서 해시로 확인한 뒤 바꿔 넣어요
+      // 내부 비밀번호는 '비밀번호 해시'에서 만들어요: 같은 비밀번호면 늘 같고(권한 발급 때 '이전 강사 비밀번호 그대로' 확인용), 바뀌면 달라져요.
+      // 비밀번호를 아직 정하지 않은 자리(비활성 강사 계정)는 빈 값 → 로그인할 수 없어요
       const internal = {}; const defs = doc.slots || null;
-      Object.keys(defs || this.opts.legacySlots || {}).forEach(k => { internal[k] = crypto.randomBytes(18).toString('base64url'); });
+      Object.keys(defs || this.opts.legacySlots || {}).forEach(k => {
+        if (doc.legacy) { internal[k] = this.opts.legacySlots[k] ? crypto.createHash('sha256').update('int|' + k + '|' + this.opts.legacySlots[k]).digest('base64url').slice(0, 24) : ''; return; }
+        const h = auth && auth.slots && auth.slots[k];
+        internal[k] = h && h.hash && defs[k].on !== false ? crypto.createHash('sha256').update('int|' + cid + '|' + k + '|' + h.salt + '|' + h.hash).digest('base64url').slice(0, 24) : '';
+      });
       const urls = Object.assign({}, this.cfg.urls || {}, doc.urls || {});
       eng = new Engine2(this.db, {
         center: cid, gasDir: this.opts.gasDir, extra: this.opts.extra, build: this.opts.build,
         slotPasses: internal, slotDefs: defs || undefined,
         customerSite: urls.club || '', coachSite: urls.team || '',
+        pushSender: this.opts.pushSender,   // 시험에서만 가짜 발송기를 넣어요
+        push: doc.push ? { on: doc.push.on === true, subject: String(doc.push.subject || '') } : undefined,
         common: () => this.lib
       });
       eng.internal = internal;
@@ -94,7 +102,7 @@ class Platform {
     if (hit && Date.now() - hit.at < 600000 && c.eng.internal[hit.slot]) return hit.slot;
     let found = '';
     if (c.doc.legacy) Object.keys(this.opts.legacySlots || {}).forEach(s => { const v = String(this.opts.legacySlots[s] || ''); if (v && same(crypto.createHash('sha256').update(v).digest('hex'), crypto.createHash('sha256').update(p).digest('hex')) && !found) found = s; });
-    else Object.keys((c.auth && c.auth.slots) || {}).forEach(s => { const h = c.auth.slots[s]; if (h && h.salt && same(scrypt(p, h.salt), h.hash) && !found) found = s; });
+    else Object.keys((c.auth && c.auth.slots) || {}).forEach(s => { const h = c.auth.slots[s]; if (h && h.salt && c.eng.internal[s] && same(scrypt(p, h.salt), h.hash) && !found) found = s; });
     if (found) { this.passOk.set(k, { slot: found, at: Date.now() }); if (this.passOk.size > 2000) this.passOk.clear(); }
     return found;
   }
@@ -126,10 +134,50 @@ class Platform {
       sendBody = JSON.stringify(r2);
       if (req.op === 'pilotSeed') { const r = await c.eng.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [r2] }); await this.flush(); return r; }
       if (req.op === 'tmember') return { result: await c.eng.memberHistory(r2), t: {} };
+      if (req.op === 'tslots' || req.op === 'tslotPass') return { result: await this.slotOp(cid, c, slot, req), t: {} };
     }
     const r = await c.eng.handle(sendBody);
     await this.flush();
     return r;
+  }
+
+  // 강사 계정(자리) 관리: 대표만. 비밀번호는 해시로만 저장하고, 화면에는 '설정됨/비어 있음'만 보여요
+  //   tslots                         → [{ code, name, on, hasPass }]
+  //   tslotPass { code, newPass, name? } → 그 자리 비밀번호를 정하고 사용(on)으로 바꿔요. 비어 있던 강사 계정을 대표가 나중에 여는 길이에요
+  async slotOp(cid, c, slot, req) {
+    if (slot !== 'admin') return { ok: false, error: 'FORBIDDEN' };
+    const defs = c.doc.slots || {};
+    if (c.doc.legacy) return { ok: false, error: 'LEGACY' };
+    if (req.op === 'tslots') return { ok: true, slots: Object.keys(defs).map(k => ({ code: k, name: defs[k].name, on: defs[k].on !== false, hasPass: !!(c.auth && c.auth.slots && c.auth.slots[k]) })) };
+    const code = String(req.code || ''), np = String(req.newPass || '');
+    if (!defs[code] || code === 'admin') return { ok: false, error: 'BAD_SLOT' };
+    if (np.length < 6 || np.length > 40) return { ok: false, error: 'PASS_LEN' };
+    const others = Object.keys((c.auth && c.auth.slots) || {}).filter(k => k !== code);
+    if (others.some(k => { const h = c.auth.slots[k]; return h && h.salt && same(scrypt(np, h.salt), h.hash); })) return { ok: false, error: 'PASS_TAKEN' };   // 다른 자리와 같은 비밀번호면 누가 로그인했는지 알 수 없어요
+    const ref = this.db.collection('centers').doc(cid), up = {}, v = Date.now().toString(36);
+    up['slots.' + code + '.on'] = true; up.v = v;
+    if (req.name != null && String(req.name).trim()) up['slots.' + code + '.name'] = String(req.name).trim().slice(0, 20);
+    await this.db.runTransaction(async tx => {
+      tx.update(ref, up);
+      tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true });
+    });
+    this.cache.delete(cid);
+    [...this.passOk.keys()].forEach(k => { if (k.indexOf(cid + '|') === 0) this.passOk.delete(k); });
+    return { ok: true };
+  }
+
+  // 매일 앱 푸시: 센터 설정 push.dailyHour(한국 시각, 0~23)가 지금 시각인 센터만 오늘의 과제를 보내요
+  async pushDaily(hour) {
+    await this.config();
+    const q = await this.db.collection('centers').where('status', '==', 'active').get(), done = [];
+    for (const d of q.docs) {
+      const x = d.data();
+      if (!x.push || x.push.on !== true || Number(x.push.dailyHour) !== hour) continue;
+      const c = await this.center(d.id);
+      try { await c.eng.handle(null, 'RUN', { fn: 'pushDaily', args: [] }); done.push(d.id); } catch (e) { console.error('pushDaily', d.id, e); }
+    }
+    await this.flush(true);
+    return done;
   }
 
   // 센터별 사용량: 메모리에 모았다가 1분에 한 번 이하로 더해요 (요청마다 쓰지 않게)
@@ -175,12 +223,21 @@ class Platform {
 async function createCenter(db, centerId, o) {
   if (!CENTER_ID.test(String(centerId || ''))) throw new Error('BAD_CENTER_ID');
   const ref = db.collection('centers').doc(centerId);
-  const slots = o.slots || {}; if (!slots.admin || String(slots.admin.pass || '').length < 8) throw new Error('ADMIN_PASS_8');
+  // legacy: 기존 운영 비밀번호를 그대로 옮길 때 (4자 이상, 예전 Apps Script 기준). 새 센터는 대표 8자 이상
+  const slots = o.slots || {}, min = o.legacy ? 4 : 8;
+  if (!slots.admin || String(slots.admin.pass || '').length < min) throw new Error(o.legacy ? 'ADMIN_PASS_4' : 'ADMIN_PASS_8');
   const defs = {}, auth = {};
-  Object.keys(slots).forEach(k => { if (!/^[a-z][a-z0-9]{0,15}$/.test(k)) throw new Error('BAD_SLOT'); defs[k] = { name: String(slots[k].name || k).slice(0, 20), on: slots[k].on !== false }; if (slots[k].pass) auth[k] = hashPass(slots[k].pass); });
+  Object.keys(slots).forEach(k => {
+    if (!/^[a-z][a-z0-9]{0,15}$/.test(k)) throw new Error('BAD_SLOT');
+    const pw = String(slots[k].pass || ''), has = pw.length >= 4;
+    defs[k] = { name: String(slots[k].name || k).slice(0, 20), on: slots[k].on !== false && has };   // 비밀번호가 없는 자리는 비활성 (대표가 나중에 설정)
+    if (has && defs[k].on) auth[k] = hashPass(pw);
+  });
   await db.runTransaction(async tx => {
     if ((await tx.get(ref)).exists) throw new Error('CENTER_EXISTS');
-    tx.set(ref, { centerId, name: String(o.name || centerId).slice(0, 40), status: 'active', brand: o.brand || {}, urls: o.urls || {}, slots: defs, createdAt: new Date().toISOString(), v: Date.now().toString(36) });
+    const doc = { centerId, name: String(o.name || centerId).slice(0, 40), status: 'active', brand: o.brand || {}, urls: o.urls || {}, slots: defs, createdAt: new Date().toISOString(), v: Date.now().toString(36) };
+    if (o.push) doc.push = { on: o.push.on === true, subject: String(o.push.subject || ''), dailyHour: o.push.dailyHour == null ? null : Number(o.push.dailyHour) };
+    tx.set(ref, doc);
     tx.set(ref.collection('private').doc('auth'), { slots: auth });
     tx.set(ref.collection('meta').doc('props'), { p: {}, mv: {} });
   });

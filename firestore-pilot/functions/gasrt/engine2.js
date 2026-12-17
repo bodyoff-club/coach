@@ -40,6 +40,8 @@ const dateOf = (col, id, o) => {
 };
 const memberOf = (col, id, o) => String((o && o.clientId) || ((col === 'results' || col === 'memberstate') ? id : '') || '_none');
 
+// 평가 알고리즘(Calc.gs)으로 계산되는 기록: 저장할 때 그때의 알고리즘 버전(cv = 버전@해시)을 문서에 함께 남겨요. 기존 기록은 건드리지 않아요
+const CALC_COLS = new Set(['assessments', 'results', 'apub', 'reports']);
 class Conflict extends Error { constructor() { super('CONFLICT'); } }
 
 class Engine2 {
@@ -49,6 +51,7 @@ class Engine2 {
     this.root = db.collection('centers').doc(this.C);
     this.propsRef = this.root.collection('meta').doc('props');
     this.src = loadSources(opts.gasDir, opts);
+    this.calcStamp = (this.src.calcVer || '?') + '@' + this.src.calcHash;   // 평가 알고리즘 버전 (검사·결과를 저장할 때 함께 남겨요)
     this.g = new Map();   // 공통 탭 → { ver, rows: Map(id → JSON) }
     this.m = new Map();   // 회원 → { v, lf, gf, rows: Map(탭 → Map(id → { j, d })) }
     this.reads = 0;       // 이 서버가 지금까지 읽은 Firestore 문서 수 (측정·센터별 사용량)
@@ -212,6 +215,11 @@ class Engine2 {
       if (req.clientId && clients.has(String(req.clientId)) && !out.includes(String(req.clientId))) out.push(String(req.clientId));   // 권한 확인은 .gs 가 해요 (FORBIDDEN)
       return out;
     }
+    if (req.op === 'pmsg') {   // 회원 폰이 푸시를 받고 알림 문구를 가지러 올 때: 등록된 기기 주소 → 그 회원만
+      const ps = this.g.get('pushsubs'), id = crypto.createHash('sha256').update(String(req.ep || ''), 'utf8').digest('hex').slice(0, 40);
+      let c = null; try { c = ps && ps.rows.has(id) ? JSON.parse(ps.rows.get(id)).clientId : null; } catch (e) { c = null; }
+      return c && clients.has(c) ? [c] : [];
+    }
     const cid = this.sessionCid(req.token, props);   // 회원앱: 로그인한 본인만
     return cid ? [cid] : [];
   }
@@ -326,6 +334,7 @@ class Engine2 {
       const stale = [...this.g.entries()].filter(([c, v]) => v.ver !== (props['V_' + c] || '0')).map(([c]) => c);
       await timed(Promise.all(stale.map(c => this.loadGlobal(c, props['V_' + c] || '0'))));
       const today = kstToday();
+      if (memberOnly && req.op === 'pmsg') { const need = ['pushsubs', 'clients'].filter(c => !this.g.has(c)); await timed(Promise.all(need.map(c => this.loadGlobal(c, props['V_' + c] || '0')))); }
       let scope = this.scopeOf(req, props);
       if (req && req.detail && req.clientId) scope = scope.includes(String(req.clientId)) ? [String(req.clientId)] : [];   // 회원 상세: 그 회원만
       await timed(this.loadMembers(scope, mv, today));
@@ -373,7 +382,7 @@ class Engine2 {
               if (MEMBER_SET.has(col)) {
                 const mem = x ? x.m : run.delMember.get(col + '\u0001' + id); if (!mem) return;
                 const ref = this.recs(mem).doc(enc(col + '~' + id));
-                if (x === null) tx.delete(ref); else tx.set(ref, { c: this.C, col, id, j: x.j, d: x.d, u: now });
+                if (x === null) tx.delete(ref); else { const doc = { c: this.C, col, id, j: x.j, d: x.d, u: now }; if (CALC_COLS.has(col)) doc.cv = this.calcStamp; tx.set(ref, doc); }
                 const old = run.delMember.get(col + '\u0001' + id); if (x && old && old !== mem) tx.delete(this.recs(old).doc(enc(col + '~' + id)));
               } else {
                 const ref = this.root.collection('g_' + col).doc(enc(id));

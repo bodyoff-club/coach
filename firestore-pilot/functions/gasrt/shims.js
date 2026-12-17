@@ -59,6 +59,33 @@ function makeProps(run) {
   return api;
 }
 
+// 앱 푸시 보내기 (UrlFetchApp 흉내). .gs 는 결과를 기다리는 방식이라 작은 도우미 프로그램을 잠깐 띄워 동시에 보내요.
+//  · 알려진 푸시 서비스 주소만 (그 밖의 주소는 NO_FETCH)
+//  · 엔진은 저장 충돌 때 같은 요청을 다시 실행해요 → 같은 주소로 60초 안에 다시 보내면 실제로 보내지 않고 앞 결과를 돌려줘요 (중복 알림 방지)
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//;
+const SENT = new Map();   // 주소 → { at, code }
+function makeFetch(opts) {
+  const sender = (opts && opts.pushSender) || defaultSender;
+  const resp = code => ({ getResponseCode: () => code, getContentText: () => '', getHeaders: () => ({}) });
+  const fetchAll = reqs => {
+    const now = Date.now(); SENT.forEach((v, k) => { if (now - v.at > 60000) SENT.delete(k); });
+    const list = reqs.map(r => (typeof r === 'string' ? { url: r } : r));
+    list.forEach(r => { if (!PUSH_HOST.test(String(r.url || ''))) throw new Error('NO_FETCH'); });
+    const need = [], seen = new Set();
+    list.forEach(r => { if (!SENT.has(r.url) && !seen.has(r.url)) { seen.add(r.url); need.push(r); } });
+    if (need.length) {
+      const codes = sender(need.map(r => ({ url: r.url, headers: r.headers || {} })));
+      need.forEach((r, i) => SENT.set(r.url, { at: Date.now(), code: Number(codes[i] && codes[i].code) || 0 }));
+    }
+    return list.map(r => resp((SENT.get(r.url) || { code: 0 }).code));
+  };
+  return { fetchAll, fetch: (url, o) => fetchAll([Object.assign({}, o || {}, { url })])[0] };
+}
+function defaultSender(reqs) {
+  const out = require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'push-fetch.js')], { input: JSON.stringify(reqs), timeout: 20000, maxBuffer: 1 << 20 });
+  return JSON.parse(String(out));
+}
+
 function makeGlobals(run, opts) {
   const lock = { waitLock: () => {}, tryLock: () => true, releaseLock: () => {}, hasLock: () => true };   // 동시 저장 보호는 Firestore 트랜잭션이 맡아요
   const text = s => ({ _text: String(s), setMimeType() { return this; }, getContent() { return this._text; } });
@@ -70,11 +97,11 @@ function makeGlobals(run, opts) {
     ContentService: { createTextOutput: text, MimeType: { JSON: 'json', TEXT: 'text' } },
     HtmlService: new Proxy({}, { get: () => () => { throw new Error('NO_HTML'); } }),   // 옛 HTML 화면(exec)은 시험 서버에서 쓰지 않아요
     ScriptApp: { getService: () => ({ getUrl: () => opts.selfUrl || '' }) },
-    UrlFetchApp: { fetch: () => { throw new Error('NO_FETCH'); }, fetchAll: () => { throw new Error('NO_FETCH'); } },   // 앱 푸시는 시험 범위 밖
+    UrlFetchApp: makeFetch(opts),   // 앱 푸시 깨우기 신호만 보낼 수 있어요 (알려진 푸시 서비스 주소만)
     SpreadsheetApp: new Proxy({}, { get: () => () => { throw new Error('NO_SHEETS'); } }),   // 시트는 쓰지 않아요
     Logger: { log: (...a) => { run.logs.push(a.map(String).join(' ')); } },
     console
   };
 }
 
-module.exports = { makeGlobals, formatDate, Utilities, CACHE };
+module.exports = { makeGlobals, formatDate, Utilities, CACHE, SENT };
