@@ -8,10 +8,8 @@
 #   sh release.sh preview   운영과 같은 화면을 미리보기 주소(rc 채널, 7일)에 올려요. 실제 주소는 그대로
 #   sh release.sh live      검수한 미리보기(rc)를 그대로 실제 주소로 복사해요 (강사 앱·회원앱 전환)
 #
-#   [12-18~ 운영 중 새 기능 검수] 실제 데이터·실제 서버(api)를 건드리지 않고 먼저 확인하는 순서
-#   sh release.sh review-server  새 서버 코드를 검수 전용 서버(apirc)에만 배포 (검수 센터 review 만 읽고 써요)
-#   sh release.sh review         검수 화면을 review 채널(7일)에 올려요 → 검수 전용 서버에 연결
-#   검수 통과 뒤: sh release.sh server → sh release.sh preview(rc, 실제 데이터) → sh release.sh live
+#   [개발용 검수는 dev.sh 로 따로] sh dev.sh server → sh dev.sh deploy  (bodyoff-team-dev / bodyoff-club-dev, 검수 서버 apirc·검수 센터만)
+#   검수 통과 뒤에만 여기서: sh release.sh server → sh release.sh preview(rc, 실제 데이터) → sh release.sh live
 #
 #   되돌리기: Firebase 콘솔 → Hosting → (bodyoff-team / bodyoff-club) → 출시 기록 → 이전 버전 '롤백'
 #            회원앱 서버만 예전으로: 롤백하면 예전 화면(운영 Apps Script 연결)이 다시 열려요. 운영 시트·Apps Script 는 그대로 있어요.
@@ -59,24 +57,8 @@ live)
   echo ""; echo "✔ 강사 앱: https://$P.web.app/  ✔ 회원앱: https://$CLUBP.web.app/"
   echo "되돌리기: Firebase 콘솔 → Hosting → 출시 기록 → 이전 버전 롤백 (두 사이트 각각)"
   ;;
-review-server)
-  ask "새 서버 코드를 검수 전용 서버(apirc)에만 배포해요. 실제 서버(api)·실제 데이터는 그대로예요." "검수서버"
-  [ -f "functions/.env.$P" ] || printf 'CUSTOMER_SITE=https://%s.web.app/\nCOACH_SITE=https://%s.web.app/\nBUILD_LABEL=%s\n' "$CLUBP" "$P" "$LABEL" > "functions/.env.$P"
-  (cd functions && npm ci --omit=dev --no-audit --no-fund >/dev/null)
-  firebase deploy --project "$P" --only functions:pilot:apirc
-  echo ""; echo "✔ 검수 서버 점검 (review 표시가 보여야 해요): ${API}rc"; curl -s -m 20 "${API}rc"; echo ""
-  echo "다음: sh release.sh review"
-  ;;
-review)
-  ask "검수 화면을 review 채널에 올려요 (검수 전용 서버·검수 센터에 연결, 실제 주소·실제 데이터는 그대로)." "검수"
-  MODE=prod API_URL="${API}rc" sh hosting/build.sh "$P"
-  grep -rq "${API}rc" hosting/out/team/m/config.js || { echo "검수 서버 주소가 화면에 없어요"; exit 1; }
-  firebase target:apply hosting team "$P" --project "$P" >/dev/null
-  firebase target:apply hosting club "$CLUBP" --project "$CLUBP" >/dev/null
-  firebase hosting:channel:deploy review --only team --expires 7d --project "$P"
-  firebase hosting:channel:deploy review --only club --expires 7d --project "$CLUBP"
-  rm -rf hosting/out   # 다음 preview/live 에 검수용 화면이 섞이지 않게
-  echo ""; echo "✔ 위 두 review 주소로 검수해 주세요 (로그인 = 검수 센터 비밀번호)."
+review-server|review)
+  echo "개발용 검수 배포는 dev.sh 로 옮겼어요: sh dev.sh server (검수 서버) · sh dev.sh deploy (DEV 주소)"; exit 1
   ;;
 *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
 esac
