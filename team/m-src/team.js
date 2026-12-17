@@ -656,14 +656,14 @@
     };
   }
 
-  T.openExam = tab => {
+  T.openExam = (tab, open) => {
     const cid = cidOf(u); if (!cid) return;
     let ov = document.getElementById('examOverlay');
     if (ov) ov.remove();
     ov = document.createElement('div'); ov.id = 'examOverlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column';
-    ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e5e2d8;padding-top:max(10px,env(safe-area-inset-top))"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(names[u]) + ' · ' + '기능검사 · 심폐지구력' + '</b><button class=mini type=button id=examClose style="width:auto;flex:none;padding:8px 16px">닫기</button></div>'
-      + '<iframe title="' + '기능검사 · 심폐지구력' + '" style="flex:1;border:0;width:100%" src="../pc/?embed=' + tab + '&cid=' + encodeURIComponent(cid) + '"></iframe>';
+    ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e5e2d8;padding-top:max(10px,env(safe-area-inset-top))"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(names[u]) + ' · ' + (tab === 'cardio' ? '심폐지구력' : '기능평가') + '</b><button class=mini type=button id=examClose style="width:auto;flex:none;padding:8px 16px">닫기</button></div>'
+      + '<iframe title="' + (tab === 'cardio' ? '심폐지구력' : '기능평가') + '" style="flex:1;border:0;width:100%" src="../pc/?embed=' + tab + '&cid=' + encodeURIComponent(cid) + (open ? '&open=' + encodeURIComponent(open) : '') + '"></iframe>';
     document.body.appendChild(ov);
     document.getElementById('examClose').onclick = () => { ov.remove(); reload(); };   // 닫으면 저장·발행 결과를 다시 받아요
   };
@@ -676,13 +676,24 @@
     T.rem0 = W.payReminder; W.payReminder = () => '';   // 정산 마감 알림: schedUi 의 정산 연결이 서버 마감 상태로 다시 켜요
     W.stopActions = () => ''; W.dailyCard = () => '';
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
-    W.exams = () => {   // 기능검사·심폐지구력: PC 화면의 같은 입력·계산·저장 코드를 전체 화면으로 띄워요 (검사 세트·Calc 중복 없음). 결과 리포트 작성·발행은 PC에서만
-      const cid = cidOf(u), R = T.raw || {};
-      const pubOf = id => (R.apub || []).some(x => x._id === id);
+    W.exams = () => {   // 운동검사: 기능평가 · 심폐지구력(따로) · 결과리포트(준비 중). 입력·자동평가·저장은 PC 와 같은 코드를 모바일 배치로 띄워요
+      const k = s === 1 ? 1 : s === 2 ? 2 : 0, cid = cidOf(u), R = T.raw || {};
+      const tabsHtml = tabs(['기능평가', '심폐지구력', '결과리포트'], k, 'sub', 'memberAssessmentTabs');
+      const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext'];
       const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-      const body = box((rs.length ? rs.slice(0, 8).map(r => '<div class=line><b class=grow>' + esc(md(r.date)) + ' 검사</b><small>' + (pubOf(r._id) ? '회원앱 발행됨' : '발행 전') + (r.runTest ? ' · 심폐 포함' : '') + '</small></div>').join('') + (rs.length > 8 ? '<p class=muted>이전 검사 ' + (rs.length - 8) + '건은 입력 화면에서 볼 수 있어요.</p>' : '') : '<p class=muted>아직 입력한 검사가 없어요.</p>')
-        + '<p class=muted>기능검사와 심폐지구력(달리기)은 PC와 같은 항목·기준·자동평가로 입력하고 저장해요. 결과 리포트 작성·발행은 PC에서 해요.</p>' + bt('기능검사 · 심폐지구력 입력 열기', 'TEAM.openExam(\'assess\')', 'btn'));
-      return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + body + '</div>';
+      const isRun = key => /^run/.test(key), val = v => v !== undefined && v !== null && v !== '';
+      const pubOf = id => (R.apub || []).some(x => x._id === id);
+      const line = (r, txt, tab) => '<button type=button class=row onclick="TEAM.openExam(\'' + tab + '\',\'' + esc(r._id) + '\')"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(r.examiner) + '</small>' : '') + '</span><small>' + txt + '</small></button>';
+      let body;
+      if (k === 2) body = reportComingSoon();
+      else if (k === 1) {
+        const runs = rs.filter(r => val(r.runDist) || val(r.runTime));
+        body = box(runs.length ? runs.slice(0, 10).map(r => line(r, esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)), 'cardio')).join('') : '<p class=muted>아직 심폐지구력 기록이 없어요.</p>') + bt('+ 심폐지구력 기록', "TEAM.openExam('cardio','new')", 'btn');
+      } else {
+        const fs = rs.filter(r => Object.keys(r).some(key => !META.includes(key) && !isRun(key) && !/^ob_/.test(key) && val(r[key])));
+        body = box(fs.length ? fs.slice(0, 10).map(r => line(r, pubOf(r._id) ? '발행됨' : '미발행', 'assess')).join('') : '<p class=muted>아직 기능평가 기록이 없어요.</p>') + bt('+ 새 기능평가', "TEAM.openExam('assess','new')", 'btn') + bt('기록 수정 · 회원앱 발행 관리 〉', "TEAM.openExam('assess','')", 'row');
+      }
+      return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabsHtml + body + '</div>';
     };
     W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
  

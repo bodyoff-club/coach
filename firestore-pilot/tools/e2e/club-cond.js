@@ -36,7 +36,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await pc.goto(B + '/pc/index.html');
   await pc.fill('#pw', 'adminPW1'); await pc.click('[data-act=login]');
   await pc.waitForSelector('table.grid tbody tr.click', { timeout: 20000 });
-  const st = await pc.evaluate(id => { const t = todayISO(); return { ck: D.checkins.find(x => x.clientId === id && x.date === t) || null, sp: D.selfpain.find(x => x.clientId === id && x.date === t) || null }; }, cid);
+  const st = await pc.evaluate(id => { const last = a => a.filter(x => x.clientId === id).sort((p, q) => String(q.date).localeCompare(String(p.date)))[0] || null; return { ck: last(D.checkins), sp: last(D.selfpain) }; }, cid);   // 회원앱 날짜 = 한국 시간 (시험 브라우저는 UTC 라 자정 근처엔 하루 차이)
   ok(st.ck && st.ck.sore === 'y', '서버 컨디션(checkins) sore = ' + (st.ck && st.ck.sore));
   ok(st.sp && !st.sp.none && st.sp.items.length === 1 && st.sp.items[0].r === 'knee_r' && !('sore' in st.sp), '통증(selfpain)은 따로: ' + JSON.stringify(st.sp && st.sp.items));
   await pc.evaluate(id => openClient(id, 'cond'), cid); await pc.waitForTimeout(500);
