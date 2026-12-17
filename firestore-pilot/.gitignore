@@ -1,4 +1,5 @@
 hosting/out/
+hosting/out-dev/
 functions/node_modules/
 functions/.env.*
 functions/.secret.local

@@ -72,15 +72,24 @@ sh release.sh live          # 확인 글자: 전환
 - 회원앱 https://bodyoff-club.web.app/ (주소 같음 → 회원은 그대로 열면 돼요. SECRET 이 같아서 로그인 유지)
 - 운영 Apps Script·시트는 입력만 멈추고 보관(삭제 X)
 
-## 5. 운영 중 새 기능 검수 (12-18~, 실제 서버·실제 데이터를 건드리지 않고)
-서버 코드가 바뀐 기능은 먼저 **검수 전용 서버(apirc)** 에서 확인해요. apirc 는 같은 코드지만 검수 센터(review, 가상 회원)만 읽고 써요.
+## 5. 운영 중 새 기능 검수 = 개발용(DEV) 고정 주소 (12-18~)
+개발용 배포는 **dev.sh**, 운영 배포는 **release.sh** 로 명령을 나눴어요. dev.sh 는 운영 주소·실제 서버(api)·실제 데이터를 바꾸지 않아요.
+
+| DEV 주소 | 홈 화면 이름 | 연결 |
+|---|---|---|
+| https://bodyoff-team-dev.web.app/ | TEAM DEV | 검수 전용 서버 apirc → 검수 센터 review (가상 회원) |
+| https://bodyoff-club-dev.web.app/ | CLUB DEV | 같음 |
+
+화면 오른쪽 아래에 작은 `DEV · 검수 데이터` 표시가 있어요. 로그인 = 검수 센터 비밀번호 (실제 비밀번호는 통하지 않아요).
 ```
 git pull
-sh release.sh review-server   # 확인 글자: 검수서버   → apirc 만 배포 (실제 서버 api 그대로)
-sh release.sh review          # 확인 글자: 검수       → 강사 앱·회원앱 review 채널 (7일), 검수 센터 비밀번호로 로그인
+sh dev.sh check     # DEV 사이트·검수 서버 확인 (읽기만)
+sh dev.sh link      # 처음 한 번: 검수 센터의 회원 안내 주소를 DEV 주소로 (확인 글자: 검수센터)
+sh dev.sh server    # 서버 코드가 바뀐 경우만: apirc 에만 배포 (확인 글자: 검수서버)
+sh dev.sh deploy    # 화면을 DEV 주소에 배포, 주소 고정·만료 없음 (확인 글자: 개발)
 ```
-검수 통과 뒤에만: `sh release.sh server` (실제 서버) → `sh release.sh preview` (rc, 실제 데이터 연결) → `sh release.sh live`.
-화면만 바뀐 경우엔 review-server 없이 `review` 만 해도 돼요(단, 그때 apirc 코드가 화면과 맞는지 확인).
+검수 통과 뒤에만 운영: `sh release.sh server` (실제 서버) → `sh release.sh preview` (rc, 실제 데이터 연결) → `sh release.sh live`.
+예전 `release.sh review-server / review` 는 dev.sh 로 옮겼어요 (review 임시 채널은 더 쓰지 않아요).
 
 ## 되돌리기
 - 화면: Firebase 콘솔 → Hosting → bodyoff-team / bodyoff-club → 출시 기록 → 이전 버전 **롤백** (회원앱은 예전 Apps Script 연결 화면으로 돌아가요)
