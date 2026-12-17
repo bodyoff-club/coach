@@ -13,7 +13,11 @@ const E = new (process.env.GAS ? Engine : Engine2)(db, { center: 'bodyoff', gasD
 const ROOT = process.argv[2];
 const LOG = [];
 let SEED = null;
-E.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [{ pass: PASS.admin }] }).then(r => { SEED = r.result; console.log('seeded'); }, e => console.log('seed fail', e));
+E.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [{ pass: PASS.admin }] }).then(async r => {
+  // PAY_FROM=YYYY-MM: 시험용 정산 시작 월 (payroll cfg 문서). 운영 서버에는 이 경로가 없어요
+  if (process.env.PAY_FROM) { await E.handle(null, 'RUN', { fn: 'applyOps_', args: ['payroll', [{ op: 'put', id: 'cfg', data: { kind: 'cfg', from: process.env.PAY_FROM } }]] }); await E.handle(null, 'RUN', { fn: 'bumpCols_', args: [['payroll']] }); }
+  SEED = r.result; console.log('seeded');
+}, e => console.log('seed fail', e));
 http.createServer(async (req, res) => {
   if (req.url.startsWith('/api')) {
     res.setHeader('Access-Control-Allow-Origin', '*');

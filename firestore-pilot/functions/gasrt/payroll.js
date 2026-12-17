@@ -114,6 +114,7 @@ function payAmounts_(a, ym) {
   a.logs.forEach(function (l) {
     const x = a.slot === '?' ? { type: l.cat, amount: null, rule: '', issue: '수업 강사 불분명' } : payLine_(l, pay);
     l.amount = x.amount; l.rule = x.rule; l.issue = x.issue; l.type = x.type;
+    if (l.newUnit != null && a.slot !== '?') { const y = payLine_(Object.assign({}, l, { unit: l.newUnit }), pay); l.newAmount = y.amount; }   // 결제금액 변경 재계산 때 예상 금액
     if (l.cat === 'none') return;
     cats[l.cat].n++;
     if (x.issue) issues.push({ id: l.id, date: l.date, name: l.name, issue: x.issue }); else cats[l.cat].amount += x.amount;
@@ -135,7 +136,7 @@ function payView_(ym, who, rows) {
   const close = payRow_('close~' + ym), cur = today_().slice(0, 7), lg = payRow_('log~' + ym);
   const live = all.filter(function (a) { return a.logs.length; });
   const ready = live.every(function (a) { return a.slot !== '?' && a.ack && a.ack.valid && !a.pay.issues.length; }) && all.every(function (a) { return !a.missing.length; }) && live.length > 0 && ym < cur;
-  return { ok: true, ym: ym, trial: payTrial_(ym), officialFrom: PAY_OFFICIAL_FROM_, closed: !!(close && close.closed), close: close ? { at: close.at, by: close.by, trial: !!close.trial, log: isAdmin ? (close.log || []) : [] } : null,
+  return { ok: true, ym: ym, trial: payTrial_(ym), officialFrom: PAY_OFFICIAL_FROM_, from: payFrom_(), closed: !!(close && close.closed), close: close ? { at: close.at, by: close.by, trial: !!close.trial, log: isAdmin ? (close.log || []) : [] } : null,
     ready: isAdmin ? ready : undefined, coaches: list.map(function (a) { const o = Object.assign({}, a, { pay: Object.assign({}, a.pay) }); if (!isAdmin) delete o.pay.recLog; return o; }),
     total: isAdmin ? all.reduce(function (s, a) { return s + (a.pay.snap ? a.pay.snap.total : a.pay.total); }, 0) : undefined, log: isAdmin && lg ? lg.log || [] : [] };
 }

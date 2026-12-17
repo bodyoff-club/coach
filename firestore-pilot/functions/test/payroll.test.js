@@ -154,6 +154,12 @@ test('결제금액 변경: 미확정 정산은 대표 확인(사유) 뒤 재계�
 
 test('강사 확인 → 마감 (검증용) → 잠금 → 지급 완료 달은 해제 불가 · 해제 뒤 재확인', async () => {
   assert.strictEqual((await pay({ act: 'close' })).error, 'NOT_READY');
+  // 일지 없는 지난 예약이 있으면 확인 불가 (미작성 0 조건)
+  await run('applyOps_', ['bookings', [{ op: 'put', id: 'BK1', data: { date: day(22), time: '10:00', len: 50, coach: 'step1', gen: 1, clientId: 'c1', type: '정규', state: '' } }]]); await run('bumpCols_', [['bookings']]);
+  const mv = mine(await month(A), 'step1');
+  assert.ok(mv.missing.some(m => m.id === 'BK1'), JSON.stringify(mv.missing));
+  assert.strictEqual((await coach(S1, { op: 'tpay', act: 'ack', ym: PREV })).error, 'MISSING_LOGS');
+  await run('applyOps_', ['bookings', [{ op: 'del', id: 'BK1' }]]); await run('bumpCols_', [['bookings']]);
   assert.ok(mine(await coach(S1, { op: 'tpay', act: 'ack', ym: PREV }), 'step1').ack.valid);
   assert.ok((await coach(A, { op: 'tpay', act: 'ack', ym: PREV })).ok);
   const c = await pay({ act: 'close' });
