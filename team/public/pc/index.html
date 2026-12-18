@@ -1347,7 +1347,7 @@ async function loadDetail(cid) {
 const PX = { passes: [], plan: {}, notices: [], methods: ['현금', '카드', '계좌이체'], staff: [], leads: [] };
 let PF = null, passSel = null, SALES = null, salesKey = '', salesM = '', passBusy = false, passHubTab = 'all';
 const PASS_LIVE = ['이용 중', '홀딩 중'];
-const PASS_ERR = { ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '수강권을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', BAD_REQ: '입력값을 확인해 주세요.' };
+const PASS_ERR = { NEED_REASON: '삭제 사유를 2글자 이상 적어 주세요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요. 매출·환불 기록이 남아야 해요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 "중단 취소" 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 이 화면에서 삭제할 수 없어요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '수강권을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', BAD_REQ: '입력값을 확인해 주세요.' };
 const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
 function pxTake(tm) {
   if (!tm) return;
@@ -1390,7 +1390,8 @@ function passNote(cid) {
 }
 // 목록·현황용 한 줄 요약
 function passTag(cid) {
-  const all = passesOf(cid); if (!all.length) return '<span class="chip none">미등록</span>';
+  const all = passesOf(cid), cl = D.clients.find(x => x._id === cid);
+  if (!all.length) return closedNoPass(cl) ? `<span class="chip warn">종료 · 수강권 없음</span> <span class="muted small">${esc(md(cl.closed.date || ''))} 수동</span>` : '<span class="chip none">미등록</span>';
   const cur = liveOf(cid)[0] || upOf(cid)[0];
   if (!cur) { const last = all.slice().sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b)))).pop(); return `<span class="chip none">${esc(pState(last) || '종료')}</span>`; }
   const al = planOf(cid).alert, up = upOf(cid).filter(p => p !== cur).reduce((a, p) => a + pUse(p).left, 0);
@@ -1406,6 +1407,7 @@ function passRow(c, p, label, liveOrUp) {
   if (liveOrUp && !st && canPass(c, 'stop')) acts.push(b('passStop', '중단 · 환불', 'danger'));
   if (st && st.status === '대기' && canPass(c, 'refund')) acts.push(b('passRefund', '환불 완료 기록', 'primary'));
   if (st && st.status !== '완료' && canPass(c, 'unstop')) acts.push(b('passUnstop', '중단 취소'));
+  if (isAdminView() && !(st && (st.status === '대기' || st.status === '완료'))) acts.push(b('passDel', '삭제', 'danger'));   // [12-18] 잘못 입력한 수강권 삭제 (대표만, 서버도 대표만 허용)
   const state = pState(p) || '-', tone = state === '이용 중' ? 'ok' : state === '예정' ? 'none' : state === '홀딩 중' ? 'warn' : 'none';
   const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
   const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
@@ -1474,6 +1476,18 @@ function pfView(c) {
   if (PF.kind === 'pay') return `<div class="panel"><h3>결제금액 수정 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))}${p.type === 'migrate' ? ' · 이관(매출 제외)' : ''}</p>
       <div class="fgrid in">${f('결제금액 (원)', 'cost')}${f('결제일', 'paid', 'date', 'max="' + td + '"')}<label style="grid-column:span 2">수정 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div>${pfPays()}<p class="small muted" style="margin:0">변경 전후 금액과 처리자·시각이 이력에 남아요.</p>${btns('저장')}</div>`;
   if (PF.kind === 'hold') return `<div class="panel"><h3>홀딩 신청 · ${esc(pName(p))}</h3><div class="fgrid in">${f('홀딩 마지막 날', 'until', 'date', 'min="' + td + '"')}<label style="grid-column:span 2">홀딩 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div><p class="small muted" style="margin:8px 0 0">오늘부터 홀딩 마지막 날까지 포함해 만료일을 연장해요. 홀딩 기간에는 차감 수업을 저장할 수 없어요.</p>${btns('홀딩 적용')}</div>`;
+  if (PF.kind === 'del') {
+    const loc = D.training.filter(r => r.clientId === c._id && (r.passId === p._id || (pUse(p).ids || []).includes(r._id))).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const srv = PF.srv, list = srv ? srv.lessons : loc.map(r => ({ id: r._id, date: r.date, kind: r.kind, status: r.status || '진행', from: r.kind === '서비스' ? '서비스' : '유료' }));
+    const tbl = list.length ? `<div class="scroll" style="max-height:220px;margin:8px 0"><table class="grid"><thead><tr><th>수업일</th><th>수업 유형</th><th>차감</th></tr></thead><tbody>${list.map(l => `<tr><td>${esc(l.date)}</td><td>${esc(l.kind || '')}${l.status && l.status !== '진행' ? ' · ' + esc(l.status) : ''}</td><td>${esc(l.from)} 1회</td></tr>`).join('')}</tbody></table></div>` : '';
+    const warnTxt = srv && srv.error === 'PAY_LOCKED' ? `<div class="alert" role="alert">급여 정산이 확정·지급·마감된 달(${srv.months.map(esc).join(', ')})의 수업이 연결돼 있어 삭제할 수 없어요. 급여 정산에서 그 달 확정을 취소한 뒤 다시 시도해 주세요.</div>`
+      : list.length ? `<div class="alert" role="alert">이 수강권에서 차감된 수업 <b>${list.length}건</b>이 있어요. 삭제하면 이 수업들의 연결을 풀고 남은 수강권에 처음 순서대로 다시 차감해요. 남은 수강권이 없으면 '차감 대기'로 남고, 급여 정산에는 '수강권 연결 없음'으로 표시돼요. 수업 기록 자체는 지우지 않아요.</div>` : '<p class="small muted" style="margin:0 0 8px">이 수강권에서 차감된 수업은 없어요.</p>';
+    const ready = srv && srv.error === 'HAS_LESSONS';
+    return `<div class="panel" style="border-color:var(--danger,#d64545)"><h3>수강권 삭제 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))} · 결제 ${esc(p.paid)} ${won(p.cost)}${p.type === 'migrate' ? ' · 이관(매출 제외)' : ' · 삭제하면 그 달 매출에서 빠져요'}</p>${warnTxt}${tbl}
+      <div class="fgrid in"><label style="grid-column:span 2">삭제 사유 (필수, 2글자 이상)<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}" placeholder="예: 횟수 잘못 입력, 중복 등록"></label></div>
+      <p class="small muted" style="margin:8px 0 0">삭제한 수강권의 원래 내용·사유·삭제자·시각은 대표 알림의 삭제 이력에 남아요. 되돌릴 때는 그 내용대로 다시 등록해 주세요.</p>
+      ${srv && srv.error === 'PAY_LOCKED' ? `<div class="bar" style="margin:12px 0 0"><button class="btn" data-act="pfCancel">닫기</button></div>` : `<div class="bar" style="margin:12px 0 0"><button class="btn danger" data-act="pfSave"${passBusy ? ' disabled' : ''}>${ready ? `연결 수업 ${list.length}건 다시 배정하고 삭제` : '삭제'}</button><button class="btn" data-act="pfCancel">취소</button></div>`}</div>`;
+  }
   if (PF.kind === 'stop') return `<div class="panel"><h3>수강 중단 · 환불 요청 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${p.type === 'migrate' ? '이관 수강권 · ' : ''}결제 ${won(p.cost)}</p><div class="fgrid in">${f('중단일', 'date', 'date', 'min="' + esc(pStart(p) || p.start || '') + '" max="' + td + '"')}${f('환불 요청액 (원) · 환불 없이 중단이면 0', 'amount', '', 'max="' + (+p.cost || 0) + '"')}<label style="grid-column:span 2">중단 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div><p class="small muted" style="margin:8px 0 0">중단일까지의 수업만 차감되고, 그 뒤로는 차감되지 않아요. 환불 요청액이 있으면 대표 알림에 환불 요청으로 남아요. 실제 환불 완료는 대표가 기록해요.</p>${btns(isAdminView() ? '중단하기' : '중단하고 대표에게 전달')}</div>`;
   if (PF.kind === 'refund') return `<div class="panel"><h3>실제 환불 완료 기록 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(p.stop.date)} 중단 · ${esc(p.stop.reason || '')} · 환불 요청 ${won(p.stop.amount)} · 결제 ${won(p.cost)} (${esc(p.paid)})</p><div class="fgrid in">${f('실제 환불액 (원)', 'amount', '', 'max="' + (+p.cost || 0) + '"')}${f('실제 환불일', 'refundedOn', 'date', 'min="' + esc(p.paid) + '" max="' + td + '"')}</div><div style="margin:8px 0"><span class="small muted" style="margin-right:8px">환불 수단</span>${PX.methods.map(m => radio('method', m, esc(m))).join('')}</div><p class="small muted" style="margin:0">매출현황에서 환불일 기준으로 빠져요.</p>${btns('환불 완료 기록')}</div>`;
   return '';
@@ -1545,6 +1559,16 @@ async function pfSave(c) {
   }
   const id = PF.id, p = PX.passes.find(x => x._id === id); if (!p) { PF = null; return; }
   let req = null, msg = '';
+  if (PF.kind === 'del') {
+    const reason = String(v.reason || '').trim(); if (reason.length < 2) return toast('삭제 사유를 2글자 이상 적어 주세요');
+    const req2 = { op: 'tpass', act: 'del', clientId: c._id, id, reason };
+    if (PF.srv && PF.srv.error === 'HAS_LESSONS') req2.confirm = PF.srv.lessons.length;   // 대표가 연결 수업 건수를 확인했어요
+    if (passBusy) return; passBusy = true; renderAll();
+    try { const r = await rpc(req2); toast(r.lessons && r.lessons.length ? `수강권을 삭제했어요 · 수업 ${r.lessons.length}건 다시 배정` : '수강권을 삭제했어요'); PF = null; if (!takeSync()) await teamLoad(); if (SALES && salesKey) { try { await salesLoad(salesKey); } catch (e) { /* 다음에 */ } } }
+    catch (e) { if (e.r && (e.message === 'HAS_LESSONS' || e.message === 'PAY_LOCKED')) { PF.srv = { error: e.message, lessons: e.r.lessons || [], months: e.r.months || [] }; if (e.message === 'HAS_LESSONS') toast(`연결된 수업 ${PF.srv.lessons.length}건을 확인하고 다시 눌러 주세요`); } else toast(PASS_ERR[e.message] || werr(e)); }
+    finally { passBusy = false; renderAll(); }
+    return;
+  }
   if (PF.kind === 'pay') { const ps = pfCheckPays(p.type === 'new' && +v.cost > 0); if (!ps) return; if (!String(v.reason || '').trim()) return toast('수정 사유를 적어 주세요'); req = { act: 'pay', cost: +v.cost, payments: ps, paid: v.paid, reason: v.reason.trim() }; msg = '결제금액을 수정했어요'; }
   else if (PF.kind === 'hold') { if (!v.until || v.until < td || !String(v.reason || '').trim()) return toast('기간과 홀딩 사유를 확인해 주세요'); req = { act: 'hold', until: v.until, reason: v.reason.trim() }; msg = '홀딩을 적용했어요'; }
   else if (PF.kind === 'stop') { const amount = Math.max(0, Math.round(+v.amount || 0)); if (!v.date || v.date > td || !String(v.reason || '').trim()) return toast('중단일과 사유를 확인해 주세요'); if (amount > (+p.cost || 0)) return toast('환불 요청액이 결제금액보다 많아요'); req = { act: 'stop', date: v.date, reason: v.reason.trim(), amount }; msg = amount > 0 ? '수강권을 중단하고 대표에게 환불 요청을 남겼어요' : '수강권을 중단했어요'; }
@@ -1561,6 +1585,7 @@ function passAction(a, t, c) {
       if (pHeld(p)) { if (confirm('오늘부터 홀딩을 해제할까요? 사용하지 않은 홀딩 일수만큼 만료일이 앞당겨져요.')) passOp({ op: 'tpass', act: 'unhold', clientId: c._id, id }, '홀딩을 해제했어요'); return true; }
       if (D.training.some(r => r.clientId === c._id && r.date === td && r.passId === id)) { toast('오늘 이미 차감된 수업이 있어요'); return true; }
       PF = { cid: c._id, kind: 'hold', id, v: { until: addDays(td, 6), reason: '' }, pays: [] }; renderAll(); } return true;
+    case 'passDel': if (p && isAdminView()) { PF = { cid: c._id, kind: 'del', id, v: { reason: '' }, pays: [], srv: null }; renderAll(); } return true;
     case 'passStop': if (p) { PF = { cid: c._id, kind: 'stop', id, v: { date: td, reason: '', amount: 0 }, pays: [] }; renderAll(); } return true;
     case 'passRefund': if (p && p.stop) { PF = { cid: c._id, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: td, method: '' }, pays: [] }; renderAll(); } return true;
     case 'passUnstop': if (p && confirm('수강 중단을 취소할까요? 중단 기록은 이력에 남아요.')) passOp({ op: 'tpass', act: 'unstop', clientId: c._id, id }, '중단을 취소했어요'); return true;
@@ -1998,12 +2023,16 @@ const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종�
 const LIST_RISK = { danger: 0, warn: 1, ok: 2, none: 3 };   // 주의 > 관찰 > 양호 > 미입력
 const koCmp = (() => { try { return new Intl.Collator('ko', { numeric: true }).compare; } catch (_) { return (a, b) => String(a).localeCompare(String(b)); } })();
 const nameKey = s => String(s || '').toLowerCase().replace(/\s+/g, '');
-const listPassState = cid => liveOf(cid).length ? '진행중' : (passesOf(cid).length && !upOf(cid).length) ? '종료' : '';
+/* 회원 상태 (PC·모바일 같은 규칙, 12-18): 진행중 = 이용 중·홀딩 중 수강권 / 예정 = 예정 수강권만 / 종료 = 수강권이 모두 끝남, 또는 수강권 없이 수동 종료(clients.closed {date, by})
+   / 미등록 = 수강권 없음 + 수동 종료 아님. 이용 중·예정 수강권이 생기면 수동 종료보다 수강권이 우선해요 (closed 는 지우지 않아요) */
+const memberState = c => { const id = c._id; return liveOf(id).length ? '진행중' : upOf(id).length ? '예정' : passesOf(id).length ? '종료' : c.closed ? '종료' : '미등록'; };
+const closedNoPass = c => !!(c && c.closed && !passesOf(c._id).length);   // 수강권 없이 수동 종료 → '종료 · 수강권 없음' 배지
+const listPassState = cid => { const c = D.clients.find(x => x._id === cid); return c ? memberState(c) : ''; };
 const listFilterOk = c => {
   const f = LIST_FILTERS.find(x => x[0] === listType);
   if (!f || !f[0]) return true;
   if (f[2] === 'type') return typeLabel(c) === f[0];
-  return !TEAMX.off && listPassState(c._id) === f[0];
+  return !TEAMX.off && memberState(c) === f[0];
 };
 const listSearchOk = c => { const q = nameKey(listQ); return !q || nameKey(c.name).includes(q); };
 const listSortFn = (a, b) => (listSort === 'name' ? 0 : LIST_RISK[a.s.k] - LIST_RISK[b.s.k]) || koCmp(a.c.name, b.c.name);
@@ -2198,7 +2227,7 @@ function vDetail() {
   const wait = LITE && !DETAIL.includes(c._id) ? '<p class="muted small" style="margin:0 0 8px">이 회원의 전체 기록을 불러오는 중이에요…</p>' : '';
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
   const body = wait + (dtab === 'pass' ? tPass(c) : dtab === 'cond' ? tCond(c, s) : dtab === 'train' ? tTrain(c, s) : dtab === 'pain' ? tPain(c, s) : dtab === 'assess' ? tAssess(c) : dtab === 'report' ? tReport(c) : dtab === 'task' ? tTasks(c) : dtab === 'notes' ? tNotes(c) : tRx(c, s));
-  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label><label>나이<input type="number" min="0" data-d="edit.age" value="${esc(drafts.edit.age === null || drafts.edit.age === undefined ? '' : drafts.edit.age)}"></label><label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
+  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label><label>나이<input type="number" min="0" data-d="edit.age" value="${esc(drafts.edit.age === null || drafts.edit.age === undefined ? '' : drafts.edit.age)}"></label><label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label style="grid-column:span 2;flex-direction:row;align-items:center;gap:8px;display:flex"><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''} style="width:auto"> 수강 종료로 표시 <span class="muted small">(수강권 없이 '종료'로 분류. 이용 중·예정 수강권이 생기면 진행중이 우선해요)</span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
   return head + info + nav + body;
 }
 
@@ -4264,8 +4293,9 @@ document.addEventListener('click', async e => {
         await put('apub', id, { clientId: c._id, date: r.date, snap: apubSnap(r), at: new Date().toISOString() }); toast('기능검사를 회원 앱에 발행했어요'); renderAll(); break;
       }
       case 'asUnpub': if (apubOf(id)) { await del('apub', id); toast('기능검사 발행을 취소했어요'); renderAll(); } break;
-      case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '', owner: ownerCode(c) }; renderAll(); break;
-      case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: num(e2.age), note: (e2.note || '').trim() }); const moved = isAdminView() && e2.owner && e2.owner !== ownerCode(c); if (isAdminView() && e2.owner) cc.owner = e2.owner; await put('clients', c._id, cc); editInfo = false; toast(moved ? slotLabel(e2.owner) + ' 담당으로 옮겼어요' : '저장했어요'); renderAll(); break; }
+      case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '', owner: ownerCode(c), closed: !!c.closed }; renderAll(); break;
+      case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: num(e2.age), note: (e2.note || '').trim() }); if (!TEAMX.off) { if (e2.closed && !c.closed) cc.closed = { date: todayISO(), by: (ME && ME.slot) || '' }; else if (!e2.closed) delete cc.closed; }   // 수동 종료 (회원 문서 한 칸)
+        const moved = isAdminView() && e2.owner && e2.owner !== ownerCode(c); if (isAdminView() && e2.owner) cc.owner = e2.owner; await put('clients', c._id, cc); editInfo = false; toast(moved ? slotLabel(e2.owner) + ' 담당으로 옮겼어요' : '저장했어요'); renderAll(); break; }
       case 'repSave': { const rec = D.assessments.find(x => x._id === repSel); if (!rec) break; const o = Object.assign({}, rec); delete o._id; ['coachOpinion', 'coachHome', 'coachNext'].forEach(k => { const v = (drafts.rep[k] || '').trim(); if (v) o[k] = v; else delete o[k]; }); o.updatedAt = new Date().toISOString(); await put('assessments', repSel, o); toast('코치 의견을 저장했어요'); break; }
       case 'repDl': { const r = repRecord(), k = calc(r, PAR); await saveFile(c.name + '_' + (r.date || '') + '_움직임체크결과.html', reportDocHtml(c, r, k)); break; }
       case 'repOpen': { const r = repRecord(), k = calc(r, PAR); openDoc(reportDocHtml(c, r, k)); break; }

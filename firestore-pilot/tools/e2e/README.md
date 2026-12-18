@@ -19,3 +19,4 @@
 9. PC 고객 목록 검색·필터·정렬 (12-18): `PROJ=demo-list<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-list.js`
    이름 검색(띄어쓰기 무시·포커스 유지)·구분 필터 AND·위험도+가나다/가나다 정렬·요약 = 표시 인원·검색 중 서버 요청 0 (26항목)
 10. PC 담당 코치 탭·수강/상담 회원 전환 (12-18): `PLATFORM=1 PROJ=demo-lead<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead.js` (26항목)
+11. 수강권 삭제·수동 종료 (12-18): `PLATFORM=1 PROJ=demo-del<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pass-del.js` (27항목). 서버 단위: functions/test/pass-del.test.js

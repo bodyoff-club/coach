@@ -12,7 +12,7 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', CLOSED: '정산 마감된 달이에요. 대표가 마감을 해제해야 고칠 수 있어요.', NOT_READY: '모든 강사의 횟수 확인과 미작성 일지 정리가 끝나고, 그 달이 지나야 마감할 수 있어요.', MISSING_LOGS: '미작성 일지가 있어요. 일지를 먼저 작성해 주세요.', NO_LOGS: '이 달에 정산할 수업일지가 없어요.', PAID: '지급 완료된 달은 마감을 해제할 수 없어요.', NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '오래된 달은 정산 화면에서 다룰 수 없어요.', BAD_MONTH: '이 달은 아직 확인할 수 없어요.', HAS_ISSUES: '정산 기준 확인 필요 항목을 먼저 해결해 주세요.', CONFIRMED: '확정된 정산이에요. 확정 취소 후 바꿀 수 있어요.', NOT_CONFIRMED: '확정되지 않은 정산이에요.', NEED_WHY: '사유를 적어 주세요.', USE_PAY_SETTING: '급여 설정은 적용 시작 월과 함께 저장해 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '권한이 중지된 강사예요.' };
+  const ERR = { NEED_REASON: '삭제 사유를 2글자 이상 적어 주세요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 중단 취소 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 삭제할 수 없어요.', LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', CLOSED: '정산 마감된 달이에요. 대표가 마감을 해제해야 고칠 수 있어요.', NOT_READY: '모든 강사의 횟수 확인과 미작성 일지 정리가 끝나고, 그 달이 지나야 마감할 수 있어요.', MISSING_LOGS: '미작성 일지가 있어요. 일지를 먼저 작성해 주세요.', NO_LOGS: '이 달에 정산할 수업일지가 없어요.', PAID: '지급 완료된 달은 마감을 해제할 수 없어요.', NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '오래된 달은 정산 화면에서 다룰 수 없어요.', BAD_MONTH: '이 달은 아직 확인할 수 없어요.', HAS_ISSUES: '정산 기준 확인 필요 항목을 먼저 해결해 주세요.', CONFIRMED: '확정된 정산이에요. 확정 취소 후 바꿀 수 있어요.', NOT_CONFIRMED: '확정되지 않은 정산이에요.', NEED_WHY: '사유를 적어 주세요.', USE_PAY_SETTING: '급여 설정은 적용 시작 월과 함께 저장해 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '권한이 중지된 강사예요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   const READS = { tall: 1, tsales: 1, all: 1, ver: 1, texam: 1 };
@@ -176,7 +176,7 @@
       if (!c || c.heldAsLead) { names[i] = ''; people[i] = { name: '', kind: '', coach: -2, gone: true };   /* heldAsLead = 기존 체험PT 회원 → 상담 회원으로 보여요 */ data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] }; return; }
       names[i] = c.name || '';
       const cr = creds[cid], lead = leadOf[cid];
-      people[i] = { _id: cid, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
+      people[i] = { _id: cid, closed: c.closed || null, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
       a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
@@ -842,7 +842,12 @@
       if (i < 0) {
         const id = newId(); Object.assign(d, { age: null, createdAt: D }); if (admin) d.owner = T.codes[Number(p.coach)] || 'admin';
         sheet.close(); save([{ op: 'put', col: 'clients', id, data: d }], '회원을 추가했어요');
-      } else { sheet.close(); save([{ op: 'patch', col: 'clients', id: cidOf(i), data: d }], '저장했어요').then(() => info(i)); }
+      } else {
+        const ck = e.target.elements.closed, was = people[i] && people[i].closed;
+        if (ck) { if (ck.checked && !was) d.closed = { date: D, by: T.codes[me()] || '' }; else if (!ck.checked && was) d.closed = null; }   // null = 칸 지우기 (patch)
+        if (ck && people[i]) people[i].closed = ck.checked ? (was || d.closed) : null;
+        sheet.close(); save([{ op: 'patch', col: 'clients', id: cidOf(i), data: d }], '저장했어요').then(() => info(i));
+      }
     };
     W.issue = i => {
       const p = people[i], renew = !!p.number;
@@ -912,7 +917,11 @@
     };
     W.appGrace = (i, e) => { e.preventDefault(); W.appSet(i, { graceUntil: e.target.elements.d.value }); };
     const origEdit = W.editInfo;
-    W.editInfo = (i, f) => { origEdit(i, f); const sm = sheet.querySelector('form small'); if (sm && /가상 회원/.test(sm.textContent)) sm.remove(); };
+    W.editInfo = (i, f) => {
+      origEdit(i, f); const sm = sheet.querySelector('form small'); if (sm && /가상 회원/.test(sm.textContent)) sm.remove();
+      const fm = sheet.querySelector('form'), btn = fm && fm.querySelector('button.btn');
+      if (fm && btn && i >= 0 && people[i] && !people[i].prospect) btn.insertAdjacentHTML('beforebegin', '<label style="display:flex;align-items:center;gap:8px"><input type=checkbox name=closed style="width:auto"' + (people[i].closed ? ' checked' : '') + '> 수강 종료로 표시</label><small>수강권 없이 \'종료\'로 분류해요. 이용 중·예정 수강권이 생기면 진행 중이 우선해요.</small>');   // [12-18] 수동 종료
+    };
     // 담당 이관 (대표)
     W.applyMemberTransfer = () => {};
     W.submitTransfer = async (i, form) => {
@@ -1320,12 +1329,13 @@
     const q = s => "'" + s + "'";
     W.passOn = (i, date = D) => date === D ? liveOf(i)[0] : listOf(i).find(p => p.start && p.start <= date && date <= p.end && (!p.stop || date <= p.stop.date));
     W.lastPass = i => liveOf(i)[0] || upOf(i)[0] || listOf(i).slice().sort((a, b) => String(a.end).localeCompare(String(b.end))).at(-1);
-    W.retired = i => { const l = listOf(i); return l.length > 0 && !l.some(p => LIVE.includes(p.state) || p.state === '예정'); };   // 종료 회원 = 이용 중·예정 수강권이 하나도 없음
+    // 종료 회원 = 이용 중·예정 수강권이 하나도 없음 (수강권이 모두 끝났거나, 수강권 없이 수동 종료 clients.closed) — PC memberState 와 같은 규칙 (12-18)
+    W.retired = i => { const l = listOf(i); return (l.length > 0 || !!(people[i] && people[i].closed)) && !l.some(p => LIVE.includes(p.state) || p.state === '예정'); };
     W.passStatus = (p, left) => p.state || (p.stop ? '중단' : left <= 0 ? '소진' : '이용 중');
     const totalLeft = i => liveOf(i).concat(upOf(i)).reduce((a, p) => a + (p.usage ? p.usage.left : 0), 0);
     W.passTag = (i, compact) => {
       const cur = liveOf(i)[0] || upOf(i)[0], last = W.lastPass(i);
-      if (!last) return '<span class=balanceTag>수강권 미등록</span>';
+      if (!last) return people[i] && people[i].closed ? '<span class="balanceTag warn">종료 · 수강권 없음</span>' : '<span class=balanceTag>수강권 미등록</span>';
       if (W.retired(i)) return '<span class="balanceTag warn">' + esc(last.state || '종료') + ' · ' + md((last.stop && last.stop.date) || last.end || D) + '</span>';
       const al = planOf(i).alert, up = upOf(i).filter(p => p !== cur).reduce((a, p) => a + p.usage.left, 0), left = cur.usage ? cur.usage.left : 0;
       const end = cur.end ? md(cur.end) + ' 만료' : '소진 후 시작';
@@ -1337,7 +1347,7 @@
     const payBox = p => { const pays = p.payments && p.payments.length ? p.payments.map(x => '<small><span>' + esc(x.method) + '</span> <span class=num>' + won(x.amount) + '</span></small>').join('') : '<small>' + esc(p.method || '수단 미기록') + '</small>'; return '<div class="line payRow"><b class=grow>결제금액</b><div class=payAmt><strong class=num>' + won(p.cost) + '</strong>' + (p.payments && p.payments.length > 1 ? pays : pays.replace(/ <span class=num>[^<]*<\/span>/, '')) + '</div></div>'; };
     function card(i, p, label, open) {
       const b = p.usage || { left: 0, used: 0, leftRegular: 0, leftService: 0 }, total = p.regular + p.service, mine = admin || own(i) === me(), cur = p === W.passOn(i);
-      const acts = bt('이용내역', 'passHistory(' + i + ',' + q(p._id) + ')') + (cur && canPass(i, 'hold') ? bt(passHeld(p) ? '홀딩 해제' : '홀딩', 'passHold(' + i + ')') : '') + (admin ? bt('결제금액 수정', 'payEdit(' + i + ',' + q(p._id) + ')') : '') + bt('변경 이력', 'passLog(' + i + ',' + q(p._id) + ')') + (mine && !p.stop ? bt('중단 · 환불', 'stopForm(' + i + ',' + q(p._id) + ')') : '');
+      const acts = bt('이용내역', 'passHistory(' + i + ',' + q(p._id) + ')') + (cur && canPass(i, 'hold') ? bt(passHeld(p) ? '홀딩 해제' : '홀딩', 'passHold(' + i + ')') : '') + (admin ? bt('결제금액 수정', 'payEdit(' + i + ',' + q(p._id) + ')') : '') + bt('변경 이력', 'passLog(' + i + ',' + q(p._id) + ')') + (mine && !p.stop ? bt('중단 · 환불', 'stopForm(' + i + ',' + q(p._id) + ')') : '') + (admin && !(p.stop && (p.stop.status === '대기' || p.stop.status === '완료')) ? bt('삭제', 'passDel(' + i + ',' + q(p._id) + ')') : '');
       return '<details class="passCard pc_' + (p.state === '예정' ? 'up' : 'live') + '"' + (open ? ' open' : '') + '><summary>' + row(esc(pname(p)), '<span class=stage>' + esc(label) + (p.state === '홀딩 중' ? ' · 홀딩' : '') + ' ▾</span>') +
         '<div class="line balance"><span class=grow>잔여 <strong>' + b.left + '</strong>회</span><span>사용 ' + b.used + ' / 총 ' + total + '회</span></div><div class=passTrack><i style="width:' + (total ? 100 * b.left / total : 0) + '%"></i></div>' +
         '<small>' + esc(period(p)) + ' · 유료 잔여 ' + b.leftRegular + '회 · 서비스 잔여 ' + b.leftService + '회' + (p.type === 'migrate' ? ' · 기존 수강권 이관 (기준일 ' + p.from + ', 매출 제외)' : '') + '</small></summary>' +
@@ -1368,7 +1378,7 @@
       const list = endedOf(i);
       panel('종료된 수강권', list.map(p => { const b = p.usage || {}, st = p.stop; return box(row(esc(pname(p)), '<span class=stage>' + esc(p.state) + (st && st.status === '대기' ? ' · 환불 대기' : '') + '</span>') + '<p>' + esc(period(p)) + '</p><p>사용 ' + b.used + '회 · 남은 ' + b.left + '회' + (p.state === '만료' && b.left > 0 ? ' (기간 만료로 소멸)' : '') + '</p>' +
         (st ? '<small>' + st.date + ' 중단 · ' + esc(st.reason || '') + (st.amount ? ' · 환불 요청 ' + won(st.amount) : '') + (st.status === '완료' ? ' · 실제 환불 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + st.completed + ')' : '') + '</small>' : '') +
-        '<div class=line>' + bt('이용내역', 'passHistory(' + i + ',' + q(p._id) + ')') + bt('변경 이력', 'passLog(' + i + ',' + q(p._id) + ')') + (admin && st && st.status !== '완료' ? (st.status === '대기' ? bt('환불 완료 기록', 'refundInbox()', 'mini hot') : '') + bt('중단 취소', 'unstopPass(' + q(p._id) + ',' + i + ')') : '') + '</div>'); }).join('') || '<p>종료된 수강권이 없어요.</p>');
+        '<div class=line>' + bt('이용내역', 'passHistory(' + i + ',' + q(p._id) + ')') + bt('변경 이력', 'passLog(' + i + ',' + q(p._id) + ')') + (admin && st && st.status !== '완료' ? (st.status === '대기' ? bt('환불 완료 기록', 'refundInbox()', 'mini hot') : '') + bt('중단 취소', 'unstopPass(' + q(p._id) + ',' + i + ')') : '') + (admin && !(st && (st.status === '대기' || st.status === '완료')) ? bt('삭제', 'passDel(' + i + ',' + q(p._id) + ')') : '') + '</div>'); }).join('') || '<p>종료된 수강권이 없어요.</p>');
     };
     W.passHistory = (i, id) => {
       const list = id ? [byId(i, id)].filter(Boolean) : listOf(i).slice().reverse(), miss = planOf(i).miss || {};
@@ -1525,6 +1535,23 @@
       if (!confirm(amount > 0 ? '수강권을 중단하고 환불 요청 ' + won(amount) + '을 대표에게 전달할까요?' : '환불 없이 수강권을 중단할까요?')) return;
       try { await teamOp({ op: 'tpass', act: 'stop', clientId: cidOf(i), id: p._id, date: f.date, reason: f.reason, amount }, amount > 0 ? '수강권을 중단하고 대표에게 환불 요청을 남겼어요' : '수강권을 중단했어요'); sheet.close(); await reload(); info(i); }
       catch (e) { alert(errMsg(e)); }
+    };
+    /* [12-18] 잘못 입력한 수강권 삭제 (대표만, 서버도 대표만). 사유 필수 → 차감된 수업이 있으면 건수·내역을 보여 주고 한 번 더 눌러야 지워요 */
+    W.passDel = (i, id, srv) => {
+      const p = (passes.get(i) || []).find(x => x._id === id); if (!p || !admin) return;
+      const pname = x => 'PT ' + x.regular + '회' + (x.service ? ' + 서비스 ' + x.service + '회' : ''), period = x => x.start ? x.start + ' ~ ' + x.end : '기존 수강권 소진 후 시작 · 이용기간 ' + x.days + '일';
+      const ls = srv ? srv.lessons : [], locked = srv && srv.error === 'PAY_LOCKED';
+      const warn = locked ? '<p class="passAlert warn">급여 정산이 확정·지급·마감된 달(' + esc(srv.months.join(', ')) + ')의 수업이 연결돼 있어 삭제할 수 없어요. 급여 정산에서 확정을 취소한 뒤 다시 시도해 주세요.</p>'
+        : ls.length ? '<p class="passAlert warn">이 수강권에서 차감된 수업 ' + ls.length + '건이 있어요. 삭제하면 연결을 풀고 남은 수강권에 다시 차감해요(없으면 차감 대기). 수업 기록은 지우지 않아요.</p>' + ls.map(l => '<small>' + esc(l.date) + ' · ' + esc(l.kind) + (l.status && l.status !== '진행' ? ' · ' + esc(l.status) : '') + ' · ' + esc(l.from) + ' 1회</small>').join('<br>') : '';
+      panel('수강권 삭제', box('<b>' + esc(pname(p)) + '</b><p>' + esc(period(p)) + '</p><small>결제 ' + esc(p.paid || '') + ' ' + won(p.cost) + (p.type === 'migrate' ? ' · 이관(매출 제외)' : ' · 삭제하면 그 달 매출에서 빠져요') + '</small>') + warn +
+        (locked ? '' : '<form id=passDelForm onsubmit="event.preventDefault();passDelGo(' + i + ',&quot;' + esc(id) + '&quot;,this)"><label>삭제 사유 (필수)<input name=reason maxlength=200 required minlength=2 placeholder="예: 횟수 잘못 입력, 중복 등록" value="' + esc(srv && srv.reason || '') + '"></label><small>원래 내용·사유·삭제자·시각은 대표 알림의 삭제 이력에 남아요.</small><button class=btn>' + (ls.length ? '연결 수업 ' + ls.length + '건 다시 배정하고 삭제' : '삭제') + '</button></form>'));
+      const f = $('#passDelForm'); if (f && srv && srv.error === 'HAS_LESSONS') f.dataset.confirm = String(ls.length);
+    };
+    W.passDelGo = async (i, id, f) => {
+      const reason = String(f.elements.reason.value || '').trim(); if (reason.length < 2) { alert(ERR.NEED_REASON); return; }
+      const req = { op: 'tpass', act: 'del', clientId: cidOf(i), id, reason }; if (f.dataset.confirm) req.confirm = Number(f.dataset.confirm);
+      try { const r = await teamOp(req, ''); sheet.close(); await reload(); info(i); toast('수강권을 삭제했어요' + (r.lessons && r.lessons.length ? ' · 수업 ' + r.lessons.length + '건 다시 배정' : '')); }
+      catch (e) { if (e.r && (e.message === 'HAS_LESSONS' || e.message === 'PAY_LOCKED')) W.passDel(i, id, { error: e.message, lessons: e.r.lessons || [], months: e.r.months || [], reason }); else alert(errMsg(e)); }
     };
     W.unstopPass = async (id, i) => {
       const p = (passes.get(i) || []).find(x => x._id === id); if (!p || !confirm('수강 중단을 취소할까요? 중단 기록은 이력에 남아요.')) return;

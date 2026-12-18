@@ -518,6 +518,7 @@ function passOp_(req, who) {
   }
   const p = mine.filter(function (x) { return x._id === String(req.id || ''); })[0];
   if (!p) throw new Error('NOT_FOUND');
+  if (req.act === 'del') return passDel_(req, who, cl, p);   // [12-18] 잘못 입력한 수강권 삭제 (대표만)
   const U = planOf_(cid).by[p._id] || {}, isAfter = passMode_(p) === 'after';
   var data, settle = null;
   if (req.act === 'hold') {   // v37 홀딩: 오늘부터 마지막 날까지, 그 일수만큼 만료일 연장 (담당 강사도 가능)
@@ -567,6 +568,41 @@ function passOp_(req, who) {
   const moved = settle ? passSettle_(cid, settle.from, settle.pass) : 0;
   bumpCols_(moved ? ['passes', 'training'] : ['passes']);
   return { ok: true, moved: moved };
+}
+/* [12-18 진우님] 잘못 입력한 수강권 삭제 — 대표만, 사유 필수, 이력은 notices(kind '수강권 삭제')에 수강권 원본째 남겨요.
+   - 환불 요청·환불 완료가 있는 수강권은 지우지 않아요 (실제 돈이 오간 기록이라 '중단 취소'·환불 기록부터)
+   - 이 수강권에서 차감된 수업이 있으면 먼저 목록만 돌려주고(HAS_LESSONS), 대표가 건수를 확인해 다시 보내야(confirm = 건수) 지워요.
+     지운 뒤 그 수업들은 연결을 풀고 다른 수강권에 처음 순서대로 다시 배정해요(없으면 '차감 대기'). 수업 기록 자체는 지우지 않아요.
+   - 급여 정산이 확정·지급·마감된 달의 수업이 걸려 있으면 막아요(PAY_LOCKED). 확정 취소 뒤 지우면 그 달 금액이 다시 계산돼요.
+   - 매출현황은 수강권에서 바로 계산해서, 지운 수강권의 결제는 그 결제 달 매출에서 빠져요. */
+function passDel_(req, who, cl, p) {
+  adminOnly_(who);
+  const reason = String(req.reason || '').trim().slice(0, 200);
+  if (reason.length < 2) throw new Error('NEED_REASON');
+  if (p.stop && (p.stop.status === '대기' || p.stop.status === '완료')) throw new Error(p.stop.status === '완료' ? 'REFUNDED' : 'REFUND_WAIT');
+  const cid = cl._id, U = planOf_(cid).by[p._id] || {}, tr = trainingNow_().filter(function (r) { return r.clientId === cid; });
+  const ids = {}; (U.ids || []).forEach(function (i) { ids[i] = 1; }); tr.forEach(function (r) { if (r.passId === p._id) ids[r._id] = 1; });
+  const linked = tr.filter(function (r) { return ids[r._id]; }).sort(lessonOrder_);
+  if (Object.keys(ids).length > linked.length) throw new Error('OLD_LESSONS');   // 조회 기간 밖 예전 수업이 연결돼 있어요 (안전하게 막아요)
+  const months = {}; linked.forEach(function (r) { months[String(r.date).slice(0, 7)] = 1; });
+  const locked = Object.keys(months).filter(function (ym) {
+    if (typeof payClosed_ === 'function' && payClosed_(ym)) return true;
+    return typeof payRows_ === 'function' && payRows_().some(function (x) { return x.kind === 'rec' && x.ym === ym && x.state && x.state !== 'draft'; });
+  });
+  const list = linked.map(function (r) { return { id: r._id, date: r.date, kind: r.kind || '', status: r.status || '진행', from: r.kind === '서비스' ? '서비스' : '유료', coach: String((r.basis && r.basis.coach) || r.coach || '') }; });
+  if (locked.length) return { ok: false, error: 'PAY_LOCKED', months: locked.sort(), lessons: list };
+  if (linked.length && Number(req.confirm) !== linked.length) return { ok: false, error: 'HAS_LESSONS', lessons: list };
+  const copy = JSON.parse(JSON.stringify(p)); delete copy._id;
+  applyOps_('passes', [{ op: 'del', id: p._id }]);
+  if (linked.length) applyOps_('training', linked.map(function (r) { return { op: 'patch', id: r._id, data: { passId: null, basis: null } }; }));
+  PLANS_ = null;
+  passSettle_(cid);   // 남은 수강권에 처음 순서대로 다시 배정 (없으면 차감 대기)
+  const plan = planOf_(cid), moved = linked.map(function (r) { const a = plan.assign[r._id]; return { id: r._id, date: r.date, to: a ? a.passId : '', wait: a ? '' : (plan.miss[r._id] || 'none') }; });
+  bumpCols_(linked.length ? ['passes', 'training'] : ['passes']);
+  const slot = p.coach || ownerOf_(cl);
+  notice_('수강권 삭제', { member: cl.name, clientId: cid, passId: p._id, slot: slot, coach: staffRow_(slot).alias, by: who.slot, read: true, reason: reason, pass: copy, lessons: moved,
+    detail: Number(p.regular) + '회권' + (Number(p.service) ? '+서비스 ' + p.service + '회' : '') + ' · ' + (p.paid || '') + ' 결제 ' + Number(p.cost || 0) + '원 · 사유: ' + reason + (linked.length ? ' · 연결 수업 ' + linked.length + '건 다시 배정' : '') });
+  return { ok: true, deleted: p._id, lessons: moved };
 }
 /* 매출현황 (대표만): 신규 결제는 결제일, 환불은 실제 환불일 기준. 이관 수강권 결제는 매출에서 빼요(환불은 실제로 나간 돈이라 넣어요) */
 function salesMonth_(req) {
