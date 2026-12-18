@@ -295,7 +295,7 @@ function results(){
  const searched=q?base.filter(i=>names[i].includes(q)):base;
  if(page===1){
    const visible=passRosterFilter?searched.filter(i=>memberPassState(i)===passRosterFilter):searched;
-   const label=q?'검색 결과 '+searched.length+'명':(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명';
+   const label=q?'검색 결과 '+searched.length+'명':(admin?'회원 ':'내 회원 ')+base.length+'명';
    return '<div class=memberPassTotals>'+title(label)+passMemberTabs(searched,false)+'</div>'+list(orderedMembers(visible));
  }
  const recentMembers=q?searched:[...new Set([

@@ -1601,11 +1601,15 @@
     '#sbar{position:fixed;left:0;right:0;top:0;width:100vw;height:env(safe-area-inset-top,0px);z-index:9998;pointer-events:none;margin:0;padding:0}' +   // 상태바 아래(가려진 영역)만 칠해요. 홈 화면 앱처럼 그 영역이 없으면 높이 0
 
     // 입력칸: 높이·모서리·여백 통일. iOS 날짜·시간 칸이 칸 밖으로 넘치거나 높이가 달라지는 것 막기
-    '#app :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select),#sheet :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select){box-sizing:border-box;height:48px;min-height:48px;margin:6px 0 0;padding:0 12px;border:1px solid #dfddd6;border-radius:12px;font-size:16px;line-height:46px;width:100%;max-width:100%;min-width:0;background-color:#fff}' +
-    '#app .search input,#app input.mono{height:auto;min-height:0;line-height:inherit;margin:0;padding:0;border:0}' +
+    '#app :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select),#sheet :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select){box-sizing:border-box;height:48px;min-height:48px;margin:6px 0 0;padding:12px;border:1px solid #dfddd6;border-radius:12px;font-size:16px;line-height:22px;width:100%;max-width:100%;min-width:0;background-color:#fff}' +   // 높이 48 = 위아래 12 + 글줄 22 + 테두리 → 날짜·시간 칸도 글자가 가운데
+
+    '#app .search input,#app .search input:not([type=checkbox]),#app input.mono{height:auto!important;min-height:0!important;line-height:inherit!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important}' +
+    '#app .cal input[type=date]{text-align:center;font-size:15px}#app .cal input::-webkit-date-and-time-value{text-align:center}#app .cal input[type=date]{margin:0}' +
+    // [12-18 진우님] 회원관리: 검색 ↔ 월 16 · 월 ↔ 상태 필터 20 · 상태 필터 ↔ 회원 목록 16
+    '#app .search+.monthbar{margin:16px 0 0}#app .monthbar+#results>.memberPassTotals{margin:20px 0 16px}#app .monthbar+#results>.memberPassTotals+.roster{margin-top:0}' +
     'input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){-webkit-appearance:none;appearance:none;display:block;text-align:left;min-inline-size:0}' +
-    'input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.4em;line-height:1.4}' +
-    'input::-webkit-datetime-edit{padding:0;line-height:1.4}' +
+    'input::-webkit-date-and-time-value{text-align:left;margin:0;padding:0;min-height:22px;line-height:22px}' +
+    'input::-webkit-datetime-edit{padding:0;margin:0;line-height:22px}input::-webkit-datetime-edit-fields-wrapper{padding:0}' +
     'select{-webkit-appearance:none;appearance:none;padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27 viewBox=%270 0 12 8%27%3E%3Cpath d=%27M1 1.5l5 5 5-5%27 fill=%27none%27 stroke=%27%23777%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;background-size:12px 8px}' +
     '#app textarea,#sheet textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:6px 0 0;padding:12px;border:1px solid #dfddd6;border-radius:12px;font-size:16px;line-height:1.55;min-height:96px}' +
     '#sheet{box-sizing:border-box;padding:20px 18px;overflow-x:hidden}#sheet form>*,#sheet .pair>*{min-width:0}' +

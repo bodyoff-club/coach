@@ -70,6 +70,8 @@ js = sub1('ranges.filter(([a,b])=>Math.min(1320,b)-a>=50).map(([a,b])=>bt(clock(
 js = sub1('const free=freeTimes(busy,480,1320).map(([a,b])=>[a,Math.min(b,1320)])', 'const free=freeTimes(busy,TEAM.hs(d),TEAM.he(d)).map(([a,b])=>[a,Math.min(b,TEAM.he(d))])', js)
 js = sub1("<p>내 스케줄 · 7일간 · 08:00–22:00<br>", "<p>내 스케줄 · 7일간 · '+TEAM.hoursLabel()+'<br>", js)
 js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코치 전원 · 7일 · '+TEAM.hoursLabel()+'</p>", js)
+# [12-18 진우님] 회원관리 목록 제목: 위 담당 코치 칸에 이미 '대표 직속 21명'이 있으니 아래는 '회원 21명' (어느 강사를 골라도 같게)
+js = sub1("(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명'", "(admin?'회원 ':'내 회원 ')+base.length+'명'", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 
