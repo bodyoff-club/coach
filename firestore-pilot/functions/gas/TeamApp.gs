@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true, texpub: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -18,7 +18,7 @@ function teamOp_(req, who) {
     case 'tsales': adminOnly_(who); return salesMonth_(req);   // 대표만 (화면에서 비밀번호를 다시 넣어야 불러요)
     case 'talias': return teamLocked_(function () { return teamAlias_(who.slot, req.alias, who); });
     case 'tsched': if (req.act === 'range') return schedRange_(req, who); break;   // 기간 조회는 잠그지 않아요
-    case 'texam': return teamExam_(req, who);   // [12-18] 발행된 검사 결과 보기 (회원앱과 같은 계산·그래프 값)
+    case 'texam': return req.id ? teamExamOne_(req, who) : teamExam_(req, who);   // [12-18] 검사 결과 보기 (id 있으면 그 검사 하나를 발행 전에도, 회원앱과 같은 계산·그래프 값)
   }
   // 아래는 쓰기 요청이에요. 한 번에 하나씩 처리해서 중복 클릭·동시 저장이 섞이지 않게 해요
   return teamLocked_(function () {
@@ -34,6 +34,7 @@ function teamOp_(req, who) {
       case 'tread': adminOnly_(who); return noticeRead_(req);
       case 'tlesson': return lessonPublish_(req, who);
       case 'tsched': return schedOp_(req, who);
+      case 'texpub': return teamExamPub_(req, who);
     }
     throw new Error('BAD_OP');
   });
@@ -1102,4 +1103,100 @@ function teamExam_(req, who) {
     result.examiner = nameOf(ex);
   }
   return { ok: true, cid: c._id, until: until, today: today, type: memberType_(c), pubs: list, assess: assess, cardio: cardio, result: result };
+}
+
+
+/* ── [12-18 진우님 3차] 강사 모바일: 검사일별 [결과] — 발행 전에도 결과 보기 + 결과 화면에서 회원앱 발행 ──
+   기능평가: 이 검사와 그 이전 검사를 회원앱 assessOf_ 와 같은 계산(Calc.gs calc → wl/at → 0~100점)으로 비교해요 (첫 검사·직전·이 검사).
+   심폐지구력: PC 화면 runSnap 과 같은 요약(기록·페이스·VO₂max·비교·변화·목표·운동 구간)을 서버에서 만들어요. 발행하면 이 요약 그대로 results 에 저장해요.
+   계산식·평가 기준은 Calc.gs 그대로예요. 저장된 검사 값은 바꾸지 않아요. */
+const TEX_META_ = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'examinerSlot', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext', 'owner'];
+function texHas_(v) { return v !== undefined && v !== null && v !== ''; }
+function texIsFunc_(r) { return Object.keys(r || {}).some(function (k) { return TEX_META_.indexOf(k) < 0 && !/^run/.test(k) && !/^ob_/.test(k) && texHas_(r[k]); }); }
+function texName_(r) { if (!r) return ''; if (r.examinerSlot && SLOTS[r.examinerSlot]) return slotName_(r.examinerSlot); return String(r.examiner || ''); }
+function texKey_(o) { return JSON.stringify(Object.keys(o || {}).filter(function (k) { return k !== 'updatedAt' && MA_APUB_DROP_.indexOf(k) < 0 && texHas_(o[k]); }).sort().map(function (k) { return [k, o[k]]; })); }   // PC apubKey 와 같아요
+function texAddDays_(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function texMd_(iso) { return iso ? String(iso).slice(5).replace('-', '/') : ''; }
+function texRec_(cid, id) {
+  const r = crow_('assessments').filter(function (a) { return a._id === id && a.clientId === cid; })[0];
+  if (!r || !MA_ISO_.test(String(r.date || ''))) throw new Error('NOT_FOUND');
+  return r;
+}
+// PC index.html runSnap 과 같은 결과 요약 (runPrevOf·runChange·runGoal·runPos·rPace 포함)
+function texRunSnap_(c, r, k, cmp, C) {
+  if (k.runVo2 === null || k.runVo2 === undefined) return null;
+  const T = C.RUN_TESTS[r.runTest], isT = T.mode === 'time', rec = isT ? k.runTimeSec : k.runDist, f = C.runFmtTime;
+  const adult = k.runAdult && k.runPct !== null, youth = !k.runAdult && k.runYPct !== null && k.runYPct !== undefined, kind = adult ? 'adult' : youth ? 'youth' : 'none', useCmp = cmp !== false && kind !== 'none';
+  var pv = null;
+  crow_('assessments').filter(function (x) { return x.clientId === c._id && String(x.date) < String(r.date) && x.runTest === r.runTest; })
+    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })
+    .some(function (x) { const kk = C.calc(x, C.P); if (kk.runVo2 !== null && kk.runVo2 !== undefined) { pv = { r: x, k: kk }; return true; } return false; });
+  var ch = null;
+  if (pv) {
+    const cur = rec, prev = isT ? pv.k.runTimeSec : pv.k.runDist, rel = isT ? -(cur - prev) / prev : (cur - prev) / prev, a = Math.abs(rel), lvl = a < 0.02 ? 0 : a < 0.04 ? 1 : 2, up = rel > 0, d = cur - prev;
+    ch = { txt: lvl === 0 ? '변화 없음 (측정 오차 범위)' : up ? (lvl === 2 ? '뚜렷한 향상' : '향상 중') : (lvl === 2 ? '뚜렷한 감소' : '소폭 감소'),
+      dTxt: isT ? (d <= 0 ? '−' : '+') + f(Math.abs(d)) : (d >= 0 ? '+' : '−') + Math.round(Math.abs(d)) + ' m', cls: lvl === 0 ? 'none' : up ? 'ok' : (lvl === 2 ? 'danger' : 'warn'), prevDate: pv.r.date };
+  }
+  const goal = isT ? Math.floor(rec * 0.96 / 5) * 5 : Math.ceil(rec * 1.04 / 10) * 10, r1 = function (v) { return Math.round(v * 10) / 10; };
+  const s = { date: r.date, test: T.name.replace(' (Cooper)', ''), short: T.short, recTxt: isT ? f(k.runTimeSec) : Math.round(k.runDist) + ' m', paceTxt: f(3600 / k.runSpeed) + ' /km', kmh: r1(k.runSpeed), vo2: r1(k.runVo2), mets: r1(k.runMets), kind: kind,
+    cmp: useCmp, lvIdx: -1, lvTxt: '', pos: 0, pctTxt: '', group: '', med: null, diff: null, fitAge: k.runFageTxt || '', fitAgeSub: k.runFageSub || '', hfzTxt: '',
+    change: ch, goalTxt: isT ? f(goal) : goal + ' m', goalNote: '지금 기록보다 4% ' + (isT ? '빠르게' : '더 멀리'), retest: texMd_(texAddDays_(r.date, 56)) + ' ~ ' + texMd_(texAddDays_(r.date, 84)), zones: [] };
+  if (useCmp) {
+    const p = adult ? k.runPct : k.runYPct, LV = C.RUN_LV, idx = LV.map(function (x) { return x[2]; }).reduce(function (acc, lo, i) { return p >= lo ? i : acc; }, 0), hi = (LV[idx + 1] || [0, 0, 1])[2];
+    const pos = Math.max(2, Math.min(98, (idx + (Math.min(p, hi) - LV[idx][2]) / (hi - LV[idx][2])) / 6 * 100));
+    s.lvIdx = idx; s.lvTxt = C.runRate(p).t; s.pos = Math.round(pos * 10) / 10;
+    if (adult) { s.pctTxt = k.runPctTxt; s.group = k.runGroupTxt; } else { s.pctTxt = k.runYPctTxt; s.group = k.runYGroupTxt; if (k.runHfz) s.hfzTxt = k.runHfzTxt; }
+  }
+  const pace = function (a, b) { return b.mode !== 'run' ? '걷기' : a.mode !== 'run' ? '걷기 ~ ' + f(3600 / b.kmh) + ' /km' : f(3600 / a.kmh) + '–' + f(3600 / b.kmh) + ' /km'; };
+  if (adult) s.zones = k.runZones.slice(0, 3).map(function (z) { return { name: z.name, pace: pace(z.speed[0], z.speed[1]), hr: z.hr ? z.hr[0] + '–' + z.hr[1] : '', rpe: String(z.rpe) }; });
+  return s;
+}
+function texStable_(o) { return JSON.stringify(o, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (m, x) { m[x] = v[x]; return m; }, {}) : v; }); }
+function texCardioSnap_(c, r, C, ps) {
+  const k = C.calc(r, C.P);
+  if (!r.runTest || !C.RUN_TESTS[r.runTest] || k.runVo2 === null || k.runVo2 === undefined) return { k: k, snap: null };
+  // 청소년 또래 비교는 PC 처럼 기본 비공개 (이 날짜를 PC 에서 비교 포함으로 공개했으면 그 선택을 따라요)
+  return { k: k, snap: texRunSnap_(c, r, k, k.runAdult ? true : !!(ps && String(ps.date) === String(r.date) && ps.cmp), C) };
+}
+function texPubSnap_(cid) { const res = crow_('results').filter(function (y) { return y._id === cid; })[0]; return { res: res, ps: res && res.snap && typeof res.snap === 'object' ? res.snap : null }; }
+function teamExamOne_(req, who) {
+  const c = lessonOwned_(String(req.cid || ''), who), r = texRec_(c._id, String(req.id)), C = bogCalc_(), type = memberType_(c), today = today_();
+  const base = { ok: true, cid: c._id, id: r._id, date: String(r.date), today: today, type: type, examiner: texName_(r) };
+  if (req.kind === 'cardio') {
+    const P = texPubSnap_(c._id), res = P.res, ps = P.ps, x = texCardioSnap_(c, r, C, ps);
+    const trend = [];
+    maByDate_(crow_('assessments').filter(function (a) { return a.clientId === c._id && a.runTest && C.RUN_TESTS[a.runTest] && MA_ISO_.test(String(a.date || '')) && a.date <= r.date && (a.date !== r.date || a._id === r._id); }))
+      .forEach(function (a) { var k; try { k = C.calc(a, C.P); } catch (e) { return; } const T = C.RUN_TESTS[a.runTest], v = T.mode === 'time' ? k.runTimeSec : k.runDist; if (v === null || v === undefined || !isFinite(v) || k.runVo2 === null || k.runVo2 === undefined) return; trend.push({ date: String(a.date), t: String(a.runTest), v: Math.round(v) }); });
+    const pub = !ps ? 'none' : String(ps.date) !== String(r.date) ? 'other' : x.snap && texStable_(ps) === texStable_(x.snap) ? 'ok' : 'stale';
+    if (x.snap) x.snap.examiner = base.examiner;
+    return Object.assign(base, { kind: 'cardio', result: x.snap, why: x.snap ? '' : String(x.k.runWhyNull || '기록이 범위를 벗어났어요'), cardio: trend, pub: pub, pubDate: ps ? String(ps.date || '') : '', pubAt: res ? String(res.pubAt || '') : '' });
+  }
+  // 기능평가: 이 검사 이전의 기능평가(날짜마다 마지막 것) + 이 검사
+  const prev = maByDate_(crow_('assessments').filter(function (a) { return a.clientId === c._id && a._id !== r._id && MA_ISO_.test(String(a.date || '')) && a.date < r.date && texIsFunc_(a); }));
+  const axes = type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_, scored = [];
+  prev.concat([r]).forEach(function (a) {
+    var k; try { k = C.calc(a, C.P); } catch (e) { return; }
+    const src = (type === 'general' ? k.wl : k.at) || {}, s = {};
+    var any = false;
+    axes.forEach(function (ax) { const v = src[ax]; if (v !== null && v !== undefined && isFinite(v)) { s[ax] = Math.round(Math.max(0, Math.min(1, v)) * 100); any = true; } });
+    if (any || a === r) scored.push({ id: a._id, date: String(a.date), s: s, examiner: texName_(a) });
+  });
+  const n = scored.length, pick = n === 1 ? [[0, 'latest']] : n === 2 ? [[0, 'first'], [1, 'latest']] : [[0, 'first'], [n - 2, 'previous'], [n - 1, 'latest']];
+  const recs = pick.map(function (p) { const x = scored[p[0]]; return { no: p[0] + 1, kind: p[1], id: x.id, date: x.date, s: x.s, examiner: x.examiner }; });
+  const ap = crow_(MA_APUB_).filter(function (p) { return p._id === r._id; })[0];
+  return Object.assign(base, { kind: 'assess', assess: { type: type, n: n, axes: axes.filter(function (ax) { return recs.some(function (x) { return x.s[ax] !== undefined; }); }), recs: recs },
+    pub: !ap ? 'none' : ap.snap && texKey_(ap.snap) !== texKey_(r) ? 'stale' : 'ok', pubAt: ap ? String(ap.at || '') : '' });
+}
+// 결과 화면의 [회원앱에 발행] — PC 화면의 기능검사 발행(apub)·심폐 결과 공개(results)와 같은 형식으로 저장해요
+function teamExamPub_(req, who) {
+  const c = lessonOwned_(String(req.cid || ''), who), r = texRec_(c._id, String(req.id || '')), now = new Date().toISOString();
+  if (req.kind === 'cardio') {
+    const x = texCardioSnap_(c, r, bogCalc_(), texPubSnap_(c._id).ps);
+    if (!x.snap) throw new Error('NO_RESULT');
+    applyOps_('results', [{ op: 'put', id: c._id, data: { clientId: c._id, snap: x.snap, pubAt: now, updatedAt: now } }]); bumpCols_(['results']);
+    return { ok: true, kind: 'cardio', pubAt: now };
+  }
+  if (!texIsFunc_(r)) throw new Error('NO_RESULT');
+  applyOps_(MA_APUB_, [{ op: 'put', id: r._id, data: { clientId: c._id, date: String(r.date), snap: apubSnap_(r), at: now } }]); bumpCols_([MA_APUB_]);
+  return { ok: true, kind: 'assess', pubAt: now };
 }

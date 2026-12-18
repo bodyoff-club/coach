@@ -680,57 +680,76 @@
     T.rem0 = W.payReminder; W.payReminder = () => '';   // 정산 마감 알림: schedUi 의 정산 연결이 서버 마감 상태로 다시 켜요
     W.stopActions = () => ''; W.dailyCard = () => '';
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
-    W.exams = () => {   // 운동검사: 기능평가 · 심폐지구력(따로) · 결과리포트(준비 중). 입력·자동평가·저장은 PC 와 같은 코드를 모바일 배치로 띄워요
-      const k = s === 1 ? 1 : s === 2 ? 2 : s === 3 ? 3 : 0, cid = cidOf(u), R = T.raw || {};
-      const tabsHtml = tabs(['기능평가', '심폐지구력', '검사 결과', '결과리포트'], k, 'sub', 'memberAssessmentTabs');
-      const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext'];
-      const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    W.exams = () => {   // 운동검사: 기능평가 · 심폐지구력 · 결과리포트(준비 중). 검사일별 [수정] = PC 와 같은 입력 화면, [결과] = 회원앱과 같은 계산·그래프 + 발행
+      const k = s === 1 ? 1 : s === 2 ? 2 : 0, cid = cidOf(u), R = T.raw || {};
+      const tabsHtml = tabs(['기능평가', '심폐지구력', '결과리포트'], k, 'sub', 'memberAssessmentTabs');
+      const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'examinerSlot', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext', 'owner'];
+      const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
       const isRun = key => /^run/.test(key), val = v => v !== undefined && v !== null && v !== '';
       // 발행 상태 (PC apubPanel 과 같은 비교: 발행본 snap ↔ 지금 검사, updatedAt·코치 의견 칸 제외)
       const DROP = ['_id', 'owner', 'coachOpinion', 'coachHome', 'coachNext', 'updatedAt'], key = o => JSON.stringify(Object.keys(o || {}).filter(k => !DROP.includes(k) && o[k] !== undefined && o[k] !== null && o[k] !== '').sort().map(k => [k, o[k]]));
-      const pubOf = r => { const p = (R.apub || []).find(x => x._id === r._id); return !p ? '미발행' : p.snap && key(p.snap) !== key(r) ? '🟠 재발행 필요' : '발행 완료'; };
-      const line = (r, txt, tab) => '<button type=button class=row onclick="TEAM.openExam(\'' + tab + '\',\'' + esc(r._id) + '\')"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(r.examiner) + '</small>' : '') + '</span><small>' + txt + '</small></button>';
+      const pubOf = r => { const p = (R.apub || []).find(x => x._id === r._id); return !p ? ['none', '미발행'] : p.snap && key(p.snap) !== key(r) ? ['stale', '재발행 필요'] : ['ok', '발행 완료']; };
+      const res = (R.results || []).find(x => x._id === cid), pubRun = r => res && res.snap && res.snap.date === r.date ? ['ok', '회원앱 공개'] : ['none', ''];
+      const tab = k === 1 ? 'cardio' : 'assess', V = T.exView && T.exView.cid === cid && T.exView.kind === tab ? T.exView : null;
       let body;
-      if (k === 3) body = reportComingSoon();
-      else if (k === 2) body = T.examResult(cid);   // [12-18] 발행된 검사 결과 (회원앱과 같은 값·그래프)
-      else if (k === 1) {
-        const runs = rs.filter(r => val(r.runDist) || val(r.runTime));
-        body = box(runs.length ? runs.slice(0, 10).map(r => line(r, esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)), 'cardio')).join('') : '<p class=muted>아직 심폐지구력 기록이 없어요.</p>') + bt('+ 심폐지구력 기록', "TEAM.openExam('cardio','new')", 'btn');
-      } else {
-        const fs = rs.filter(r => Object.keys(r).some(key => !META.includes(key) && !isRun(key) && !/^ob_/.test(key) && val(r[key])));
-        body = box(fs.length ? fs.slice(0, 10).map(r => line(r, pubOf(r), 'assess')).join('') : '<p class=muted>아직 기능평가 기록이 없어요.</p>') + bt('+ 새 기능평가', "TEAM.openExam('assess','new')", 'btn') + bt('기록 수정 · 회원앱 발행 관리 〉', "TEAM.openExam('assess','')", 'row');
+      if (k === 2) body = reportComingSoon();
+      else if (V) body = T.examView(V);
+      else {
+        const list = k === 1 ? rs.filter(r => val(r.runDist) || val(r.runTime)) : rs.filter(r => Object.keys(r).some(key => !META.includes(key) && !isRun(key) && !/^ob_/.test(key) && val(r[key])));
+        const line = r => { const st = k === 1 ? pubRun(r) : pubOf(r), sub = k === 1 ? esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)) : '';
+          return '<div class="row exRow"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(T.exWho(r)) + '</small>' : '') + (sub ? '<br><small>' + sub + '</small>' : '') + (st[1] ? '<br><small class="exSt exSt-' + st[0] + '">' + (st[0] === 'stale' ? '🟠 ' : '') + st[1] + '</small>' : '') + '</span>' +
+            '<button type=button class=mini onclick="TEAM.openExam(\'' + tab + '\',\'' + esc(r._id) + '\')">수정</button><button type=button class="mini exResBtn" onclick="TEAM.examOpen(\'' + esc(cid) + '\',\'' + tab + '\',\'' + esc(r._id) + '\')">결과</button></div>'; };
+        body = box(list.length ? list.map(line).join('') : '<p class=muted>' + (k === 1 ? '아직 심폐지구력 기록이 없어요.' : '아직 기능평가 기록이 없어요.') + '</p>') + (k === 1 ? bt('+ 심폐지구력 기록', "TEAM.openExam('cardio','new')", 'btn') : bt('+ 새 기능평가', "TEAM.openExam('assess','new')", 'btn'));
       }
       return '<div class=memberAssessment><h2 class=memberAssessmentTitle>운동검사</h2>' + tabsHtml + body + '</div>';
     };
-    /* ── [12-18 진우님] 검사 결과: 발행된 기능평가·공개한 심폐지구력을 회원앱과 같은 값·그래프로 (읽기만) ──
-       값은 서버 texam 이 회원앱과 같은 함수(assessOf_·cardioOf_·resultNow_)로 만들어요. 화면 모양은 v37·회원앱 그래프 그대로 */
-    T.exRes = {}; T.exSel = {}; T.exCardio = {};
+    /* ── [12-18 진우님] 검사일별 결과: 발행 전에도 강사가 확인, 결과 화면에서 회원앱 발행·재발행 ──
+       값은 서버 texam(id) 이 회원앱과 같은 계산(Calc.gs)으로 만들어요. 화면 모양은 회원앱 그래프 그대로 */
+    T.exRes = {}; T.exCardio = {}; T.exView = null;
     const shortD = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
-    T.examLoad = async (cid, until) => {
-      const key = cid + '|' + (until || '');
-      if (T.exRes[key] && T.exRes[key].busy) return;
-      T.exRes[key] = { busy: true };
-      try { T.exRes[key] = await rpc({ op: 'texam', cid, until: until || '' }); }
-      catch (e) { T.exRes[key] = { err: e.message === 'BAD_OP' ? '서버를 업데이트한 뒤에 볼 수 있어요.' : e.message === 'FORBIDDEN' ? '담당 회원만 볼 수 있어요.' : '불러오지 못했어요. (' + e.message + ')' }; }
-      if (cidOf(u) === cid && s === 2) draw();
+    T.exWho = r => { const st = r.examinerSlot && (T.staff || []).find(x => x.code === r.examinerSlot); return st && st.alias || r.examiner; };   // 예전 '스탭2' 기록도 지금 이름으로
+    const exTop = () => { const el = document.querySelector('.memberAssessment'); if (el) el.scrollIntoView({ block: 'start' }); };   // 결과·목록을 바꾸면 운동검사 제목 위치로
+    T.examOpen = (cid, kind, id) => { T.exView = { cid, kind, id }; draw(); exTop(); };
+    T.examBack = () => { T.exView = null; draw(); exTop(); };
+    T.examLoad = async V => {
+      const k = V.cid + '|' + V.kind + '|' + V.id;
+      if (T.exRes[k] && T.exRes[k].busy) return;
+      T.exRes[k] = { busy: true };
+      try { T.exRes[k] = await rpc({ op: 'texam', cid: V.cid, kind: V.kind, id: V.id }); }
+      catch (e) { T.exRes[k] = { err: e.message === 'BAD_OP' ? '서버를 업데이트한 뒤에 볼 수 있어요.' : e.message === 'FORBIDDEN' ? '담당 회원만 볼 수 있어요.' : e.message === 'NOT_FOUND' ? '검사를 찾지 못했어요. 목록에서 다시 골라 주세요.' : '불러오지 못했어요. (' + e.message + ')' }; }
+      if (T.exView && T.exView.cid === V.cid && T.exView.id === V.id) draw();
     };
-    T.examPick = (cid, d) => { T.exSel[cid] = d; draw(); };
+    T.examPub = async (cid, kind, id, b) => {
+      const k = cid + '|' + kind + '|' + id, X = T.exRes[k];
+      if (X && X.pub === 'other' && !confirm('회원앱에는 지금 ' + shortD(X.pubDate) + ' 심폐지구력 결과가 보여요. 이 검사(' + shortD(X.date) + ') 결과로 바꿀까요?')) return;
+      if (b) b.disabled = true;
+      try { await rpc({ op: 'texpub', cid, kind, id }); toast(kind === 'cardio' ? '심폐지구력 결과를 회원앱에 공개했어요' : '기능평가를 회원앱에 발행했어요'); T.exRes[k] = null; reload(); }
+      catch (e) { alert(e.message === 'FORBIDDEN' ? '담당 회원만 발행할 수 있어요.' : e.message === 'NO_RESULT' ? '발행할 결과가 없어요. 측정값을 확인해 주세요.' : '발행하지 못했어요. (' + e.message + ')'); if (b) b.disabled = false; }
+      draw();
+    };
     T.examCardioTab = (cid, i) => { T.exCardio[cid] = i; draw(); };
-    T.examResult = cid => {
-      const until = T.exSel[cid] || '', key = cid + '|' + until, X = T.exRes[key];
-      if (!X) { T.examLoad(cid, until); return box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>'); }
-      if (X.busy) return box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>');
-      if (X.err) return box('<p class=muted role=status>' + esc(X.err) + '</p>' + bt('다시 불러오기', "TEAM.exRes['" + esc(key) + "']=null;draw()", 'mini'));
-      const pubs = X.pubs || [], sel = until || (pubs[0] && pubs[0].date) || '';
-      const picker = pubs.length ? '<section class="box pad exPick"><div class=line><b class=grow>발행된 검사</b><small>' + pubs.length + '건</small></div><div class=exPickList role=listbox aria-label="발행된 검사 선택">' +
-        pubs.map(p => '<button type=button role=option aria-selected="' + (p.date === sel) + '" class="' + (p.date === sel ? 'sel' : '') + '" onclick="TEAM.examPick(\'' + esc(cid) + '\',\'' + esc(p.date) + '\')"><b>' + esc(shortD(p.date)) + '</b><small>' + esc(p.examiner || '검사자 미기록') + '</small></button>').join('') + '</div></section>' : '';
-      return picker + examRadar(X, sel) + examCardio(X, cid) + '<p class="muted exNote">회원앱과 같은 발행본·같은 계산으로 보여 드려요. 검사를 고친 뒤 다시 발행하지 않으면 예전 발행본 그대로예요.</p>';
+    T.examView = V => {
+      const k = V.cid + '|' + V.kind + '|' + V.id, X = T.exRes[k], back = '<button type=button class="mini exBack" onclick="TEAM.examBack()">‹ 목록</button>';
+      if (!X) { T.examLoad(V); return back + box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>'); }
+      if (X.busy) return back + box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>');
+      if (X.err) return back + box('<p class=muted role=status>' + esc(X.err) + '</p>' + bt('다시 불러오기', "TEAM.exRes['" + esc(k) + "']=null;draw()", 'mini'));
+      const at = X.pubAt ? ' · ' + shortD(X.pubAt.slice(0, 10)) : '';
+      const stTxt = X.kind === 'cardio'
+        ? (X.pub === 'ok' ? '회원앱에 공개 중' + at : X.pub === 'stale' ? '🟠 재발행 필요 · 공개한 뒤 기록이 바뀌었어요' : X.pub === 'other' ? '미발행 · 회원앱에는 ' + shortD(X.pubDate) + ' 결과가 보여요' : '미발행 · 회원앱에 아직 공개하지 않았어요')
+        : (X.pub === 'ok' ? '발행 완료' + at : X.pub === 'stale' ? '🟠 재발행 필요 · 발행한 뒤 검사 내용이 바뀌었어요' : '미발행 · 회원앱에 아직 보이지 않아요');
+      const can = X.kind === 'cardio' ? !!X.result : true, btnTxt = X.pub === 'ok' ? '' : X.pub === 'stale' ? '회원앱에 다시 발행' : '회원앱에 발행';
+      const pubBox = '<section class="box pad exPub"><div class=line><b class=grow>회원앱 발행</b><small class="exSt exSt-' + (X.pub === 'other' ? 'none' : X.pub) + '">' + esc(stTxt) + '</small></div>' +
+        (can && btnTxt ? '<button type=button class=btn onclick="TEAM.examPub(\'' + esc(V.cid) + '\',\'' + V.kind + '\',\'' + esc(V.id) + '\',this)">' + btnTxt + '</button>' : '') +
+        '<p class="muted exSmall">' + (X.kind === 'cardio' ? '회원앱 심폐지구력에는 공개한 결과 하나만 보여요.' : '발행하면 회원앱 기능평가에 이 검사가 보여요. 고친 뒤에는 다시 발행해야 회원앱이 바뀌어요.') + '</p></section>';
+      const head = back + '<div class="line exHead"><b class=grow>' + esc(shortD(X.date)) + ' ' + (X.kind === 'cardio' ? '심폐지구력' : '기능평가') + ' 결과</b><small>검사자 ' + esc(X.examiner || '미기록') + '</small></div>';
+      const main = X.kind === 'cardio' ? (X.result ? examCardio(X, V.cid) : box('<p class=muted>결과를 계산할 수 없어요. (' + esc(X.why || '') + ')</p>')) : examRadar(X);
+      return head + main + pubBox + '<div class=box><button type=button class="row exEdit" onclick="TEAM.openExam(\'' + V.kind + '\',\'' + esc(V.id) + '\')"><span class=grow>이 검사 수치 수정</span>〉</button></div>';
     };
-    function examRadar(X, sel) {
+    function examRadar(X) {
       const A = X.assess;
-      if (!A || !A.n || !A.axes || !A.axes.length) return box('<p class=muted>아직 발행된 기능평가 결과가 없어요. 기능평가 탭에서 검사를 발행하면 여기와 회원앱에 함께 보여요.</p>');
-      const n = A.n, recs = A.recs, latest = recs[recs.length - 1], axes = A.axes, isPicked = X.until !== X.today && latest.date === sel && (X.pubs || [])[0] && X.pubs[0].date !== sel;
-      const label = r => r.kind === 'first' ? '첫 검사' : r.kind === 'previous' ? '직전' : n === 1 ? '첫 검사' : isPicked ? '선택 검사' : '최신';
+      if (!A || !A.n || !A.axes || !A.axes.length) return box('<p class=muted>이 검사에는 점수로 바꿀 수 있는 항목이 아직 없어요. [수정]에서 측정값을 확인해 주세요.</p>');
+      const n = A.n, recs = A.recs, latest = recs[recs.length - 1], axes = A.axes;
+      const label = r => r.kind === 'first' ? '첫 검사' : r.kind === 'previous' ? '직전' : n === 1 ? '첫 검사' : '이번 검사';
       const cx = 180, cy = 158, radius = 98, angles = axes.map((_, i) => (i / axes.length) * Math.PI * 2 - Math.PI / 2);
       const pt = (a, d) => [(cx + Math.cos(a) * d).toFixed(1), (cy + Math.sin(a) * d).toFixed(1)];
       const poly = vals => angles.map((a, i) => vals[i] == null ? null : pt(a, radius * vals[i] / 100).join(',')).filter(Boolean).join(' ');   // 측정하지 않은 영역은 건너뛰어요 (회원앱과 같아요)
@@ -745,7 +764,7 @@
       const head = '<tr><th scope=col>항목</th>' + recs.map(r => '<th scope=col>' + label(r) + '<br><small>' + esc(shortD(r.date)) + '</small></th>').join('') + '</tr>';
       const rows = axes.map(a => '<tr><th scope=row>' + esc(a) + '</th>' + recs.map(r => '<td>' + (r.s[a] == null ? '–' : r.s[a]) + '</td>').join('') + '</tr>').join('');
       const who = recs.map(r => label(r) + ' ' + esc(shortD(r.date)) + ' · ' + esc(r.examiner || '검사자 미기록')).join('<br>');
-      return '<figure class=radar-card><div class=radar-card-head><div><h2>기능평가 변화</h2><p class=radar-cohort>' + (A.type === 'general' ? '웰니스러버' : '선수') + ' 항목 · 발행된 검사</p></div><p class=radar-latest-date>' + latest.no + '차 · ' + esc(shortD(latest.date)) + '</p></div>' +
+      return '<figure class=radar-card><div class=radar-card-head><div><h2>기능평가 변화</h2><p class=radar-cohort>' + (A.type === 'general' ? '웰니스러버' : '선수') + ' 항목 · ' + (n > 1 ? '이전 검사와 비교' : '첫 검사') + '</p></div><p class=radar-latest-date>' + latest.no + '차 · ' + esc(shortD(latest.date)) + '</p></div>' +
         (few ? '<p class=cardio-caption>측정한 항목이 3개 미만이라 그래프는 그리지 않아요. 아래 항목별 점수에서 확인해 주세요.</p>' : '<svg class=radar-chart viewBox="0 0 360 320" role="img" aria-label="기능평가 항목별 검사 비교 방사형 그래프"><defs><radialGradient id="exRadarFill"><stop offset="0" stop-color="#ffdf6f" stop-opacity=".33"/><stop offset="1" stop-color="#ffcf46" stop-opacity=".14"/></radialGradient></defs>' + rings + spokes + shapes + markers + labels + '<text x="180" y="308" text-anchor="middle" class=radar-label-caption>0–100점</text></svg>') +
         '<figcaption class=radar-key>' + legend + '</figcaption><p class=exWho>' + who + '</p></figure>' +
         '<details class="box pad radar-details" open><summary>항목별 점수 보기</summary><table class=radar-values><thead>' + head + '</thead><tbody>' + rows + '</tbody></table><p class="muted exSmall">' + (A.type === 'general' ? '점수는 움직임 검사(FMS)와 앵클 런지 기록을 0~100점으로 바꾼 값이에요. 좌우가 있는 검사는 약한 쪽을 반영해요.' : '점수는 상세 검사 기록을 0~100점으로 바꾼 값이에요. 좌우가 있는 검사는 약한 쪽을 반영해요.') + ' 측정하지 않은 항목은 0점으로 그리지 않아요.</p></details>';
@@ -779,7 +798,7 @@
       const ti = CT.findIndex(t => t.key === r.short), sel = T.exCardio[cid] != null ? T.exCardio[cid] : ti >= 0 ? ti : 0, P = CT[sel];
       const all = (X.cardio || []).filter(x => x.t === P.key).sort((a, b) => a.date.localeCompare(b.date));
       const health = r.hfzTxt ? ['건강 체력 기준', r.hfzTxt, '추정 최대산소섭취량 ' + r.vo2 + ' mL/kg/min'] : ['최대산소섭취량', r.vo2 == null ? '–' : r.vo2 + ' mL/kg/min', '달리기 기록으로 추정한 값이에요'];
-      const hero = '<section class="history-card history-chart-card cardio-hero"><div class=cardio-hero-top><h2>최신 심폐지구력</h2><span>' + (X.type === 'general' ? '웰니스러버' : '선수') + '</span></div><p class=cardio-test-meta>' + esc(shortD(r.date)) + ' 검사 · ' + esc(r.test) + ' · 검사자 ' + esc(r.examiner || '미기록') + '</p>' +
+      const hero = '<section class="history-card history-chart-card cardio-hero"><div class=cardio-hero-top><h2>심폐지구력 결과</h2><span>' + (X.type === 'general' ? '웰니스러버' : '선수') + '</span></div><p class=cardio-test-meta>' + esc(shortD(r.date)) + ' 검사 · ' + esc(r.test) + ' · 검사자 ' + esc(r.examiner || '미기록') + '</p>' +
         (r.change ? '<p class=cardio-change>지난 검사(' + esc(shortD(r.change.prevDate)) + ') 대비 ' + esc(r.change.dTxt) + ' · ' + esc(r.change.txt) + '</p>' : '') +
         '<dl class=cardio-metrics><div><dt>기록</dt><dd>' + esc(r.recTxt) + '</dd></div><div><dt>페이스</dt><dd>' + esc(r.paceTxt) + '</dd></div><div><dt>' + health[0] + '</dt><dd>' + esc(health[1]) + '</dd><small>' + esc(health[2]) + '</small></div></dl></section>';
       const tabsC = '<div class=cardio-test-tabs role=tablist aria-label="심폐지구력 테스트 선택">' + CT.map((t, i) => '<button type=button role=tab aria-selected="' + (i === sel) + '" tabindex="' + (i === sel ? 0 : -1) + '" onclick="TEAM.examCardioTab(\'' + esc(cid) + '\',' + i + ')">' + t.key + '</button>').join('') + '</div>';
@@ -788,7 +807,7 @@
       const goal = r.goalTxt ? '<section class="box pad cardio-goal"><h2 class=exH>다음 목표</h2><strong>' + esc(r.short + ' ' + r.goalTxt) + '</strong><p class=cardio-caption>' + esc([r.goalNote, r.retest ? '재검사 권장 ' + r.retest : ''].filter(Boolean).join(' · ')) + '</p></section>' : '';
       const cmp = r.cmp && r.lvIdx != null && r.lvIdx >= 0;
       const peer = cmp ? '<details class="box pad cardio-peer"><summary><span>' + (r.kind === 'youth' ? '일반 청소년과 비교' : '같은 성별·연령과 비교') + '</span> <span class=cardio-caption>참고</span></summary><p class=cardio-peer-value>' + esc(r.pctTxt + (r.lvTxt ? ' · ' + r.lvTxt + ' 등급' : '')) + '</p><p class=cardio-caption>' + esc([r.group, r.fitAge ? (r.kind === 'youth' ? '심폐 나이 (참고) ' : '심폐 나이 ') + r.fitAge + (r.fitAgeSub ? ' (' + r.fitAgeSub + ')' : '') : '', r.kind === 'youth' ? '일반 청소년 자료와 견준 참고값' : ''].filter(Boolean).join(' · ')) + '</p><div class=cardio-peer-track style="--peer-position:' + Math.max(2, Math.min(98, r.pos || 0)) + '%" aria-hidden=true></div><div class=cardio-peer-axis aria-hidden=true><span>낮은 쪽</span><span>높은 쪽</span></div></details>' : '';
-      return '<h2 class="exH exSec">심폐지구력</h2>' + hero + compare + zones + goal + peer;
+      return hero + compare + zones + goal + peer;
     }
     W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
  
@@ -1618,9 +1637,10 @@
     '.pair input,.pair select{width:100%}' +
     '.pick label,.dietPick label{position:relative}.pick input,.dietPick input{left:0;top:0;width:1px;height:1px;margin:0}' +   // 숨긴 선택 단추가 팝업 오른쪽 밖으로 나가 가로로 밀리던 것
     // 검사 결과
-    '.exPick .exPickList{display:flex;gap:7px;overflow-x:auto;padding:4px 0 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.exPick .exPickList::-webkit-scrollbar{display:none}' +
-    '.exPick .exPickList button{flex:0 0 auto;display:grid;gap:2px;text-align:left;min-width:86px;padding:9px 12px;border:1px solid #e1ddd0;border-radius:13px;background:#fff;color:#2b2a2d}.exPick .exPickList button b{font-size:15px}.exPick .exPickList button small{font-size:11.5px;color:#77736a;white-space:nowrap}' +
-    '.exPick .exPickList button.sel{background:#2a292c;border-color:#2a292c;color:#fff}.exPick .exPickList button.sel small{color:#ffe17b}' +
+    '.exRow{display:flex;align-items:center;gap:8px}.exRow .grow{min-width:0;line-height:1.45}.exRow .mini{flex:none;width:auto;min-width:52px;min-height:38px;margin:0;padding:7px 12px}.exRow .exResBtn{background:#2a292c;border-color:#2a292c;color:#fff}' +
+    '.exSt{font-size:12px;color:#77736a}.exSt-ok{color:#3c7a4e}.exSt-stale{color:#b8620c;font-weight:700}' +
+    '.exBack{display:inline-block;width:auto!important;margin:0 0 10px;padding:8px 14px}.exHead{margin:0 4px 10px;align-items:baseline}.exHead b{font-size:17px}.exHead small{color:#77736a}' +
+    '.exPub .line{align-items:baseline;gap:8px}.exPub .line small{text-align:right}.exPub .btn{margin-top:10px}.exEdit{margin:0}' +
     '.exWho{margin:8px 5px 2px;font-size:11.5px;line-height:1.6;color:#d9d4c4}.exNote{font-size:12px;line-height:1.6;margin:10px 4px 4px}.exSmall{font-size:11.5px;line-height:1.6;margin-top:8px}' +
     '.exH{font-size:15px;margin:0 0 6px}.exSec{margin:22px 4px 10px;font-size:16px}' +
     '.memberAssessment .radar-values{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;text-align:center}.memberAssessment .radar-values th,.memberAssessment .radar-values td{padding:7px 2px;border-top:1px solid #eeebe1}.memberAssessment .radar-values th:first-child{width:38%;text-align:left}.memberAssessment .radar-values td:last-child{color:#896215;font-weight:720}.memberAssessment .radar-values small{font-weight:400;color:#8a857a}' +
@@ -1631,7 +1651,7 @@
     '.cardio-zone dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px}.cardio-zone dl div{display:grid;gap:3px;padding:6px;border-radius:7px;background:#f3eee2;overflow-wrap:anywhere}.cardio-zone dt{color:#6a6050;font-size:11px}.cardio-zone dd{color:#2f2b22;margin:0;font-size:12px;font-weight:650}' +
     '.cardio-goal{background:#fff3c3!important;border-color:#eee0a8!important}.cardio-goal strong{display:block;margin:4px 0;font-size:21px;color:#31291a}' +
     '.cardio-peer summary{padding:0;min-height:32px}.cardio-peer-value{margin:4px 0;font-size:17px;color:#52421f;font-weight:740}.cardio-peer-track{height:7px;margin:8px 0 3px;border-radius:99px;position:relative;background:#efebe1}.cardio-peer-track::before{position:absolute;inset:0 auto 0 0;width:var(--peer-position);border-radius:99px;background:#e7ba38;content:""}.cardio-peer-track::after{position:absolute;top:-2px;left:var(--peer-position);width:2px;height:11px;background:#5d4817;content:""}.cardio-peer-axis{display:flex;justify-content:space-between;color:#696256;font-size:10px}' +
-    '.tabs.memberAssessmentTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.memberAssessmentTabs button{white-space:nowrap;padding-inline:2px;min-width:0;font-size:14px;letter-spacing:-.04em}' +
+    '.tabs.memberAssessmentTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.memberAssessmentTabs button{white-space:nowrap;padding-inline:2px;min-width:0;font-size:14px;letter-spacing:-.04em}' +
     // 운동 라이브러리 고르기 (목록은 입력칸 바로 아래 화면 안에, 키보드에 가리지 않게)
     '.exLib{margin:6px 0 0;border:1px solid #e1ddd0;border-radius:14px;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:min(46vh,320px)}.exLib[hidden]{display:none}' +
     '.exLib button{display:block;width:100%;text-align:left;padding:11px 14px;border:0;border-top:1px solid #f0ede5;background:none;color:#232326;font-size:15px;line-height:1.35}.exLib button:first-child{border-top:0}.exLib button small{display:block;font-size:12px;color:#86827a;margin-top:2px}.exLib button:active,.exLib button:focus-visible{background:#fff6d5}' +

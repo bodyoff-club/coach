@@ -24,7 +24,7 @@ const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { met
   ok(/기능평가/.test(tabsTxt) && /심폐지구력/.test(tabsTxt) && /결과리포트/.test(tabsTxt), '하위 탭: 기능평가 · 심폐지구력 · 결과리포트 (' + tabsTxt.replace(/\s+/g, ' ') + ')');
   await pg.screenshot({ path: '/tmp/e2e/exam-m-tab.png' });
   // 결과리포트 = 준비 중
-  await pg.evaluate(() => sub(3)); await pg.waitForTimeout(200);
+  await pg.evaluate(() => sub(2)); await pg.waitForTimeout(200);
   ok(/준비 중/.test(await pg.locator('.memberAssessment').innerText()), '결과리포트 탭 = 준비 중');
   // 1) 기능평가: 새 검사 → 바로 입력 화면 (검사자·검사일·항목, 설명 없음, 달리기 칸 없음)
   await pg.evaluate(() => sub(0)); await pg.waitForTimeout(200);
