@@ -123,6 +123,7 @@ tr.click:hover td { background: var(--soft); }
 .dtabs button[aria-selected="true"] { box-shadow: 0 1px 2px rgba(14, 124, 102, .25); }
 .chip.match { background: var(--blue-soft); color: var(--blue); }
 .banner { background: var(--blue-soft); color: #2a4fb0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
+.modetabs { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0 0 14px; } .modetabs button { border: 0; background: none; font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); } .modetabs button[aria-selected="true"] { background: var(--accent); color: #fff; font-weight: 700; } .modetabs b { margin-left: 4px; }
 .listq { display: inline-flex; gap: 4px; align-items: center; } .listq input { width: 180px; padding: 6px 10px; } .listq input::-webkit-search-cancel-button { display: none; }
 .daynav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .daynav b { min-width: 92px; text-align: center; }
@@ -1717,7 +1718,7 @@ const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-<
 /* ───────── 화면 상태 ───────── */
 let view = 'list', selId = null, dtab = 'cond', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
 const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
-let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk';   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
+let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null;   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, relinkFor = null, showSend = false;
 const WEBAPP = true; let APP_URL = '', SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
@@ -1737,13 +1738,24 @@ let PUSHI = { ready: false, subs: {} }, pushBusy = new Set(), pushSent = {};   /
 const isAdminView = () => !!(ME && ME.role === 'admin');
 const ownerCode = c => (c && c.owner) || 'admin';
 const slotLabel = code => { const s = SLOT_LIST.find(x => x.code === code); return s ? s.name : '미배정'; };
-const tabOf = c => c.heldAsLead ? '_lead' : SLOT_LIST.some(s => s.code === ownerCode(c)) ? ownerCode(c) : '_none';   // heldAsLead = 기존 체험PT 회원 → 대표의 상담 회원 (정식 회원과 따로)
-const slotTabs = () => { const t = SLOT_LIST.map(s => ({ code: s.code, name: s.name })); if (D.clients.some(c => tabOf(c) === '_none')) t.push({ code: '_none', name: '미배정' }); if (D.clients.some(c => c.heldAsLead)) t.push({ code: '_lead', name: '상담 회원(체험PT)' }); return t; };
-const visClients = () => {              // 관리자: 고른 담당자 탭의 회원만 · 직원: 서버가 이미 본인 회원만 보내줘요
+const coachTab = code => SLOT_LIST.some(s => s.code === code) ? code : '_none';
+const tabOf = c => c.heldAsLead ? '_lead' : coachTab(ownerCode(c));   // heldAsLead = 기존 체험PT 회원 → 대표의 상담 회원 (정식 회원과 따로, 고객 목록의 '상담 회원' 전환 탭에서 보여요)
+// 관리자 담당 코치 탭: 전체 / 각 강사(내 회원 포함) / 미배정. 상담 회원은 담당 코치를 고른 뒤 [수강 회원 | 상담 회원] 으로 전환 (모바일 회원 관리와 같은 흐름, 12-18)
+const slotTabs = () => { const t = [{ code: 'all', name: '전체' }].concat(SLOT_LIST.map(s => ({ code: s.code, name: s.name }))); if (D.clients.some(c => tabOf(c) === '_none') || openLeadRows().some(r => coachTab(r.owner) === '_none')) t.push({ code: '_none', name: '미배정' }); return t; };
+const coachOk = code => slotTab === 'all' || coachTab(code) === slotTab;
+const visClients = () => {              // 관리자: 고른 담당자 탭의 수강 회원만 · 직원: 서버가 이미 본인 회원만 보내줘요
   if (!isAdminView()) return D.clients.filter(c => !c.heldAsLead);
   if (!slotTabs().some(t => t.code === slotTab)) slotTab = 'admin';
-  return D.clients.filter(c => tabOf(c) === slotTab);
+  return D.clients.filter(c => !c.heldAsLead && coachOk(ownerCode(c)));
 };
+// 상담 회원 = 정식 전환 전 상담 기록(leads, clientId 없음). 기존 체험PT 회원(heldAsLead)은 연결된 상담 기록과 한 줄로 합쳐요 (예전 측정·메모가 있는 회원 문서를 열 수 있어요)
+function openLeadRows() {
+  const open = PX.leads.filter(l => !l.clientId), ids = new Set(open.map(l => l._id)), from = new Set(open.map(l => l.fromClient).filter(Boolean));
+  const rows = open.map(l => ({ l, c: (l.fromClient && D.clients.find(c => c._id === l.fromClient && c.heldAsLead)) || D.clients.find(c => c.heldAsLead === l._id) || null, owner: l.owner || 'admin', name: l.name || '' }));
+  D.clients.filter(c => c.heldAsLead && !from.has(c._id) && !ids.has(c.heldAsLead)).forEach(c => rows.push({ l: null, c, owner: 'admin', name: c.name || '' }));   // 상담 기록을 못 받은 경우(수강권 정보 없음)에도 빠지지 않게
+  return rows;
+}
+const visLeads = () => isAdminView() ? (slotTabs().some(t => t.code === slotTab) ? openLeadRows().filter(r => coachOk(r.owner)) : []) : openLeadRows().filter(r => !r.l || !ME || r.owner === ME.slot);
 const ownerOpts = cur0 => { const o = SLOT_LIST.map(s => ({ code: s.code, name: s.name })); if (cur0 && !o.some(x => x.code === cur0)) o.push({ code: cur0, name: '미배정(사용 안 함)' }); return o; };
 const ownerSel = (key, sel, cur0) => `<label>담당<select data-d="${key}">${ownerOpts(cur0).map(o => `<option value="${esc(o.code)}"${o.code === sel ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`;
 const exKey = e => e.muscle + '|' + e.name;
@@ -2026,20 +2038,48 @@ function vList() {
       <label>종목·목표<input data-d="newC.sport" value="${esc(drafts.newC.sport === undefined ? ((drafts.newC.type || '선수') === '선수' ? '테니스' : '') : drafts.newC.sport)}"></label>
       <label>성별<select data-d="newC.sex"><option${drafts.newC.sex === '남' ? ' selected' : ''}>남</option><option${drafts.newC.sex === '여' ? ' selected' : ''}>여</option></select></label>
       <label>나이<input type="number" min="0" data-d="newC.age" value="${esc(drafts.newC.age || '')}"></label>
-      <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
+      <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
   const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
   const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 안내 · ${fmtMD(td)}</h3>${pushHead(todays)}${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${pushBtn(c)}${c.token ? `<button class="btn small${PUSHI.ready ? '' : ' primary'}" data-act="copyToday" data-id="${esc(c._id)}">글 복사</button><button class="btn small" data-act="sendToday" data-id="${esc(c._id)}">공유</button><button class="btn small" data-act="copyLink" data-id="${esc(c._id)}">링크만 복사</button>` : `<button class="btn small" data-act="mkLink" data-id="${esc(c._id)}">링크 만들기</button>`}</div>${pushNote(c)}`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}${pushFoot()}<p class="muted small">"글 복사"를 누른 뒤 고객 카톡 대화창에 붙여넣기 하세요. 앱이 카카오톡으로 대신 보내 주지는 못해요. 폰에서는 "공유"를 눌러 카카오톡을 고를 수도 있어요. 고객을 눌러 "과제" 탭에서 보낼 글을 미리 볼 수 있어요.</p></div>` : '';
-  const tabsUi = isAdminView() ? `<nav class="tabs slottabs" role="tablist" aria-label="담당자별 회원" style="margin:0 0 14px;border-bottom:1px solid var(--line)">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span class="muted small">${D.clients.filter(c => tabOf(c) === t.code).length}</span></button>`).join('')}</nav>` : '';
-  return `${tabsUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 고객을 열면 정확히 보여요.</div>` : ''}${alert}${dueBanner}${lsBanner}${banner}
+  const tabsUi = isAdminView() ? `<nav class="tabs slottabs" role="tablist" aria-label="담당자별 회원" style="margin:0 0 14px;border-bottom:1px solid var(--line)">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span class="muted small">${D.clients.filter(c => !c.heldAsLead && (t.code === 'all' || tabOf(c) === t.code)).length}</span></button>`).join('')}</nav>` : '';
+  const nLead = visLeads().length, isLead = listMode === 'lead';
+  const modeUi = `<div class="modetabs" role="tablist" aria-label="수강 회원 · 상담 회원"><button role="tab" data-act="listMode" data-v="member" aria-selected="${!isLead}">수강 회원 <b>${vis.length}</b></button><button role="tab" data-act="listMode" data-v="lead" aria-selected="${isLead}">상담 회원 <b>${nLead}</b></button></div>`;
+  const qUi = `<span class="listq"><input type="search" id="listQ" value="${esc(listQ)}" placeholder="이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="listQx" data-act="listQClear" aria-label="검색어 지우기"${listQ ? '' : ' hidden'}>✕</button></span>`;
+  if (isLead) return `${tabsUi}${modeUi}<h2>상담 회원</h2><p class="lead">정식 회원으로 전환하기 전 상담·체험 회원이에요. 상담 기록 추가·체험 예약·정식 전환은 모바일 회원 관리에서 해요. 기존 체험PT 회원은 눌러서 예전 기록을 볼 수 있어요.</p>${warn}
     <div id="listSum">${P.sum}</div>
-    <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 안내</button>` : ''}<span class="grow"></span><span class="listq"><input type="search" id="listQ" value="${esc(listQ)}" placeholder="이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="listQx" data-act="listQClear" aria-label="검색어 지우기"${listQ ? '' : ' hidden'}>✕</button></span><label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div>${add}${sendPanel}
+    <div class="bar"><span class="grow"></span>${qUi}</div>
+    <div id="listTbl">${P.tbl}</div>`;
+  return `${tabsUi}${modeUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 고객을 열면 정확히 보여요.</div>` : ''}${alert}${dueBanner}${lsBanner}${banner}
+    <div id="listSum">${P.sum}</div>
+    <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 안내</button>` : ''}<span class="grow"></span>${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div>${add}${sendPanel}
     <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
     <div id="listTbl">${P.tbl}</div>`;
 }
 
+// 상담 회원 요약·표 (담당 코치 + 이름 검색, 가나다순). 이미 받은 데이터만 써요
+function vLeadParts() {
+  const td = todayISO(), all = visLeads(), total = all.length, adm = isAdminView();
+  const rows = all.filter(r => { const q = nameKey(listQ); return !q || nameKey(r.name).includes(q); }).sort((a, b) => koCmp(a.name, b.name));
+  const nextTrial = r => r.l ? sAll().filter(b => b.leadId === r.l._id && !b.clientId && b.date >= td).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] : null;
+  const withTrial = rows.filter(r => nextTrial(r)).length;
+  const sum = `<div class="sum"><div><span class="muted small">상담 회원</span><b>${total}명</b></div><div><span class="muted small">체험 예약 있음</span><b>${withTrial}</b></div><div><span class="muted small">표시 인원</span><b>${rows.length}${rows.length !== total ? `<span class="muted small" style="font-weight:400"> / ${total}명</span>` : '명'}</b></div></div>`;
+  const trs = rows.map(r => {
+    const h = r.l && Array.isArray(r.l.history) ? r.l.history.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))) : [], last = h[0], nb = nextTrial(r);
+    const kind = r.l ? (r.l.kind === '선수' ? '선수' : '웰니스러버') : typeLabel(r.c), key = r.l ? r.l._id : 'C:' + r.c._id, open = leadOpenId === key;
+    const act = r.c ? `data-act="open" data-id="${esc(r.c._id)}"` : `data-act="leadOpen" data-id="${esc(key)}"`;
+    const row = `<tr class="click" ${act}><td><b>${esc(r.name)}</b>${r.c ? ' <span class="chip none">기존 체험PT</span>' : ''}</td><td><span class="chip none">${kind}</span></td>${adm ? `<td>${esc(staffName(r.owner))}</td>` : ''}<td>${last ? `${esc(last.stage || '')} <span class="muted small">${md(last.date)}</span>` : '<span class="muted">-</span>'}</td><td>${nb ? `<span class="chip ok">${md(nb.date)} ${esc(nb.time || '')}</span>` : '<span class="muted">-</span>'}</td><td class="num">${h.length}건</td></tr>`;
+    const more = open && !r.c ? `<tr><td colspan="${adm ? 6 : 5}" style="background:var(--surface)">${h.length ? h.map(x => `<div class="small" style="margin:4px 0"><b>${md(x.date)}</b> · ${esc(x.stage || '')}${x.body ? ` <span class="muted">${esc(x.body)}</span>` : ''}</div>`).join('') : '<span class="muted small">상담 기록이 없어요.</span>'}</td></tr>` : '';
+    return row + more;
+  }).join('');
+  const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 상담 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 상담 회원이 없어요. ` : ''}검색어를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>상담 회원이 없어요</strong>모바일 회원 관리에서 상담 회원을 등록하면 여기에도 보여요.</div>') :
+    `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${adm ? '<th>담당</th>' : ''}<th>최근 상담</th><th>다음 체험 예약</th><th class="num">상담 기록</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+  return { filtered: [], rows, total, sum, tbl };
+}
+
 // 고객 목록의 요약·표 (검색·필터·정렬 결과). 이미 받은 데이터만 써요
 function vListParts() {
+  if (listMode === 'lead') return vLeadParts();
   const td = todayISO(), dn = doneSet();
   const nmap = {}; D.notes.filter(n => n.date === listDate).forEach(n => { nmap[n.clientId] = n; });
   const vis = visClients(), total = vis.length;
@@ -4030,7 +4070,7 @@ document.addEventListener('click', async e => {
     if (/^sched/.test(a) && schedAction(a, t)) return;
     if (/^app[A-Z]/.test(a) && appAction(a, t)) return;
     if (/^(pay|ps)[A-Z]/.test(a) && payAction(a, t)) return;
-    if (/^slot[A-Z]/.test(a)) { await slotAct(a, t); return; }
+    if (/^slot[A-Z]/.test(a) && a !== 'slotTab') { await slotAct(a, t); return; }   // 강사 설정 버튼(slotAdd 등). 담당 코치 탭(slotTab)은 아래 switch 에서 (12-18 이 줄이 탭 클릭을 가로채던 버그 수정)
     if (a === 'myAliasSave') { try { await rpc({ op: 'talias', alias: ($('myAlias').value || '').trim() }); toast('이름을 저장했어요'); SLOTS_UI = null; await teamFull().catch(() => {}); renderAll(); } catch (e2) { toast(pwErr(e2)); } return; }
     if (a === 'myPassSave' || a === 'pwForce') {
       const pre = a === 'pwForce' ? 'fp' : 'my', box = $(a === 'pwForce' ? 'fpMsg' : 'myPwMsg');
@@ -4232,6 +4272,8 @@ document.addEventListener('click', async e => {
       case 'openHtml': openDoc(shareHTML(c)); break;
       case 'login': { const pw = ($('pw') || {}).value || ''; if (!pw) { toast('비밀번호를 입력해 주세요'); break; } authState = 'checking'; renderAll(); await enter(pw, false); break; }
       case 'logout': doLogout(''); break;
+      case 'listMode': { listMode = t.dataset.v === 'lead' ? 'lead' : 'member'; leadOpenId = null; renderAll(); break; }
+      case 'leadOpen': { leadOpenId = leadOpenId === t.dataset.id ? null : t.dataset.id; listRefresh(); break; }
       case 'listQClear': { listQ = ''; listRefresh(); const q = $('listQ'); if (q) { q.value = ''; q.focus(); } break; }
       case 'listDay': { const n = +t.dataset.n; listDate = n === 0 ? todayISO() : addDays(listDate, n); renderAll(); break; }
       case 'toggleSend': showSend = !showSend; renderAll(); break;

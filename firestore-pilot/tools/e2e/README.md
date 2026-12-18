@@ -18,3 +18,4 @@
    `node tools/e2e/m-layout.js` : 팝업·입력 화면 15개 × 아이폰 SE·16·16 Pro Max — 칸 넘침·높이·두 칸 간격·좌우 여백·가로 밀림 (46항목). iOS Safari 날짜 칸·상태바는 실제 아이폰에서 확인
 9. PC 고객 목록 검색·필터·정렬 (12-18): `PROJ=demo-list<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-list.js`
    이름 검색(띄어쓰기 무시·포커스 유지)·구분 필터 AND·위험도+가나다/가나다 정렬·요약 = 표시 인원·검색 중 서버 요청 0 (26항목)
+10. PC 담당 코치 탭·수강/상담 회원 전환 (12-18): `PLATFORM=1 PROJ=demo-lead<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead.js` (26항목)
