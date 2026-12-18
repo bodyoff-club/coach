@@ -683,21 +683,22 @@
     W.exams = () => {   // 운동검사: 기능평가 · 심폐지구력 · 결과리포트(준비 중). 검사일별 [수정] = PC 와 같은 입력 화면, [결과] = 회원앱과 같은 계산·그래프 + 발행
       const k = s === 1 ? 1 : s === 2 ? 2 : 0, cid = cidOf(u), R = T.raw || {};
       const tabsHtml = tabs(['기능평가', '심폐지구력', '결과리포트'], k, 'sub', 'memberAssessmentTabs');
-      const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'examinerSlot', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext', 'owner'];
+      const META = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'examinerSlot', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext', 'owner', 'fSt', 'rSt', 'fAt', 'rAt'];
       const rs = (R.assessments || []).filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
       const isRun = key => /^run/.test(key), val = v => v !== undefined && v !== null && v !== '';
-      // 발행 상태 (PC apubPanel 과 같은 비교: 발행본 snap ↔ 지금 검사, updatedAt·코치 의견 칸 제외)
-      const DROP = ['_id', 'owner', 'coachOpinion', 'coachHome', 'coachNext', 'updatedAt'], key = o => JSON.stringify(Object.keys(o || {}).filter(k => !DROP.includes(k) && o[k] !== undefined && o[k] !== null && o[k] !== '').sort().map(k => [k, o[k]]));
-      const pubOf = r => { const p = (R.apub || []).find(x => x._id === r._id); return !p ? ['none', '미발행'] : p.snap && key(p.snap) !== key(r) ? ['stale', '재발행 필요'] : ['ok', '발행 완료']; };
-      const res = (R.results || []).find(x => x._id === cid), pubRun = r => res && res.snap && res.snap.date === r.date ? ['ok', '회원앱 공개'] : ['none', ''];
+      // [12-18] 검사 상태: 완료(회원앱 반영) / 작성 중(강사만). 예전 검사는 발행·공개돼 있던 것만 완료 (PC fState·rState, 서버 maFState_·maRState_ 와 같은 규칙)
+      const res = (R.results || []).find(x => x._id === cid), until = res && res.snap && res.snap.date || '';
+      const fSt = r => r.fSt === 'done' || r.fSt === 'draft' ? r.fSt : (R.apub || []).some(x => x._id === r._id) ? 'done' : 'draft';
+      const rSt = r => r.rSt === 'done' || r.rSt === 'draft' ? r.rSt : until && String(r.date) <= until ? 'done' : 'draft';
+      const stOf = r => (k === 1 ? rSt(r) : fSt(r)) === 'done' ? ['ok', '완료 · 회원앱 반영'] : ['none', '작성 중 · 강사만'];
       const tab = k === 1 ? 'cardio' : 'assess', V = T.exView && T.exView.cid === cid && T.exView.kind === tab ? T.exView : null;
       let body;
       if (k === 2) body = reportComingSoon();
       else if (V) body = T.examView(V);
       else {
         const list = k === 1 ? rs.filter(r => val(r.runDist) || val(r.runTime)) : rs.filter(r => Object.keys(r).some(key => !META.includes(key) && !isRun(key) && !/^ob_/.test(key) && val(r[key])));
-        const line = r => { const st = k === 1 ? pubRun(r) : pubOf(r), sub = k === 1 ? esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)) : '';
-          return '<div class="row exRow"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(T.exWho(r)) + '</small>' : '') + (sub ? '<br><small>' + sub + '</small>' : '') + (st[1] ? '<br><small class="exSt exSt-' + st[0] + '">' + (st[0] === 'stale' ? '🟠 ' : '') + st[1] + '</small>' : '') + '</span>' +
+        const line = r => { const st = stOf(r), sub = k === 1 ? esc((r.runTest || '') + ' · ' + (val(r.runDist) ? r.runDist + ' m' : r.runTime)) : '';
+          return '<div class="row exRow"><span class=grow><b>' + esc(md(r.date)) + '</b>' + (r.examiner ? ' <small>' + esc(T.exWho(r)) + '</small>' : '') + (sub ? '<br><small>' + sub + '</small>' : '') + '<br><small class="exSt exSt-' + st[0] + '">' + st[1] + '</small>' + '</span>' +
             '<button type=button class=mini onclick="TEAM.openExam(\'' + tab + '\',\'' + esc(r._id) + '\')">수정</button><button type=button class="mini exResBtn" onclick="TEAM.examOpen(\'' + esc(cid) + '\',\'' + tab + '\',\'' + esc(r._id) + '\')">결과</button></div>'; };
         body = box(list.length ? list.map(line).join('') : '<p class=muted>' + (k === 1 ? '아직 심폐지구력 기록이 없어요.' : '아직 기능평가 기록이 없어요.') + '</p>') + (k === 1 ? bt('+ 심폐지구력 기록', "TEAM.openExam('cardio','new')", 'btn') : bt('+ 새 기능평가', "TEAM.openExam('assess','new')", 'btn'));
       }
@@ -719,31 +720,17 @@
       catch (e) { T.exRes[k] = { err: e.message === 'BAD_OP' ? '서버를 업데이트한 뒤에 볼 수 있어요.' : e.message === 'FORBIDDEN' ? '담당 회원만 볼 수 있어요.' : e.message === 'NOT_FOUND' ? '검사를 찾지 못했어요. 목록에서 다시 골라 주세요.' : '불러오지 못했어요. (' + e.message + ')' }; }
       if (T.exView && T.exView.cid === V.cid && T.exView.id === V.id) draw();
     };
-    T.examPub = async (cid, kind, id, b) => {
-      const k = cid + '|' + kind + '|' + id, X = T.exRes[k];
-      if (X && X.pub === 'other' && !confirm('회원앱에는 지금 ' + shortD(X.pubDate) + ' 심폐지구력 결과가 보여요. 이 검사(' + shortD(X.date) + ') 결과로 바꿀까요?')) return;
-      if (b) b.disabled = true;
-      try { await rpc({ op: 'texpub', cid, kind, id }); toast(kind === 'cardio' ? '심폐지구력 결과를 회원앱에 공개했어요' : '기능평가를 회원앱에 발행했어요'); T.exRes[k] = null; reload(); }
-      catch (e) { alert(e.message === 'FORBIDDEN' ? '담당 회원만 발행할 수 있어요.' : e.message === 'NO_RESULT' ? '발행할 결과가 없어요. 측정값을 확인해 주세요.' : '발행하지 못했어요. (' + e.message + ')'); if (b) b.disabled = false; }
-      draw();
-    };
     T.examCardioTab = (cid, i) => { T.exCardio[cid] = i; draw(); };
     T.examView = V => {
       const k = V.cid + '|' + V.kind + '|' + V.id, X = T.exRes[k], back = '<button type=button class="mini exBack" onclick="TEAM.examBack()">‹ 목록</button>';
       if (!X) { T.examLoad(V); return back + box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>'); }
       if (X.busy) return back + box('<p class=muted role=status>검사 결과를 불러오는 중이에요…</p>');
       if (X.err) return back + box('<p class=muted role=status>' + esc(X.err) + '</p>' + bt('다시 불러오기', "TEAM.exRes['" + esc(k) + "']=null;draw()", 'mini'));
-      const at = X.pubAt ? ' · ' + shortD(X.pubAt.slice(0, 10)) : '';
-      const stTxt = X.kind === 'cardio'
-        ? (X.pub === 'ok' ? '회원앱에 공개 중' + at : X.pub === 'stale' ? '🟠 재발행 필요 · 공개한 뒤 기록이 바뀌었어요' : X.pub === 'other' ? '미발행 · 회원앱에는 ' + shortD(X.pubDate) + ' 결과가 보여요' : '미발행 · 회원앱에 아직 공개하지 않았어요')
-        : (X.pub === 'ok' ? '발행 완료' + at : X.pub === 'stale' ? '🟠 재발행 필요 · 발행한 뒤 검사 내용이 바뀌었어요' : '미발행 · 회원앱에 아직 보이지 않아요');
-      const can = X.kind === 'cardio' ? !!X.result : true, btnTxt = X.pub === 'ok' ? '' : X.pub === 'stale' ? '회원앱에 다시 발행' : '회원앱에 발행';
-      const pubBox = '<section class="box pad exPub"><div class=line><b class=grow>회원앱 발행</b><small class="exSt exSt-' + (X.pub === 'other' ? 'none' : X.pub) + '">' + esc(stTxt) + '</small></div>' +
-        (can && btnTxt ? '<button type=button class=btn onclick="TEAM.examPub(\'' + esc(V.cid) + '\',\'' + V.kind + '\',\'' + esc(V.id) + '\',this)">' + btnTxt + '</button>' : '') +
-        '<p class="muted exSmall">' + (X.kind === 'cardio' ? '회원앱 심폐지구력에는 공개한 결과 하나만 보여요.' : '발행하면 회원앱 기능평가에 이 검사가 보여요. 고친 뒤에는 다시 발행해야 회원앱이 바뀌어요.') + '</p></section>';
+      const stTxt = X.st === 'done' ? '완료 · 회원앱에 보이는 검사예요' : '작성 중 · 강사만 볼 수 있어요. [수정]에서 검사 완료를 누르면 회원앱에 반영돼요';
+      const stBox = '<section class="box pad exPub"><div class=line><b class=grow>회원앱</b><small class="exSt exSt-' + (X.st === 'done' ? 'ok' : 'none') + '">' + esc(stTxt) + '</small></div>' + (X.kind === 'cardio' && X.st === 'done' && X.memberDate && X.memberDate !== X.date ? '<p class="muted exSmall">회원앱 결과 카드는 완료한 최신 검사(' + esc(shortD(X.memberDate)) + ')를 보여 주고, 이 기록은 그래프와 전체 기록에 들어가요.</p>' : '') + '</section>';
       const head = back + '<div class="line exHead"><b class=grow>' + esc(shortD(X.date)) + ' ' + (X.kind === 'cardio' ? '심폐지구력' : '기능평가') + ' 결과</b><small>검사자 ' + esc(X.examiner || '미기록') + '</small></div>';
       const main = X.kind === 'cardio' ? (X.result ? examCardio(X, V.cid) : box('<p class=muted>결과를 계산할 수 없어요. (' + esc(X.why || '') + ')</p>')) : examRadar(X);
-      return head + main + pubBox + '<div class=box><button type=button class="row exEdit" onclick="TEAM.openExam(\'' + V.kind + '\',\'' + esc(V.id) + '\')"><span class=grow>이 검사 수치 수정</span>〉</button></div>';
+      return head + stBox + main + '<div class=box><button type=button class="row exEdit" onclick="TEAM.openExam(\'' + V.kind + '\',\'' + esc(V.id) + '\')"><span class=grow>이 검사 수치 수정</span>〉</button></div>';
     };
     function examRadar(X) {
       const A = X.assess;

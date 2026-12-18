@@ -2059,6 +2059,19 @@ function embHead(d, need) {
   if (ex && !names.includes(ex)) names.push(ex);
   return `<div class="mf mgrid"><label>검사자<select data-d="as.examiner"><option value="">선택</option>${names.map(n => `<option${n === ex ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>검사일<input type="date" data-d="as.date" value="${esc(d.date || '')}"></label></div>`;
 }
+// [12-18] 검사지 하단: 임시저장(강사만) / 검사 완료(회원앱 바로 반영). 모든 항목을 재지 않아도 완료할 수 있어요 (미측정은 0점이 아니라 빠져요)
+function asEditState(c, run) {
+  const r = asEditId && D.assessments.find(x => x._id === asEditId);
+  if (!r) return 'draft';
+  const f = hasFunc(c, r) && fState(r) === 'done', g = hasRun(r) && rState(r) === 'done';
+  return (EMBED ? (run ? g : f) : (f || g)) ? 'done' : 'draft';
+}
+function asDoneBar(c, mobile, run) {
+  const st = asEditState(c, run), dis = canWrite ? '' : ' disabled';
+  const note = `<p class="muted small" style="margin:6px 0 0">${st === 'done' ? '완료한 검사예요. [검사 완료]로 저장하면 회원앱도 바로 바뀌어요. [임시저장]하면 작성 중으로 바뀌고 회원앱에서 빠져요.' : '[임시저장]은 강사만 볼 수 있어요. [검사 완료]를 누르면 회원앱 운동검사에 바로 반영돼요. 재지 않은 항목은 빼고 계산해요(0점 아님).'}</p>`;
+  return mobile ? `<div class="msave"><button class="mbtn" data-act="asDone"${dis}>${st === 'done' ? '검사 완료 · 회원앱 갱신' : '검사 완료'}</button><button class="mbtn sub" data-act="asSave"${dis}>임시저장</button><button class="mbtn sub" data-act="asCancel">취소</button></div>${note}`
+    : `<div class="bar"><button class="btn primary" data-act="asDone"${dis}>${st === 'done' ? '검사 완료 · 회원앱 갱신' : '검사 완료'}</button><button class="btn" data-act="asSave"${dis}>임시저장</button><button class="btn" data-act="asCancel">취소</button><span class="chip ${st === 'done' ? 'ok' : 'none'}">${st === 'done' ? '지금 회원앱에 보이는 검사' : '작성 중'}</span></div>${note}`;
+}
 function asFormM(c, run) {
   const d = drafts.as, ath = !isWL(c);
   let tests = activeTests(c).filter(t => run ? isRunT(t) : !isRunT(t)), setBar = '';
@@ -2072,21 +2085,21 @@ function asFormM(c, run) {
   return `<div class="mcard"><div class="mtest-h"><b>${run ? '심폐지구력' : '기능평가'} ${asEditId ? '수정' : '입력'}</b><span class="mpill">${esc(c.name)}</span></div>${embHead(d, [])}${asEditId ? '' : embBio(c, d)}${!run && ath ? `<div class="mf mgrid">${body.map(f => afield(f, d[f.k])).join('')}</div>` : ''}</div>
     ${setBar}${cards}
     ${run ? '' : '<section class="mcard"><div class="mtest-h"><b>영역별 결과</b><span class="mpill">입력하면 바로 계산</span></div><div id="asAreas"></div></section>'}
-    <div class="msave"><button class="mbtn" data-act="asSave"${canWrite ? '' : ' disabled'}>저장</button><button class="mbtn sub" data-act="asCancel">취소</button></div>`;
+    ${asDoneBar(c, true, run)}`;
 }
 // 발행 상태: 미발행 / 발행 완료 / 🟠 재발행 필요(발행 뒤 내용이 바뀜 · 회원앱은 재발행 전까지 기존 발행본 그대로)
 const pubState = r => { const p = apubOf(r._id); return !p ? 'none' : apubKey(p.snap) !== apubKey(r) ? 'stale' : 'ok'; };
 const PUB_TXT = { none: '미발행', ok: '발행 완료', stale: '🟠 재발행 필요' };
 function embFuncList(c) {
   const rs = D.assessments.filter(x => x.clientId === c._id && hasFunc(c, x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const rows = rs.map(r => { const k = calc(r, PAR), st = pubState(r);
-    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(exName(r))}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill${st === 'stale' ? ' warn' : ''}" data-pub="${st}">${PUB_TXT[st]}</span></div><div class="mrow mbtns"><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button>${st !== 'ok' ? `<button class="mmini on" data-act="asPub" data-id="${esc(r._id)}">${st === 'stale' ? '재발행' : '발행'}</button>` : ''}${st !== 'none' ? `<button class="mmini" data-act="asUnpub" data-id="${esc(r._id)}">발행 취소</button>` : ''}</div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
+  const rows = rs.map(r => { const k = calc(r, PAR), st = fState(r);
+    return `<div class="mrec"><div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(exName(r))}</span><div class="small">${isWL(c) ? 'FMS ' + (k.fmsTotal === null ? '-' : k.fmsTotal + ' / 21') + ' · ' : ''}관찰 ${obsOf(c, k)}</div></div><span class="mpill" data-st="${st}">${st === 'done' ? '완료' : '작성 중'}</span></div><div class="mrow mbtns"><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button></div><details><summary class="small">영역별 결과 보기</summary>${embAreas(c, k)}</details></div>`; }).join('');
   return `<div class="mcard"><div class="mtest-h"><b>기능평가 기록</b></div>${rows || '<p class="muted">아직 기능평가 기록이 없어요.</p>'}</div><button class="mbtn" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 새 기능평가</button>`;
 }
 function embRunList(c) {
   const rs = D.assessments.filter(x => x.clientId === c._id && hasRun(x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const rows = rs.map(r => { const k = calc(r, PAR), T = RUN_TESTS[r.runTest];
-    return `<div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(exName(r))}</span><div class="small">${esc(k.runRec || (T ? T.short : '-'))}${k.runVo2 !== null && k.runVo2 !== undefined ? ' · VO₂max ' + fx(k.runVo2, 1) : ''}${k.runLvlTxt ? ' · ' + esc(k.runLvlTxt) : ''}</div></div><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button></div>`; }).join('');
+    return `<div class="mrow"><div class="grow"><b>${md(r.date)}</b> <span class="muted small">${esc(exName(r))}</span><div class="small">${esc(k.runRec || (T ? T.short : '-'))}${k.runVo2 !== null && k.runVo2 !== undefined ? ' · VO₂max ' + fx(k.runVo2, 1) : ''}${k.runLvlTxt ? ' · ' + esc(k.runLvlTxt) : ''}</div></div><span class="mpill" data-st="${rState(r)}">${rState(r) === 'done' ? '완료' : '작성 중'}</span><button class="mmini" data-act="asEdit" data-id="${esc(r._id)}">수정</button></div>`; }).join('');
   return `<div class="mcard"><div class="mtest-h"><b>심폐지구력 기록</b></div>${rows || '<p class="muted">아직 심폐지구력 기록이 없어요.</p>'}</div><button class="mbtn" data-act="asNew"${canWrite ? '' : ' disabled'}>+ 심폐지구력 기록</button>`;
 }
 function vDetail() {
@@ -2746,17 +2759,18 @@ const APUB_DROP = ['_id', 'owner', 'coachOpinion', 'coachHome', 'coachNext'];   
 const apubSnap = a => { const o = {}; Object.keys(a || {}).forEach(k => { if (!APUB_DROP.includes(k)) o[k] = a[k]; }); return o; };
 const apubKey = o => JSON.stringify(Object.keys(o || {}).filter(k => k !== 'updatedAt' && !APUB_DROP.includes(k) && o[k] !== undefined && o[k] !== null && o[k] !== '').sort().map(k => [k, o[k]]));
 const apubOf = id => D.apub.find(x => x._id === id);
-function apubPanel(c, rs) {
-  if (!WEBAPP || !rs.length) return '';
-  const cr = credOf(c._id), n = rs.filter(r => apubOf(r._id)).length;
-  const row = r => {
-    const p = apubOf(r._id), changed = p && apubKey(p.snap) !== apubKey(r);
-    const st = p ? (changed ? '<span class="chip warn">🟠 재발행 필요</span> <span class="muted small">발행 뒤 수정됨 · 재발행 전까지 회원앱은 기존 발행본</span>' : '<span class="chip ok">발행 완료</span>') + ` <span class="muted small">${md(String(p.at || '').slice(0, 10))} 발행</span>` : '<span class="chip none">미발행</span>';
-    const btn = `<button class="btn small${!p || changed ? ' primary' : ''}" data-act="asPub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>${!p ? '기능검사 발행' : changed ? '재발행' : '다시 발행'}</button>${p ? `<button class="btn small" data-act="asUnpub" data-id="${esc(r._id)}"${canWrite ? '' : ' disabled'}>발행 취소</button>` : ''}`;
-    return `<div class="lib-i" style="align-items:center;flex-wrap:wrap"><div class="t"><b>${md(r.date)}</b> 검사 &nbsp;${st}</div><div class="bar" style="margin:0">${btn}</div></div>`;
-  };
-  return `<div class="panel"><div class="bar" style="margin:0 0 6px"><h3 style="margin:0">회원 앱에 기능검사 발행</h3><span class="muted small">발행 ${n}건 / 검사 ${rs.length}건</span></div>${rs.slice(0, 6).map(row).join('')}${rs.length > 6 ? `<details><summary class="muted small" style="cursor:pointer;padding:8px 0">이전 검사 ${rs.length - 6}건 더 보기</summary>${rs.slice(6).map(row).join('')}</details>` : ''}
-    <p class="muted small" style="margin:8px 0 0">${cr ? '발행한 검사만 회원 앱 "운동검사 → 기능검사"의 방사형 그래프와 비교(첫 검사·직전·최신)에 들어가요.' : '이 회원은 아직 회원번호가 없어서 앱에서 볼 수 없어요. 과제 탭에서 회원번호·비밀번호를 먼저 발급해 주세요.'} 결과 리포트 발행과는 따로예요. 리포트를 쓰거나 발행하지 않아도 기능검사만 발행할 수 있어요. 발행한 뒤 검사를 고쳐 저장만 하면 회원 화면은 그대로이고, 다시 발행해야 반영돼요.</p></div>`;
+/* [12-18 진우님] 검사 상태: 작성 중(임시저장 · 강사만) / 완료(회원앱에 바로 반영 · 고치면 자동 갱신). 기능평가 fSt · 심폐지구력 rSt.
+   예전 검사(상태 칸 없음): 기능평가는 발행돼 있었으면 완료, 심폐지구력은 공개한 결과 날짜까지 완료. 그 밖은 작성 중 (서버 MemberApp maFState_·maRState_ 와 같은 규칙) */
+const fState = r => r.fSt === 'done' || r.fSt === 'draft' ? r.fSt : apubOf(r._id) ? 'done' : 'draft';
+const rState = r => { if (r.rSt === 'done' || r.rSt === 'draft') return r.rSt; const p = (D.results || []).find(x => x._id === r.clientId), d = p && p.snap && p.snap.date; return d && String(r.date) <= String(d) ? 'done' : 'draft'; };
+const ST_CHIP = st => st === 'done' ? '<span class="chip ok">완료 · 회원앱 반영</span>' : '<span class="chip none">작성 중 · 강사만</span>';
+function apubPanel(c, rs) {   // [12-18] 발행 버튼 대신 검사 상태만 (검사지의 [검사 완료]가 곧 회원앱 반영)
+  const fr = rs.filter(r => hasFunc(c, r)), rr = rs.filter(hasRun);
+  if (!fr.length && !rr.length) return '';
+  const cr = credOf(c._id), row = (r, st, what) => `<div class="lib-i" style="align-items:center;flex-wrap:wrap"><div class="t"><b>${md(r.date)}</b> ${what} &nbsp;${ST_CHIP(st)}</div><div class="bar" style="margin:0"><button class="btn small" data-act="asEdit" data-id="${esc(r._id)}">수정</button></div></div>`;
+  const all = fr.map(r => row(r, fState(r), '기능평가')).concat(rr.map(r => row(r, rState(r), '심폐지구력')));
+  return `<div class="panel"><div class="bar" style="margin:0 0 6px"><h3 style="margin:0">회원앱 운동검사 반영</h3><span class="muted small">완료 ${fr.filter(r => fState(r) === 'done').length + rr.filter(r => rState(r) === 'done').length}건 / 전체 ${all.length}건</span></div>${all.slice(0, 8).join('')}${all.length > 8 ? `<details><summary class="muted small" style="cursor:pointer;padding:8px 0">이전 ${all.length - 8}건 더 보기</summary>${all.slice(8).join('')}</details>` : ''}
+    <p class="muted small" style="margin:8px 0 0">${cr ? '검사지에서 [검사 완료]를 누르면 회원앱 운동검사에 바로 쌓이고, 완료한 검사를 고쳐 저장하면 회원앱도 자동으로 바뀌어요. [임시저장]한 검사는 강사만 봐요.' : '이 회원은 아직 회원번호가 없어서 앱에서 볼 수 없어요. 과제 탭에서 회원번호·비밀번호를 먼저 발급해 주세요.'} 결과 리포트 발행과는 따로예요.</p></div>`;
 }
 /* ── 리포트 발행: 회원 앱의 "운동검사 → 리포트"에 올라가요 (기능검사 발행과 따로예요) ── */
 const REP_MAX = 44000;
@@ -3284,13 +3298,11 @@ function runReportSection(c, r, k) {
 
 // 고객 링크에 공개 (앱스크립트 웹앱 버전에서만 보여요). 코치가 누른 결과만 고객에게 보여요
 let runPubCmp = false;
-function runPubBlock(c, k, snapOnly) {
+function runPubBlock(c, k, snapOnly) {   // [12-18] 공개 버튼 대신 상태 안내 (완료한 최신 심폐지구력이 회원앱 결과)
   if (!WEBAPP) return '';
-  const pub = D.results.find(x => x._id === c._id), youth = k.runAdult === false && k.runYPct !== null && k.runYPct !== undefined;
-  const ps = pub && pub.snap;
-  return `<div class="msg" style="margin:12px 0 0;background:var(--soft);color:var(--ink)"><b>고객 링크에 공개</b> ${ps ? `<span class="chip ok">공개 중</span> <span class="muted small">${md(ps.date)} 검사 · ${esc(ps.test)}${ps.cmp ? '' : ' · 또래 비교 없이'}</span>` : '<span class="chip none">공개 안 함</span>'}
-    <div class="bar" style="margin:8px 0 0">${c.token ? `<button class="btn small primary" data-act="runPub">${ps ? '최신 결과로 다시 공개' : '이 결과 공개'}</button>` : '<span class="muted small">고객 링크를 먼저 만들어 주세요</span>'}${youth ? `<button class="btn small" data-act="runCmp">또래 비교 포함: ${runPubCmp ? '예' : '아니오'}</button>` : ''}${ps ? '<button class="btn small danger" data-act="runUnpub">공개 중지</button>' : ''}</div>
-    <p class="muted small" style="margin:6px 0 0">공개하면 고객 링크에 기록·페이스·VO₂max·등급·목표가 보여요. ${youth ? '청소년은 일반 청소년 비교가 참고용이라 기본으로 빼요. ' : ''}한 번 공개한 뒤 새로 잰 결과는 "최신 결과로 다시 공개"를 눌러야 바뀌어요.</p></div>`;
+  const done = D.assessments.filter(x => x.clientId === c._id && hasRun(x) && rState(x) === 'done').sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  return `<div class="msg" style="margin:12px 0 0;background:var(--soft);color:var(--ink)"><b>회원앱 심폐지구력</b> ${done ? `<span class="chip ok">완료</span> <span class="muted small">${md(done.date)} 검사 결과가 보여요</span>` : '<span class="chip none">완료한 검사 없음</span>'}
+    <p class="muted small" style="margin:6px 0 0">검사지에서 [검사 완료]를 누른 기록만 회원앱에 쌓여요(최근 4회 그래프·전체 기록, 결과는 완료한 최신 검사). 완료한 기록을 고치면 회원앱도 자동으로 바뀌어요. 청소년의 일반 청소년 비교는 참고용이라 회원앱에서 빼요.</p></div>`;
 }
 
 
@@ -3480,7 +3492,7 @@ function asForm(c) {
   return `<div class="panel"><h3>${asEditId ? '상세 검사 수정' : '새 상세 검사'} · ${esc(c.name)}</h3><p class="muted small">검사 순서대로 입력하세요. 비워 둔 항목은 판정에서 빠져요. 비어 있는 칸만 채우면 돼요.</p>${isWL(c) ? '<p class="muted small">FMS는 동작마다 0~3점이에요(0 통증 · 1 수행 못함 · 2 보상 동작 · 3 정확). 좌우가 있는 동작은 낮은 쪽 점수가 합계(최대 21점)에 들어가요. 공식 클리어링 테스트를 했다면 통증이 나온 동작은 0점으로 입력하세요. 합계 14점 이하 같은 컷오프는 부상 예측에 쓸 수 없다는 연구가 많아서 판정에 쓰지 않아요. 합계가 3점 이상 달라졌을 때만 의미 있는 변화로 보고, 0점(통증)이 나온 동작은 의료 평가를 권해 주세요.</p>' : ''}
     <div class="fgrid in">${info}</div><div class="legend" id="asLive" style="margin:10px 0 0"></div>${isWL(c) ? '' : '<p class="muted small" style="margin:8px 0 0">성장 단계(급성장기 전후 등)는 키·체중·앉은키로 계산한 추정이에요. 오차가 1년 이상일 수 있어서 참고로만 보세요. "관찰" 표시는 의미 있는 차이인지 다시 확인해 보라는 뜻이지, 부상을 예측하는 값이 아니에요. OH 스쿼트·싱글레그 스쿼트·드롭 랜딩은 모두 무릎과 발의 모양을 보는 검사라 같은 문제가 여러 번 표시될 수 있어요. 관찰 합계는 점수가 아니라 어디를 더 볼지 알려주는 신호로 보세요.</p>'}</div>
     <div class="panel">${setBar}${tests}</div>
-    <div class="bar"><button class="btn primary" data-act="asSave"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="asCancel">취소</button></div>`;
+    ${asDoneBar(c, false)}`;
 }
 /* ── 기능평가 추이: 검사 날짜별 막대(점수) + 선(흐름), 전보다 얼마나 달라졌는지 ── */
 const TR_BAND = 5;   // 이 점수(점) 안쪽 변화는 "비슷해요"로 봐요 — 측정 오차를 감안한 이 앱의 임시 기준이에요
@@ -4144,15 +4156,23 @@ document.addEventListener('click', async e => {
       case 'asEdit': { const r = D.assessments.find(x => x._id === id); if (r) { drafts.as = Object.assign({}, r); drafts.as.shIR = shLeg(r.shIR, r.hand); drafts.as.shER = shLeg(r.shER, r.hand); asEditId = id; asMode = 'form'; renderAll(); updateAsLive(); window.scrollTo(0, 0); } break; }
       case 'asSet': drafts.as._set = t.dataset.v === 'all' ? 'all' : 'core'; renderAll(); updateAsLive(); break;
       case 'asCancel': asMode = 'list'; asEditId = null; drafts.as = {}; renderAll(); break;
-      case 'asSave': {
+      case 'asSave': case 'asDone': {
+        const done = a === 'asDone', run = !!(EMBED && EMBED.tab === 'cardio');
         let d = drafts.as; if (!d.date) { toast('검사일을 입력해 주세요'); break; }
+        const was = asEditState(c, run);
         if (EMBED && !asEditId) {   // 모바일: 같은 날 검사가 있으면 그 검사에 합쳐요 (기능평가·심폐지구력을 따로 입력해도 날짜당 1건)
           const ex = D.assessments.filter(x => x.clientId === c._id && x.date === d.date).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
           if (ex) { asEditId = ex._id; const nd = {}; Object.keys(d).forEach(k => { if (d[k] !== '' && d[k] !== null && d[k] !== undefined && !(k === 'examiner' && ex.examiner)) nd[k] = d[k]; }); d = Object.assign({}, ex, nd); }
         }
         const o = cleanAs(d); o.clientId = c._id; o.updatedAt = new Date().toISOString(); if (!o.sex && c.sex) o.sex = c.sex;
         { const sl = SLOT_LIST.find(x => x.name === o.examiner); if (sl) o.examinerSlot = sl.code; else delete o.examinerSlot; }   // [12-18] 이름을 바꿔도 검사자가 따라가요
-        await put('assessments', asEditId, o); asMode = 'list'; asEditId = null; drafts.as = {}; toast('저장했어요'); renderAll(); break;
+        // [12-18] 상태: 이 검사지가 다루는 부분(모바일 기능평가 = fSt, 모바일 심폐 = rSt, PC = 둘 다)에 임시저장/완료를 적어요. 같은 날 합친 다른 부분의 상태는 그대로
+        const parts = EMBED ? [run ? 'r' : 'f'] : ['f', 'r'], has = p => p === 'f' ? hasFunc(c, o) : hasRun(o);
+        if (done && !parts.some(has)) { toast('측정한 항목이 하나도 없어요. 한 항목 이상 입력해 주세요'); break; }
+        if (!done && was === 'done' && !confirm('이 검사는 지금 회원앱에 보이고 있어요. 임시저장하면 작성 중으로 바뀌고 회원앱에서 빠져요. 계속할까요?')) break;
+        parts.forEach(p => { if (has(p)) { o[p + 'St'] = done ? 'done' : 'draft'; o[p + 'At'] = o.updatedAt; } else { delete o[p + 'St']; delete o[p + 'At']; } });
+        ['f', 'r'].filter(p => !parts.includes(p)).forEach(p => { if (!has(p)) { delete o[p + 'St']; delete o[p + 'At']; } else if (!o[p + 'St'] && asEditId) { const r0 = D.assessments.find(x => x._id === asEditId); if (r0) o[p + 'St'] = p === 'f' ? fState(r0) : rState(r0); } });   // 합친 다른 부분: 예전 판정을 그대로 적어 둬요
+        await put('assessments', asEditId, o); asMode = 'list'; asEditId = null; drafts.as = {}; toast(done ? '검사 완료 · 회원앱에 반영했어요' : '임시저장했어요 (회원앱에는 안 보여요)'); renderAll(); break;
       }
       case 'asDel': await batch([{ op: 'del', col: 'assessments', id }].concat(apubOf(id) ? [{ op: 'del', col: 'apub', id }] : [])); toast('삭제했어요'); break;   // 지운 검사는 회원 앱 기능검사에서도 빠져요
       case 'asPub': {

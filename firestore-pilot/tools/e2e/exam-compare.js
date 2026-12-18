@@ -61,9 +61,9 @@ const tall = async () => { const r = await api({ op: 'tall', full: true }); retu
   await m.fill('[data-d="as.runDist"]', '2100'); await m.click('[data-act=asSave]'); await m.waitForTimeout(1500);
   const A3 = (await tall()).assessments.find(x => x._id === mobDoc._id);
   ok(Number(A3.runDist) === 2100 && Number(A3.fmsPu) === 2 && Number(A3.fmsSq) === 2 && Number(A3.shpR) === 30, '심폐 수정 → 기능평가 값 유지');
-  // 6) 발행 → 회원앱 그래프 값 = PC 값 (웰니스러버 11개 영역 · 측정한 영역만)
-  await m.goto(B + '/pc/index.html?embed=assess&cid=' + cid); await m.waitForSelector('[data-act=asNew]', { timeout: 20000 });
-  await m.click('[data-act=asPub][data-id="' + mobDoc._id + '"]'); await m.waitForTimeout(1500);
+  // 6) 검사 완료 → 회원앱 그래프 값 = PC 값 (웰니스러버 11개 영역 · 측정한 영역만)
+  await m.goto(B + '/pc/index.html?embed=assess&cid=' + cid + '&open=' + mobDoc._id); await m.waitForSelector('[data-act=asDone]', { timeout: 20000 });
+  await m.click('[data-act=asDone]'); await m.waitForTimeout(1500);
   await p.evaluate(() => poll()); await p.waitForTimeout(1200);
   const pcNow = await p.evaluate(id => { const c = D.clients.find(x => x._id === id), r = D.assessments.find(x => x.clientId === id && x.date === '2026-12-12'), s = axScore(c, calc(r, PAR)), o = {}; Object.keys(s).forEach(a => { if (s[a] != null) o[a] = Math.round(Math.max(0, Math.min(1, s[a])) * 100); }); return o; }, cid);   // 12-17: 임시 기준 영역도 회원앱에 포함
   const c = await pg({ width: 420, height: 900 });

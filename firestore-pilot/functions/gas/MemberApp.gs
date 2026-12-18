@@ -16,7 +16,7 @@
 // 코치 앱의 영역 이름·순서와 같아요 (coach index.html 의 WLAX · ATAX)
 const MA_AX_GENERAL_ = ['하체 가동성', '발목 가동성', '한발 지지력', '좌우 균형', '반사적 코어', '몸통 안정성', '상체 근력', '어깨 가동성', '한 발 균형', '체간 지구력', '심폐지구력'];
 const MA_AX_ATHLETE_ = ['발목 가동성', '고관절 가동성', '어깨 가동성', '스쿼트·정렬', '착지 조절', '동적 균형', '코어 지구력', '코어 파워', '종아리 지구력', '점프력', '한 발 순발력', '측방 민첩성', '상체 순발력', '악력', '상체 안정성', '심폐지구력', '좌우 균형'];
-const MA_VERSION_ = 'memberapp-2026-12-17.2';   // 12-17 근육통(sore) 분리 · PR 11(발행 분리) + PR 10(임시 기준 영역 제외·심폐 비교 문구 최신 계산)
+const MA_VERSION_ = 'memberapp-2026-12-18.1';   // 12-18 검사 완료 = 회원앱 자동 반영(발행 단계 없음, 저장값 그대로), 임시저장은 강사만
 /** 직접 실행용: 이 프로젝트에 들어 있는 Calc.gs·MemberApp.gs 버전을 실행 로그에 보여줘요 (아무것도 바꾸지 않아요) */
 function serverFileVersions() {
   Logger.log('Calc.gs: ' + (typeof BOG_CALC_VERSION_ !== 'undefined' ? BOG_CALC_VERSION_ : '버전 표시 없음(2026-12-16 이전 파일)') + ' · MemberApp.gs: ' + MA_VERSION_);
@@ -35,7 +35,7 @@ function memberExtra_(c, today) {
   try { apubMigrateOnce_(); } catch (e) { /* 다음 요청 때 다시 해요 */ }
   try { out.assess = assessOf_(c, today); } catch (e) { out.assess = null; }
   try { out.cardio = cardioOf_(c); } catch (e) { out.cardio = null; }
-  try { const rs = resultNow_(c); if (rs !== undefined) out.result = rs; } catch (e) { /* 저장된 공개본(result)을 그대로 써요 */ }
+  try { out.result = maResult_(c); } catch (e) { out.result = null; }   // [12-18] 완료한 최신 심폐지구력 (저장값으로 바로 계산)
   try {
     const st = mstateGet_(c._id);
     out.fortuneSeen = st.fortune === today;          // 오늘 팝업을 이미 자동으로 띄웠어요
@@ -108,45 +108,99 @@ function migrateAssessPublish() {
   Logger.log('기능검사 발행 분리: ' + (PropertiesService.getScriptProperties().getProperty(MA_APUB_MIG_) || '') + (n ? ' (이번에 ' + n + '건 옮김)' : ' (이미 완료)'));
 }
 
-/* 기능검사: 코치가 발행한 검사만 보여줘요 (결과 리포트 발행 여부와 상관없어요. 발행 취소하면 바로 빠져요).
-   발행본끼리만 비교해요. 1회 = 첫 검사, 2회 = 첫 검사·최신, 3회 이상 = 첫 검사·직전·최신 */
-function assessOf_(c, today) {
-  const pubs = crow_(MA_APUB_).filter(function (p) { return p && p.clientId === c._id && p.snap && typeof p.snap === 'object' && MA_ISO_.test(String(p.date || '')) && p.date <= today; })
-    .map(function (p) { return Object.assign({}, p.snap, { clientId: c._id, date: String(p.date), updatedAt: String(p.at || '') }); });
-  const rows = maByDate_(pubs);
-  const type = memberType_(c), tmp = type === 'general' ? MA_TMP_GENERAL_ : MA_TMP_ATHLETE_, C = bogCalc_();
-  // 12-17 진우님: 임시 기준 영역도 운영 코치 리포트처럼 모두 포함(웰니스러버 11개). 측정한 영역만 그려요(미측정은 0점 아님)
-  const axes = type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_;
-  const scored = [];
-  rows.forEach(function (r) {
-    var k; try { k = C.calc(r, C.P); } catch (e) { return; }
-    const src = (type === 'general' ? k.wl : k.at) || {}, s = {};
-    var any = false;
-    axes.forEach(function (a) { const v = src[a]; if (v !== null && v !== undefined && isFinite(v)) { s[a] = Math.round(Math.max(0, Math.min(1, v)) * 100); any = true; } });
-    if (any) scored.push({ date: String(r.date), s: s });
-  });
-  const n = scored.length;
+/* ── [12-18 진우님] 검사 상태: 검사지 [검사 완료] = 회원앱에 바로 반영, [임시저장] = 강사만 ──
+   기능평가 fSt · 심폐지구력 rSt ('done' 완료 / 'draft' 작성 중). 완료한 검사는 고쳐 저장하면 회원앱도 그 값으로 바로 바뀌어요(사본 없이 저장값 그대로).
+   상태 칸이 없는 예전 검사: 기능평가는 발행본(apub)이 있으면 완료, 심폐지구력은 공개한 결과(results) 날짜까지 완료. 그 밖은 작성 중 (공개하지 않은 검사를 새로 공개하지 않아요).
+   코치 화면(index.html fState·rState)과 같은 규칙이에요. 계산식·평가 기준(Calc.gs)은 그대로예요. */
+const MA_META_ = ['_id', 'clientId', 'date', 'sex', 'dob', 'height', 'weight', 'sit', 'hand', 'hours', 'years', 'painloc', 'vas', 'examiner', 'examinerSlot', 'updatedAt', 'createdAt', 'id', 'name', 'cv', 'coachOpinion', 'coachHome', 'coachNext', 'owner', 'fSt', 'rSt', 'fAt', 'rAt'];
+function maHas_(v) { return v !== undefined && v !== null && v !== ''; }
+function maIsFunc_(r) { return Object.keys(r || {}).some(function (k) { return MA_META_.indexOf(k) < 0 && !/^run/.test(k) && !/^ob_/.test(k) && maHas_(r[k]); }); }
+function maIsRun_(r) { return !!r && (maHas_(r.runDist) || !!r.runTime); }
+function maStates_(cid) {   // 예전 검사 판정에 쓰는 발행본 id·공개 날짜
+  const pub = {}; crow_(MA_APUB_).forEach(function (p) { if (p && p.clientId === cid) pub[p._id] = true; });
+  const res = crow_('results').filter(function (x) { return x._id === cid; })[0];
+  return { pub: pub, until: res && res.snap && MA_ISO_.test(String(res.snap.date || '')) ? String(res.snap.date) : '', res: res };
+}
+function maFState_(r, S) { return r.fSt === 'done' || r.fSt === 'draft' ? r.fSt : S.pub[r._id] ? 'done' : 'draft'; }
+function maRState_(r, S) { return r.rSt === 'done' || r.rSt === 'draft' ? r.rSt : S.until && String(r.date) <= S.until ? 'done' : 'draft'; }
+function maDoneFunc_(c, today, S) { S = S || maStates_(c._id); return crow_('assessments').filter(function (a) { return a.clientId === c._id && MA_ISO_.test(String(a.date || '')) && a.date <= today && maIsFunc_(a) && maFState_(a, S) === 'done'; }); }
+function maDoneRun_(c, S) { S = S || maStates_(c._id); const C = bogCalc_(); return crow_('assessments').filter(function (a) { return a.clientId === c._id && a.runTest && C.RUN_TESTS[a.runTest] && MA_ISO_.test(String(a.date || '')) && maIsRun_(a) && maRState_(a, S) === 'done'; }); }
+// 기능평가 점수 (0~100, 측정한 영역만) — 회원앱·강사앱 결과가 같은 함수를 써요
+function maScore_(type, r, C) {
+  var k; try { k = C.calc(r, C.P); } catch (e) { return null; }
+  const axes = type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_, src = (type === 'general' ? k.wl : k.at) || {}, s = {};
+  var any = false;
+  axes.forEach(function (a) { const v = src[a]; if (v !== null && v !== undefined && isFinite(v)) { s[a] = Math.round(Math.max(0, Math.min(1, v)) * 100); any = true; } });
+  return any ? s : null;
+}
+function maCompare_(type, scored) {   // 1회 = 첫 검사, 2회 = 첫 검사·최신, 3회 이상 = 첫 검사·직전·최신
+  const n = scored.length, axes = type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_;
   if (!n) return { type: type, n: 0, axes: [], recs: [] };
   const pick = n === 1 ? [[0, 'latest']] : n === 2 ? [[0, 'first'], [1, 'latest']] : [[0, 'first'], [n - 2, 'previous'], [n - 1, 'latest']];
-  const recs = pick.map(function (p) { return { no: p[0] + 1, kind: p[1], date: scored[p[0]].date, s: scored[p[0]].s }; });
-  const latest = recs[recs.length - 1].s;
+  const recs = pick.map(function (p) { const x = scored[p[0]], o = { no: p[0] + 1, kind: p[1], date: x.date, s: x.s }; if (x.id) o.id = x.id; if (x.examiner !== undefined) o.examiner = x.examiner; return o; });
   return { type: type, n: n, axes: axes.filter(function (a) { return recs.some(function (r) { return r.s[a] !== undefined; }); }), recs: recs };   // 보여 주는 검사 중 하나라도 측정한 영역 (PC radarAxes 와 같은 방식)
 }
 
-/* 심폐지구력 기록: 코치가 결과를 회원 앱에 공개했을 때만, 공개한 검사 날짜까지의 기록을 보여줘요.
-   5분·12분은 달린 거리(m), 2.4km는 완주 시간(초) */
+/* 기능평가: 완료한 검사만 날짜별로 쌓아요 (같은 날 여러 건이면 마지막에 고친 것). 결과 리포트 발행과는 따로예요 */
+function assessOf_(c, today) {
+  const type = memberType_(c), C = bogCalc_(), scored = [];
+  maByDate_(maDoneFunc_(c, today)).forEach(function (r) { const s = maScore_(type, r, C); if (s) scored.push({ date: String(r.date), s: s }); });
+  return maCompare_(type, scored);
+}
+
+/* 심폐지구력 기록: 완료한 기록만 (5분·12분은 달린 거리 m, 2.4km는 완주 시간 초). 회원앱은 최근 4회 그래프 + 전체 기록 */
 function cardioOf_(c) {
-  const res = crow_('results').filter(function (x) { return x._id === c._id; })[0];
-  if (!res || !res.snap || !MA_ISO_.test(String(res.snap.date || ''))) return null;
-  const until = String(res.snap.date), C = bogCalc_(), out = [];
-  const rows = maByDate_(crow_('assessments').filter(function (a) { return a.clientId === c._id && a.runTest && C.RUN_TESTS[a.runTest] && MA_ISO_.test(String(a.date || '')) && a.date <= until; }));
-  rows.forEach(function (r) {
+  const C = bogCalc_(), out = [];
+  maByDate_(maDoneRun_(c)).forEach(function (r) {
     var k; try { k = C.calc(r, C.P); } catch (e) { return; }
     const T = C.RUN_TESTS[r.runTest], v = T.mode === 'time' ? k.runTimeSec : k.runDist;
     if (v === null || v === undefined || !isFinite(v) || k.runVo2 === null || k.runVo2 === undefined) return;   // 범위를 벗어난 입력은 코치 화면처럼 빼요
     out.push({ date: String(r.date), t: String(r.runTest), v: Math.round(v) });
   });
-  return out;
+  return out.length ? out : null;
+}
+
+/* 심폐지구력 결과 카드: 완료한 최신 기록을 코치 화면 runSnap 과 같은 계산으로 (사본 없이 저장값 그대로).
+   청소년의 일반 청소년 비교는 참고용이라 빼요(예전에 그 날짜를 비교 포함으로 공개했으면 그대로 포함) */
+function maRunTime_(sec) { if (sec === null || sec === undefined || !isFinite(sec)) return '-'; var m = Math.floor(sec / 60), s = Math.round(sec - m * 60); if (s === 60) { m++; s = 0; } return m + ':' + String(s).padStart(2, '0'); }
+function maAddDays_(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function maMd_(iso) { return iso ? String(iso).slice(5).replace('-', '/') : ''; }
+// coach index.html runSnap (runPrevOf·runChange·runGoal·runPos·rPace 포함)과 같아요. prevRows = 비교할 이전 기록 후보
+function maRunSnap_(r, k, cmp, C, prevRows) {
+  if (k.runVo2 === null || k.runVo2 === undefined) return null;
+  const T = C.RUN_TESTS[r.runTest], isT = T.mode === 'time', rec = isT ? k.runTimeSec : k.runDist, f = maRunTime_;
+  const adult = k.runAdult && k.runPct !== null, youth = !k.runAdult && k.runYPct !== null && k.runYPct !== undefined, kind = adult ? 'adult' : youth ? 'youth' : 'none', useCmp = cmp !== false && kind !== 'none';
+  var pv = null;
+  (prevRows || []).filter(function (x) { return String(x.date) < String(r.date) && x.runTest === r.runTest; })
+    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })
+    .some(function (x) { const kk = C.calc(x, C.P); if (kk.runVo2 !== null && kk.runVo2 !== undefined) { pv = { r: x, k: kk }; return true; } return false; });
+  var ch = null;
+  if (pv) {
+    const prev = isT ? pv.k.runTimeSec : pv.k.runDist, rel = isT ? -(rec - prev) / prev : (rec - prev) / prev, a = Math.abs(rel), lvl = a < 0.02 ? 0 : a < 0.04 ? 1 : 2, up = rel > 0, d = rec - prev;
+    ch = { txt: lvl === 0 ? '변화 없음 (측정 오차 범위)' : up ? (lvl === 2 ? '뚜렷한 향상' : '향상 중') : (lvl === 2 ? '뚜렷한 감소' : '소폭 감소'),
+      dTxt: isT ? (d <= 0 ? '−' : '+') + f(Math.abs(d)) : (d >= 0 ? '+' : '−') + Math.round(Math.abs(d)) + ' m', cls: lvl === 0 ? 'none' : up ? 'ok' : (lvl === 2 ? 'danger' : 'warn'), prevDate: pv.r.date };
+  }
+  const goal = isT ? Math.floor(rec * 0.96 / 5) * 5 : Math.ceil(rec * 1.04 / 10) * 10, r1 = function (v) { return Math.round(v * 10) / 10; };
+  const s = { date: r.date, test: T.name.replace(' (Cooper)', ''), short: T.short, recTxt: isT ? f(k.runTimeSec) : Math.round(k.runDist) + ' m', paceTxt: f(3600 / k.runSpeed) + ' /km', kmh: r1(k.runSpeed), vo2: r1(k.runVo2), mets: r1(k.runMets), kind: kind,
+    cmp: useCmp, lvIdx: -1, lvTxt: '', pos: 0, pctTxt: '', group: '', med: null, diff: null, fitAge: k.runFageTxt || '', fitAgeSub: k.runFageSub || '', hfzTxt: '',
+    change: ch, goalTxt: isT ? f(goal) : goal + ' m', goalNote: '지금 기록보다 4% ' + (isT ? '빠르게' : '더 멀리'), retest: maMd_(maAddDays_(r.date, 56)) + ' ~ ' + maMd_(maAddDays_(r.date, 84)), zones: [] };
+  if (useCmp) {
+    const p = adult ? k.runPct : k.runYPct, LV = C.RUN_LV, idx = LV.map(function (x) { return x[2]; }).reduce(function (acc, lo, i) { return p >= lo ? i : acc; }, 0), hi = (LV[idx + 1] || [0, 0, 1])[2];
+    const pos = Math.max(2, Math.min(98, (idx + (Math.min(p, hi) - LV[idx][2]) / (hi - LV[idx][2])) / 6 * 100));
+    s.lvIdx = idx; s.lvTxt = C.runRate(p).t; s.pos = Math.round(pos * 10) / 10;
+    if (adult) { s.pctTxt = k.runPctTxt; s.group = k.runGroupTxt; } else { s.pctTxt = k.runYPctTxt; s.group = k.runYGroupTxt; if (k.runHfz) s.hfzTxt = k.runHfzTxt; }
+  }
+  const pace = function (a, b) { return b.mode !== 'run' ? '걷기' : a.mode !== 'run' ? '걷기 ~ ' + f(3600 / b.kmh) + ' /km' : f(3600 / a.kmh) + '–' + f(3600 / b.kmh) + ' /km'; };
+  if (adult) s.zones = k.runZones.slice(0, 3).map(function (z) { return { name: z.name, pace: pace(z.speed[0], z.speed[1]), hr: z.hr ? z.hr[0] + '–' + z.hr[1] : '', rpe: String(z.rpe) }; });
+  return s;
+}
+function maYouthCmp_(S, r) { const ps = S.res && S.res.snap; return !!(ps && String(ps.date) === String(r.date) && ps.cmp); }
+function maResult_(c) {
+  const S = maStates_(c._id), C = bogCalc_(), done = maDoneRun_(c, S);
+  const rows = maByDate_(done).filter(function (r) { const k = C.calc(r, C.P); return k.runVo2 !== null && k.runVo2 !== undefined; });
+  if (!rows.length) return null;
+  const r = rows[rows.length - 1], k = C.calc(r, C.P);
+  return maRunSnap_(r, k, k.runAdult ? true : maYouthCmp_(S, r), C, done);   // 변화 비교도 완료한 기록끼리
 }
 
 /* 공개한 심폐지구력 결과의 비교 문구(백분위·등급·막대 위치·심폐 나이)를 지금 코치 화면과 같은 계산으로 보여줘요. 화면에 보일 때만 계산하고, 시트는 바꾸지 않아요.
