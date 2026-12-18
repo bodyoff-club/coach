@@ -1,4 +1,4 @@
-// [12-18 진우님] 수강권 삭제(대표만·사유·연결 수업 경고 후 다시 배정·이력) + 수강권 없는 회원 수동 종료(closed) — PC·모바일 같은 상태 계산
+// [12-18 진우님] 수강권 삭제(대표만·사유·연결 수업 경고 후 미연결 처리·이력) + 수강권 없는 회원 수동 종료(closed) — PC·모바일 같은 상태 계산
 //  실행: PLATFORM=1 PROJ=demo-del<새 이름> node tools/e2e/server.js hosting/out/team & → node tools/e2e/pass-del.js
 const { chromium } = require('playwright');
 const B = 'http://127.0.0.1:8090';
@@ -22,15 +22,16 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   await pg.click('.panel [data-act=pfSave]'); await pg.waitForTimeout(300);
   ok(await pg.evaluate(() => PF && PF.kind === 'del'), 'PC: 사유 없으면 진행 안 함');
   await pg.fill('[data-pf=reason]', '횟수 잘못 입력'); await pg.click('.panel [data-act=pfSave]'); await pg.waitForTimeout(1200);
-  ok((await pg.textContent('main')).includes('연결 수업 3건 다시 배정하고 삭제'), 'PC: 서버 확인 → 건수 경고·재확인 버튼');
+  ok((await pg.textContent('main')).includes('연결 수업 3건 미연결로 두고 삭제'), 'PC: 서버 확인 → 건수 경고·재확인 버튼');
   ok((await api({ op: 'tall', full: true })).passes.some(p => p._id === 'PPp03a'), 'PC: 재확인 전에는 지우지 않음');
   await pg.click('.panel [data-act=pfSave]'); await pg.waitForTimeout(1500);
   const A1 = await api({ op: 'tall', full: true });
   ok(!A1.passes.some(p => p._id === 'PPp03a'), 'PC: 삭제됨');
-  ok(A1.all.data.training.filter(t => t.clientId === 'p03' && t.kind).every(t => !t.passId), 'PC: 연결 수업은 연결 해제 (남은 수강권 없음 → 차감 대기)');
+  ok(A1.all.data.training.filter(t => t.clientId === 'p03' && t.kind).every(t => !t.passId && t.unlinked && t.unlinked.from === 'PPp03a'), 'PC: 연결 수업은 연결만 해제하고 미연결 표시');
   const nt = A1.notices.find(x => x.kind === '수강권 삭제' && x.passId === 'PPp03a');
   ok(nt && nt.reason === '횟수 잘못 입력' && nt.by === 'admin' && nt.pass && nt.lessons.length === 3, 'PC: 삭제 이력(사유·삭제자·원본·수업)');
   ok(await pg.evaluate(() => !PX.passes.some(p => p._id === 'PPp03a') && passesOf('p03').length === 0), 'PC: 화면 메모리도 바로 갱신');
+  ok(/미연결 수업 3건/.test(await pg.textContent('main')) && (await pg.textContent('main')).includes('수기 조정'), 'PC: 수강권 화면에 미연결 수업 3건 + 수기 조정 안내');
   await pg.click('#tabs [data-v=list]'); await pg.waitForTimeout(300);
   ok(await cnt('진행중') === live0 - 1, 'PC: 진행중 카운트 -1 즉시');
   ok(await cnt('종료') === end0, 'PC: 종료 카운트 그대로 (수강권 없음 = 미등록)');
@@ -68,7 +69,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   // 모바일: 차감 수업 있는 수강권 (p08 a, 2회) → 경고·건수 → 재확인 뒤 삭제
   await m.evaluate(() => { const i = people.findIndex(x => x && x._id === 'p08'); passDel(i, 'PPp08a'); });
   await m.fill('#passDelForm input[name=reason]', '잘못 등록'); await m.click('#passDelForm button'); await m.waitForTimeout(1500);
-  ok((await m.textContent('#passDelForm button')).includes('2건 다시 배정하고 삭제') && (await api({ op: 'tall', full: true })).passes.some(p => p._id === 'PPp08a'), '모바일: 연결 수업 2건 경고, 아직 안 지움');
+  ok((await m.textContent('#passDelForm button')).includes('2건 미연결로 두고 삭제') && (await api({ op: 'tall', full: true })).passes.some(p => p._id === 'PPp08a'), '모바일: 연결 수업 2건 경고, 아직 안 지움');
   await m.click('#passDelForm button'); await m.waitForTimeout(1500);
   ok(!(await api({ op: 'tall', full: true })).passes.some(p => p._id === 'PPp08a'), '모바일: 재확인 뒤 삭제');
   const s = await br.newPage({ viewport: { width: 1400, height: 1000 } });

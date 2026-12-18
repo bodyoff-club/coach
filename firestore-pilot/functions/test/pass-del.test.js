@@ -43,23 +43,42 @@ test('연결 수업 없는 수강권: 바로 삭제 + 이력(notices) + 매출�
   if (addD(-2).slice(0, 7) === today.slice(0, 7)) assert.strictEqual(before.gross - after.gross, 700000);
 });
 
-test('차감된 수업이 있으면 목록만 돌려주고, 건수 확인 뒤 연결 해제·다시 배정', async () => {
-  // p01: 수강권 a + 차감 1회. 같은 기간 새 수강권을 하나 더 등록해 두면 지운 뒤 거기로 다시 배정돼요
+test('차감된 수업이 있으면 목록만 돌려주고, 건수 확인 뒤 연결만 해제 (기본 = 미연결, 자동 재차감 없음)', async () => {
+  // p01: 수강권 a + 차감 1회. 같은 기간 새 수강권이 있어도 거기로 자동 차감하지 않아요
   const add = await coach('admin', { op: 'tpass', act: 'add', clientId: 'p01', reqId: 'pd-add', data: { type: 'new', regular: 5, service: 0, cost: 0, payments: [], paid: addD(-40), start: addD(-40), end: addD(30), startMode: 'date' } });
   assert.ok(add.ok, add.error);
   const r1 = await del('admin', 'p01', 'PPp01a', { reason: '횟수 잘못 입력' });
-  assert.strictEqual(r1.error, 'HAS_LESSONS'); assert.strictEqual(r1.lessons.length, 1);
+  assert.strictEqual(r1.error, 'HAS_LESSONS'); assert.strictEqual(r1.lessons.length, 1); assert.strictEqual(r1.policy, 'unlink');
   assert.ok((await all()).passes.some(p => p._id === 'PPp01a'), '확인 전에는 지우지 않아요');
   assert.strictEqual((await del('admin', 'p01', 'PPp01a', { reason: '횟수 잘못 입력', confirm: 2 })).error, 'HAS_LESSONS', '건수가 다르면 다시 확인');
   const r2 = await del('admin', 'p01', 'PPp01a', { reason: '횟수 잘못 입력', confirm: 1 });
-  assert.ok(r2.ok, r2.error); assert.strictEqual(r2.lessons[0].to, add.id);
+  assert.ok(r2.ok, r2.error); assert.strictEqual(r2.policy, 'unlink'); assert.ok(r2.lessons[0].unlinked && !r2.lessons[0].to);
   const a = await all(), tr = a.all.data.training.filter(t => t.clientId === 'p01' && t.kind);
-  assert.ok(tr.length === 1 && tr[0].passId === add.id && tr[0].basis && tr[0].basis.passId === add.id, JSON.stringify(tr));
-  const np = a.passes.find(p => p._id === add.id); assert.strictEqual(np.usage.used, 1);
-  // 남은 수강권이 없으면 차감 대기 (passId 없음)
+  assert.ok(tr.length === 1 && !tr[0].passId && !tr[0].basis && tr[0].unlinked && tr[0].unlinked.from === 'PPp01a' && tr[0].unlinked.by === 'admin', JSON.stringify(tr));
+  const np = a.passes.find(p => p._id === add.id); assert.strictEqual(np.usage.used, 0, '새 수강권에서 차감하지 않아요');
+  const n = a.notices.find(x => x.kind === '수강권 삭제' && x.passId === 'PPp01a'); assert.ok(n && n.policy === 'unlink' && n.lessons.length === 1);
+  // 남은 수강권이 없어도 똑같이 미연결
   const r3 = await del('admin', 'p03', 'PPp03a', { reason: '잘못 등록', confirm: 3 });
-  assert.ok(r3.ok, r3.error); assert.ok(r3.lessons.every(l => !l.to && l.wait));
-  const a3 = await all(); assert.ok(a3.all.data.training.filter(t => t.clientId === 'p03' && t.kind).every(t => !t.passId && !t.basis));
+  assert.ok(r3.ok, r3.error); assert.ok(r3.lessons.every(l => l.unlinked));
+  const a3 = await all(); assert.ok(a3.all.data.training.filter(t => t.clientId === 'p03' && t.kind).every(t => !t.passId && !t.basis && t.unlinked));
+});
+
+test('미연결 수업은 급여 정산 오류로 막지 않고 0원 + 수기 조정(adj 표시)으로 맞춰요', async () => {
+  const tr = (await all()).all.data.training.find(t => t.clientId === 'p01' && t.unlinked);
+  const ym = tr.date.slice(0, 7), slot = String(tr.coach || 'admin');
+  const m = await coach('admin', { op: 'tpay', act: 'month', ym });
+  const row = m.coaches.find(c => (c.logs || []).some(l => l.id === tr._id));
+  assert.ok(row, JSON.stringify(m).slice(0, 300));
+  const l = row.logs.find(x => x.id === tr._id);
+  assert.ok(l.unlinked, JSON.stringify(l));
+  assert.ok(!row.pay.issues.some(x => x.id === tr._id), '미연결 수업은 오류로 막지 않아요');
+  assert.ok(row.pay.unlinked >= 1);
+  const g = row.gen, s = row.slot;
+  const r = await coach('admin', { op: 'tpay', act: 'adj', ym, slot: s, gen: g, bonus: [{ amount: 30000, why: '삭제 수강권 수업 보정', adj: true }, { amount: 10000, why: '우수' }] });
+  assert.ok(!r.error, r.error);
+  const m2 = await coach('admin', { op: 'tpay', act: 'month', ym });
+  const r2 = m2.coaches.find(c => c.slot === s && c.gen === g);
+  assert.deepStrictEqual(r2.pay.bonus.map(x => !!x.adj), [true, false]);
 });
 
 test('환불 요청·환불 완료 수강권은 삭제 불가', async () => {

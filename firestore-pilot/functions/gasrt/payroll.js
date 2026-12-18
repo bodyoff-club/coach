@@ -84,7 +84,7 @@ function payMonth_(ym) {
     const p = r.passId ? passes[r.passId] : null, bs = r.passId && r.basis ? r.basis : null;
     const l = { id: r._id, date: r.date, clientId: r.clientId, name: names[r.clientId] || String(r.name || ''), kind: r.kind, status: r.status || '진행', use: r.use || '', salary: r.salary || '',
       passId: r.passId || '', passType: bs ? (bs.passType === 'migrate' ? '이관' : '신규') : '', regular: bs && bs.regular != null ? Number(bs.regular) : null, unit: bs && bs.unit != null ? Number(bs.unit) : null,
-      slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
+      unlinked: !!r.unlinked, slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
     l.cat = !payPaid_(r) ? 'none' : !payAttended_(r) ? 'noshow' : payType_(r.kind);
     if (p && bs && Number(p.regular) > 0) { const nu = Math.round(Number(p.cost || 0) / Number(p.regular)); if (nu !== l.unit) l.newUnit = nu; }   // 결제금액이 바뀐 수강권 (대표 확인 후 재계산)
     get(slot || '?', slot ? gen : 0).logs.push(l);
@@ -113,7 +113,8 @@ function payMonth_(ym) {
 function payAmounts_(a, ym) {
   const pay = a.setting.pay, cats = { reg: { n: 0, amount: 0 }, svc: { n: 0, amount: 0 }, trial: { n: 0, amount: 0 }, noshow: { n: 0, amount: 0 } }, issues = [];
   a.logs.forEach(function (l) {
-    const x = a.slot === '?' ? { type: l.cat, amount: null, rule: '', issue: '수업 강사 불분명' } : payLine_(l, pay);
+    var x = a.slot === '?' ? { type: l.cat, amount: null, rule: '', issue: '수업 강사 불분명' } : payLine_(l, pay);
+    if (l.unlinked && x.issue && a.slot !== '?' && pay) x = { type: x.type, amount: 0, rule: '수강권 미연결 · 수기 조정', issue: '' };   // 지운 수강권에서 차감됐던 수업: 회당 기준이 없으면 0원, 필요하면 수기 조정(금액+메모)으로
     l.amount = x.amount; l.rule = x.rule; l.issue = x.issue; l.type = x.type;
     if (l.newUnit != null && a.slot !== '?') { const y = payLine_(Object.assign({}, l, { unit: l.newUnit }), pay); l.newAmount = y.amount; }   // 결제금액 변경 재계산 때 예상 금액
     if (l.cat === 'none') return;
@@ -126,7 +127,7 @@ function payAmounts_(a, ym) {
   if (!pay && a.slot !== '?') issues.push({ issue: '정산 기준 미설정 (기본급·단가)' });
   const lessons = cats.reg.amount + cats.svc.amount + cats.trial.amount + cats.noshow.amount;
   a.pay = { cats: cats, base: base, baseAdj: rec && rec.baseAdj || null, baseSet: pay ? Number(pay.base || 0) : null, bonus: rec ? rec.bonus || [] : [], deduct: rec ? rec.deduct || [] : [],
-    lessons: lessons, total: base + lessons + sum(rec && rec.bonus) - sum(rec && rec.deduct), issues: issues, costChanged: a.logs.filter(function (l) { return l.newUnit != null; }).length,
+    unlinked: a.logs.filter(function (l) { return l.unlinked; }).length, lessons: lessons, total: base + lessons + sum(rec && rec.bonus) - sum(rec && rec.deduct), issues: issues, costChanged: a.logs.filter(function (l) { return l.newUnit != null; }).length,
     state: rec ? rec.state || 'draft' : 'draft', paidOn: rec && rec.paidOn || '', paidAmount: rec && rec.paidAmount != null ? rec.paidAmount : null, snap: rec && rec.snap || null, recLog: rec && rec.log || [] };
   if (a.pay.snap) a.pay.changed = a.pay.snap.total !== a.pay.total || a.pay.snap.sig !== a.sig;   // 확정 뒤 기록·금액이 바뀜 (확정 금액은 그대로)
 }
@@ -155,7 +156,7 @@ function payMoneyList_(xs) {
     const amount = Number(x && x.amount), why = String(x && x.why || '').trim().slice(0, 100);
     if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('BAD_PAY');
     if (amount > 0 && !why) throw new Error('NEED_WHY');
-    return { amount: amount, why: why };
+    return x && x.adj ? { amount: amount, why: why, adj: true } : { amount: amount, why: why };   // adj = 수기 조정 (보너스·기타 차감과 구분해서 보여요, 합계는 같은 칸)
   }).filter(function (x) { return x.amount > 0; });
 }
 function payCoachOf_(ym, slot, gen) {
