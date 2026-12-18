@@ -16,7 +16,7 @@ async function verify(o) {
   const db = o.db || getFirestore(initializeApp({ projectId: o.project }, 'ver' + Date.now())), C = o.center || 'bodyoff';
   const src = o.sourceData || await readSource(o.source);
   const { cols } = transform(parseTabs(src).cols, { exclude: o.exclude || [], trialSlot: o.trial || '', today: kstToday() });
-  const got = await readCenter(db, C), rows = [], bad = [];
+  const got = o.got || await readCenter(db, C), rows = [], bad = [];   // [12-18] 전체 백업이 방금 읽은 내용을 주면 다시 읽지 않아요
   const all = new Set(Object.keys(cols).concat([...Object.keys(got)].filter(c => got[c].size)));
   all.forEach(col => {
     const want = cols[col] || [], g = got[col] || new Map();
@@ -29,10 +29,11 @@ async function verify(o) {
   const owners = new Map((cols.clients || []).map(c => [c.id, c.o.owner || 'admin']));
   let ownerBad = 0; (got.clients || new Map()).forEach((j, id) => { if ((JSON.parse(j).owner || 'admin') !== owners.get(id)) ownerBad++; });
   // 서버(엔진)로 실제 조회: 대표 전체 조회 · 회원앱 로그인 유지(세션 서명)
-  const eng = new Engine2(db, { center: C, gasDir: path.join(F, 'gas'), slotPasses: { admin: '__verify__' } });
+  // [12-18] 읽기 전용: 조회 중 서버가 정리·자동 기록을 하려 해도 운영 데이터에 저장하지 않아요 (readOnly)
+  const eng = new Engine2(db, { center: C, gasDir: path.join(F, 'gas'), slotPasses: { admin: '__verify__' }, readOnly: true });
   const tall = JSON.parse((await eng.handle(JSON.stringify({ as: 'coach', pass: '__verify__', op: 'all' }))).result);
   const server = { ok: !!tall.ok, clients: tall.data ? (tall.data.clients || []).length : null, error: tall.error || '' };
-  const props = ((await db.collection('centers').doc(C).collection('meta').doc('props').get()).data() || {}).p || {};
+  const props = ((await db.collection('centers').doc(C).collection('meta').doc('props').get()).data() || {}).p || {}; eng.reads++;
   let session = '회원 로그인 정보 없음';
   const cr = (cols.creds || [])[0];
   if (cr && props.SECRET) {   // Code.gs makeSession_ 과 같은 방식으로 서명한 로그인 정보가 새 서버에서 열리는지
@@ -41,7 +42,8 @@ async function verify(o) {
     const r = JSON.parse((await eng.handle(JSON.stringify({ token: tok, op: 'view' }))).result);
     session = r && r.ok !== false ? '기존 로그인 유지됨' : '실패 ' + (r && r.error);
   } else if (cr) session = 'SECRET 없음 → 회원은 한 번 다시 로그인해야 해요 (회원번호·비밀번호는 그대로)';
-  return { rows, bad: bad.slice(0, 50), badCount: bad.length, ownerBad, server, session, ok: !bad.length && !ownerBad && server.ok };
+  const reads = (o.got ? 0 : (got.__reads || 0)) + eng.reads;
+  return { rows, bad: bad.slice(0, 50), badCount: bad.length, ownerBad, server, session, reads, ok: !bad.length && !ownerBad && server.ok };
 }
 if (require.main === module) {
   (async () => {

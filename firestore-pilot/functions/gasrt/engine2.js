@@ -113,7 +113,7 @@ class Engine2 {
       if (run.missing.size) { await Promise.all([...run.missing].map(c => this.loadGlobal(c, props['V_' + c] || '0'))); continue; }
       const up = [];
       ids.forEach(id => { if (by && by[id]) { const u = Object.assign({}, by[id]); delete u.refundWait; fz[id] = u; up.push(new FieldPath('fz', id), u); } });
-      if (up.length) await this.root.collection('members').doc(enc(cid)).update(...up).catch(() => { /* 다음에 다시 계산 */ });
+      if (up.length && !this.opts.readOnly) await this.root.collection('members').doc(enc(cid)).update(...up).catch(() => { /* 다음에 다시 계산 */ });
       return;
     }
   }
@@ -223,6 +223,13 @@ class Engine2 {
     const all = () => [...clients.keys()];
     if (!req || typeof req !== 'object') return [];
     if (req.__all) return all();
+    if (req.__push) {   // 앱 푸시를 등록한 회원 (+ 수업 전날 안내 시각이면 내일 예약이 있는 회원)
+      const out = new Set(), ps = this.g.get('pushsubs');
+      if (ps) ps.rows.forEach(j => { try { const c = JSON.parse(j).clientId; if (c && clients.has(c)) out.add(c); } catch (e) { /* 건너뜀 */ } });
+      const bk = req.remind && this.g.get('bookings'), tm = addDays(kstToday(), 1);
+      if (bk) bk.rows.forEach(j => { try { const b = JSON.parse(j); if (b && b.clientId && b.date === tm && clients.has(b.clientId)) out.add(b.clientId); } catch (e) { /* 건너뜀 */ } });
+      return [...out];
+    }
     if (req.as === 'coach') {
       const slot = this.slotOfPass[String(req.pass || '')];
       if (!slot) return [];
@@ -357,18 +364,21 @@ class Engine2 {
     const t0 = Date.now(), r0 = this.reads; this.reqs++;
     let dbMs = 0, gasMs = 0, attempts = 0;
     const timed = async p => { const a = Date.now(); try { return await p; } finally { dbMs += Date.now() - a; } };
-    let req = null; if (method === 'RUN') req = { __all: true }; else { try { req = JSON.parse(body); } catch (e) { req = null; } }
+    let req = null; if (method === 'RUN') req = params.scope === 'push' ? { __push: true, remind: !!params.remind } : { __all: true }; else { try { req = JSON.parse(body); } catch (e) { req = null; } }
+    let pre = params.pre || null;   // [12-18] 플랫폼 층이 방금 읽은 props (한 번만 써요. 다시 실행할 땐 새로 읽어요)
     let release = null, waitMs = 0;   // 저장하는 요청은 이 서버 안에서 한 줄로 (조회는 기다리지 않아요)
     try { for (;;) {
       if (++attempts > 12) throw new Error('BUSY');
-      const snap = await timed(this.propsRef.get()); this.reads++;
+      let snap; if (pre) { snap = pre; pre = null; } else { snap = await timed(this.propsRef.get()); this.reads++; }
       const pd = snap.exists ? snap.data() : {}, props = pd.p || {}, mv = pd.mv || {}, cvw = Object.assign({}, mv, pd.rv || {});   // cvw = 화면용 회원 버전 (알림함만 바뀐 회원은 강사 화면에 다시 보내지 않아요)
       // 회원앱 요청은 센터 공통 탭을 통째로 읽지 않아요: 본인 회원 문서·로그인 문서만, 그 밖의 탭은 실제로 쓰일 때만
       const memberOnly = method !== 'RUN' && !!req && req.as !== 'coach';
-      if (!memberOnly) await timed(this.warmGlobals(props));
+      const pushRun = !!(req && req.__push);   // [12-18] 정기 알림(과제·컨디션·수업 전날): 센터 공통 탭은 필요한 것만, 회원은 알림 대상만
+      if (!memberOnly && !pushRun) await timed(this.warmGlobals(props));
       const stale = [...this.g.entries()].filter(([c, v]) => v.ver !== (props['V_' + c] || '0')).map(([c]) => c);
       await timed(Promise.all(stale.map(c => this.loadGlobal(c, props['V_' + c] || '0'))));
       const today = kstToday();
+      if (pushRun) { const need = ['pushsubs', 'clients', 'creds'].concat(req.remind ? ['bookings'] : []).filter(c => !this.g.has(c)); await timed(Promise.all(need.map(c => this.loadGlobal(c, props['V_' + c] || '0')))); }
       if (memberOnly && req.op === 'pmsg') { const need = ['pushsubs', 'clients'].filter(c => !this.g.has(c)); await timed(Promise.all(need.map(c => this.loadGlobal(c, props['V_' + c] || '0')))); }
       let scope = this.scopeOf(req, props);
       if (req && req.detail && req.clientId) scope = scope.includes(String(req.clientId)) ? [String(req.clientId)] : [];   // 회원 상세: 그 회원만
@@ -392,6 +402,7 @@ class Engine2 {
       const hasWrites = [...run.writes.values()].some(m => m.size) || Object.keys(run.propsDirty).length;
       const done = extra => ({ result, t: Object.assign({ total: Date.now() - t0, gas: gasMs, db: dbMs, tries: attempts, reads: this.reads - r0, scope: scope.length }, extra || {}), logs: run.logs });
       if (!hasWrites) { if (req && req.op === 'tall' && req.full && typeof result === 'string') result = this.shapeOut(result, req, props, cvw, false); return done(); }
+      if (this.opts.readOnly) return done({ readOnlySkipped: [...run.writes.keys()].filter(c => run.writes.get(c).size).concat(Object.keys(run.propsDirty).length ? ['props'] : []) });   // [12-18] 복구 검증 등 읽기 전용: 저장하지 않고 결과만
       if (!release) { const a = Date.now(); release = await this.writeLock(); waitMs = Date.now() - a; attempts--; continue; }   // 차례가 오면 최신 상태로 한 번 더 실행해서 저장
       // 범위 밖 회원에게 쓴 경우(예: 가상 데이터 넣기) 그 회원 묶음을 먼저 읽어 둬요
       const outside = [...run.members].filter(c => c !== '_none' && !this.m.has(c));
@@ -414,6 +425,8 @@ class Engine2 {
             if (k in run.props) np[k] = run.props[k]; else delete np[k];
           });
           let n = 0; const now = new Date().toISOString();
+          // [12-18] 지운 문서 표시 (변경분 백업이 '지워진 것'까지 알 수 있게). 같은 ID 를 다시 만들면 저장 시각(u)이 더 늦은 쪽이 이겨요
+          const tomb = (col, id) => tx.set(this.root.collection('deleted').doc(enc(col + '~' + id)), { c: this.C, col, id, u: now });
           run.writes.forEach((m, col) => {
             if (!m.size) return;
             if (!run.bumped.has(col)) np['V_' + col] = stamp;
@@ -421,11 +434,11 @@ class Engine2 {
               if (MEMBER_SET.has(col)) {
                 const mem = x ? x.m : run.delMember.get(col + '\u0001' + id); if (!mem) return;
                 const ref = this.recs(mem).doc(enc(col + '~' + id));
-                if (x === null) tx.delete(ref); else { const doc = { c: this.C, col, id, j: x.j, d: x.d, u: now }; if (CALC_COLS.has(col)) doc.cv = this.calcStamp; tx.set(ref, doc); }
+                if (x === null) { tx.delete(ref); tomb(col, id); n++; } else { const doc = { c: this.C, col, id, j: x.j, d: x.d, u: now }; if (CALC_COLS.has(col)) doc.cv = this.calcStamp; tx.set(ref, doc); }
                 const old = run.delMember.get(col + '\u0001' + id); if (x && old && old !== mem) tx.delete(this.recs(old).doc(enc(col + '~' + id)));
               } else {
                 const ref = this.root.collection('g_' + col).doc(enc(id));
-                if (x === null) tx.delete(ref);
+                if (x === null) { tx.delete(ref); tomb(col, id); n++; }
                 else { const doc = { c: this.C, id, j: x.j, u: now }; if (col === 'creds') { try { doc.no = String(JSON.parse(x.j).memberNo || '').toLowerCase(); } catch (e) { /* 회원번호 없음 */ } } tx.set(ref, doc); }
               }
               n++;

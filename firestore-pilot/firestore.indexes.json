@@ -1,10 +1,12 @@
 {
   "indexes": [
     { "collectionGroup": "recs", "queryScope": "COLLECTION_GROUP", "fields": [ { "fieldPath": "c", "order": "ASCENDING" }, { "fieldPath": "col", "order": "ASCENDING" }, { "fieldPath": "id", "order": "ASCENDING" } ] },
-    { "collectionGroup": "recs", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "col", "order": "ASCENDING" }, { "fieldPath": "d", "order": "ASCENDING" } ] }
+    { "collectionGroup": "recs", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "col", "order": "ASCENDING" }, { "fieldPath": "d", "order": "ASCENDING" } ] },
+    { "collectionGroup": "recs", "queryScope": "COLLECTION_GROUP", "fields": [ { "fieldPath": "c", "order": "ASCENDING" }, { "fieldPath": "u", "order": "ASCENDING" } ] }
   ],
   "fieldOverrides": [
     { "collectionGroup": "recs", "fieldPath": "j", "indexes": [] },
+    { "collectionGroup": "recs", "fieldPath": "c", "indexes": [ { "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" } ] },
     { "collectionGroup": "members", "fieldPath": "j", "indexes": [] },
     { "collectionGroup": "members", "fieldPath": "fz", "indexes": [] }
   ]
