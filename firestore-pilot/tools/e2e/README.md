@@ -16,3 +16,5 @@
 8. 모바일 실사용 수정 (12-18): `PROJ=demo-res<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/m-result.js`
    운동검사 '검사 결과' 탭 값 = 회원앱(view) 값(방사형·항목별 점수·심폐), 검사일·검사자, 예전 검사 선택, 담당 외 차단, 상단 상태바 색(팝업 열림/닫힘), 과제 운동 라이브러리 검색·선택·자동 입력·원본 불변·직접 입력·회원앱 전달 (26항목)
    `node tools/e2e/m-layout.js` : 팝업·입력 화면 15개 × 아이폰 SE·16·16 Pro Max — 칸 넘침·높이·두 칸 간격·좌우 여백·가로 밀림 (46항목). iOS Safari 날짜 칸·상태바는 실제 아이폰에서 확인
+9. PC 고객 목록 검색·필터·정렬 (12-18): `PROJ=demo-list<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-list.js`
+   이름 검색(띄어쓰기 무시·포커스 유지)·구분 필터 AND·위험도+가나다/가나다 정렬·요약 = 표시 인원·검색 중 서버 요청 0 (26항목)
