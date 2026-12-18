@@ -460,6 +460,32 @@ function planOf_(cid) {   // 한 번의 요청 안에서 회원별로 한 번만
   return PLANS_.m[cid];
 }
 /* 아직 수강권 ID 가 저장되지 않은 차감 수업에 배정 결과와 정산 기준을 저장해요 (수업 완료·수강권 등록·환불 완료·홀딩 해제 뒤) */
+/* [12-18] 결제 수정 안쪽의 정산 예외 체크·메모, 수강권 오버라이드 (비우면 기존 계산). 오버라이드는 확정·지급·마감된 달 다음 달 수업부터 적용 (payOvFrom_) */
+function passPayExtra_(req, p, who, reason) {
+  const out = { data: {}, log: {} }, now = new Date().toISOString();
+  if (req.payFlag !== undefined) {
+    const on = !!(req.payFlag && req.payFlag.on), memo = on ? String(req.payFlag.memo || '').trim().slice(0, 100) : '';
+    const was = p.payFlag && p.payFlag.on ? String(p.payFlag.memo || '') : null;
+    if ((on ? memo : null) !== was) { out.data.payFlag = on ? { on: true, memo: memo, at: now, by: who.slot } : null; out.log.payFlag = [was, on ? memo : null]; }
+  }
+  if (req.payOv !== undefined) {
+    var v = null;
+    if (req.payOv) {
+      const kind = req.payOv.kind === 'unit' ? 'unit' : req.payOv.kind === 'pct' ? 'pct' : '', n = Number(req.payOv.value);
+      if (!kind || !isFinite(n) || n < 0 || (kind === 'pct' ? n > 100 || Math.round(n * 10) !== n * 10 : !Number.isSafeInteger(n) || n > 1e8)) throw new Error('BAD_PAY');
+      v = { kind: kind, value: n };
+    }
+    const hist = Array.isArray(p.payOv) ? p.payOv : [], last = hist.length ? hist[hist.length - 1] : null;
+    const same = last ? (v ? last.value != null && last.kind === v.kind && Number(last.value) === v.value : last.value == null) : !v;
+    if (!same) {
+      if (typeof payOvFrom_ !== 'function') throw new Error('BAD_REQ');
+      const from = payOvFrom_(p._id);
+      out.data.payOv = hist.concat([{ from: from, kind: v ? v.kind : (last ? last.kind : ''), value: v ? v.value : null, at: now, by: who.slot, why: reason }]).slice(-20);
+      out.log.payOv = [last && last.value != null ? last.kind + ':' + last.value : null, v ? v.kind + ':' + v.value : null, from];
+    }
+  }
+  return out;
+}
 function passBasis_(p, from, r) {
   const coach = String(r.coach || p.coach || '');
   return { passId: p._id, from: from, unit: Number(p.regular) > 0 ? Math.round(Number(p.cost || 0) / Number(p.regular)) : 0, cost: Number(p.cost || 0), regular: Number(p.regular), passType: p.type || 'new',
@@ -509,6 +535,7 @@ function passOp_(req, who) {
       o.used0 = { regular: o.regular - lr, service: o.service - ls };
     }
     // 재등록: 기존 수강권은 그대로 두고 결제 건마다 따로 만들어요 (횟수 합산·기존 수강권 자동 종료 없음)
+    if (q.payFlag && q.payFlag.on) o.payFlag = { on: true, memo: String(q.payFlag.memo || '').trim().slice(0, 100), at: new Date().toISOString(), by: who.slot };   // [12-18] 정산 예외 (확인필요 배지용, 계산은 그대로)
     Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate')] });
     const id = 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
     applyOps_('passes', [{ op: 'put', id: id, data: o }]);
@@ -541,7 +568,9 @@ function passOp_(req, who) {
     const cost = intIn_(req.cost, 0, 1e9), paid = String(req.paid || p.paid), reason = String(req.reason || '').trim().slice(0, 200);
     if (!isDate_(paid) || paid > today || !reason) throw new Error('BAD_REQ');
     const ps = payments_(req.payments, cost, p.type === 'new' && cost > 0);
-    data = { cost: cost, payments: ps, method: methodText_(ps), paid: paid, log: (p.log || []).concat([passLog_(who, 'pay', { cost: [p.cost, cost], method: [p.method || '', methodText_(ps)], paid: [p.paid, paid], reason: reason })]) };
+    data = { cost: cost, payments: ps, method: methodText_(ps), paid: paid };
+    const ext = passPayExtra_(req, p, who, reason); Object.assign(data, ext.data);   // [12-18] 정산 예외 · 수강권 단가/비율 오버라이드 (대표만, 결제 수정 안쪽)
+    data.log = (p.log || []).concat([passLog_(who, 'pay', Object.assign({ cost: [p.cost, cost], method: [p.method || '', methodText_(ps)], paid: [p.paid, paid], reason: reason }, ext.log))]);
   } else if (req.act === 'stop') {   // 수강 중단 (+ 환불 요청). 담당 강사·대표. 중단일 다음 날부터 차감되지 않아요. 환불 요청액 0 = 환불 없이 중단
     if (p.stop) throw new Error('ALREADY');
     const date = String(req.date || today), reason = String(req.reason || '').trim().slice(0, 200), amount = intIn_(req.amount, 0, Number(p.cost) || 0);
