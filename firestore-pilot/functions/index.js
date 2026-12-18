@@ -40,6 +40,8 @@ function getPlatform() {
 }
 
 const started = Date.now();
+// [12-18] 서버가 꺼질 때(15분 동안 요청 없음 등) 아직 더하지 않은 사용량을 한 번 저장해요 (사용량은 10분에 한 번만 모아서 써요)
+process.once('SIGTERM', () => { if (platform) platform.flush(true).catch(() => {}); });
 // 비용 보호 ①: 같은 주소(IP)에서 1분에 120번 넘게 오면 잠시 거절해요 (Firestore 를 읽기 전에)
 const RATE = new Map(), RATE_MAX = 120;
 function tooMany(ip) {

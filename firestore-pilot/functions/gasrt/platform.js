@@ -8,7 +8,9 @@
 //   centers/{centerId}              { centerId, name, status, brand:{logo,character,colors}, urls:{team,club}, slots:{자리→{name,on}}, createdAt, v }
 //   centers/{centerId}/private/auth { slots:{자리→{salt,hash}} }  ← 강사·대표 비밀번호 (해시만, 화면으로 나가지 않아요)
 //   centers/{centerId}/meta/props, g_*, members/*  ← 센터 데이터 (Engine2)
-//   centers/{centerId}/usage/{YYYY-MM} { req, reads, writes }  ← 센터별 사용량
+//   centers/{centerId}/usage/{YYYY-MM} { req, reads, writes, days:{DD:{req,reads,writes}}, ops:{작업:{n,reads}} }  ← 센터별 사용량 (10분에 한 번 이하로 더해요)
+//   centers/{centerId}/meta/props.p.CV  = 센터 문서 v 와 같은 값. 비밀번호·강사 사용 여부·센터 상태가 바뀌면 같이 바뀌어요
+//                                         → 서버는 요청마다 어차피 읽는 이 문서로 '센터 설정이 바뀌었나'를 확인해요 (센터 문서를 30초마다 다시 읽지 않아요)
 //
 // 권한 4단계
 //   플랫폼 총관리자: 센터 목록·상태·사용량만 (회원·수업·결제 같은 센터 데이터는 읽는 길이 없어요)
@@ -19,11 +21,17 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { Engine2 } = require('./engine2');
 
 const CENTER_ID = /^[a-z][a-z0-9-]{2,29}$/;
-const TTL = 30000;
+// [12-18 읽기 줄이기] 플랫폼 설정은 5분, 센터 문서는 10분 기억. 센터 설정 변경(비밀번호·강사 중지·상태)은 props.CV 로 바로 알아채요
+const CFG_TTL = 300000, CENTER_TTL = 600000, FLUSH_MS = 600000;
+// 정기 알림 기본 시각 (notify.js NOTIFY_DEF_ 와 같아야 해요. test/reads.test.js 가 확인해요)
+const NOTIFY_HOURS = { task: 8, cond: 20, remind: 18 };
 const scrypt = (pw, salt) => crypto.scryptSync(String(pw), salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
 const hashPass = pw => { const salt = crypto.randomBytes(16).toString('hex'); return { salt, hash: scrypt(pw, salt) }; };
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const month = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+const dayOf = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(8, 10);
+// 센터 문서(v)를 바꿀 때 함께: props.p.CV = 같은 v (트랜잭션 tx 또는 batch 에 넣어요)
+function touchCv(w, db, cid, v) { w.set(db.collection('centers').doc(cid).collection('meta').doc('props'), { p: { CV: v } }, { merge: true }); }
 
 // [12-18 진우님] 자리 이름 = 대표 / 강사 1 · 강사 2 … (예전 '스탭2'·'스탭 3' 은 같은 번호의 '강사 N'). 화면에는 강사가 등록한 이름이 먼저 보여요 (TeamApp staff.alias)
 //   자리 문서: slots.{코드} = { name, on, no?(강사 번호), reg?(대표가 등록한 자리), temp?(대표가 정한 임시 비밀번호 → 첫 로그인 때 변경 안내) }
@@ -54,16 +62,25 @@ class Platform {
     this.fails = new Map();     // 센터 → { m, n }  (틀린 비밀번호 10분 20회 넘으면 잠시 잠금)
     this.cfg = null; this.cfgAt = 0; this.lib = new Map(); this.libV = null;
     this.flushAt = Date.now();
+    this.pr = new Map();        // 센터 → 플랫폼 층이 읽은 문서 수 (센터 문서·비밀번호·props·알림 설정) — 사용량 집계용
+    this.cfgReads = 0;          // 플랫폼 설정 읽기
+    this.ops = new Map();       // 센터 → { 작업: { n, reads } } (10분마다 사용량 문서에 더해요)
+  }
+  pread(cid, n) { this.pr.set(cid, (this.pr.get(cid) || 0) + (n == null ? 1 : n)); }
+  opAdd(cid, op, reads) {
+    const k = /^[a-z][a-zA-Z0-9]{0,15}$/.test(String(op || '')) ? String(op) : 'other';
+    if (!this.ops.has(cid)) this.ops.set(cid, {});
+    const m = this.ops.get(cid), x = m[k] || (m[k] = { n: 0, reads: 0 }); x.n++; x.reads += Math.max(0, Number(reads) || 0);
   }
 
   async config() {
-    if (this.cfg && Date.now() - this.cfgAt < TTL) return this.cfg;
-    const s = await this.cfgRef.get(); this.cfgAt = Date.now();
+    if (this.cfg && Date.now() - this.cfgAt < CFG_TTL) return this.cfg;
+    const s = await this.cfgRef.get(); this.cfgAt = Date.now(); this.cfgReads++;
     this.cfg = Object.assign({ serviceName: 'BODY OFF', urls: {}, defaultCenter: 'bodyoff', hosts: {}, moved: {}, v: '0' }, s.exists ? s.data() : {});
     const du = {}; Object.keys(this.opts.defaultUrls || {}).forEach(k => { if (this.opts.defaultUrls[k]) du[k] = this.opts.defaultUrls[k]; });
     this.cfg.urls = Object.assign(du, this.cfg.urls || {});   // 주소는 코드가 아니라 설정에서 (플랫폼 기본 → 센터별 덮어쓰기)
     if (this.libV !== (this.cfg.libV || '0')) {   // 공통 라이브러리는 버전이 바뀔 때만 다시 받아요
-      const q = await this.cfgRef.collection('lib_exercises').get();
+      const q = await this.cfgRef.collection('lib_exercises').get(); this.cfgReads += Math.max(1, q.size);
       const m = new Map(); q.forEach(d => { const x = d.data(); m.set('pub~' + x.id, x.j); });
       this.lib = m; this.libV = this.cfg.libV || '0';
     }
@@ -76,11 +93,11 @@ class Platform {
     return CENTER_ID.test(id) ? id : '';
   }
 
-  async center(cid) {
+  async center(cid, force) {
     const hit = this.cache.get(cid);
-    if (hit && Date.now() - hit.at < TTL) return hit;
+    if (!force && hit && Date.now() - hit.at < CENTER_TTL) return hit;
     const ref = this.db.collection('centers').doc(cid);
-    const [d, a] = await this.db.getAll(ref, ref.collection('private').doc('auth'));
+    const [d, a] = await this.db.getAll(ref, ref.collection('private').doc('auth')); this.pread(cid, 2);
     let doc = d.exists ? d.data() : null, auth = a.exists ? a.data() : null;
     // 첫 센터(바디오프짐)를 아직 등록하지 않았으면 예전 비밀값(SLOT_PASSES)으로 동작해요
     if (!doc && cid === (this.cfg && this.cfg.defaultCenter || 'bodyoff') && this.opts.legacySlots) doc = { centerId: cid, name: '바디오프짐', status: 'active', slots: null, legacy: true, v: '0' };
@@ -140,22 +157,43 @@ class Platform {
     const cfg = await this.config();
     if (req.op === 'platform') return ctx.forceCenter ? { result: { ok: false, error: 'BAD_OP' }, t: {} } : { result: await this.platformOp(req), t: {} };
     const cid = ctx.forceCenter || this.resolveCenter(req, ctx.host);   // forceCenter = 검수 전용 서버(apirc): 요청·주소와 관계없이 검수 센터만
-    const c = cid ? await this.center(cid) : { doc: null };
+    let c = cid ? await this.center(cid) : { doc: null };
+    const gate = () => !c.doc || c.doc.status === 'closed' ? 'NO_CENTER' : c.doc.status === 'paused' ? 'CENTER_PAUSED' : '';
     if (!c.doc || c.doc.status === 'closed') return { result: { ok: false, error: 'NO_CENTER' }, t: {} };
     if (req.op === 'brand') return { result: this.brand(cfg, c, ctx.host), t: {} };
     if (c.doc.status === 'paused') return { result: { ok: false, error: 'CENTER_PAUSED' }, t: {} };
-    let sendBody = body, slot = '';
-    if (req.as === 'coach' || req.op === 'pilotSeed') {
+    const coachReq = req.as === 'coach' || req.op === 'pilotSeed';
+    let sendBody = body, slot = '', pre = null;
+    // [12-18] 센터 설정이 바뀌었는지: 엔진이 어차피 읽는 props 문서를 먼저 읽어 CV(=센터 문서 v)를 비교해요.
+    //   다르면 센터 문서·비밀번호를 바로 다시 읽어요 → 비밀번호 변경·강사 비활성·센터 중지가 캐시 때문에 늦게 반영되지 않아요. 읽은 props 는 엔진이 그대로 써요(추가 읽기 없음)
+    const fresh = async () => {
+      if (c.doc.legacy) return;
+      pre = await c.eng.propsRef.get(); this.pread(cid);
+      const cv = pre.exists && pre.data().p ? pre.data().p.CV : null;
+      if (cv && cv !== c.doc.v) c = await this.center(cid, true);
+    };
+    if (coachReq) {
       if (this.locked(cid)) return { result: { ok: false, error: 'LOCKED' }, t: {} };
       slot = this.checkPass(cid, c, req.pass);
-      if (!slot) { this.failed(cid); return { result: { ok: false, error: 'BAD_PASS' }, t: {} }; }
+      if (!slot) {   // 틀렸어도 다른 곳에서 막 바꾼 새 비밀번호일 수 있어요 → 바뀌었으면 새로 읽고 한 번 더 (틀린 비밀번호는 10분 20번까지라 읽기가 늘지 않아요)
+        await fresh(); if (gate()) return { result: { ok: false, error: gate() }, t: {} };
+        slot = this.checkPass(cid, c, req.pass);
+        if (!slot) { this.failed(cid); return { result: { ok: false, error: 'BAD_PASS' }, t: {} }; }
+      } else {
+        await fresh(); if (gate()) return { result: { ok: false, error: gate() }, t: {} };
+        slot = this.checkPass(cid, c, req.pass);   // 새로 읽었으면 새 정보로 다시 확인 (예전 비밀번호·비활성 강사 거절)
+        if (!slot) { this.failed(cid); return { result: { ok: false, error: 'BAD_PASS' }, t: {} }; }
+      }
+    } else { await fresh(); if (gate()) return { result: { ok: false, error: gate() }, t: {} }; }
+    if (coachReq) {
       const r2 = Object.assign({}, req, { pass: c.eng.internal[slot] }); delete r2.center;
       sendBody = JSON.stringify(r2);
       if (req.op === 'pilotSeed') { const r = await c.eng.handle(null, 'RUN', { fn: 'pilotSeedHttp_', args: [r2] }); await this.flush(); return r; }
-      if (req.op === 'tmember') return { result: await c.eng.memberHistory(r2), t: {} };
+      if (req.op === 'tmember') { const out = await c.eng.memberHistory(r2); this.opAdd(cid, 'tmember', out && out.t && out.t.reads); await this.flush(); return { result: out, t: {} }; }
       if (SLOT_OPS[req.op]) { const out = await this.slotOp(cid, c, slot, req); if (out && out.error === 'PASS_TAKEN') this.failed(cid); return { result: out, t: {} }; }
     }
-    const r = await c.eng.handle(sendBody);
+    const r = await c.eng.handle(sendBody, 'POST', { pre });
+    this.opAdd(cid, req.op, ((r && r.t && r.t.reads) || 0) + (pre ? 1 : 0));
     await this.flush();
     // [12-18] 대표가 정한 임시 비밀번호로 들어왔으면 화면에 '비밀번호 변경' 안내를 띄우게 표시해요 (로그인·새로고침 응답에만)
     const sd = req.as === 'coach' && (req.op === 'tall' || req.op === 'all') && slot && c.doc.slots && c.doc.slots[slot];
@@ -182,7 +220,7 @@ class Platform {
       if (np === cur) return { ok: false, error: 'SAME_PASS' };
       if (taken(np, slot)) return { ok: false, error: 'PASS_TAKEN' };
       const up = { v: Date.now().toString(36) }; up['slots.' + slot + '.temp'] = FieldValue.delete();
-      await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [slot]: hashPass(np) } }, { merge: true }); });
+      await this.db.runTransaction(async tx => { tx.update(ref, up); touchCv(tx, this.db, cid, up.v); tx.set(ref.collection('private').doc('auth'), { slots: { [slot]: hashPass(np) } }, { merge: true }); });
       done();
       return { ok: true };
     }
@@ -215,7 +253,7 @@ class Platform {
         if (Object.keys(up).length) {
           for (const k of teach) { const nm = String(raw[k].name || '').trim(); if (!(info[k] && (info[k].alias || info[k].stopped)) && !slotNo(k, raw[k]) && ALIAS.test(nm)) await staffSet(k, { alias: nm }); }
           up.v = Date.now().toString(36);
-          await ref.update(up); done();
+          const b = this.db.batch(); b.update(ref, up); touchCv(b, this.db, cid, up.v); await b.commit(); done();
           return this.slotOp(cid, await this.center(cid), slot, Object.assign({}, req, { _renumbered: true }));
         }
       }
@@ -232,7 +270,7 @@ class Platform {
       let code = 'k' + no; for (let n = 2; defs[code]; n++) code = 'k' + no + 'x' + n;   // 새 자리 코드 (예전 자리·기록과 겹치지 않아요)
       if (Object.keys(defs).length >= 60) return { ok: false, error: 'TOO_MANY' };
       const up = { v: Date.now().toString(36) }; up['slots.' + code] = { name: '강사 ' + no, no, on: true, reg: true, temp: true, addedAt: new Date().toISOString() };
-      await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
+      await this.db.runTransaction(async tx => { tx.update(ref, up); touchCv(tx, this.db, cid, up.v); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
       done();
       const used = Object.keys(info).filter(k => info[k] && !info[k].stopped).map(k => info[k].color), PAL = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];
       const color = PAL.find(x => !used.includes(x));
@@ -246,7 +284,7 @@ class Platform {
       if (name) { const bad = nameOk(name, code); if (bad) return { ok: false, error: bad }; }
       const up = { v: Date.now().toString(36) }; up['slots.' + code + '.on'] = true; up['slots.' + code + '.reg'] = true; up['slots.' + code + '.temp'] = true;
       if (!shown(code) || !slotNo(code, raw[code])) up['slots.' + code + '.no'] = Math.max(0, ...Object.keys(defs).filter(k => k !== 'admin' && shown(k)).map(k => slotNo(k, raw[k]))) + 1;   // 숨어 있던 빈 자리를 열면 다음 번호
-      await this.db.runTransaction(async tx => { tx.update(ref, up); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
+      await this.db.runTransaction(async tx => { tx.update(ref, up); touchCv(tx, this.db, cid, up.v); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
       done();
       const err = name && !(info[code] && info[code].stopped) ? await staffSet(code, { alias: name }) : '';
       return err ? { ok: true, warn: err } : { ok: true };
@@ -255,33 +293,70 @@ class Platform {
   }
 
   // 정기 알림: 매시 정각에 불려요(hour = 한국 시각). 앱 푸시를 켠 센터마다 그 센터 설정(오늘의 과제·컨디션·수업 전날 안내 시각)과 맞는 알림만 보내요
+  // [12-18 읽기 줄이기]
+  //   · 알림 시각이 아닌 시간에는 센터의 알림 설정 문서 1건만 읽고 끝 (예전: 매시간 센터 전체를 읽었어요). 대표가 바꾼 시각도 이 문서로 바로 반영돼요
+  //   · 과제(8시)·컨디션(20시) = 앱 푸시를 등록한 회원만, 수업 전날 안내(18시) = 그 회원 + 내일 예약이 있는 회원만 읽어요
+  //   · 0시(회원앱 이용 상태·유예기간 자동 처리)는 예전처럼 전체 회원
+  //   · push.cron === false 인 센터(검수 센터)는 자동으로 아무것도 하지 않아요. 필요할 때 tools/center.js notify 로 직접 실행
   async notifyHourly(hour) {
     await this.config();
     const q = await this.db.collection('centers').where('status', '==', 'active').get(), done = [];
+    this.cfgReads += Math.max(1, q.size);
     for (const d of q.docs) {
       const x = d.data();
+      if (x.push && x.push.cron === false) continue;
       if (hour !== 0 && (!x.push || x.push.on !== true)) continue;   // 0시엔 모든 센터 (회원앱 이용 상태 자동 기록)
-      const c = await this.center(d.id);
-      try { const r = await c.eng.handle(null, 'RUN', { fn: 'notifyHourly_', args: [hour] }); const o = r.result || {}; if (o.task || o.cond || o.remind || (o.access && o.access.changed)) done.push(d.id); } catch (e) { console.error('notifyHourly', d.id, e); }
+      const o = await this.notifyCenter(d.id, hour).catch(e => { console.error('notifyHourly', d.id, e); return null; });
+      if (o && (o.task || o.cond || o.remind || (o.access && o.access.changed))) done.push(d.id);
     }
     await this.flush(true);
     return done;
   }
+  // 이 시각에 할 일: null(없음) | { full } | { task, cond, remind }
+  async notifyPlan(cid, hour) {
+    if (hour === 0) return { full: true };
+    const s = await this.db.collection('centers').doc(cid).collection('g_settings').doc('notify').get(); this.pread(cid);
+    let v = {}; try { v = s.exists ? JSON.parse(s.data().j) || {} : {}; } catch (e) { v = {}; }
+    const due = k => { const x = v[k] || {}, on = x.on == null ? true : x.on === true, h = Number(x.hour), hr = x.hour != null && h >= 0 && h <= 23 && h === Math.floor(h) ? h : NOTIFY_HOURS[k]; return on && hr === hour; };
+    const p = { task: due('task'), cond: due('cond'), remind: due('remind') };
+    return p.task || p.cond || p.remind ? p : null;
+  }
+  // 센터 한 곳의 정기 알림 (자동 실행 · tools/center.js notify 수동 실행 공용)
+  async notifyCenter(cid, hour) {
+    await this.config();
+    const plan = await this.notifyPlan(cid, hour);
+    if (!plan) return { skipped: true };
+    const c = await this.center(cid);
+    if (!c.doc) return { skipped: true };
+    const r0 = c.eng.reads;
+    const r = await c.eng.handle(null, 'RUN', plan.full ? { fn: 'notifyHourly_', args: [hour] } : { fn: 'notifyHourly_', args: [hour], scope: 'push', remind: !!plan.remind });
+    this.opAdd(cid, 'notify', c.eng.reads - r0);
+    return r.result || {};
+  }
   pushDaily(hour) { return this.notifyHourly(hour); }
 
-  // 센터별 사용량: 메모리에 모았다가 1분에 한 번 이하로 더해요 (요청마다 쓰지 않게)
+  // 센터별 사용량: 메모리에 모았다가 10분에 한 번 이하로 더해요 (요청마다 쓰지 않게. 서버가 꺼질 때도 한 번)
+  //   reads = 엔진 + 플랫폼 층(센터 문서·비밀번호·props·알림 설정) 읽기. 날짜별(days)·작업별(ops)도 같은 문서 한 번 쓰기에 같이 넣어요
   async flush(force) {
-    if (!force && Date.now() - this.flushAt < 60000) return;
+    if (!force && Date.now() - this.flushAt < FLUSH_MS) return;
     this.flushAt = Date.now();
-    const b = this.db.batch(); let n = 0;
+    const b = this.db.batch(); let n = 0; const day = dayOf(), now = new Date().toISOString(), inc = FieldValue.increment;
     this.cache.forEach((c, cid) => {
       const e = c.eng; if (!e) return;
+      const pr = this.pr.get(cid) || 0; this.pr.set(cid, 0);
       const last = e._u || { reqs: 0, reads: 0, writes: 0 }, cur = { reqs: e.reqs, reads: e.reads, writes: e.writesN };
-      const d = { req: cur.reqs - last.reqs, reads: cur.reads - last.reads, writes: cur.writes - last.writes };
-      if (!d.req && !d.reads && !d.writes) return;
-      e._u = cur; n++;
-      b.set(this.db.collection('centers').doc(cid).collection('usage').doc(month()), { req: FieldValue.increment(d.req), reads: FieldValue.increment(d.reads), writes: FieldValue.increment(d.writes), u: new Date().toISOString() }, { merge: true });
+      const d = { req: cur.reqs - last.reqs, reads: cur.reads - last.reads + pr, writes: cur.writes - last.writes };
+      const ops = this.ops.get(cid) || {}; this.ops.delete(cid);
+      e._u = cur;
+      if (!d.req && !d.reads && !d.writes && !Object.keys(ops).length) return;
+      n++;
+      const up = { req: inc(d.req), reads: inc(d.reads), writes: inc(d.writes), u: now, days: { [day]: { req: inc(d.req), reads: inc(d.reads), writes: inc(d.writes) } }, ops: {} };
+      Object.keys(ops).forEach(k => { up.ops[k] = { n: inc(ops[k].n), reads: inc(ops[k].reads) }; });
+      b.set(this.db.collection('centers').doc(cid).collection('usage').doc(month()), up, { merge: true });
     });
+    // 센터에 속하지 않는 읽기 (플랫폼 설정·정기 알림의 센터 목록)
+    this.pr.forEach((v, cid) => { if (v && !this.cache.has(cid)) { this.pr.set(cid, 0); n++; b.set(this.db.collection('centers').doc(cid).collection('usage').doc(month()), { reads: inc(v), u: now, days: { [day]: { reads: inc(v) } } }, { merge: true }); } });
+    if (this.cfgReads) { const v = this.cfgReads; this.cfgReads = 0; n++; b.set(this.db.collection('platform').doc('usage-' + month()), { reads: inc(v), u: now, days: { [day]: { reads: inc(v) } } }, { merge: true }); }
     if (n) await b.commit().catch(e => console.error('usage', e));
   }
 
@@ -300,7 +375,8 @@ class Platform {
     }
     if (req.act === 'setStatus') {
       if (!CENTER_ID.test(String(req.centerId || '')) || ['active', 'paused', 'closed'].indexOf(req.status) < 0) return { ok: false, error: 'BAD_VALUE' };
-      await this.db.collection('centers').doc(req.centerId).update({ status: req.status, v: Date.now().toString(36) });
+      const v = Date.now().toString(36), b = this.db.batch();
+      b.update(this.db.collection('centers').doc(req.centerId), { status: req.status, v }); touchCv(b, this.db, req.centerId, v); await b.commit();
       this.cache.delete(req.centerId);
       return { ok: true };
     }
@@ -328,7 +404,7 @@ async function createCenter(db, centerId, o) {
     if (o.push) doc.push = { on: o.push.on === true, subject: String(o.push.subject || ''), dailyHour: o.push.dailyHour == null ? null : Number(o.push.dailyHour) };
     tx.set(ref, doc);
     tx.set(ref.collection('private').doc('auth'), { slots: auth });
-    tx.set(ref.collection('meta').doc('props'), { p: {}, mv: {} });
+    tx.set(ref.collection('meta').doc('props'), { p: { CV: doc.v }, mv: {} });
   });
   return { ok: true, centerId };
 }

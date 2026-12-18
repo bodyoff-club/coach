@@ -10,6 +10,8 @@ const COL2TITLE = { training: '트레이닝기록', apub: '기능검사발행' }
 // 운영 Code.gs COLS + TEAM 탭(운영엔 없음). 이 밖의 탭은 '모르는 탭'으로 따로 보고해요
 const OPS_COLS = ['clients', 'checkins', 'pains', 'rx', 'exercises', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'reports', 'apub', 'creds', 'pushsubs', 'settings', 'memberstate'];
 const TEAM_COLS = ['staff', 'leads', 'notices', 'passes', 'lessondrafts', 'lessonpub', 'lessonacks', 'bookings', 'agenda', 'mdaily'];
+// [12-18] 새 서버에서 생긴 탭 (알림함·회원앱 이용 상태·급여 정산). 백업 → 복구 때 빠지지 않게 알아보는 탭에 넣어요
+const NEW_COLS = ['inbox', 'appstate', 'payroll'];
 // 회원 기록이 어느 회원 것인지 (engine2 memberOf 와 같은 규칙)
 const memberOf = (col, id, o) => String((o && o.clientId) || ((col === 'results' || col === 'memberstate' || col === 'creds') ? id : '') || '');
 
@@ -65,7 +67,7 @@ function parseTabs(source) {
   const cols = {}, problems = [], unknown = [];
   Object.keys(source.tabs).forEach(title => {
     const col = TITLE2COL[title] || title;
-    if (!OPS_COLS.includes(col) && !TEAM_COLS.includes(col)) { unknown.push({ title, rows: source.tabs[title].length }); return; }
+    if (!OPS_COLS.includes(col) && !TEAM_COLS.includes(col) && !NEW_COLS.includes(col)) { unknown.push({ title, rows: source.tabs[title].length }); return; }
     const seen = new Set(), list = [];
     source.tabs[title].forEach((r, k) => {
       const row = k + 2;
@@ -96,4 +98,4 @@ function testCandidates(cols) {
   }).filter(Boolean);
 }
 const hashJ = o => crypto.createHash('sha1').update(JSON.stringify(o)).digest('hex');
-module.exports = { readSource, parseTabs, testCandidates, memberOf, OPS_COLS, TEAM_COLS, TITLE2COL, COL2TITLE, hashJ, parseCsv };
+module.exports = { readSource, parseTabs, testCandidates, memberOf, OPS_COLS, TEAM_COLS, NEW_COLS, TITLE2COL, COL2TITLE, hashJ, parseCsv };

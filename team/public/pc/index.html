@@ -1627,13 +1627,21 @@ function doLogout(msg) {
   try { localStorage.removeItem('coachPass'); } catch (e) { /* 무시 */ }
   COLS.forEach(c => { D[c] = []; }); ME = null; SLOT_LIST = []; slotTab = null; selId = null; view = 'list'; renderAll();
 }
+// [12-18 읽기 줄이기] 화면을 쓰는 동안은 예전처럼 20초마다 확인해요. 10분 넘게 마우스·키보드·터치가 없으면 60초마다만,
+//   다시 손을 대면 그 즉시 한 번 확인하고 20초로 돌아와요. 탭을 가리면(다른 탭·최소화) 예전처럼 멈춰요
+const POLL_IDLE_MS = 600000, POLL_IDLE_EVERY = 60000;
+let lastInput = Date.now(), lastPoll = 0;
 function startPoll() {
   if (pollTimer) return;
   pollTimer = setInterval(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  const touch = () => { const wasIdle = Date.now() - lastInput > POLL_IDLE_MS; lastInput = Date.now(); if (wasIdle) poll(); };
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'].forEach(ev => document.addEventListener(ev, touch, { passive: true, capture: true }));
 }
 async function poll() {
   if (authState !== 'ok' || syncBusy || writing || document.hidden) return;
+  if (Date.now() - lastInput > POLL_IDLE_MS && Date.now() - lastPoll < POLL_IDLE_EVERY - 1000) return;   // 자리를 비운 동안은 1분에 한 번
+  lastPoll = Date.now();
   syncBusy = true; const seq = writeSeq;
   try {
     if (!TEAMX.off && TVERS) {   // TEAM 서버: 버전 확인과 바뀐 탭 받기를 한 번에 (안 바뀌었으면 거의 빈 응답)
