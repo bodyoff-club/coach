@@ -64,6 +64,7 @@ test('비율 오버라이드: 확정 전 달부터 적용 · 확인필요 → �
   assert.strictEqual((await coach(S1, { op: 'tpay', act: 'review', ym: PREV, slot: 'step1', gen: 1 })).error, 'FORBIDDEN');
   v = await coach(A, { op: 'tpay', act: 'review', ym: PREV, slot: 'step1', gen: 1 }); assert.ok(v.ok, v.error);
   assert.strictEqual(s1(v).pay.review.need, 0);
+  const lg = v.log.filter(e => e.act === '확인필요 확인됨').pop(); assert.ok(lg && lg.why === '2건' && lg.items.length === 2 && lg.items[0].name === '예외 c1' && lg.items[0].t.includes('수강권 예외 30%') && lg.items[1].t === '결제금액 0원', JSON.stringify(lg));
   assert.ok(L(v, 'c1_' + day(3)).review.every(x => x.seen));
   // 같은 예외는 다음 달에도 다시 안 떠요
   const c = await month(CUR); assert.strictEqual(s1(c).pay.review.need, 0, JSON.stringify(s1(c).logs.map(x => x.review)));
@@ -72,7 +73,8 @@ test('비율 오버라이드: 확정 전 달부터 적용 · 확인필요 → �
 
 test('확정된 달은 소급 없음: 확정 뒤 바꾼 오버라이드는 다음 미확정 달부터', async () => {
   const before = s1(await month(PREV)).pay.total;
-  assert.ok((await coach(A, { op: 'tpay', act: 'confirm', ym: PREV, slot: 'step1', gen: 1 })).ok);
+  const cf = await coach(A, { op: 'tpay', act: 'confirm', ym: PREV, slot: 'step1', gen: 1 }); assert.ok(cf.ok);
+  const cl = cf.log.filter(e => /확정/.test(e.act)).pop(); assert.ok(cl.items && cl.items.length >= 1 && /확인필요 \d+건 포함/.test(cl.why), JSON.stringify(cl));
   assert.ok((await passPay({ payOv: { kind: 'unit', value: 200000 }, payFlag: { on: true, memo: '지인 할인' } })).ok);
   const p1 = (await coach(A, { op: 'tall', full: true })).passes.find(p => p._id === 'P1');
   assert.deepStrictEqual([p1.payOv.length, p1.payOv[1].from, p1.payOv[1].kind], [2, CUR, 'unit']);

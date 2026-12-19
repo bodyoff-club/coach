@@ -268,7 +268,10 @@ function teamPay_(req, who) {
     if (act === 'adj' || act === 'review' || act === 'confirm' || act === 'unconfirm' || act === 'paid') {
       const a = payCoachOf_(ym, slot, gen), id = 'rec~' + ym + '~' + payKey_(slot, gen), row = payRow_(id) || { kind: 'rec', ym: ym, slot: slot, gen: gen, trial: payTrial_(ym), state: 'draft', bonus: [], deduct: [], log: [] };
       const next = Object.assign({}, row); delete next._id; const st = row.state || 'draft';
-      const logIt = function (what, before, after, why) { next.log = (next.log || []).concat([{ at: now, by: who.slot, act: what, before: before, after: after, why: why || '' }]).slice(-100); payLog_(ym, { at: now, by: who.slot, act: what, slot: slot, gen: gen, before: before, after: after, why: why || '' }); };
+      const logIt = function (what, before, after, why, items) {   // items = [12-18] 확인필요 항목 (회원·날짜·사유) — 이력 줄을 펼치면 보여요
+        const x = items && items.length ? { items: items } : {};
+        next.log = (next.log || []).concat([Object.assign({ at: now, by: who.slot, act: what, before: before, after: after, why: why || '' }, x)]).slice(-100); payLog_(ym, Object.assign({ at: now, by: who.slot, act: what, slot: slot, gen: gen, before: before, after: after, why: why || '' }, x)); };
+      const reviewItems = function (a) { return a.logs.filter(function (l) { return l.review; }).slice(0, 60).map(function (l) { return { date: l.date, name: l.name, t: l.review.map(function (y) { return y.t; }).join(', ') }; }); };
       if (act === 'adj') {   // 그 달 기본급 조정·보너스·기타 차감 (확정 전만, 강사 설정은 바뀌지 않아요)
         if (st !== 'draft') throw new Error('CONFIRMED');
         if (payClosed_(ym)) throw new Error('CLOSED');
@@ -285,13 +288,13 @@ function teamPay_(req, who) {
         if (st !== 'draft') throw new Error('CONFIRMED');
         if (!a.pay.review.keys.length) throw new Error('NO_CHANGE');
         next.reviewed = payReviewed_(row, a, now, who);
-        logIt('확인필요 확인됨', null, null, a.pay.review.lessons + '건');
+        logIt('확인필요 확인됨', null, null, a.pay.review.lessons + '건', reviewItems(a));
       } else if (act === 'confirm') {
         if (st !== 'draft') throw new Error('CONFIRMED');
         if (a.pay.issues.length) throw new Error('HAS_ISSUES');
         next.state = 'confirmed'; next.snap = paySnap_(a); next.trial = payTrial_(ym);
         if (a.pay.review.keys.length) next.reviewed = payReviewed_(row, a, now, who);   // 확정 = 그 달 확인필요 항목도 확인한 것으로
-        logIt(payTrial_(ym) ? '검증용 확정' : '확정', null, a.pay.total);
+        logIt(payTrial_(ym) ? '검증용 확정' : '확정', null, a.pay.total, a.pay.review.lessons ? '확인필요 ' + a.pay.review.lessons + '건 포함' : '', reviewItems(a));
       } else if (act === 'unconfirm') {
         if (st === 'paid') throw new Error('PAID');
         if (st !== 'confirmed') throw new Error('NOT_CONFIRMED');
