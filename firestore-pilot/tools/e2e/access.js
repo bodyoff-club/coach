@@ -47,17 +47,17 @@ const STOP_MSG = '현재 회원앱 이용이 종료되었습니다. 이용 관�
   await s.waitForSelector('.account .appLine'); await s.click('.account .appLine'); await s.waitForTimeout(1200);
   ok(await s.locator('.appAdmin').count() === 0 && /정기 알림/.test(await s.locator('#sheet').innerText()), '모바일 강사: 정기 알림만, 정지·유예 연장 없음');
 
-  // 3) PC 대표: 회원앱 현황 탭 + 회원 상세 '회원앱 이용'
+  // 3) PC 대표: 상단 회원앱 탭 — 회원 누르면 같은 탭 안에 '회원앱 이용' (12-19: 과제 탭에서 옮김)
   const pc = await page({ width: 1400, height: 1000 });
   await pc.goto(B + '/pc/index.html'); await pc.fill('#pw', 'adminPW1'); await pc.click('[data-act=login]');
   await pc.waitForSelector('table.grid tbody tr.click', { timeout: 20000 });
-  await pc.click('#tabs [data-v=app]'); await pc.waitForSelector('h2:has-text("회원앱 현황")'); await pc.waitForSelector('[data-act=appOpen]', { timeout: 10000 });
+  await pc.click('#tabs [data-v=app]'); await pc.waitForSelector('h2:has-text("회원앱")'); await pc.waitForSelector('[data-act=appOpen]', { timeout: 10000 });
   const rowTxt = await pc.locator('[data-act=appOpen][data-id="' + target + '"]').innerText();
   ok(/종료 유예/.test(rowTxt) && rowTxt.includes(a0.graceEnd), 'PC 회원앱 현황: 유예·유예 종료일 표시');
   await pc.click('[data-act=appFilter][data-v=grace]'); await pc.waitForTimeout(300);
   ok(await pc.locator('[data-act=appOpen]').count() >= 1, 'PC 현황: 유예 필터');
   await pc.screenshot({ path: '/tmp/e2e/access-pc-list.png' });
-  await pc.click('[data-act=appOpen][data-id="' + target + '"]'); await pc.waitForSelector('h3:has-text("회원앱 이용")'); await pc.waitForSelector('[data-act=appNotify]', { timeout: 10000 });
+  await pc.click('[data-act=appOpen][data-id="' + target + '"]'); await pc.waitForSelector('#appDetail h3:has-text("회원앱 이용")'); await pc.waitForSelector('[data-act=appNotify]', { timeout: 10000 });
   ok(await pc.locator('[data-act=appAsk][data-v=grace]').count() === 1, 'PC 대표: 유예 연장 버튼');
   await pc.locator('h3:has-text("회원앱 이용")').scrollIntoViewIfNeeded(); await pc.screenshot({ path: '/tmp/e2e/access-pc-detail.png' });
 

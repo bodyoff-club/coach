@@ -58,6 +58,8 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.grid th, table.grid td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 table.grid th { font-weight: 700; color: var(--muted); font-size: 12px; background: var(--bg); } .num { text-align: right !important; }
 tr.click { cursor: pointer; } tr.click:hover td { background: var(--accent-soft); }
+.appsplit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; } .appsplit > .appdet { order: -1; scroll-margin-top: calc(var(--hdrH, 96px) + 8px); } tr.sel td { background: var(--accent-soft); font-weight: 700; }
+@media (min-width: 1180px) { .appsplit.on { grid-template-columns: minmax(0, 1fr) 460px; } .appsplit > .appdet { order: 0; position: sticky; top: calc(var(--hdrH, 96px) + 8px); max-height: calc(100vh - var(--hdrH, 96px) - 16px); overflow: auto; } }
 .chip { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
 .chip.danger { background: var(--danger-soft); color: var(--danger); } .chip.warn { background: var(--warn-soft); color: var(--warn); }
 .chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.review { background: #efe9fb; color: #5b3fa8; } .tchip { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 9px; font-size: 10.5px; font-weight: 700; opacity: .6; vertical-align: 1px; } .chip.none { background: var(--none-soft); color: var(--muted); font-weight: 500; }
@@ -1251,7 +1253,7 @@ function applyTeam(tm) {
   if (!tm.partial || !TVERS) { TEAMX.skip = true; applyAll(tm.all); TEAMX.skip = false; }
   else {
     const a = tm.all; Object.keys(a.data || {}).forEach(c => { if (COLS.indexOf(c) >= 0 || c === 'creds') { D[c] = a.data[c]; loaded[c] = true; } });
-    if (a.data && a.data.settings) { const st = a.data.settings, th = st.find(x => x._id === 'th'), ap = st.find(x => x._id === 'app'); TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {}); APP_URL = (a.appFixed ? a.appUrl : ((ap && ap.url) || a.appUrl)) || APP_URL || ''; }
+    if (a.data && a.data.settings) { const st = a.data.settings, th = st.find(x => x._id === 'th'); TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {}); }
     SITE_URL = a.siteUrl || SITE_URL; ME = a.me || ME; SLOT_LIST = a.slots || SLOT_LIST; lastVer = a.ver; online = true;
   }
   if (tm.lessonState) TEAMX.ls = tm.lessonState;
@@ -1263,9 +1265,8 @@ function applyTeam(tm) {
 function takeSync() { const s = TSYNC; TSYNC = null; return s && applyTeam(s); }
 function applyAll(r) {
   COLS.forEach(c => { D[c] = (r.data && r.data[c]) || []; loaded[c] = true; });
-  const st = (r.data && r.data.settings) || [], th = st.find(x => x._id === 'th'), ap = st.find(x => x._id === 'app');
+  const st = (r.data && r.data.settings) || [], th = st.find(x => x._id === 'th');
   TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {});
-  APP_URL = (r.appFixed ? r.appUrl : ((ap && ap.url) || r.appUrl)) || APP_URL || '';
   SITE_URL = r.siteUrl || '';   // Code.gs 에 고정한 주소 > 직접 지정 > 자동
   ME = r.me || null; SLOT_LIST = r.slots || [];
   PUSHI = r.push || { ready: false, why: '', subs: {} };
@@ -1755,8 +1756,8 @@ const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-<
 let view = 'list', selId = null, dtab = 'cond', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
 const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
 let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null;   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
-let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, relinkFor = null, showSend = false;
-const WEBAPP = true; let APP_URL = '', SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
+let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, showSend = false;
+const WEBAPP = true; let SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
 /* ── 로그인 슬롯(담당자) ── ME: 누가 로그인했는지(서버가 알려줘요) · SLOT_LIST: 지금 쓰는 슬롯 · slotTab: 관리자 화면에서 고른 담당자 탭 */
 let ME = null, SLOT_LIST = [], slotTab = null;
@@ -2020,9 +2021,9 @@ function renderAll() {
   else if (EMBED) html = view === 'detail' && cur() ? vEmbed() : '<div class="empty"><strong>회원을 찾을 수 없어요</strong>담당 회원이 아니거나 삭제된 회원이에요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
   else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
-  const ae = document.activeElement, qf = ae && ae.id === 'listQ' ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
+  const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
   $('main').innerHTML = html + (painSheet ? vPainSheet() : '') + (noteSheet ? vNoteSheet() : '');
-  if (qf) { const q = $('listQ'); if (q) { q.focus(); try { q.setSelectionRange(qf[0], qf[1]); } catch (_) {} } }
+  if (qf) { const q = $(qid); if (q) { q.focus(); try { q.setSelectionRange(qf[0], qf[1]); } catch (_) {} } }
 }
 
 /* ───────── 고객 목록: 구분 필터 · 이름 검색 · 정렬 (12-18) ─────────
@@ -2081,7 +2082,7 @@ function vList() {
       <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
   const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
-  const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 안내 · ${fmtMD(td)}</h3>${pushHead(todays)}${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${pushBtn(c)}${c.token ? `<button class="btn small${PUSHI.ready ? '' : ' primary'}" data-act="copyToday" data-id="${esc(c._id)}">글 복사</button><button class="btn small" data-act="sendToday" data-id="${esc(c._id)}">공유</button><button class="btn small" data-act="copyLink" data-id="${esc(c._id)}">링크만 복사</button>` : `<button class="btn small" data-act="mkLink" data-id="${esc(c._id)}">링크 만들기</button>`}</div>${pushNote(c)}`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}${pushFoot()}<p class="muted small">"글 복사"를 누른 뒤 고객 카톡 대화창에 붙여넣기 하세요. 앱이 카카오톡으로 대신 보내 주지는 못해요. 폰에서는 "공유"를 눌러 카카오톡을 고를 수도 있어요. 고객을 눌러 "과제" 탭에서 보낼 글을 미리 볼 수 있어요.</p></div>` : '';
+  const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 앱 푸시 · ${fmtMD(td)}</h3><p class="muted small" style="margin:0 0 8px">오늘 과제는 회원앱에 자동으로 떠요. 필요할 때만 알림을 한 번 더 보낼 수 있어요.</p>${pushHead(todays)}${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${pushBtn(c)}</div>${pushNote(c)}`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}${pushFoot()}</div>` : '';
   const tabsUi = isAdminView() ? `<nav class="tabs slottabs" role="tablist" aria-label="담당자별 회원" style="margin:0 0 14px;border-bottom:1px solid var(--line)">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span class="muted small">${D.clients.filter(c => !c.heldAsLead && (t.code === 'all' || tabOf(c) === t.code)).length}</span></button>`).join('')}</nav>` : '';
   const nLead = visLeads().length, isLead = listMode === 'lead';
   const modeUi = `<div class="modetabs" role="tablist" aria-label="수강 회원 · 상담 회원"><button role="tab" data-act="listMode" data-v="member" aria-selected="${!isLead}">수강 회원 <b>${vis.length}</b></button><button role="tab" data-act="listMode" data-v="lead" aria-selected="${isLead}">상담 회원 <b>${nLead}</b></button></div>`;
@@ -2092,7 +2093,7 @@ function vList() {
     <div id="listTbl">${P.tbl}</div>`;
   return `${tabsUi}${modeUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 고객을 열면 정확히 보여요.</div>` : ''}${alert}${dueBanner}${lsBanner}${banner}
     <div id="listSum">${P.sum}</div>
-    <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 안내</button>` : ''}<span class="grow"></span>${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div>${add}${sendPanel}
+    <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 앱 푸시</button>` : ''}<span class="grow"></span>${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div>${add}${sendPanel}
     <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
     <div id="listTbl">${P.tbl}</div>`;
 }
@@ -2291,12 +2292,12 @@ function spPanel(c) {
 }
 function msgPanel(c) {
   const ms = msgsOf(c._id).slice(0, 10), un = msgUnread(c._id);
-  if (!ms.length) return WEBAPP ? '<div class="panel"><h3>고객 메모</h3><p class="muted">고객이 과제 링크에서 남긴 메모가 여기에 모여요. 답변을 쓰면 고객 링크 화면에 보여요.</p></div>' : '';
+  if (!ms.length) return WEBAPP ? '<div class="panel"><h3>고객 메모</h3><p class="muted">회원이 회원앱에서 남긴 메모가 여기에 모여요. 답변을 쓰면 회원앱에 보여요.</p></div>' : '';
   const row = m => {
     const draft = drafts.reply[m._id] !== undefined ? drafts.reply[m._id] : (m.reply || '');
     const has = !!m.reply;
     return `<div class="lib-i" style="display:block"><div style="display:flex;gap:8px;align-items:flex-start"><div class="t" style="flex:1"><b>${md(m.date)}</b> ${m.text ? (m.read ? '<span class="muted small">확인함</span>' : '<span class="chip warn">새 메모</span>') : '<span class="muted small">고객이 메모를 지웠어요</span>'}${m.text ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(m.text)}</div>` : ''}</div>${m.read ? '' : `<button class="btn small" data-act="msgRead" data-id="${esc(m._id)}"${canWrite ? '' : ' disabled'}>확인함</button>`}</div>
-      <div class="in" style="margin-top:8px"><label class="small muted">${has ? '보낸 답변 (고칠 수 있어요)' : '답변 쓰기'}<textarea data-d="reply.${esc(m._id)}" maxlength="500" rows="2" style="width:100%;margin-top:4px" placeholder="고객 링크 화면에 보여요. 예: 무릎이 뻐근하면 오늘은 스텝다운은 쉬고 브릿지만 해 주세요">${esc(draft)}</textarea></label>
+      <div class="in" style="margin-top:8px"><label class="small muted">${has ? '보낸 답변 (고칠 수 있어요)' : '답변 쓰기'}<textarea data-d="reply.${esc(m._id)}" maxlength="500" rows="2" style="width:100%;margin-top:4px" placeholder="회원앱에 보여요. 예: 무릎이 뻐근하면 오늘은 스텝다운은 쉬고 브릿지만 해 주세요">${esc(draft)}</textarea></label>
       <div class="bar" style="margin:6px 0 0"><button class="btn small primary" data-act="msgReply" data-id="${esc(m._id)}"${canWrite ? '' : ' disabled'}>${has ? '답변 수정' : '답변 보내기'}</button>${has && m.replyAt ? `<span class="muted small">${md(localDay(m.replyAt))}에 보냄</span>` : ''}${has ? `<button class="btn small" data-act="msgReplyDel" data-id="${esc(m._id)}"${canWrite ? '' : ' disabled'}>답변 지우기</button>` : ''}</div></div></div>`;
   };
   return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">고객 메모</h3>${un ? `<span class="chip warn">새 메모 ${un}</span>` : ''}<span class="grow"></span>${un ? `<button class="btn small" data-act="msgReadAll"${canWrite ? '' : ' disabled'}>모두 확인함</button>` : ''}</div>
@@ -2569,7 +2570,7 @@ function weekGrid(c, mon, o) {
 let credShow = null, credAsk = null;   // credShow: 방금 발급한 값(화면을 벗어나면 사라져요) · credAsk: 확인 중인 동작
 const credOf = cid => D.creds.find(x => x._id === cid);
 function credMsg(c, no, pin) {
-  return ['[바디오프짐] 회원 전용 앱 안내', '', '1) 아래 주소를 폰에서 열어 주세요.', SITE_URL || '(회원 앱 주소)', '', '2) 회원번호와 비밀번호로 로그인해요. 처음 한 번만 하면 다음부터 자동으로 들어가져요.', '회원번호: ' + no, '비밀번호: ' + pin, '',
+  return ['[바디오프짐] 회원 전용 앱 안내', '', '1) 아래 주소를 폰에서 열어 주세요.', SITE_URL || '(회원 앱 주소)', '', '2) 회원번호와 비밀번호로 로그인해요. 처음 한 번만 하면 다음부터 자동으로 들어가져요.', '회원번호: ' + no, '비밀번호: ' + (pin || '따로 안내받은 비밀번호'), '',
     '3) 홈 화면에 추가하면 앱처럼 쓸 수 있어요.', '아이폰: 사파리 공유 버튼 → 홈 화면에 추가', '안드로이드: 크롬 메뉴 → 홈 화면에 추가(앱 설치)', '추가한 뒤에는 홈 화면의 앱 아이콘을 눌러 열고, 그 앱에서 한 번 로그인해 주세요.', '', '비밀번호는 다른 사람에게 알려주지 마세요. 잊으면 코치에게 말씀해 주세요.'].join('\n');
 }
 function loginPanel(c) {
@@ -2640,26 +2641,56 @@ function appPanel(c) {
   const log = (r.log || []).length ? `<details style="margin-top:10px"><summary class="small">변경 이력 ${r.log.length}건</summary>${appTbl(['일시', '변경', '내용', '처리'], r.log.slice(0, 50).map(x => [esc(String(x.at || '').slice(0, 16).replace('T', ' ')), x.from !== x.to ? esc(APP_NAME[x.from] || '처음') + ' → ' + esc(APP_NAME[x.to] || x.to) : '-', esc(x.why || ''), esc(x.by === 'auto' ? '자동' : staffName(x.by))]))}</details>` : '';
   return `<div class="panel"><h3>회원앱 이용</h3>${sum}${note}<div class="bar" style="margin:10px 0 0;flex-wrap:wrap">${acts}</div>${log}</div>`;
 }
+/* ── 회원앱 탭: 회원 1명 선택 → 로그인 정보 · 이용 상태 · 앱 주소 안내를 한곳에 (12-19 진우님: 과제 탭에서 옮겨 옴).
+   읽기·쓰기는 예전과 같아요: 로그인 = op 'cred'(D.creds), 이용 상태 = op 'tapp'(APPST), 주소 = 서버 siteUrl(SITE_URL) ── */
+let appSel = null, appQ = '';
+const appHdr = () => { const h = document.querySelector('header.top'); if (h) document.documentElement.style.setProperty('--hdrH', h.offsetHeight + 'px'); };   // 위에 붙는 머리글 높이만큼 상세를 내려요
+function appLinkPanel(c) {
+  const id = esc(c._id), cr = credOf(c._id);
+  if (!SITE_URL) return `<div class="panel"><h3>회원앱 주소 안내</h3><p class="muted small" style="margin:0">서버에 회원앱 주소가 아직 없어요. 대표 설정의 회원앱 주소를 확인해 주세요.</p></div>`;
+  const guide = cr ? `<p class="muted small" style="margin:12px 0 6px">처음 등록 안내 글 (비밀번호는 넣지 않아요. 새로 발급하면 위 상자에서 비밀번호가 들어간 글을 복사할 수 있어요)</p><textarea class="share" style="min-height:200px" readonly onclick="this.select()" aria-label="처음 등록 안내 글">${esc(credMsg(c, cr.memberNo, ''))}</textarea><div class="bar" style="margin:6px 0 0"><button class="btn primary small" data-act="appGuideCopy" data-id="${id}">안내 글 복사</button><button class="btn small" data-act="appGuideShare" data-id="${id}">공유</button></div>`
+    : '<p class="muted small" style="margin:12px 0 0">회원번호를 발급하면 처음 등록 안내 글이 여기 나와요.</p>';
+  return `<div class="panel"><h3>회원앱 주소 안내</h3><p class="muted small" style="margin:0 0 8px">모든 회원이 같은 회원앱 주소로 들어와 회원번호로 로그인해요. 오늘 과제는 앱에 자동으로 떠요.</p>
+    <div class="bar in" style="margin:0"><input readonly onclick="this.select()" value="${esc(SITE_URL)}" aria-label="회원앱 주소" style="flex:1;min-width:0"><button class="btn small" data-act="appSiteCopy">주소 복사</button></div>${guide}</div>`;
+}
+function appDetail(c) {
+  const head = `<div class="bar" style="margin:0 0 10px"><h3 style="margin:0">${esc(c.name)}</h3><span class="muted small">${esc(staffName(ownerCode(c)))}</span><span class="grow"></span><button class="btn small" data-act="open" data-id="${esc(c._id)}">회원 상세</button><button class="btn small" data-act="appClose" aria-label="닫기">닫기</button></div>`;
+  if (c.heldAsLead) return head + '<div class="panel"><p class="muted" style="margin:0">상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.</p></div>';
+  return head + loginPanel(c) + appPanel(c) + appLinkPanel(c);
+}
 function vApp() {
   if (TEAMX.off) return '<div class="panel empty"><strong>회원앱 현황은 새 서버에서 써요</strong></div>';
   if (!APPL) { setTimeout(appListLoad, 0); APPL = { loading: true, list: [] }; }
-  if (APPL.loading) return '<h2>회원앱 현황</h2><div class="panel empty"><strong>불러오는 중이에요</strong></div>';
-  if (APPL.off) return '<h2>회원앱 현황</h2><div class="panel empty"><strong>지금 연결된 서버에는 회원앱 이용 관리가 없어요</strong>새 Firebase 서버에서 쓸 수 있어요.</div>';
+  if (APPL.loading) return '<h2>회원앱</h2><div class="panel empty"><strong>불러오는 중이에요</strong></div>';
+  if (APPL.off) return '<h2>회원앱</h2><div class="panel empty"><strong>지금 연결된 서버에는 회원앱 이용 관리가 없어요</strong>새 Firebase 서버에서 쓸 수 있어요.</div>';
   const G = { all: () => true, grace: x => x.st === 'grace', stop: x => x.blocked, hold: x => x.st === 'hold', nono: x => !x.memberNo, off: x => !x.notify };
   const N = [['all', '전체'], ['grace', '유예'], ['stop', '정지'], ['hold', '홀딩'], ['nono', '회원번호 미발급'], ['off', '정기 알림 끔']];
+  const q = appQ.trim().toLowerCase();
   const L = APPL.list.slice().sort((a, b) => (a.blocked - b.blocked) || ((b.st === 'grace') - (a.st === 'grace')) || a.name.localeCompare(b.name));
-  const rows = L.filter(G[appFilter] || G.all).map(x => `<tr class="click" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td><span class="chip ${APP_TONE[x.st] || 'none'}">${esc(x.label)}</span></td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td>${esc(x.end || '-')}</td><td>${x.st === 'grace' ? (x.refundWait ? '환불 처리 후' : esc(x.graceEnd)) : '-'}</td><td>${x.pushDevices || '-'}</td><td>${x.notify ? '켬' : '<span class="chip warn">끔</span>'}</td><td class="small">${x.stop ? esc(x.stop.why) : ''}</td></tr>`).join('');
-  return `<h2>회원앱 현황</h2><p class="lead">회원앱 이용 상태는 수강권에 맞춰 서버가 정해요. 회원을 누르면 상세 정보에서 이력을 보고 ${isAdminView() ? '정지·해제·유예 연장을 할 수 있어요' : '정기 알림을 켜고 끌 수 있어요'}. 센터 유예기간: ${APPL.grace ? APPL.grace + '일' : '없음'}</p>
-    <div class="bar">${N.map(([k, l]) => `<button class="btn small${appFilter === k ? ' primary' : ''}" data-act="appFilter" data-v="${k}">${l} ${L.filter(G[k]).length}</button>`).join('')}<span class="grow"></span><button class="btn small" data-act="appRefresh">새로고침</button></div>
-    <div class="panel scroll" style="padding:0">${rows ? `<table class="grid"><thead><tr><th>이름</th><th>상태</th><th>회원번호</th><th>수강 종료</th><th>유예 종료</th><th>알림 기기</th><th>정기 알림</th><th>정지 사유</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
+  const sel = appSel ? D.clients.find(x => x._id === appSel) : null;
+  if (appSel && !sel) appSel = null;
+  const rows = L.filter(G[appFilter] || G.all).filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td><span class="chip ${APP_TONE[x.st] || 'none'}">${esc(x.label)}</span></td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td>${esc(x.end || '-')}</td><td>${x.st === 'grace' ? (x.refundWait ? '환불 처리 후' : esc(x.graceEnd)) : '-'}</td><td>${x.pushDevices || '-'}</td><td>${x.notify ? '켬' : '<span class="chip warn">끔</span>'}</td><td class="small">${x.stop ? esc(x.stop.why) : ''}</td></tr>`).join('');
+  const qUi = `<span class="listq"><input type="search" id="appQ" value="${esc(appQ)}" placeholder="이름 검색" aria-label="회원 이름 검색" autocomplete="off"></span>`;
+  const list = `<div class="panel scroll" style="padding:0">${rows ? `<table class="grid"><thead><tr><th>이름</th><th>상태</th><th>회원번호</th><th>수강 종료</th><th>유예 종료</th><th>알림 기기</th><th>정기 알림</th><th>정지 사유</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
+  return `<h2>회원앱</h2><p class="lead">회원을 누르면 그 회원의 로그인 정보(회원번호·발급·새 비밀번호), 회원앱 이용 상태(${isAdminView() ? '정지·해제·유예 연장·정기 알림' : '정기 알림 켜기·끄기'}), 회원앱 주소 안내가 한곳에 떠요. 이용 상태는 수강권에 맞춰 서버가 정해요. 센터 유예기간: ${APPL.grace ? APPL.grace + '일' : '없음'}</p>
+    <div class="bar">${N.map(([k, l]) => `<button class="btn small${appFilter === k ? ' primary' : ''}" data-act="appFilter" data-v="${k}">${l} ${L.filter(G[k]).length}</button>`).join('')}<span class="grow"></span>${qUi}<button class="btn small" data-act="appRefresh">새로고침</button></div>
+    ${sel ? (setTimeout(appHdr, 0), '') : ''}<div class="appsplit${sel ? ' on' : ''}">${list}${sel ? `<div class="appdet" id="appDetail">${appDetail(sel)}</div>` : ''}</div>`;
 }
 function appAction(a, t) {
   const id = t.dataset.id, v = t.dataset.v;
   switch (a) {
     case 'appReload': delete APPST[id]; renderAll(); return true;
-    case 'appOpen': delete APPST[id]; openClient(id, 'task'); setTimeout(() => { const h = [...document.querySelectorAll('.panel h3')].find(x => x.textContent === '회원앱 이용'); if (h) h.scrollIntoView({ block: 'start' }); }, 400); return true;
+    case 'appOpen': case 'appGo':   // 같은 회원 ID 로 회원앱 탭에서 열어요 (과제 탭 바로가기 포함). 상태는 그때 새로 받아요
+      if (appSel !== id) { credShow = credShow && credShow.cid === id ? credShow : null; credAsk = null; appAsk = null; }
+      delete APPST[id]; appSel = id; view = 'app'; selId = null; renderAll();
+      setTimeout(() => { appHdr(); const el = document.getElementById('appDetail'); if (el && (window.innerWidth < 1180 || el.getBoundingClientRect().top < 0)) el.scrollIntoView({ block: 'start' }); }, 0);
+      return true;
+    case 'appClose': appSel = null; credShow = null; credAsk = null; appAsk = null; renderAll(); return true;
+    case 'appSiteCopy': copyToClipboard(SITE_URL).then(ok => toast(ok ? '회원앱 주소를 복사했어요' : '복사하지 못했어요')); return true;
+    case 'appGuideCopy': case 'appGuideShare': { const cl = D.clients.find(x => x._id === id), cr = cl && credOf(id); if (!cr) return true; const txt = credMsg(cl, cr.memberNo, '');
+      if (a === 'appGuideShare') sendText(txt); else copyToClipboard(txt).then(ok => toast(ok ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요')); return true; }
     case 'appFilter': appFilter = v; renderAll(); return true;
-    case 'appRefresh': APPL = null; renderAll(); return true;
+    case 'appRefresh': APPL = null; if (appSel) delete APPST[appSel]; renderAll(); return true;
     case 'appAsk': appAsk = { cid: id, k: v }; renderAll(); return true;
     case 'appCancel': appAsk = null; renderAll(); return true;
     case 'appNotify': appSet(id, { notify: v === '1' }, v === '1' ? '정기 알림을 켰어요' : '정기 알림을 껐어요'); return true;
@@ -2917,14 +2948,6 @@ function repPubBlock(c, r) {
     <span class="grow"></span><button class="btn small primary" data-act="repPub"${canWrite ? '' : ' disabled'}>${pub ? '수정한 내용으로 다시 발행' : '이 리포트 발행'}</button>${pub ? '<button class="btn small" data-act="repUnpub">발행 취소</button>' : ''}</div>
     <p class="muted small" style="margin:8px 0 0">${cr ? '발행하면 이 회원이 앱의 "운동검사 → 리포트"에서 바로 볼 수 있어요.' : '이 회원은 아직 회원번호가 없어서 앱에서 볼 수 없어요. 과제 탭에서 회원번호·비밀번호를 먼저 발급해 주세요.'} 위에 적은 코치 의견도 저장한 뒤 발행하세요. 발행한 뒤 의견을 고치면 다시 발행해야 반영돼요. 기능검사 발행(기능평가 탭)과는 따로라서, 리포트를 발행하거나 취소해도 기능검사 공개는 바뀌지 않아요. (이 회원에게 발행된 리포트 ${mine}건)</p></div>`;
 }
-const execUrl = u => String(u || '').split('#')[0].split('?')[0].replace(/\/dev$/, '/exec');
-const linkFor = c => (APP_URL && c && c.token) ? execUrl(APP_URL) + '?k=' + c.token : '';
-function taskMsg(c) {
-  const td = todayISO(), ts = tasksOf(c._id).filter(t => sched(t, td)), link = linkFor(c);
-  const lines = ts.map((t, i) => `${i + 1}. ${t.name}${taskAmt(t) ? ` (${taskAmt(t)})` : ''}`).join('\n');
-  const rp = msgsOf(c._id).some(m => m.reply && m.replyAt && localDay(m.replyAt) >= addDays(td, -1)) ? '코치님 답변이 도착했어요. 링크 위쪽에서 확인해 주세요.\n\n' : '';
-  return `[바디오프짐] ${c.name}님, 오늘의 과제예요\n\n${lines || '오늘은 쉬는 날이에요. 푹 쉬세요.'}\n\n${rp}끝낸 과제 체크와 오늘 컨디션, 코치님께 전할 말은 아래 링크에서 남겨 주세요.\n${link}`;
-}
 // ── 앱 푸시: 회원이 앱에서 알림을 켠 경우에만 보낼 수 있어요. 알림 문구는 서버(Code.gs 의 PUSH 설정)가 그 회원의 오늘 과제로 만들어요
 const pushN = c => ((PUSHI.subs[c._id] || {}).n) || 0;
 const pushTime = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const day = localDay(iso); return (day === todayISO() ? '오늘' : md(day)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -2951,7 +2974,6 @@ function pushFoot() {
   const none = !PUSHI.total ? '<p class="muted small" style="margin:0 0 6px">아직 알림을 켠 회원이 없어요. 회원이 홈 화면에 추가한 회원 앱에서 맨 아래 "알림" 카드의 "알림 받기"를 누르면 이 목록에 "앱 푸시" 버튼이 나타나요.</p>' : '';
   return warn + none + '<p class="muted small" style="margin:0 0 6px">앱 푸시는 회원이 앱에서 알림을 켠 경우에만 보낼 수 있어요. 알림 문구는 그 회원의 오늘 과제로 자동으로 만들어져요. 제목·문구 형식은 Code.gs 맨 위의 PUSH 설정에서 바꿔요.</p>';
 }
-const introMsg = c => `[바디오프짐] ${c.name}님 안녕하세요.\n앞으로 과제는 아래 링크에서 매일 확인하고, 끝낸 것은 눌러서 체크해 주세요. 오늘 컨디션과 코치님께 전할 말도 같은 곳에 남길 수 있어요.\n(링크를 저장해 두거나 홈 화면에 추가하면 편해요)\n\n${linkFor(c)}`;
 async function copyToClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {
     const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.select();
@@ -2962,7 +2984,6 @@ async function sendText(text) {
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   toast(await copyToClipboard(text) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 아래 글을 길게 눌러 복사해 주세요');
 }
-const genToken = () => { const a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join('') + Date.now().toString(36); };
 
 const NOTE_CATS = ['재활 경과', '트레이닝 경과', '통증·컨디션', '시합·일정', '기타'];
 function vNoteSheet() {
@@ -2975,15 +2996,15 @@ function vNoteSheet() {
     <div class="in" style="margin-bottom:10px"><label class="small muted">분류 (선택)<select data-d="ns.cat"><option value="">분류 없음</option>${NOTE_CATS.map(x => `<option${d.cat === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
     <div class="in"><label class="small muted">일지·특이사항 <span class="chip none">코치만 봐요</span><textarea rows="3" id="nsText" data-d="ns.text" placeholder="${ath ? '컨디션·통증·부상, 훈련 변경, 재활·트레이닝 경과 등' : '예: 무릎이 뻐근함, 재활 경과, 수업 결석, 컨디션 좋음'}">${esc(d.text || '')}</textarea></label></div>
     <div class="sugg" style="margin-top:8px">${chips.map(x => `<button class="btn small" data-act="noteChip" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    ${WEBAPP ? `<div class="in" style="margin-top:12px"><label class="small muted">고객에게 보여줄 메모 <span class="chip ok">고객 링크에 표시</span><textarea rows="3" data-d="ns.shareText" maxlength="1000" placeholder="예: 오늘 발목 움직임이 좋아졌어요. 집에서 한 발 서기를 2분씩 해 주세요">${esc(d.shareText || '')}</textarea></label><p class="muted small" style="margin:4px 0 0">여기에 쓴 내용만 고객 링크에 나와요. 위의 일지·특이사항은 코치만 봐요. 링크를 아는 사람은 누구나 볼 수 있으니 진단명이나 민감한 내용은 적지 마세요. 지우면 고객 화면에서도 사라져요.</p></div>` : ''}
+    <!-- 예전 고객 링크용 '고객에게 보여줄 메모' 입력은 뺐어요 (12-19). 이미 적힌 값은 저장할 때 그대로 남아요 -->
     <div class="bar" style="margin:12px 0 0">${n.exists ? '<button class="btn danger" data-act="noteDel">지우기</button>' : ''}<span class="grow"></span><button class="btn" data-act="noteClose">취소</button><button class="btn primary" data-act="noteSave"${canWrite ? '' : ' disabled'}>저장</button></div></div></div>`;
 }
 function tNotes(c) {
   const td = todayISO(), ath = !isWL(c);
   const rs = D.notes.filter(n => n.clientId === c._id).sort((a, b) => b.date.localeCompare(a.date));
   const up = rs.filter(n => n.match && n.date >= td).sort((a, b) => a.date.localeCompare(b.date));
-  const row = n => `<li class="lib-i"><div class="t"><b>${fmtMD(n.date)}</b> ${n.cat ? `<span class="chip none">${esc(n.cat)}</span> ` : ''}${n.match ? '<span class="chip match">🏆 시합</span> ' : ''}${n.match && n.matchTitle ? '<b>' + esc(n.matchTitle) + '</b>' : ''}<div class="small" style="white-space:pre-wrap">${esc(n.text || '')}</div>${n.shareText ? `<div class="small" style="white-space:pre-wrap;border-left:3px solid var(--accent);padding-left:8px;margin-top:6px"><span class="chip ok">고객에게 공유</span> ${esc(n.shareText)}</div>` : ''}</div><button class="btn small" data-act="noteEdit" data-id="${esc(c._id)}" data-date="${n.date}">수정</button></li>`;
-  return `<div class="panel"><h3>날짜별 일지·특이사항</h3><p class="muted small">${ath ? '재활·트레이닝 경과나 특이사항을 날짜별로 적어 두세요. 시합이 있는 날은 "시합"을 체크하면 목록 화면 맨 위에도 표시돼요.' : '재활·트레이닝 경과나 알아둘 점을 날짜별로 적어 두세요. 목록 화면에서 날짜별로 볼 수 있어요.'}${WEBAPP ? ' 일지·특이사항은 코치만 보고, "고객에게 보여줄 메모"에 쓴 내용만 고객 링크에 나와요.' : ''}</p>
+  const row = n => `<li class="lib-i"><div class="t"><b>${fmtMD(n.date)}</b> ${n.cat ? `<span class="chip none">${esc(n.cat)}</span> ` : ''}${n.match ? '<span class="chip match">🏆 시합</span> ' : ''}${n.match && n.matchTitle ? '<b>' + esc(n.matchTitle) + '</b>' : ''}<div class="small" style="white-space:pre-wrap">${esc(n.text || '')}</div>${n.shareText ? `<div class="small" style="white-space:pre-wrap;border-left:3px solid var(--accent);padding-left:8px;margin-top:6px"><span class="chip none">예전 고객 링크 메모</span> ${esc(n.shareText)}</div>` : ''}</div><button class="btn small" data-act="noteEdit" data-id="${esc(c._id)}" data-date="${n.date}">수정</button></li>`;
+  return `<div class="panel"><h3>날짜별 일지·특이사항</h3><p class="muted small">${ath ? '재활·트레이닝 경과나 특이사항을 날짜별로 적어 두세요. 시합이 있는 날은 "시합"을 체크하면 목록 화면 맨 위에도 표시돼요.' : '재활·트레이닝 경과나 알아둘 점을 날짜별로 적어 두세요. 목록 화면에서 날짜별로 볼 수 있어요.'}</p>
     <div class="bar in" style="margin:0"><input type="date" id="noteDate" value="${td}"><button class="btn primary" data-act="noteNew" data-id="${esc(c._id)}">이 날짜 기록하기</button></div></div>
     ${ath && up.length ? `<div class="banner">🏆 예정된 시합 · ${up.map(n => `${md(n.date)}${n.matchTitle ? ' ' + esc(n.matchTitle) : ''}`).join(' / ')}</div>` : ''}
     <div class="panel">${rs.length ? `<ul style="list-style:none;padding:0;margin:0">${rs.slice(0, 60).map(row).join('')}</ul>` : '<p class="muted">아직 기록이 없어요.</p>'}</div>`;
@@ -2994,17 +3015,7 @@ function tTasks(c) {
   const d = drafts.task, id = esc(c._id);
   const nav = `<div class="daynav" style="margin:0"><button class="btn small" data-act="weekNav" data-n="-1" aria-label="지난주">‹</button><b>${mdn(mon)} ~ ${mdn(days[6])}</b><button class="btn small" data-act="weekNav" data-n="1" aria-label="다음주">›</button>${mon === mondayOf(td) ? '<span class="chip ok">이번 주</span>' : '<button class="btn small" data-act="weekNav" data-n="0">이번 주</button>'}</div>`;
   const grid = `<div class="panel"><div class="bar" style="margin-bottom:10px"><h3 style="margin:0">과제 체크표</h3><span class="grow"></span>${nav}</div><div class="wkwrap">${weekGrid(c, mon, { edit: true })}</div><p class="muted small" style="margin-bottom:0">✓ 한 날 · ✕ 못한 날 · 점선 원은 오늘이에요. 칸을 누르면 코치가 대신 체크하거나 해제할 수 있어요.</p></div>`;
-  const link = linkFor(c);
-  const linkPanel = !WEBAPP ? `<div class="panel"><h3>고객 전용 링크</h3><p class="muted" style="margin:0">고객이 폰에서 직접 체크하는 링크는 앱스크립트 웹앱 버전에서 쓸 수 있어요. 여기서는 코치가 대신 체크할 수 있어요.</p></div>`
-    : !c.token ? `<div class="panel"><h3>고객 전용 링크</h3><p class="muted">고객별 전용 링크를 만들면, 고객이 로그인 없이 매일 오늘 과제를 보고 체크할 수 있어요.</p><button class="btn primary" data-act="mkLink" data-id="${id}">고객 링크 만들기</button></div>`
-    : !link ? `<div class="panel"><h3>고객 전용 링크</h3><p class="muted small">웹앱 주소를 자동으로 알아내지 못했어요. 배포할 때 복사한 웹 앱 URL(https://script.google.com/…/exec)을 한 번만 붙여넣어 주세요.</p><div class="in"><input id="appUrlIn" placeholder="https://script.google.com/macros/s/…/exec" aria-label="웹앱 주소"></div><div class="bar" style="margin:10px 0 0"><button class="btn primary" data-act="appUrlSave">저장</button></div></div>`
-    : `<div class="panel"><h3>고객 전용 링크</h3><p class="muted small">이 링크 하나로 고객이 매일 "오늘 과제"를 보고 체크해요. 한 번만 보내 두면 돼요. 로그인은 필요 없어요.</p>
-      <div class="in"><input readonly onclick="this.select()" value="${esc(link)}" aria-label="고객 링크"></div>
-      <div class="bar" style="margin:10px 0 0"><button class="btn" data-act="copyLink" data-id="${id}">링크만 복사</button><span class="grow"></span>${relinkFor === c._id ? '<span class="small muted">이전 링크는 못 쓰게 돼요.</span><button class="btn small danger" data-act="mkLink" data-id="' + id + '">다시 만들기</button><button class="btn small" data-act="relinkNo">취소</button>' : `<button class="btn small" data-act="relinkAsk" data-id="${id}">링크 다시 만들기</button>`}</div>
-      <p class="muted small" style="margin:14px 0 6px">앱이 카카오톡으로 대신 보내 주지는 못해요. 아래 글을 복사해서 고객 카톡 대화창에 붙여넣기 하세요. 폰에서는 "공유"를 누르고 카카오톡을 고르면 돼요.</p>
-      <div class="msgbox"><b class="small">1. 처음 한 번 보내는 링크 안내</b><textarea class="share" style="min-height:210px" readonly onclick="this.select()" aria-label="링크 안내 글">${esc(introMsg(c))}</textarea><div class="bar" style="margin:6px 0 0"><button class="btn primary small" data-act="copyFirst" data-id="${id}">복사</button><button class="btn small" data-act="sendFirst" data-id="${id}">공유</button></div></div>
-      <div class="msgbox" style="margin-top:12px"><b class="small">2. 매일 보내는 오늘 과제</b><textarea class="share" style="min-height:210px" readonly onclick="this.select()" aria-label="오늘 과제 글">${esc(taskMsg(c))}</textarea><div class="bar" style="margin:6px 0 0">${pushBtn(c)}<button class="btn ${PUSHI.ready && pushN(c) ? '' : 'primary '}small" data-act="copyToday" data-id="${id}">복사</button><button class="btn small" data-act="sendToday" data-id="${id}">공유</button></div></div>
-      <details style="margin-top:12px"><summary class="muted small" style="cursor:pointer">링크가 안 열리면 웹앱 주소 직접 지정</summary><p class="muted small" style="margin:8px 0">코치 화면을 연 브라우저 주소창의 주소(…/exec까지)를 복사해 붙여넣으면, 고객 링크가 그 주소로 만들어져요.</p><div class="in"><input id="appUrlIn" value="${esc(execUrl(APP_URL))}" placeholder="https://script.google.com/macros/s/…/exec" aria-label="웹앱 주소"></div><div class="bar" style="margin:8px 0 0"><button class="btn small primary" data-act="appUrlSave">저장</button></div></details></div>`;
+  const appLink = c.heldAsLead ? '' : `<p class="muted small" style="margin:-4px 0 14px">회원 로그인·회원앱 이용·앱 주소 안내는 <button type="button" class="btn small" data-act="appGo" data-id="${id}">상단 회원앱 탭에서 보기 ›</button></p>`;   // 계정·링크는 회원앱 탭에서만 (12-19 진우님)
   const due = taskDue(c._id), dueBox = due ? `<div class="msg" style="background:#fff7e8;color:#7a4a00;margin-bottom:12px"><b>${due.kind === 'over' ? '진행 중인 과제가 모두 끝났어요' : '곧 끝나는 과제가 있어요'}</b> 새 과제를 추가하거나, 아래 "2주 연장"으로 종료일을 미뤄 주세요.</div>` : '';
   const list = ts.length ? `<div class="panel"><h3>등록된 과제</h3>${ts.map((t, i) => { const ended = t.end && t.end < td, left = t.end && !ended ? dDiff(td, t.end) : null;
     return `<div class="lib-i"><div class="t"><b>${i + 1}. ${esc(t.name)}</b> ${ended ? '<span class="chip none">종료</span>' : left !== null && left <= TASK_SOON ? `<span class="chip warn">${left === 0 ? '오늘 종료' : 'D-' + left}</span>` : '<span class="chip ok">진행 중</span>'}${!String(t.how || '').trim() && !t.video ? ' <span class="chip none">하는 방법 없음</span>' : ''}<div class="muted small">${fmtDays(t.days)} · ${taskAmt(t) ? taskAmt(t) + ' · ' : ''}${md(t.start || td)} ~ ${t.end ? md(t.end) : '계속'}</div>${t.how ? `<div class="small">${esc(String(t.how).split(' / ').join(' → '))}</div>` : ''}${t.video ? `<div class="small"><a href="${esc(t.video)}" target="_blank" rel="noopener">시연 영상 보기</a></div>` : ''}</div>
@@ -3017,7 +3028,7 @@ function tTasks(c) {
     <div class="fgrid in"><label>이런 느낌이 맞아요 (선택, 고객에게 보여요)<input data-d="task.feel" maxlength="200" value="${esc(d.feel || '')}" placeholder="예: 엉덩이와 허벅지 뒤가 당기는 느낌"></label><label>이럴 땐 멈추세요 (선택, 고객에게 보여요)<input data-d="task.stop" maxlength="200" value="${esc(d.stop || '')}" placeholder="예: 허리가 찌릿하면 멈추세요"></label></div>
     <div class="in"><label class="small muted">시연 영상 링크 (선택, 유튜브·인스타·구글드라이브 등)<input data-d="task.video" value="${esc(d.video || '')}" placeholder="https://…" inputmode="url"></label></div>
     <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="taskSave"${canWrite ? '' : ' disabled'}>${taskEditId ? '수정 저장' : '과제 추가'}</button>${taskEditId ? '<button class="btn" data-act="taskCancel">취소</button>' : ''}</div></div>`;
-  return dueBox + grid + (c.heldAsLead ? '' : loginPanel(c) + appPanel(c)) + linkPanel + list + form;   // 상담 회원은 회원앱을 쓰지 않아요
+  return dueBox + appLink + grid + list + form;
 }
 
 /* ── 기능평가 ── */
@@ -4074,7 +4085,8 @@ function reportDocHtml(c, r, k) { return '<!doctype html><html lang="ko"><head><
 /* ───────── 이벤트 ───────── */
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'listQ') { listQ = t.value; listRefresh(); return; }   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
+  if (t.id === 'listQ') { listQ = t.value; listRefresh(); return; }
+  if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
   if (t.dataset.pf && PF) { PF.v[t.dataset.pf] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.pf === 'type' || t.dataset.pf === 'startMode' || t.type === 'radio' || t.type === 'checkbox') renderAll(); else pfLive(); return; }   // 수강권 양식
   if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.value; if (t.type === 'radio') renderAll(); else pfLive(); return; }
   if (t.id === 'vasRange') { painSheet.vas = Number(t.value); $('vasVal').textContent = t.value; return; }
@@ -4114,7 +4126,7 @@ document.addEventListener('change', e => {
 if (/Firefox/.test(navigator.userAgent)) document.addEventListener('click', e => {
   const d = e.target; if (d && d.matches && d.matches('input[type=date]')) { try { d.showPicker(); } catch (_) {} }
 });
-function openClient(id, tab) { selId = id; view = 'detail'; dtab = tab || 'cond'; PF = null; passSel = null; histRegion = null; painDelKey = null; drafts.cond = null; drafts.tr = null; trDelId = null; drafts.snap = null; rxDirty = false; confirmDel = false; editName = false; asMode = 'list'; asEditId = null; drafts.as = {}; repSel = null; editInfo = false; weekStart = mondayOf(todayISO()); taskEditId = null; drafts.task = null; confirmTask = null; relinkFor = null; noteSheet = null; renderAll(); window.scrollTo(0, 0); }
+function openClient(id, tab) { selId = id; view = 'detail'; dtab = tab || 'cond'; PF = null; passSel = null; histRegion = null; painDelKey = null; drafts.cond = null; drafts.tr = null; trDelId = null; drafts.snap = null; rxDirty = false; confirmDel = false; editName = false; asMode = 'list'; asEditId = null; drafts.as = {}; repSel = null; editInfo = false; weekStart = mondayOf(todayISO()); taskEditId = null; drafts.task = null; confirmTask = null; noteSheet = null; renderAll(); window.scrollTo(0, 0); }
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t) return;
   if ((t.dataset.act === 'closeSheet' || t.dataset.act === 'noteClose') && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
@@ -4197,7 +4209,7 @@ document.addEventListener('click', async e => {
         const rs0 = D.assessments.filter(x => x.clientId === c._id).sort((a, b) => String(b.date).localeCompare(String(a.date))).map(r => ({ r, k: calc(r, PAR) })).find(x => x.k.runVo2 !== null && x.k.runVo2 !== undefined);
         if (!rs0) { toast('공개할 달리기 결과가 없어요'); break; }
         const youth = !rs0.k.runAdult, snap = runSnap(c, rs0.r, rs0.k, youth ? runPubCmp : true);
-        await put('results', c._id, { clientId: c._id, snap, pubAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); toast('고객 링크에 공개했어요'); break;
+        await put('results', c._id, { clientId: c._id, snap, pubAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); toast('회원앱에 공개했어요'); break;
       }
       case 'credAsk': credAsk = { cid: id, act: t.dataset.v }; renderAll(); break;
       case 'credCancel': credAsk = null; renderAll(); break;
@@ -4205,16 +4217,16 @@ document.addEventListener('click', async e => {
       case 'credIssue': case 'credReset': {
         const no = a === 'credIssue' ? String((document.getElementById('credNoIn') || {}).value || '').trim() : '';
         const r = await rpc({ op: 'cred', act: a === 'credIssue' ? 'issue' : 'reset', clientId: id, memberNo: no });
-        credShow = { cid: id, no: r.memberNo, pin: r.pin }; credAsk = null;
+        credShow = { cid: id, no: r.memberNo, pin: r.pin }; credAsk = null; APPL = null; delete APPST[id];   // 회원앱 탭 회원번호·상태도 새로
         try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 반영돼요 */ }
         toast(a === 'credIssue' ? '발급했어요. 안내 글을 복사해서 보내 주세요' : '새 비밀번호를 발급했어요'); renderAll(); break;
       }
       case 'credUnlock': case 'credRevoke': {
-        await rpc({ op: 'cred', act: a === 'credUnlock' ? 'unlock' : 'revoke', clientId: id }); credAsk = null; if (a === 'credRevoke') credShow = null;
+        await rpc({ op: 'cred', act: a === 'credUnlock' ? 'unlock' : 'revoke', clientId: id }); credAsk = null; if (a === 'credRevoke') { credShow = null; APPL = null; delete APPST[id]; }
         try { applyAll(await rpc({ op: 'all' })); } catch (e2) { /* 다음 갱신 때 반영돼요 */ }
         toast(a === 'credUnlock' ? '잠금을 풀었어요' : '로그인을 껐어요'); renderAll(); break;
       }
-      case 'credCopy': { const sh = credShow; toast(sh && await copyToClipboard(credMsg(cur(), sh.no, sh.pin)) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요'); break; }
+      case 'credCopy': { const sh = credShow, cl = D.clients.find(x => x._id === id); toast(sh && cl && sh.cid === id && await copyToClipboard(credMsg(cl, sh.no, sh.pin)) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요'); break; }
       case 'repPub': {
         const r = repRecord(), k = calc(r, PAR); if (!r) break;
         const html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(c.name) + ' 움직임 체크 결과</title><style>' + REPORT_DOC_CSS + '</style></head><body><div class="paper">' + reportBody(c, r, k) + '</div></body></html>';
@@ -4252,7 +4264,7 @@ document.addEventListener('click', async e => {
         if (!text) { toast('답변을 입력해 주세요'); break; }
         if (text.length > 500) { toast('답변은 500자까지 쓸 수 있어요'); break; }
         await batch([{ op: 'patch', col: 'msgs', id, data: { reply: text, replyAt: new Date().toISOString(), read: true } }]);
-        delete drafts.reply[id]; toast('답변을 저장했어요. 고객 링크 화면에 보여요'); renderAll(); break;
+        delete drafts.reply[id]; toast('답변을 저장했어요. 회원앱에 보여요'); renderAll(); break;
       }
       case 'msgReplyDel': {
         const m = D.msgs.find(x => x._id === id); if (!m) break;
@@ -4378,20 +4390,6 @@ document.addEventListener('click', async e => {
       case 'taskDelAsk': confirmTask = id; renderAll(); break;
       case 'taskDelNo': confirmTask = null; renderAll(); break;
       case 'taskDelYes': { const ops = D.tlogs.filter(l => l.taskId === id).map(l => ({ op: 'del', col: 'tlogs', id: l._id })); ops.push({ op: 'del', col: 'tasks', id }); confirmTask = null; await batch(ops); toast('삭제했어요'); renderAll(); break; }
-      case 'appUrlSave': {
-        const u = (($('appUrlIn') || {}).value || '').trim().split('?')[0].split('#')[0].replace(/\/dev$/, '/exec');
-        if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)) { toast('script.google.com 으로 시작하는 웹 앱 URL을 붙여넣어 주세요'); break; }
-        await batch([{ op: 'put', col: 'settings', id: 'app', data: { url: u } }]); APP_URL = u; toast('저장했어요'); renderAll(); break;
-      }
-      case 'relinkAsk': relinkFor = id; renderAll(); break;
-      case 'relinkNo': relinkFor = null; renderAll(); break;
-      case 'mkLink': {
-        const cl = D.clients.find(x => x._id === (id || selId)); if (!cl) break;
-        const o = Object.assign({}, cl); delete o._id; o.token = genToken(); relinkFor = null; await put('clients', cl._id, o); toast('링크를 만들었어요'); renderAll(); break;
-      }
-      case 'copyLink': { const cl = D.clients.find(x => x._id === id); toast(cl && linkFor(cl) && await copyToClipboard(linkFor(cl)) ? '링크를 복사했어요' : '복사하지 못했어요'); break; }
-      case 'copyToday': { const cl = D.clients.find(x => x._id === id); if (cl) toast(await copyToClipboard(taskMsg(cl)) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요'); break; }
-      case 'copyFirst': { const cl = D.clients.find(x => x._id === id); if (cl) toast(await copyToClipboard(introMsg(cl)) ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요'); break; }
       case 'pushToday': case 'pushAll': {
         const all = a === 'pushAll', key = all ? '*' : id; if (pushBusy.has(key)) break;
         const ids = all ? visClients().filter(x => pushN(x) && tasksOf(x._id).some(t => sched(t, todayISO()))).map(x => x._id) : [id]; if (!ids.length) break;
@@ -4411,8 +4409,6 @@ document.addEventListener('click', async e => {
         rpc({ op: 'all' }).then(r => { applyAll(r); softRender(); }).catch(() => { /* 다음 갱신 때 반영돼요 */ });   // 서버 기록은 뒤에서 다시 받아요
         break;
       }
-      case 'sendToday': { const cl = D.clients.find(x => x._id === id); if (cl) await sendText(taskMsg(cl)); break; }
-      case 'sendFirst': { const cl = D.clients.find(x => x._id === id); if (cl) await sendText(introMsg(cl)); break; }
       case 'vidEdit': { const e = getEx().find(x => x._id === id); if (!e) break; vidEditId = id; drafts.vid = { url: e.video || '' }; renderAll(); break; }
       case 'vidCancel': vidEditId = null; renderAll(); break;
       case 'vidSave': case 'vidDel': {

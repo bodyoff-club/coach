@@ -20,3 +20,5 @@
    이름 검색(띄어쓰기 무시·포커스 유지)·구분 필터 AND·위험도+가나다/가나다 정렬·요약 = 표시 인원·검색 중 서버 요청 0 (26항목)
 10. PC 담당 코치 탭·수강/상담 회원 전환 (12-18): `PLATFORM=1 PROJ=demo-lead<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead.js` (26항목)
 11. 수강권 삭제·수동 종료 (12-18): `PLATFORM=1 PROJ=demo-del<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pass-del.js` (27항목). 서버 단위: functions/test/pass-del.test.js
+12. 회원 계정·링크 → 회원앱 탭 (12-19): `PROJ=demo-appacct<새 이름(소문자)> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-appacct.js`
+   과제 탭 = 체크표·등록된 과제·과제 추가 + 바로가기 1줄(계정·이용·링크·오늘과제 문구 DOM 0) · 과제 등록/체크/수정 · 회원앱 탭 같은 회원 ID 선택 → 로그인(발급·새 비밀번호·끄기)·이용 상태(정기 알림·정지·해제)·최신 주소 복사·처음 등록 안내 · 목록 즉시 갱신 · PC 1440 / 12.9" 패드 가로·세로 / 폰 390 (42항목)
