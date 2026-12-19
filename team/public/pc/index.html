@@ -2684,7 +2684,7 @@ const payYmAdd = (ym, n) => { const t = +ym.slice(0, 4) * 12 + (+ym.slice(5)) - 
 const payYmL = ym => ym.slice(0, 4) + '년 ' + (+ym.slice(5)) + '월';
 const payK = a => a.slot + '~' + a.gen, paySum = xs => (xs || []).reduce((n, x) => n + Number(x.amount || 0), 0);
 const paySrc = a => a.pay.snap || a.pay;
-const payItems = e => (e.items || []).length ? `<details class="small"><summary class="muted">항목 ${e.items.length}건</summary>${e.items.map(x => `<div>${esc(String(x.date || '').slice(5))} ${esc(x.name || '')} · ${esc(x.t || '')}</div>`).join('')}</details>` : '';   // [12-18] 확인필요 항목 (펼치면 회원·사유)   // 확정된 정산은 확정 때 금액
+const payItems = e => (e.items || []).length ? `<details class="small"><summary class="muted">항목 ${e.items.length}건</summary>${e.items.map(x => `<div>${x.date ? esc(String(x.date).slice(5)) + ' ' : ''}${esc(x.name || '')} · ${esc(x.t || '')}${x.amount != null ? ' · ' + (x.amount < 0 ? '−' : '') + won(Math.abs(x.amount)) : ''}</div>`).join('')}</details>` : '';   // [12-18] 확인필요 항목 (펼치면 회원·사유)   // 확정된 정산은 확정 때 금액
 const payErr = e => PAY_ERR[e.message] || ('처리하지 못했어요 (' + e.message + ')');
 async function payLoad(ym, force) {
   if (!force && PAYX.data[ym] && !PAYX.data[ym].stale) return;
@@ -2735,7 +2735,8 @@ function payAdjBlock(a, v) {   // [12-19] 강사 상세 맨 위: 접힌 조정 �
   const p = a.pay, s = paySrc(a), st = p.state, open = PAYX.ask && PAYX.ask.k === 'adj', can = st === 'draft' && !v.closed && a.slot !== '?';
   const adjB = (s.bonus || []).filter(x => x.adj), adjD = (s.deduct || []).filter(x => x.adj);
   const sum = [p.baseAdj ? '기본급 ' + won(p.baseAdj.amount) + ' (이 달만 조정)' : '기본급 설정값', '보너스 ' + won(paySum(s.bonus)) + (adjB.length ? ' (수기 조정 ' + won(paySum(adjB)) + ')' : ''), '기타 차감 ' + (paySum(s.deduct) ? '−' : '') + won(paySum(s.deduct)) + (adjD.length ? ' (수기 조정 ' + won(paySum(adjD)) + ')' : '')].join(' · ');
-  const rd = p.refDiff && p.refDiff.n ? `<p class="small" style="margin:0 0 8px"><b>참고 차액 ${won(p.refDiff.amount)}</b> <span class="muted">· 수강권 예외 회당 기준 − 실제 지급액, ${p.refDiff.n}건 (고정 금액 방식이라 계산에 안 쓰였어요. 자동으로 넣지 않아요)</span></p>` : '<p class="small muted" style="margin:0 0 8px">참고 차액 없음</p>';
+  const sg = n => (n < 0 ? '−' : '+') + won(Math.abs(n)), R = p.refDiff || {}, RA = R.applied || {}, RP = R.pending || {};
+  const rd = R.n ? `<p class="small" style="margin:0 0 8px"><b>참고 차액 ${sg(R.amount)}</b> <span class="muted">· ${[RA.n ? `오버라이드 반영분 ${sg(RA.amount)} (${RA.n}건, 이미 지급액에 들어 있어요)` : '', RP.n ? `미반영분 ${sg(RP.amount)} (${RP.n}건, 고정 금액 방식이라 계산에 안 쓰였어요 · 수기 조정 참고)` : ''].filter(Boolean).join(' · ')} · 자동으로 넣지 않아요</span></p>` : '<p class="small muted" style="margin:0 0 8px">참고 차액 없음</p>';
   return `<div class="adjBox" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px"><div class="bar" style="margin:0"><button class="btn small" data-act="payAdjToggle"${can || open ? '' : ' disabled'}>${open ? '▾' : '▸'} 기본급 조정 · 보너스 · 기타 차감</button><span class="small">${esc(sum)}</span></div>
     ${open ? `<div style="margin-top:8px">${rd}${can ? payMoneyEdit(a) : ''}</div>` : ''}</div>`;
 }

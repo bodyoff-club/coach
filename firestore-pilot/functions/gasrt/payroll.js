@@ -170,9 +170,17 @@ function payAmounts_(a, ym) {
   a.pay = { cats: cats, base: base, baseAdj: rec && rec.baseAdj || null, baseSet: pay ? Number(pay.base || 0) : null, bonus: rec ? rec.bonus || [] : [], deduct: rec ? rec.deduct || [] : [],
     unlinked: a.logs.filter(function (l) { return l.unlinked; }).length, lessons: lessons, total: base + lessons + sum(rec && rec.bonus) - sum(rec && rec.deduct), issues: issues, costChanged: a.logs.filter(function (l) { return l.newUnit != null; }).length,
     state: rec ? rec.state || 'draft' : 'draft', paidOn: rec && rec.paidOn || '', paidAmount: rec && rec.paidAmount != null ? rec.paidAmount : null, snap: rec && rec.snap || null, recLog: rec && rec.log || [] };
-  // [12-19] 참고 차액: 고정 금액 방식 강사에게 넣은 '수강권 예외 회당 기준'은 계산에 안 쓰여서, (예외 회당 기준 − 실제 지급액) 합만 보여 줘요. 자동 입력은 안 해요
-  const rd = a.logs.filter(function (l) { return l.ov && l.ov.kind === 'unit' && pay && pay.mode !== 'pct' && l.amount != null && !l.issue && (l.cat === 'reg' || (l.cat === 'noshow' && payType_(l.kind) === 'reg')); });
-  a.pay.refDiff = { n: rd.length, amount: rd.reduce(function (s, l) { return s + (l.ov.value - l.amount); }, 0) };
+  // [12-19] 참고 차액 (자동 입력 없음): 수강권 오버라이드가 있는 정규 수업마다
+  //   반영분 = 오버라이드로 바뀐 금액 (비율 %, 비율 방식의 회당 기준 — 이미 지급액에 들어 있음) = 지금 금액 − 오버라이드 없을 때 금액
+  //   미반영분 = 고정 금액 방식의 회당 기준 오버라이드 (계산에 안 쓰임) = 예외 회당 기준 − 지금 금액 → 수기 조정 참고
+  const rdA = { n: 0, amount: 0 }, rdP = { n: 0, amount: 0 };
+  if (pay && a.slot !== '?') a.logs.forEach(function (l) {
+    if (!l.ov || l.amount == null || l.issue || !(l.cat === 'reg' || (l.cat === 'noshow' && payType_(l.kind) === 'reg'))) return;
+    if (l.ov.kind === 'unit' && pay.mode !== 'pct') { rdP.n++; rdP.amount += l.ov.value - l.amount; return; }
+    const b = payLine_(Object.assign({}, l, { ov: null, unit: l.unitBase !== undefined ? l.unitBase : l.unit }), pay);
+    if (b.amount != null) { rdA.n++; rdA.amount += l.amount - b.amount; }
+  });
+  a.pay.refDiff = { n: rdA.n + rdP.n, amount: rdA.amount + rdP.amount, applied: rdA, pending: rdP };
   const rk = {}, need = {}; a.logs.forEach(function (l) { (l.review || []).forEach(function (y) { rk[y.k] = 1; if (!y.seen) need[l.id] = 1; }); });
   a.pay.review = { keys: Object.keys(rk), lessons: a.logs.filter(function (l) { return l.review; }).length, need: a.pay.state === 'draft' && !a.pay.snap ? Object.keys(need).length : 0, at: rec && rec.reviewed ? rec.reviewed.at : '' };
   if (a.pay.snap) a.pay.changed = a.pay.snap.total !== a.pay.total || a.pay.snap.sig !== a.sig;   // 확정 뒤 기록·금액이 바뀜 (확정 금액은 그대로)
@@ -274,7 +282,13 @@ function teamPay_(req, who) {
       const logIt = function (what, before, after, why, items) {   // items = [12-18] 확인필요 항목 (회원·날짜·사유) — 이력 줄을 펼치면 보여요
         const x = items && items.length ? { items: items } : {};
         next.log = (next.log || []).concat([Object.assign({ at: now, by: who.slot, act: what, before: before, after: after, why: why || '' }, x)]).slice(-100); payLog_(ym, Object.assign({ at: now, by: who.slot, act: what, slot: slot, gen: gen, before: before, after: after, why: why || '' }, x)); };
-      const reviewItems = function (a) { return a.logs.filter(function (l) { return l.review; }).slice(0, 60).map(function (l) { return { date: l.date, name: l.name, t: l.review.map(function (y) { return y.t; }).join(', ') }; }); };
+      const reviewItems = function (a) { return a.logs.filter(function (l) { return l.review; }).slice(0, 60).map(function (l) { return { date: l.date, name: l.name, t: l.review.map(function (y) { return y.t; }).join(', '), amount: l.amount }; }); };
+      const moneyItems = function (r) {   // [12-19] 기본급 조정·보너스·기타 차감 (수기 조정 구분) — 이력 줄을 펼치면 사유·금액
+        const out = []; if (r.baseAdj) out.push({ name: '기본급 조정', t: r.baseAdj.why, amount: r.baseAdj.amount });
+        (r.bonus || []).forEach(function (x) { out.push({ name: x.adj ? '수기 조정(+)' : '보너스', t: x.why, amount: x.amount }); });
+        (r.deduct || []).forEach(function (x) { out.push({ name: x.adj ? '수기 조정(−)' : '기타 차감', t: x.why, amount: -x.amount }); });
+        return out;
+      };
       if (act === 'adj') {   // 그 달 기본급 조정·보너스·기타 차감 (확정 전만, 강사 설정은 바뀌지 않아요)
         if (st !== 'draft') throw new Error('CONFIRMED');
         if (payClosed_(ym)) throw new Error('CLOSED');
@@ -286,7 +300,7 @@ function teamPay_(req, who) {
         if (req.deduct !== undefined) next.deduct = payMoneyList_(req.deduct);
         teamSave_('payroll', id, next);
         const b = payCoachOf_(ym, slot, gen);
-        logIt('기본급·보너스·차감 변경', a.pay.total, b.pay.total, '');
+        logIt('기본급·보너스·차감 변경', a.pay.total, b.pay.total, '', moneyItems(next));
       } else if (act === 'review') {   // [12-18] 확인필요 항목 '확인됨' (대표, 확정 전)
         if (st !== 'draft') throw new Error('CONFIRMED');
         if (!a.pay.review.keys.length) throw new Error('NO_CHANGE');
@@ -297,7 +311,7 @@ function teamPay_(req, who) {
         if (a.pay.issues.length) throw new Error('HAS_ISSUES');
         next.state = 'confirmed'; next.snap = paySnap_(a); next.trial = payTrial_(ym);
         if (a.pay.review.keys.length) next.reviewed = payReviewed_(row, a, now, who);   // 확정 = 그 달 확인필요 항목도 확인한 것으로
-        logIt(payTrial_(ym) ? '검증용 확정' : '확정', null, a.pay.total, a.pay.review.lessons ? '확인필요 ' + a.pay.review.lessons + '건 포함' : '', reviewItems(a));
+        logIt(payTrial_(ym) ? '검증용 확정' : '확정', null, a.pay.total, a.pay.review.lessons ? '확인필요 ' + a.pay.review.lessons + '건 포함' : '', reviewItems(a).concat(moneyItems(row)));
       } else if (act === 'unconfirm') {
         if (st === 'paid') throw new Error('PAID');
         if (st !== 'confirmed') throw new Error('NOT_CONFIRMED');
