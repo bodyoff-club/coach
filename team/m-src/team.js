@@ -579,19 +579,28 @@
       if (admin && p.costChanged && !p.snap) out.push('<p class=warn>결제금액이 바뀐 수강권 수업 ' + p.costChanged + '건 ' + bt('변경 예상 보기', 'TEAM.payRebase(' + payReg(a) + ')', 'mini') + '</p>');
       return out.join('');
     };
+    // [12-19] 강사 상세 맨 위: 접힌 조정 영역 (지금 조정액 한 줄 요약 + 참고 차액 한 줄, 자동 입력 없음)
+    const payAdjTop = a => {
+      if (!admin || a.slot === '?') return '';
+      const p = a.pay, s = p.snap || p, v = PAY[month] || {}, can = p.state === 'draft' && !v.closed, k = payReg(a);
+      const ab = (s.bonus || []).filter(x => x.adj), ad = (s.deduct || []).filter(x => x.adj);
+      const sum = [p.baseAdj ? '기본급 ' + won(p.baseAdj.amount) + ' (이 달만 조정)' : '기본급 설정값', '보너스 ' + won(sumOf(s.bonus)) + (ab.length ? ' (수기 조정 ' + won(sumOf(ab)) + ')' : ''), '기타 차감 ' + (sumOf(s.deduct) ? '−' : '') + won(sumOf(s.deduct)) + (ad.length ? ' (수기 조정 ' + won(sumOf(ad)) + ')' : '')].join(' · ');
+      const rd = p.refDiff && p.refDiff.n ? '<p><b>참고 차액 ' + won(p.refDiff.amount) + '</b> <small class=muted>수강권 예외 회당 기준 − 실제 지급액, ' + p.refDiff.n + '건 (고정 금액 방식이라 계산에 안 쓰였어요. 자동으로 넣지 않아요)</small></p>' : '<p><small class=muted>참고 차액 없음</small></p>';
+      return '<details class="box pad adjTop"><summary><b>기본급 조정 · 보너스 · 기타 차감</b><small style="display:block;color:#8a877f">' + esc(sum) + '</small></summary>' + rd + (can ? bt('조정 입력', 'TEAM.payAdj(' + k + ')', 'mini') : '') + '</details>';
+    };
     const payActions = a => {
       if (!admin || a.slot === '?') return '';
       const k = payReg(a), st = a.pay.state, v = PAY[month] || {};
       if (st === 'paid') return '<p class=muted>지급 완료 · ' + esc(a.pay.paidOn) + ' · ' + won(a.pay.paidAmount) + (v.trial ? ' (검증용 기록)' : '') + '</p>';
       if (st === 'confirmed') return '<div class=pair>' + bt('지급 완료', 'TEAM.payPaid(' + k + ')', 'btn') + bt('확정 취소', 'TEAM.payUnconfirm(' + k + ')', 'btn') + '</div>';
-      return (v.closed ? '' : bt('기본급 조정 · 보너스 · 기타 차감', 'TEAM.payAdj(' + k + ')', 'mini')) + bt((v.trial ? '검증용 ' : '') + '정산액 확정', 'TEAM.payConfirm(' + k + ')', 'btn');
+      return bt((v.trial ? '검증용 ' : '') + '정산액 확정', 'TEAM.payConfirm(' + k + ')', 'btn');
     };
     W.personalPayroll = c => {
       if (!admin && c !== me()) return '';
       const v = PAY[month]; if (!v || !v.coaches) return '';
       const a = coachPay(c);
       if (!a) return box(row('이번 달 급여', '<span class="pill level1">수업 없음</span>') + '<p class=muted>이 달에 정산할 수업이 없어요.</p>');
-      return '<section class="box pad payout"><div class=line><h2 class=grow>' + esc(a.alias) + ' · ' + labelMonth() + '</h2><span class="pill ' + (a.pay.state === 'paid' ? 'level2' : 'level1') + '">' + (admin ? PSTATE[a.pay.state] : a.pay.state === 'draft' ? '예상 급여' : PSTATE[a.pay.state]) + '</span></div></section>' + payTable(a) + payWarn(a) + payActions(a);
+      return '<section class="box pad payout"><div class=line><h2 class=grow>' + esc(a.alias) + ' · ' + labelMonth() + '</h2><span class="pill ' + (a.pay.state === 'paid' ? 'level2' : 'level1') + '">' + (admin ? PSTATE[a.pay.state] : a.pay.state === 'draft' ? '예상 급여' : PSTATE[a.pay.state]) + '</span></div></section>' + payAdjTop(a) + payTable(a) + payWarn(a) + payActions(a);
     };
     W.payrollOverview = () => {
       const v = PAY[month]; if (!admin || !v || !v.coaches) return '';
@@ -600,7 +609,7 @@
         + list.map(a => { const k = payReg(a); return '<button class=payrollRow onclick="TEAM.payCoach(' + k + ')"><span class=grow><b>' + esc(a.alias) + '</b><small>인정 ' + a.total + '회' + (a.pay.issues.length ? ' · 확인 필요 ' + a.pay.issues.length : '') + (a.pay.review && a.pay.review.need ? ' <span class="pill review">확인필요 ' + a.pay.review.need + '</span>' : '') + '</small></span><span><b>' + won(a.pay.snap ? a.pay.snap.total : a.pay.total) + '</b><small>' + PSTATE[a.pay.state] + '</small></span></button>'; }).join('')
         + '</section>' + box(fold('정산 처리 이력', (v.log || []).slice().reverse().map(e => '<div style="margin:0 0 10px"><small>' + esc(String(e.at).slice(5, 16).replace('T', ' ')) + ' · ' + esc(crew[T.cI(e.by)] || e.by) + '</small><br>' + esc(e.act) + (e.slot ? ' · ' + esc(crew[T.cI(e.slot)] || e.slot) : '') + (e.before != null || e.after != null ? ' · ' + wonN(e.before) + ' → ' + wonN(e.after) : '') + (e.why ? ' · ' + esc(e.why) : '') + ((e.items || []).length ? '<details><summary class=muted>항목 ' + e.items.length + '건</summary>' + e.items.map(x => '<small style="display:block">' + esc(String(x.date || '').slice(5)) + ' ' + esc(x.name || '') + ' · ' + esc(x.t || '') + '</small>').join('') + '</details>' : '') + '</div>').join('') || empty));
     };
-    T.payCoach = k => { const a = T.payA[k]; panel(esc(a.alias) + ' · ' + labelMonth(), payTable(a) + payWarn(a) + payActions(a)); };
+    T.payCoach = k => { const a = T.payA[k]; panel(esc(a.alias) + ' · ' + labelMonth(), payAdjTop(a) + payTable(a) + payWarn(a) + payActions(a)); };
     const lineRow = (l, a) => '<div class=logrow><span class=grow>' + esc(md(l.date)) + ' · ' + esc(l.name) + '<small>' + (l.src ? esc(l.src) + (l.writer && l.writer !== l.slot ? ' · 작성 ' + esc(crew[T.cI(l.writer)] || l.writer) : '') + ' · ' : '') + esc(l.kind) + (l.status && l.status !== '진행' ? ' · ' + esc(l.status) : '') + (l.passType ? ' · ' + l.passType + ' ' + l.regular + '회권' : '') + (l.unit != null ? ' · 회당 기준 ' + won(l.unit) : '') + (l.rule ? ' · ' + esc(l.rule) : '') + (l.src && l.src !== '일지 강사' ? ' · ' + l.src : '') + (l.issue ? ' · <b class=warn>' + esc(l.issue) + '</b>' : '') + (l.newUnit != null ? ' · 결제금액 변경 → ' + won(l.newUnit) + ' (예상 ' + wonN(l.newAmount) + ')' : '') + (l.review || []).map(y => ' <span class="pill ' + (y.seen || (a && a.pay.snap) ? '' : 'review') + '">' + esc(y.t) + '</span>').join('') + '</small></span><b>' + (l.amount == null ? '–' : won(l.amount)) + '<small>' + (l.cat === 'none' ? '급여 미인정' : '급여 인정') + '</small></b>' + (admin && a && !a.pay.snap && !(PAY[month] || {}).closed && l.id ? bt('강사', 'TEAM.payTeacher(\'' + l.id + '\')', 'mini') : '') + '</div>';
     T.payLines = (k, cat) => {
       const a = T.payA[k], src = a.pay.snap ? a.pay.snap.lines : a.logs, ls = src.filter(l => l.cat === cat), none = cat === 'noshow' ? src.filter(l => l.cat === 'none' && l.status !== '진행') : src.filter(l => l.cat === 'none' && l.status === '진행' && (cat === 'reg' ? !['서비스', '체험 PT'].includes(l.kind) : l.kind === (cat === 'svc' ? '서비스' : '체험 PT')));

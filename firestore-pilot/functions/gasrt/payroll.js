@@ -170,6 +170,9 @@ function payAmounts_(a, ym) {
   a.pay = { cats: cats, base: base, baseAdj: rec && rec.baseAdj || null, baseSet: pay ? Number(pay.base || 0) : null, bonus: rec ? rec.bonus || [] : [], deduct: rec ? rec.deduct || [] : [],
     unlinked: a.logs.filter(function (l) { return l.unlinked; }).length, lessons: lessons, total: base + lessons + sum(rec && rec.bonus) - sum(rec && rec.deduct), issues: issues, costChanged: a.logs.filter(function (l) { return l.newUnit != null; }).length,
     state: rec ? rec.state || 'draft' : 'draft', paidOn: rec && rec.paidOn || '', paidAmount: rec && rec.paidAmount != null ? rec.paidAmount : null, snap: rec && rec.snap || null, recLog: rec && rec.log || [] };
+  // [12-19] 참고 차액: 고정 금액 방식 강사에게 넣은 '수강권 예외 회당 기준'은 계산에 안 쓰여서, (예외 회당 기준 − 실제 지급액) 합만 보여 줘요. 자동 입력은 안 해요
+  const rd = a.logs.filter(function (l) { return l.ov && l.ov.kind === 'unit' && pay && pay.mode !== 'pct' && l.amount != null && !l.issue && (l.cat === 'reg' || (l.cat === 'noshow' && payType_(l.kind) === 'reg')); });
+  a.pay.refDiff = { n: rd.length, amount: rd.reduce(function (s, l) { return s + (l.ov.value - l.amount); }, 0) };
   const rk = {}, need = {}; a.logs.forEach(function (l) { (l.review || []).forEach(function (y) { rk[y.k] = 1; if (!y.seen) need[l.id] = 1; }); });
   a.pay.review = { keys: Object.keys(rk), lessons: a.logs.filter(function (l) { return l.review; }).length, need: a.pay.state === 'draft' && !a.pay.snap ? Object.keys(need).length : 0, at: rec && rec.reviewed ? rec.reviewed.at : '' };
   if (a.pay.snap) a.pay.changed = a.pay.snap.total !== a.pay.total || a.pay.snap.sig !== a.sig;   // 확정 뒤 기록·금액이 바뀜 (확정 금액은 그대로)

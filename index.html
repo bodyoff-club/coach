@@ -2724,13 +2724,20 @@ function payLineTbl(a) {
 function payMoneyEdit(a) {
   const p = a.pay, row = (k, x, i) => `<div class="bar"><input type="number" min="0" step="1" data-pay="${k}a" data-i="${i}" value="${x ? x.amount : ''}" placeholder="금액 (원)" style="max-width:150px"><input data-pay="${k}w" data-i="${i}" maxlength="100" value="${esc(x ? x.why : '')}" placeholder="사유·메모" style="max-width:320px"><label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-pay="${k}j" data-i="${i}"${x && x.adj ? ' checked' : ''} style="width:auto">수기 조정</label></div>`;
   const list = (k, xs, n) => { const l = (xs || []).slice(); while (l.length < n) l.push(null); return l.map((x, i) => row(k, x, i)).join(''); };
-  return `<div class="panel"><h3>기본급 조정 · 보너스 · 기타 차감 <span class="muted small">세전 금액만 다뤄요 (3.3%·4대보험 제외). 금액마다 사유가 필요해요.</span></h3>
-    <p class="small muted" style="margin:0 0 6px">기본급 설정 ${p.baseSet == null ? '미설정' : won(p.baseSet)} · 이 달만 바꾸려면 금액과 사유를 적어 주세요 (강사 설정은 그대로).</p>
+  return `<div><p class="small muted" style="margin:0 0 6px">세전 금액만 다뤄요 (3.3%·4대보험 제외). 금액마다 사유가 필요해요. 기본급 설정 ${p.baseSet == null ? '미설정' : won(p.baseSet)} · 이 달만 바꾸려면 금액과 사유를 적어 주세요 (강사 설정은 그대로).</p>
     <div class="bar"><input type="number" min="0" step="1" id="payBaseA" value="${p.baseAdj ? p.baseAdj.amount : ''}" placeholder="이 달 기본급 (비우면 설정값)" style="max-width:220px"><input id="payBaseW" maxlength="100" value="${esc(p.baseAdj ? p.baseAdj.why : '')}" placeholder="사유 (입사·퇴사·교체 등)" style="max-width:320px"></div>
     ${p.unlinked ? `<div class="msg" style="margin:8px 0">수강권 삭제로 미연결된 수업 ${p.unlinked}건이 있어요. 회당 기준이 없으면 0원으로 계산돼요. 필요하면 아래에 금액과 메모를 적고 '수기 조정'에 체크해 주세요 (보너스·차감과 구분돼 보여요).</div>` : ''}
     <h4 style="margin:10px 0 4px">보너스</h4>${list('b', p.bonus, Math.max(1, (p.bonus || []).length) + (PAYX.more.b || 0))}<button class="btn small" data-act="payMore" data-v="b">＋ 보너스 추가</button>
     <h4 style="margin:10px 0 4px">기타 차감</h4>${list('d', p.deduct, Math.max(1, (p.deduct || []).length) + (PAYX.more.d || 0))}<button class="btn small" data-act="payMore" data-v="d">＋ 기타 차감 추가</button>
     <div class="bar" style="margin-top:10px"><button class="btn primary small" data-act="payAdjSave">저장</button></div></div>`;
+}
+function payAdjBlock(a, v) {   // [12-19] 강사 상세 맨 위: 접힌 조정 영역 + 지금 조정액 한 줄 요약 + 참고 차액 한 줄 (자동 입력 없음)
+  const p = a.pay, s = paySrc(a), st = p.state, open = PAYX.ask && PAYX.ask.k === 'adj', can = st === 'draft' && !v.closed && a.slot !== '?';
+  const adjB = (s.bonus || []).filter(x => x.adj), adjD = (s.deduct || []).filter(x => x.adj);
+  const sum = [p.baseAdj ? '기본급 ' + won(p.baseAdj.amount) + ' (이 달만 조정)' : '기본급 설정값', '보너스 ' + won(paySum(s.bonus)) + (adjB.length ? ' (수기 조정 ' + won(paySum(adjB)) + ')' : ''), '기타 차감 ' + (paySum(s.deduct) ? '−' : '') + won(paySum(s.deduct)) + (adjD.length ? ' (수기 조정 ' + won(paySum(adjD)) + ')' : '')].join(' · ');
+  const rd = p.refDiff && p.refDiff.n ? `<p class="small" style="margin:0 0 8px"><b>참고 차액 ${won(p.refDiff.amount)}</b> <span class="muted">· 수강권 예외 회당 기준 − 실제 지급액, ${p.refDiff.n}건 (고정 금액 방식이라 계산에 안 쓰였어요. 자동으로 넣지 않아요)</span></p>` : '<p class="small muted" style="margin:0 0 8px">참고 차액 없음</p>';
+  return `<div class="adjBox" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px"><div class="bar" style="margin:0"><button class="btn small" data-act="payAdjToggle"${can || open ? '' : ' disabled'}>${open ? '▾' : '▸'} 기본급 조정 · 보너스 · 기타 차감</button><span class="small">${esc(sum)}</span></div>
+    ${open ? `<div style="margin-top:8px">${rd}${can ? payMoneyEdit(a) : ''}</div>` : ''}</div>`;
 }
 function paySetPanel() {   // 급여 설정 (대표): 모바일 강사 설정과 같은 7항목 + 적용 시작 월. 저장 전 예상 금액 확인
   const S = PAYX.set; if (!S) return '';
@@ -2810,12 +2817,12 @@ function vPay() {
       else if (st === 'confirmed') acts = ask.k === 'paid' ? `<input type="date" id="payOn" value="${todayISO()}" style="max-width:170px"><input type="number" id="payAmt" min="0" step="1" value="${p.snap ? p.snap.total : p.total}" style="max-width:160px"><button class="btn small primary" data-act="payPaidGo">지급 완료 기록</button><button class="btn small" data-act="payCancel">취소</button>`
         : ask.k === 'unconfirm' ? `<input id="payWhy" maxlength="100" placeholder="확정 취소 사유 (필수)" style="max-width:280px"><button class="btn small danger" data-act="payUnconfirmGo">확정 취소</button><button class="btn small" data-act="payCancel">취소</button>`
         : `<button class="btn small primary" data-act="payAsk" data-v="paid">지급 완료</button><button class="btn small" data-act="payAsk" data-v="unconfirm">확정 취소</button>`;
-      else acts = `<button class="btn small primary" data-act="payConfirm"${p.issues.length ? ' disabled' : ''}>${v.trial ? '검증용 ' : ''}정산액 확정 (${won(p.total)})</button>${v.closed ? '' : `<button class="btn small" data-act="payAsk" data-v="adj">기본급 조정 · 보너스 · 기타 차감</button>`}<button class="btn small" data-act="paySet" data-id="${esc(a.slot)}">급여 설정</button>`;
+      else acts = `<button class="btn small primary" data-act="payConfirm"${p.issues.length ? ' disabled' : ''}>${v.trial ? '검증용 ' : ''}정산액 확정 (${won(p.total)})</button><button class="btn small" data-act="paySet" data-id="${esc(a.slot)}">급여 설정</button>`;
     }
     if (!adm) acts = a.ack && a.ack.valid ? `<p class="muted small">${payYmL(ym)} 정산 ${a.total}회 확인 완료</p>` : `<button class="btn small primary" data-act="payAck"${a.missing.length || v.closed || ym >= payYmNow() ? ' disabled' : ''}>${payYmL(ym)} 정산 ${a.total}회 확인 완료</button>${ym >= payYmNow() ? '<span class="small muted">달이 끝난 뒤 확인할 수 있어요</span>' : ''}`;
     const hist = adm && (p.recLog || []).length ? `<details><summary class="small">이 강사 처리 이력 ${p.recLog.length}건</summary>${appTbl(['일시', '처리', '전', '후', '사유'], p.recLog.slice().reverse().map(e => [esc(String(e.at).slice(0, 16).replace('T', ' ')), esc(e.act), e.before == null ? '' : typeof e.before === 'number' ? won(e.before) : esc(JSON.stringify(e.before)), e.after == null ? '' : typeof e.after === 'number' ? won(e.after) : esc(JSON.stringify(e.after)), esc(e.why || '') + payItems(e)]))}</details>` : '';
     det = `<div class="panel"><h3>${esc(a.alias)} · ${payYmL(ym)} <span class="chip ${st === 'draft' ? 'none' : 'ok'}">${adm ? PAY_ST[st] : st === 'draft' ? '예상 급여' : PAY_ST[st]}</span></h3>
-      ${warn.join('')}<div class="bar" style="flex-wrap:wrap">${acts}</div>${payLineTbl(a)}${hist}</div>${adm && ask.k === 'adj' && st === 'draft' ? payMoneyEdit(a) : ''}`;
+      ${adm && a.slot !== '?' ? payAdjBlock(a, v) : ''}${warn.join('')}<div class="bar" style="flex-wrap:wrap">${acts}</div>${payLineTbl(a)}${hist}</div>`;
   }
   const log = adm && (v.log || []).length ? `<div class="panel"><details><summary>정산 처리 이력 ${v.log.length}건</summary>${appTbl(['일시', '처리자', '처리', '강사', '전', '후', '사유'], v.log.slice().reverse().map(e => [esc(String(e.at).slice(0, 16).replace('T', ' ')), esc(staffName(e.by) || e.by || ''), esc(e.act), esc(e.slot ? staffName(e.slot) || e.slot : ''), e.before == null ? '' : typeof e.before === 'number' ? won(e.before) : esc(String(e.before)), e.after == null ? '' : typeof e.after === 'number' ? won(e.after) : esc(String(e.after)), esc(e.why || '') + payItems(e)]))}</details></div>` : '';
   const setBtns = adm ? `<div class="bar" style="flex-wrap:wrap"><span class="small muted">급여 설정</span>${PX.staff.filter(s => s.code === 'admin' || s.active !== false).map(s => `<button class="btn small${PAYX.set && PAYX.set.slot === s.code ? ' primary' : ''}" data-act="paySet" data-id="${esc(s.code)}">${esc(payStaffN(s))}${s.pay ? '' : ' (미설정)'}</button>`).join('')}</div>` : '';
@@ -2830,6 +2837,7 @@ function payAction(a, t) {
     case 'payOpen': PAYX.open = PAYX.open === id ? '' : id; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
     case 'payCat': PAYX.cat = v; renderAll(); return true;
     case 'payAsk': PAYX.ask = { k: v }; PAYX.more = {}; renderAll(); return true;
+    case 'payAdjToggle': PAYX.ask = PAYX.ask && PAYX.ask.k === 'adj' ? null : { k: 'adj' }; PAYX.more = {}; renderAll(); return true;
     case 'payCancel': PAYX.ask = null; renderAll(); return true;
     case 'payCsv': payCsv(V); return true;
     case 'payAck': payDo({ act: 'ack' }, '확인했어요'); return true;

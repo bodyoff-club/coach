@@ -41,6 +41,14 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   ok((await row.locator('.chip.review').innerText()).includes('확인필요 ' + s1.pay.review.need), 'PC 대표: 강사 줄에 확인필요 배지');
   await row.click(); await pg.waitForTimeout(300);
   ok((await pg.locator('#main').innerText()).includes('정산 예외 · 지인 할인'), 'PC 상세: 수업 줄에 사유 표시');
+  const rdN = s1.pay.refDiff;
+  ok(rdN && rdN.n >= 1 && rdN.amount === rdN.n * 120000, '서버: 참고 차액 = (150,000 − 30,000) × ' + (rdN && rdN.n) + '건', rdN);
+  const box0 = await pg.locator('.adjBox').innerText();
+  ok(/기본급 설정값 · 보너스 0원 · 기타 차감 0원/.test(box0) && !box0.includes('참고 차액'), 'PC: 조정 영역 기본 접힘 + 한 줄 요약');
+  await pg.click('[data-act=payAdjToggle]'); await pg.waitForTimeout(200);
+  const box1 = await pg.locator('.adjBox').innerText();
+  ok(box1.includes('참고 차액 ' + rdN.amount.toLocaleString('ko-KR') + '원') && (await pg.inputValue('[data-pay=ba][data-i="0"]')) === '', 'PC: 펼치면 참고 차액 한 줄, 입력칸은 비어 있음 (자동 입력 없음)');
+  await pg.click('[data-act=payAdjToggle]'); await pg.waitForTimeout(200);
   // 모바일: 같은 배지
   const m = await br.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }); m.on('pageerror', e => errs.push('m ' + e.message)); m.on('dialog', d => d.accept());
   await m.goto(B + '/m/index.html'); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm button');
@@ -48,6 +56,9 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   await m.evaluate(y => { month = y; go(4); scheduleView(1); }, ym); await m.waitForFunction(y => TEAM.pay[y] && TEAM.pay[y].coaches, ym, { timeout: 10000 }); await m.waitForTimeout(400);
   const mh = await m.evaluate(() => payrollOverview());
   ok(String(mh).includes('확인필요 ' + s1.pay.review.need), '모바일 대표: 강사별 급여에 같은 확인필요 배지', );
+  const at = await m.evaluate(al => { const k = TEAM.payA.findIndex(a => a.alias === al); TEAM.payCoach(k); const d = document.querySelector('#sheet details.adjTop'); return d ? { open: d.open, txt: d.textContent } : null; }, s1.alias).catch(e => 'ERR ' + e.message);
+  ok(at && at.open === false && at.txt.includes('기본급 설정값') && at.txt.includes('참고 차액'), '모바일 강사 시트: 맨 위 접힌 조정 영역 + 요약', at);
+  await m.evaluate(() => sheet.close()).catch(() => {});
   const me = await m.evaluate(id => { const i = people.findIndex(x => x && x._id === id); payEdit(i); return document.querySelector('#sheet details') ? document.querySelector('#sheet details').open : null; }, cid).catch(e => 'ERR ' + e.message);
   ok(me === true && (await m.inputValue('#sheet input[name=ovVal]')) === '150000' && (await m.isChecked('#sheet input[name=payFlag]')), '모바일 결제 수정: 저장된 예외 값이 펼쳐져 보임', me);
   // 확인됨 → 배지 사라짐 (PC)

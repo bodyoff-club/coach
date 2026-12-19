@@ -51,7 +51,8 @@ const won = v => Number(v).toLocaleString('ko-KR') + '원';
   ok(l2 && l2.src === '대표 지정' && l2.writer === 'admin' && l2.teacherLog.slice(-1)[0].why === '대신 수업', '실제 진행 강사 지정 → 그 강사에게 · 작성자 따로 · 변경 이력');
   // 조정: 보너스 2건 (＋ 추가) · 기타 차감
   await m.click('tr[data-act=payOpen]:has-text("' + s1.alias + '")'); await m.waitForTimeout(300);
-  await m.click('[data-act=payAsk][data-v=adj]'); await m.waitForTimeout(200);
+  ok(await m.locator('.adjBox').count() === 1 && !(await m.locator('[data-pay=ba]').count()) && /기본급 설정값 · 보너스 0원/.test(await m.locator('.adjBox').innerText()), '조정 영역: 상세 맨 위, 기본 접힘, 한 줄 요약');
+  await m.click('[data-act=payAdjToggle]'); await m.waitForTimeout(200);
   await m.fill('[data-pay=ba][data-i="0"]', '50000'); await m.fill('[data-pay=bw][data-i="0"]', '우수 강사');
   await m.click('[data-act=payMore][data-v=b]'); await m.waitForTimeout(200);
   ok(await m.inputValue('[data-pay=ba][data-i="0"]') === '50000', '＋ 추가해도 적던 값 유지');
