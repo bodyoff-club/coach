@@ -92,7 +92,7 @@ function payReviewOf_(l) {
   const out = [], reg = l.cat === 'reg' || (l.cat === 'noshow' && payType_(l.kind) === 'reg');
   if (l.flag) out.push({ k: 'F:' + l.passId + ':' + l.flag.memo, t: '정산 예외' + (l.flag.memo ? ' · ' + l.flag.memo : '') });
   if (l.ov && reg) out.push({ k: 'O:' + l.passId + ':' + l.ov.kind + ':' + l.ov.value + ':' + l.ov.from, t: '수강권 예외 ' + (l.ov.kind === 'pct' ? l.ov.value + '%' : '회당 기준 ' + l.ov.value + '원') });
-  if (l.zero && reg) out.push({ k: 'Z:' + l.passId, t: '결제금액 0원' });
+  if (l.zero && reg) out.push({ k: 'Z:' + l.passId + (l.zero === true ? '' : ':' + l.zero), t: '결제금액 0원' });
   if (l.unlinked) out.push({ k: 'U:' + l.id, t: '수강권 미연결' });
   return out;
 }
@@ -124,7 +124,10 @@ function payMonth_(ym) {
     if (p) {   // [12-18] 정산 예외·오버라이드·0원 (확인필요 배지용, 오버라이드 회당 기준은 계산에 씀)
       const ov = payOvOf_(p, ym); if (ov) { l.ov = ov; if (ov.kind === 'unit' && bs) { l.unitBase = l.unit; l.unit = ov.value; } }
       if (p.payFlag && p.payFlag.on) l.flag = { memo: String(p.payFlag.memo || '') };
-      if (bs && Number(p.cost || 0) === 0) l.zero = true;
+      if (bs && Number(p.cost || 0) === 0) {   // [12-19] 0원 확인 키에 '마지막으로 0원이 된 결제 수정 시각'을 붙여, 금액을 고쳤다가 다시 0원이 되면 새로 확인필요로 떠요
+        var z = ''; (p.log || []).forEach(function (g) { if (g && g.act === 'pay' && g.cost && Number(g.cost[1]) === 0 && Number(g.cost[0]) !== 0) z = String(g.at || ''); });
+        l.zero = z || true;
+      }
     }
     if (p && bs && Number(p.regular) > 0 && !(l.ov && l.ov.kind === 'unit')) { const nu = Math.round(Number(p.cost || 0) / Number(p.regular)); if (nu !== l.unit) l.newUnit = nu; }   // 결제금액이 바뀐 수강권 (대표 확인 후 재계산)
     get(slot || '?', slot ? gen : 0).logs.push(l);

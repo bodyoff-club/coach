@@ -80,7 +80,7 @@ const passPay = (cid, id, payOv, payFlag) => api({ op: 'tpass', act: 'pay', clie
   rec(5, '12월 확인필요 (A·B·0원·미연결)', 4, c4.pay.review.need);
   v = await api({ op: 'tpay', act: 'review', ym: DEC, slot: 'staff1', gen: 1 }); rec(5, '확인됨 뒤 12월 배지 · 금액 변화', [0, c4.pay.total], [co(v, 'staff1').pay.review.need, co(v, 'staff1').pay.total]);
   const j5 = await month(JAN), c5j = co(j5, 'staff1');
-  rec(5, '1월: 같은 0원 수강권은 다시 안 뜸 · 새 미연결 1건만', [[], ['수강권 미연결'], 1], [(line(j5, 'staff1', 'r5z_2027-01-06').review || []).filter(y => !y.seen).map(y => y.t), (line(j5, 'staff1', 'r5v_2027-01-07').review || []).filter(y => !y.seen).map(y => y.t), c5j.pay.review.need], '엣지: 0원 수강권에 나중에 결제금액을 넣으면 0원 사유가 사라지고, 다시 0원으로 바꾸면 예전 확인 기록 때문에 안 떠요');
+  rec(5, '1월: 같은 0원 수강권은 다시 안 뜸 · 새 미연결 1건만', [[], ['수강권 미연결'], 1], [(line(j5, 'staff1', 'r5z_2027-01-06').review || []).filter(y => !y.seen).map(y => y.t), (line(j5, 'staff1', 'r5v_2027-01-07').review || []).filter(y => !y.seen).map(y => y.t), c5j.pay.review.need], '엣지(12-19 수정): 0원 수강권 금액을 고쳤다가 다시 0원으로 되돌리면 확인필요가 다시 떠요 (단위 시험)');
 
   // 6. 수기 조정·보너스 → 확정 → 처리 이력에 회원·사유·금액
   await api({ op: 'tpay', act: 'adj', ym: DEC, slot: 'admin', gen: 1, bonus: [{ amount: 30000, why: '회당 40,000 차액 3회', adj: true }, { amount: 20000, why: '우수 강사' }], deduct: [{ amount: 5000, why: '비품' }] });

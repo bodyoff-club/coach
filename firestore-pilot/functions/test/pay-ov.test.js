@@ -97,3 +97,13 @@ test('강사 등록 때 정산 예외 체크·메모', async () => {
   const p = (await coach(A, { op: 'tall', full: true })).passes.find(x => x._id === r.id);
   assert.deepStrictEqual([p.payFlag.on, p.payFlag.memo, p.payFlag.by], [true, '패키지 분할', 'step1']);
 });
+
+test('0원 수강권: 금액을 고쳤다가 다시 0원으로 되돌리면 확인필요가 다시 떠요', async () => {
+  const z = async () => (await month(CUR)).coaches.flatMap(a => a.logs).find(l => l.id === 'c2z_' + CUR + '-02');
+  await coach(A, { op: 'batch', ops: [{ col: 'training', op: 'put', id: 'c2z_' + CUR + '-02', data: { clientId: 'c2', date: CUR + '-02', ex: '수업', status: '진행', kind: '정규 PT', use: '차감', salary: '', coach: 'step1', gen: 1 } }] });
+  await run('passSettle_', ['c2']); await run('bumpCols_', [['training']]);
+  let l = await z(); assert.deepStrictEqual(l.review.map(y => [y.t, y.seen]), [['결제금액 0원', true]], '앞 달에 확인한 0원 수강권은 안 떠요');
+  const pp = (cost, pays) => coach(A, { op: 'tpass', act: 'pay', clientId: 'c2', id: 'P2', cost, payments: pays, paid: day(1), reason: '금액 정정' });
+  assert.ok((await pp(500000, [{ method: '카드', amount: 500000 }])).ok); l = await z(); assert.ok(!l.review, '금액 넣으면 0원 사유 없음');
+  assert.ok((await pp(0, [])).ok); l = await z(); assert.deepStrictEqual(l.review.map(y => [y.t, y.seen]), [['결제금액 0원', false]], '다시 0원 → 확인필요 다시');
+});
