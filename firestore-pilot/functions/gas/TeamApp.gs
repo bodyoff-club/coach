@@ -553,6 +553,7 @@ function passOp_(req, who) {
     const until = String(req.until || ''), reason = String(req.reason || '').trim().slice(0, 200);
     if (!isDate_(until) || until < today || !reason || !U.aStart || U.aEnd < today || U.aStart > today || p.stop) throw new Error('BAD_REQ');   // 이용 중인 수강권만 (이용 예정은 홀딩할 필요 없어요)
     if (p.hold && p.hold[0] <= today && today <= p.hold[1]) throw new Error('ON_HOLD');
+    if (trainingNow_().some(function (r) { return r.clientId === cid && r.passId === p._id && r.date >= today && r.date <= until; })) throw new Error('HOLD_HAS_LESSON');   // [12-20] 홀딩 기간에 이미 차감된 수업이 있으면 막아요 (PC 화면만 막던 것을 서버에서도)
     const days = 1 + (Date.parse(until) - Date.parse(today)) / 86400000;
     data = { hold: [today, until], holdReason: reason, holds: (p.holds || []).concat(p.hold ? [p.hold] : []).slice(-20), log: (p.log || []).concat([passLog_(who, 'hold', { hold: [today, until], reason: reason, end: [U.aEnd, addDay_(U.aEnd, days)] })]) };
     if (isAfter) data.ext = (Number(p.ext) || 0) + days; else data.end = addDay_(p.end, days);
@@ -561,8 +562,11 @@ function passOp_(req, who) {
     const back = 1 + (Date.parse(p.hold[1]) - Date.parse(today)) / 86400000;
     data = { hold: p.hold[0] === today ? null : [p.hold[0], addDay_(today, -1)] };
     if (isAfter) data.ext = Math.max(0, (Number(p.ext) || 0) - back); else data.end = addDay_(p.end, -back);
-    data.log = (p.log || []).concat([passLog_(who, 'unhold', { end: [U.aEnd, addDay_(U.aEnd, -back)] })]);
+    data.log = (p.log || []).concat([passLog_(who, 'unhold', { held: data.hold || null, was: p.hold, back: back, end: [U.aEnd, addDay_(U.aEnd, -back)] })]);   // [12-20] 실제 홀딩 기간·당긴 일수도 남겨요
     settle = {};
+  } else if (req.act === 'period') {   // [12-20] 이용기간(시작일·만료일) 수정 — 대표만, 사유 필수, 변경 이력
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    return passPeriod_(req, who, cl, p, U);
   } else if (req.act === 'pay') {   // 결제금액·결제수단·결제일 수정은 대표만
     if (!isAdmin) throw new Error('FORBIDDEN');
     const cost = intIn_(req.cost, 0, 1e9), paid = String(req.paid || p.paid), reason = String(req.reason || '').trim().slice(0, 200);
@@ -577,7 +581,7 @@ function passOp_(req, who) {
     if (!isDate_(date) || date > today || (U.aStart && date < U.aStart) || !reason) throw new Error('BAD_REQ');
     const st = { date: date, reason: reason, amount: amount, status: amount > 0 ? '대기' : '중단', by: who.slot, at: new Date().toISOString(), coach: ownerOf_(cl) };
     data = { stop: st, log: (p.log || []).concat([passLog_(who, 'stop', { date: date, amount: amount, reason: reason })]) };
-    if (p.hold && p.hold[1] > date) data.hold = p.hold[0] > date ? null : [p.hold[0], date];
+    if (p.hold && p.hold[1] > date) { data.hold = p.hold[0] > date ? null : [p.hold[0], date]; st.hold = p.hold; }   // [12-20] 잘린 홀딩은 중단 기록에 남겨 '중단 취소' 때 되살려요
     settle = { from: addDay_(date, 1), pass: p._id };   // 중단일 다음 날부터 이 수강권에 배정된 수업은 다시 배정 (환불 대기 중이면 차감 대기)
     notice_(amount > 0 ? '환불 요청' : '수강 중단', { member: cl.name, clientId: cid, passId: p._id, slot: st.coach, coach: staffRow_(st.coach).alias, by: who.slot, read: isAdmin && amount === 0, detail: (amount > 0 ? '환불 요청 ' + amount + '원 · ' : '') + date + ' 중단 · ' + reason });
   } else if (req.act === 'refund') {   // 실제 환불 완료 기록은 대표만 (환불액·환불일·환불수단). 매출현황에 환불일 기준으로 빠져요
@@ -592,6 +596,7 @@ function passOp_(req, who) {
     if (!isAdmin) throw new Error('FORBIDDEN');
     if (!p.stop || p.stop.status === '완료') throw new Error('BAD_REQ');
     data = { stop: null, stops: (p.stops || []).concat([Object.assign({}, p.stop, { canceled: new Date().toISOString(), canceledBy: who.slot })]), log: (p.log || []).concat([passLog_(who, 'unstop', { date: p.stop.date })]) };
+    if (p.stop.hold) data.hold = p.stop.hold;   // [12-20] 중단 때 잘린 홀딩을 되살려요 (만료일은 홀딩 때 이미 늘어나 있어서 그대로)
     settle = { from: addDay_(p.stop.date, 1), pass: '*' };   // 중단 취소 → 그 뒤 수업을 처음 순서대로 다시 배정
   } else throw new Error('BAD_OP');
   applyOps_('passes', [{ op: 'patch', id: p._id, data: data }]);
@@ -624,11 +629,8 @@ function passDel_(req, who, cl, p) {
   if (linked.length && pol.lessons === 'block') return { ok: false, error: 'HAS_LESSONS_BLOCKED', lessons: list };
   if (pol.payLock) {
     const months = {}; linked.forEach(function (r) { months[String(r.date).slice(0, 7)] = 1; });
-    const locked = Object.keys(months).filter(function (ym) {
-      if (typeof payClosed_ === 'function' && payClosed_(ym)) return true;
-      return typeof payRows_ === 'function' && payRows_().some(function (x) { return x.kind === 'rec' && x.ym === ym && x.state && x.state !== 'draft'; });
-    });
-    if (locked.length) return { ok: false, error: 'PAY_LOCKED', months: locked.sort(), lessons: list };
+    const locked = payLockedMonths_(months);
+    if (locked.length) return { ok: false, error: 'PAY_LOCKED', months: locked, lessons: list };
   }
   if (linked.length && Number(req.confirm) !== linked.length) return { ok: false, error: 'HAS_LESSONS', policy: pol.lessons, lessons: list };
   const copy = JSON.parse(JSON.stringify(p)); delete copy._id;
@@ -646,6 +648,66 @@ function passDel_(req, who, cl, p) {
   notice_('수강권 삭제', { member: cl.name, clientId: cid, passId: p._id, slot: slot, coach: staffRow_(slot).alias, by: who.slot, read: true, reason: reason, pass: copy, lessons: moved, policy: pol.lessons,
     detail: Number(p.regular) + '회권' + (Number(p.service) ? '+서비스 ' + p.service + '회' : '') + ' · ' + (p.paid || '') + ' 결제 ' + Number(p.cost || 0) + '원 · 사유: ' + reason + (linked.length ? ' · 연결 수업 ' + linked.length + '건 ' + (pol.lessons === 'reassign' ? '다시 배정' : '미연결') : '') });
   return { ok: true, deleted: p._id, policy: pol.lessons, lessons: moved };
+}
+/* [12-20 진우님] 수강권 이용기간(시작일·만료일) 수정 — 대표만, 사유 필수, 변경 이력(log act 'period')
+   - 지정일 수강권: 시작일·만료일을 바꿔요. 신규 결제는 차감 시작일(from)도 시작일과 같이, 이관 수강권은 이관 기준일이 새 기간 안이어야 해요.
+   - 소진 후 자동 시작 수강권: 시작 전이면 수정할 수 없어요(NOT_STARTED). 시작 뒤 만료일만 바꾸면 연장 일수(ext)로, 시작일까지 바꾸면 지정일 수강권으로 바꿔요.
+   - 홀딩 기간은 새 이용기간 안이어야 해요(HOLD_RANGE). 홀딩으로 늘어난 일수는 지금 만료일에 이미 들어 있어요.
+   - 새 기간 밖으로 나가는 이 수강권의 차감 수업은 연결을 풀고 처음 순서대로 다시 배정해요(다른 수강권·없으면 차감 대기). 새로 기간 안에 들어온 차감 대기 수업은 이 수강권에서 차감해요.
+     배정이 바뀌는 수업이 있으면 먼저 목록만 돌려주고(HAS_LESSONS), 대표가 건수를 확인해 다시 보내야(confirm = 건수) 바꿔요.
+   - 급여 정산이 확정·지급·마감된 달의 수업 배정이 바뀌면 막아요(PAY_LOCKED, 소급 반영 없음). */
+function payLockedMonths_(months) {
+  return Object.keys(months).filter(function (ym) {
+    if (typeof payClosed_ === 'function' && payClosed_(ym)) return true;
+    return typeof payRows_ === 'function' && payRows_().some(function (x) { return x.kind === 'rec' && x.ym === ym && x.state && x.state !== 'draft'; });
+  }).sort();
+}
+function passPeriod_(req, who, cl, p, U) {
+  const cid = cl._id, today = today_(), reason = String(req.reason || '').trim().slice(0, 200);
+  if (reason.length < 2) throw new Error('NEED_REASON');
+  if (p.stop) throw new Error('STOPPED');
+  const isAfter = passMode_(p) === 'after';
+  if (isAfter && !U.aStart) throw new Error('NOT_STARTED');
+  const oldS = isAfter ? U.aStart : String(p.start || ''), oldE = isAfter ? U.aEnd : String(p.end || '');
+  const start = String(req.start || oldS), end = String(req.end || oldE);
+  if (!isDate_(start) || !isDate_(end) || start > end || start > addDay_(today, 366) || end > addDay_(today, 3660)) throw new Error('BAD_PASS_DATE');
+  if (start === oldS && end === oldE) throw new Error('NO_CHANGE');
+  const hold = p.hold && p.hold[1] >= today ? p.hold : null;   // 지금·앞으로의 홀딩
+  if (hold && (hold[0] < start || hold[1] > end)) throw new Error('HOLD_RANGE');
+  const data = {};
+  if (isAfter && start === oldS) data.ext = Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1 - Math.max(1, Number(p.days) || 1);   // 자동 시작 그대로, 만료일만
+  else {
+    if (isAfter) { data.startMode = 'date'; data.ext = null; data.converted = { from: 'after', at: new Date().toISOString(), days: Number(p.days) || 0, ext: Number(p.ext) || 0, aStart: U.aStart }; }
+    data.start = start; data.end = end;
+    if (p.type === 'migrate') { if (!(p.from >= start && p.from <= end)) throw new Error('BAD_FROM'); }
+    else data.from = start;
+  }
+  // 배정이 어떻게 바뀌는지 미리 계산 (저장 전)
+  const np = Object.assign({}, p, data); Object.keys(data).forEach(function (k) { if (data[k] === null) delete np[k]; });
+  const nFrom = passMode_(np) === 'date' ? (np.type === 'migrate' ? np.from : np.start) : start;
+  const tr = trainingNow_().filter(function (r) { return r.clientId === cid; });
+  const out = {}; tr.forEach(function (r) { if (r.passId === p._id && (r.date < nFrom || r.date > end)) out[r._id] = 1; });
+  const sim = tr.map(function (r) { return out[r._id] ? Object.assign({}, r, { passId: null, basis: null }) : r; });
+  const P2 = passesNow_().filter(function (x) { return x.clientId === cid; }).map(function (x) { return x._id === p._id ? np : x; });
+  const plan0 = planOf_(cid), plan1 = passPlan_(P2, sim, today);
+  const ch = [];
+  tr.forEach(function (r) {
+    if (!lessonDebit_(r) || r.unlinked) return;
+    const a0 = r.passId || (plan0.assign[r._id] && plan0.assign[r._id].passId) || '', a1 = (plan1.assign[r._id] && plan1.assign[r._id].passId) || '';
+    if (a0 !== a1) ch.push({ id: r._id, date: r.date, kind: r.kind || '', status: r.status || '진행', from: a0, to: a1, wait: a1 ? '' : (plan1.miss[r._id] || 'none') });
+  });
+  ch.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  const months = {}; ch.forEach(function (x) { months[String(x.date).slice(0, 7)] = 1; });
+  const locked = payLockedMonths_(months);
+  if (locked.length) return { ok: false, error: 'PAY_LOCKED', months: locked, lessons: ch };
+  if (ch.length && Number(req.confirm) !== ch.length) return { ok: false, error: 'HAS_LESSONS', lessons: ch };
+  data.log = (p.log || []).concat([passLog_(who, 'period', { start: [oldS, start], end: [oldE, end], reason: reason, lessons: ch.length })]);
+  applyOps_('passes', [{ op: 'patch', id: p._id, data: data }]);
+  PLANS_ = null;
+  if (Object.keys(out).length) { applyOps_('training', Object.keys(out).map(function (id) { return { op: 'patch', id: id, data: { passId: null, basis: null } }; })); PLANS_ = null; }
+  const moved = passSettle_(cid);
+  bumpCols_(moved || Object.keys(out).length ? ['passes', 'training'] : ['passes']);
+  return { ok: true, start: start, end: end, lessons: ch };
 }
 /* 매출현황 (대표만): 신규 결제는 결제일, 환불은 실제 환불일 기준. 이관 수강권 결제는 매출에서 빼요(환불은 실제로 나간 돈이라 넣어요) */
 function salesMonth_(req) {
