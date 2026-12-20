@@ -1134,6 +1134,29 @@ const SCHED_COLS_ = ['bookings', 'agenda'];
 const SCHED_TYPES_ = ['정규', '서비스', '체험', '개인일정'];
 const SCHED_KIND_ = { '정규': '정규 PT', '서비스': '서비스', '체험': '체험 PT' };   // 당일 취소·노쇼 수업일지의 수업 유형
 const SCHED_HOURS_ = { wk: ['08:00', '22:00'], we: ['08:00', '22:00'] };
+const SCHED_REASONS_ = ['회원 개인 사정', '건강·부상', '업무·학업', '강사 사정', '센터 사정', '기타'];   // [12-20] 취소·불참·변경 사유 코드 (선택)
+/* [12-20] 취소·불참·변경 사유: 코드(선택) + 메모 + 참조(수강권 홀딩·중단, 수업일지 — 같은 회원 기록만, 원문은 복사하지 않고 그 기록을 가리켜요) + 보강 필요 */
+function schedReason_(req, b) {
+  const code = SCHED_REASONS_.indexOf(req.code) >= 0 ? req.code : '', why = String(req.reason || '').trim().slice(0, 200);
+  var ref = null;
+  const r = req.ref && typeof req.ref === 'object' ? req.ref : null, k = r ? String(r.kind || '') : '', id = r ? String(r.id || '').slice(0, 80) : '';
+  if (b.clientId && (k === 'hold' || k === 'stop')) {
+    const p = crow_('passes').filter(function (x) { return x._id === id; })[0];
+    if (p && p.clientId === b.clientId && (k === 'stop' ? !!p.stop : !!(p.hold || (p.log || []).some(function (l) { return l.act === 'hold'; })))) ref = k === 'hold' ? { kind: k, id: id, at: String(r.at || '').slice(0, 40) } : { kind: k, id: id };
+  } else if (b.clientId && k === 'lesson') {
+    const t = trainingNow_().filter(function (x) { return x._id === id; })[0];
+    if (t && t.clientId === b.clientId) ref = { kind: k, id: id };
+  }
+  return { code: code, why: why, ref: ref, makeup: req.makeup ? true : false };
+}
+function schedRefText_(ref) {   // 참조한 기록의 지금 사유 (수업일지 '사유' 칸에 적을 때만)
+  if (!ref) return '';
+  if (ref.kind === 'lesson') { const t = trainingNow_().filter(function (x) { return x._id === ref.id; })[0]; return t ? String(t.reason || t.note || '') : ''; }
+  const p = crow_('passes').filter(function (x) { return x._id === ref.id; })[0]; if (!p) return '';
+  if (ref.kind === 'stop') return p.stop ? '수강 중단: ' + String(p.stop.reason || '') : '';
+  const l = (p.log || []).filter(function (x) { return x.act === 'hold' && (!ref.at || x.at === ref.at); }).pop();
+  return '홀딩: ' + String((l && l.reason) || p.holdReason || '');
+}
 const SCHED_PAST_ = 42, SCHED_AHEAD_ = 120, SCHED_SERIES_MAX_ = 200;
 function schedMin_(t) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(t || '')); if (!m) throw new Error('BAD_TIME'); return Number(m[1]) * 60 + Number(m[2]); }
 function schedClock_(v) { return ('0' + Math.floor(v / 60)).slice(-2) + ':' + ('0' + (v % 60)).slice(-2); }
@@ -1255,7 +1278,7 @@ function schedOp_(req, who) {
     return Object.assign(res, { ids: ops.map(function (o) { return o.id; }), skipped: conflicts.map(function (c) { return c.date + ' · ' + c.why; }) });
   }
   if (act === 'edit') {
-    const b = mineB(String(req.id || '')), base = schedBase_(req, who, b), to = String(req.date || b.date);
+    const b = mineB(String(req.id || '')), base = schedBase_(req, who, b), to = String(req.date || b.date), rs = schedReason_(req, b);
     if (!isDate_(to)) throw new Error('BAD_DATE');
     if (schedClosed_(b.date)) throw new Error('CLOSED');
     if (b.state === '노쇼') throw new Error('DONE_BOOKING');
@@ -1267,7 +1290,7 @@ function schedOp_(req, who) {
     if (bad.length) return { ok: false, error: 'CONFLICT', conflicts: bad.slice(0, 20), n: bad.length };
     const ops = rows.map(function (x, i) {
       const moved = x.date !== items[i].date || x.time !== items[i].time || Number(x.len) !== items[i].len;
-      const d = Object.assign({}, items[i], { adjust: null, log: (x.log || []).concat([log('변경', { from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== items[i].coach ? ' ' + x.coach : ''), to: items[i].date + ' ' + items[i].time + ' ' + items[i].len + '분', moved: moved })]) });
+      const d = Object.assign({}, items[i], { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== items[i].coach ? ' ' + x.coach : ''), to: items[i].date + ' ' + items[i].time + ' ' + items[i].len + '분', moved: moved }, rs.code ? { code: rs.code } : {}, rs.why ? { why: rs.why } : {}))]) });
       if (rows.length === 1 && x.series) d.series = '';   // '이번만' 바꾸면 반복 묶음에서 빠져요 (v37)
       return { op: 'patch', id: x._id, data: d };
     });
@@ -1278,8 +1301,9 @@ function schedOp_(req, who) {
     const b = mineB(String(req.id || '')), rows = req.scope === 'future' && b.series ? seriesOf(b) : [b];
     if (rows.some(function (x) { return schedClosed_(x.date); })) throw new Error('CLOSED');
     if (rows.length > 1 && rows.some(function (x) { return schedDone_(x); })) throw new Error('LOGGED_IN_SERIES');
-    const kind = act === 'cancel' ? 'cancel' : 'del', why = String(req.reason || '').trim().slice(0, 200);
-    applyOps_('bookings', rows.map(function (x) { return { op: 'patch', id: x._id, data: { del: { at: now, by: who.slot, kind: kind, why: why }, log: (x.log || []).concat([log(kind === 'cancel' ? '취소' : '삭제', why ? { why: why } : {})]) } }; })); bumpCols_(['bookings']);
+    const kind = act === 'cancel' ? 'cancel' : 'del', rs = schedReason_(req, b), why = rs.why;
+    const extra = kind === 'cancel' ? Object.assign({}, rs.code ? { code: rs.code } : {}, rs.ref ? { ref: rs.ref } : {}, rs.makeup ? { makeup: true } : {}) : {};   // [12-20] 사유 코드·참조·보강 필요
+    applyOps_('bookings', rows.map(function (x) { return { op: 'patch', id: x._id, data: { del: Object.assign({ at: now, by: who.slot, kind: kind, why: why }, extra), log: (x.log || []).concat([log(kind === 'cancel' ? '취소' : '삭제', Object.assign(why ? { why: why } : {}, extra.code ? { code: extra.code } : {}))]) } }; })); bumpCols_(['bookings']);
     return { ok: true, n: rows.length };   // 저장한 수업일지는 그대로예요
   }
   if (act === 'cancel') {   // 당일 취소·노쇼 (하나로): 수강권 차감·급여 인정을 각각 골라서 수업일지로 남겨요
@@ -1287,14 +1311,14 @@ function schedOp_(req, who) {
     if (b.state === '노쇼') return { ok: true, already: true, lessonId: b.lessonId || '' };
     if (schedType_(b) === '개인일정') throw new Error('BAD_TYPE');
     if (b.date > today_()) throw new Error('NOT_YET');
-    const use = req.use === '차감' ? '차감' : '미차감', salary = req.salary === '인정' ? '인정' : '제외', why = String(req.reason || '').trim().slice(0, 200);
+    const use = req.use === '차감' ? '차감' : '미차감', salary = req.salary === '인정' ? '인정' : '제외', rs = schedReason_(req, b), why = rs.why, text = [rs.code, why].filter(String).join(' · ') || schedRefText_(rs.ref);
     var lessonId = '';
     if (b.clientId) {
       if (schedLogged_(b.clientId, b.date)) throw new Error('DUP_DATE');
-      const r = lessonComplete_({ clientId: b.clientId, reqId: 'bk' + b._id, rec: { date: b.date, kind: SCHED_KIND_[schedType_(b)] || '정규 PT', status: '당일 취소·노쇼', use: use, salary: salary, reason: why } }, who);
+      const r = lessonComplete_({ clientId: b.clientId, reqId: 'bk' + b._id, rec: { date: b.date, kind: SCHED_KIND_[schedType_(b)] || '정규 PT', status: '당일 취소·노쇼', use: use, salary: salary, reason: text } }, who);
       lessonId = r.id;
     }
-    applyOps_('bookings', [{ op: 'patch', id: b._id, data: { state: '노쇼', lessonId: lessonId, use: use, salary: salary, log: (b.log || []).concat([log('당일 취소·노쇼', { use: use, salary: salary, why: why })]) } }]); bumpCols_(['bookings']);
+    applyOps_('bookings', [{ op: 'patch', id: b._id, data: { state: '노쇼', lessonId: lessonId, use: use, salary: salary, reason: Object.assign({ at: now, by: who.slot, code: rs.code, why: why }, rs.ref ? { ref: rs.ref } : {}, rs.makeup ? { makeup: true } : {}), log: (b.log || []).concat([log('당일 취소·노쇼', Object.assign({ use: use, salary: salary, why: why }, rs.code ? { code: rs.code } : {}))]) } }]); bumpCols_(['bookings']);
     return { ok: true, lessonId: lessonId, use: use, salary: salary };
   }
   if (act === 'offAdd') {
@@ -1337,7 +1361,7 @@ function schedOp_(req, who) {
 /* 화면에 보내는 스케줄: 예약은 최근 6주 ~ 앞으로 120일 (그 밖은 act:'range' 로). 노쇼 처리한 일정도 기록으로 보여요 */
 function schedView_(who) {
   const t = today_(), from = addDay_(t, -SCHED_PAST_), to = addDay_(t, SCHED_AHEAD_);
-  return { from: from, to: to, hours: schedHours_(), types: SCHED_TYPES_, bookings: schedLive_('bookings').filter(function (b) { return b.date >= from && b.date <= to; }).map(function (b) { return schedOut_(b, who); }), agenda: schedLive_('agenda').filter(function (x) { return (x.kind === 'off' ? x.end : x.date) >= from; }) };
+  return { from: from, to: to, hours: schedHours_(), types: SCHED_TYPES_, reasons: SCHED_REASONS_, cancels: schedCancels_(from, to, who), bookings: schedLive_('bookings').filter(function (b) { return b.date >= from && b.date <= to; }).map(function (b) { return schedOut_(b, who); }), agenda: schedLive_('agenda').filter(function (x) { return (x.kind === 'off' ? x.end : x.date) >= from; }) };
 }
 function schedOut_(b, who) {   // 대표·일정 강사·담당 강사 = 전체, 다른 강사 = 시간표에 필요한 것만 (개인일정은 제목·메모 없이)
   const type = schedType_(b);
@@ -1347,11 +1371,15 @@ function schedOut_(b, who) {   // 대표·일정 강사·담당 강사 = 전체,
   const n = schedOwners_().n[b.clientId];
   return Object.assign(base, { clientId: b.clientId, leadId: b.leadId || '', name: n != null ? n : b.leadId ? schedLeadName_(b.leadId) : '' });
 }
+/* [12-20] 사전 취소한 예약 (사유 보기용, 시간표·겹침·정산 계산에는 안 들어가요). 대표·일정 강사·담당 강사만 */
+function schedCancels_(from, to, who) {
+  return crow_('bookings').filter(function (b) { return b.del && b.del.kind === 'cancel' && b.date >= from && b.date <= to && schedCanEdit_(b, who); }).map(function (b) { return schedOut_(b, who); });
+}
 function schedLeadName_(id) { const l = schedOwners_().l[id]; return l ? l.name : ''; }
 function schedRange_(req, who) {
   const from = String(req.from || ''), to = String(req.to || '');
   if (!isDate_(from) || !isDate_(to) || to < from || Date.parse(to) - Date.parse(from) > 93 * 86400000) throw new Error('BAD_DATE');
-  return { ok: true, from: from, to: to, bookings: schedLive_('bookings').filter(function (b) { return b.date >= from && b.date <= to; }).map(function (b) { return schedOut_(b, who); }) };
+  return { ok: true, from: from, to: to, cancels: schedCancels_(from, to, who), bookings: schedLive_('bookings').filter(function (b) { return b.date >= from && b.date <= to; }).map(function (b) { return schedOut_(b, who); }) };
 }
 /* 회원앱: 다음 수업 1건 + 앞으로의 예약 전체 + 최근 30일 예약 변경·취소 알림 (휴무일·기록 완료·노쇼 처리된 예약은 빼요) */
 function schedMember_(cid) {
