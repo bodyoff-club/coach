@@ -2298,7 +2298,7 @@ function vListParts() {
     <td class="num">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td>${chip(s.k, s.label)}</td></tr>`;
   }).join('');
   const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 고객이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 고객이 없어요. ` : ''}검색어나 구분을 바꿔 보세요.</div>` : '<div class="panel empty"><strong>아직 고객이 없어요</strong>"+ 고객 추가"로 첫 고객을 등록하세요.</div>') :
-      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${TEAMX.off ? '' : '<th>수강권</th>'}<th>특이사항 · ${md(listDate)}</th><th>과제 · ${md(listDate)}</th><th>최근 입력</th><th>수면의 질</th><th>피로</th><th>스트레스</th><th>통증</th><th class="num">7일 평균 피로</th><th>상태</th></tr></thead><tbody>${trs}</tbody></table></div>
+      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${TEAMX.off ? '' : '<th>수강권</th>'}<th title="${md(listDate)} 특이사항" aria-label="특이사항 (${md(listDate)})">특이사항</th><th title="${md(listDate)} 과제" aria-label="과제 (${md(listDate)})">과제</th><th>최근 입력</th><th>수면의 질</th><th>피로</th><th>스트레스</th><th>통증</th><th class="num">7일 평균 피로</th><th>상태</th></tr></thead><tbody>${trs}</tbody></table></div>
       <p class="muted small">특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`;
   return { filtered, rows, total, sum: listSumHtml(rows, total), tbl };
 }
