@@ -61,7 +61,8 @@ test('결제·기간·횟수 한 번에: 이미 사용한 수강권 횟수 변�
   const q = await passOf('PPp17a'), L = q.log.slice(-3);
   assert.deepStrictEqual([q.regular, q.service, q.cost, q.end, q.usage.left, q.usage.used], [25, 2, 1750000, addD(10, p.end), 22, 5]);
   assert.deepStrictEqual(L.map(l => l.act), ['pay', 'period', 'count']);
-  assert.ok(L.every(l => l.at === L[0].at && l.by === 'admin' && l.reason === '25회권으로 정정' && l.via === 'edit'));
+  assert.ok(L.every(l => l.at === L[0].at && l.by === 'admin' && l.reason === '25회권으로 정정' && l.via === 'edit' && l.grp && l.grp === L[0].grp));
+  assert.notStrictEqual(L[0].grp, q.log.find(l => l.act === 'pay' && l.via === 'edit' && l.reason === '할인 반영')?.grp, '수정마다 다른 묶음 ID');
   assert.deepStrictEqual([L[2].regular, L[2].service, L[2].left], [[30, 25], [1, 2], [26, 22]]);
   OUT.push(`p17 30+1회(5회 사용) → 25+2회: 잔여 26 → 22, 만료 ${p.end} → ${q.end}, 이력 pay·period·count`);
 });

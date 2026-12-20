@@ -42,7 +42,8 @@ const P = (pg, id) => pg.evaluate(i => { const p = PX.passes.find(x => x._id ===
   await pg.fill('[data-pf=regular]', '25'); await pg.fill('[data-pf=service]', '2');
   const cnt = await txt(pg.locator('#pfCnt'));
   t('횟수 바꾸면 잔여 26 → 22 바로 표시', cnt.includes('잔여 26회 → 22회') && cnt.includes('유료 25 → 20') && cnt.includes('서비스 1 → 2'), cnt);
-  t('이미 차감된 수강권 주의 안내 (지난 수업 그대로·새 회당 기준·만료일 그대로)', cnt.includes('이미 5회 차감된 수강권이에요') && cnt.includes('지난 수업의 차감과 급여 회당 기준은 그대로') && cnt.includes('만료일은 횟수를 바꿔도 따로 바뀌지 않아요'), cnt);
+  t('이미 차감된 수강권 주의 안내 (지난 수업 그대로·새 회당 기준·만료일 자동 변경 안 됨)', cnt.includes('이미 5회 차감된 수강권이에요') && cnt.includes('지난 수업의 차감과 급여 회당 기준은 그대로') && cnt.includes('만료일은 자동 변경되지 않아요'), cnt);
+  t('횟수 칸 아래 고정 안내: 만료일 자동 변경 안 됨', (await txt(panel(pg).locator('fieldset:has(legend:has-text("횟수"))'))).includes('만료일은 자동으로 바뀌지 않아요'));
   await shot(pg, '2-횟수-변경-주의-안내');
   // 4. 결제금액·만료일도 같이 바꾸고 저장 → 영향 확인 → 저장
   await pg.fill('[data-pf=cost]', '1750000'); await pg.fill('[data-pp="0.amount"]', '1750000'); await pg.fill('[data-pf=end]', add(p0.end, 10));
@@ -61,7 +62,9 @@ const P = (pg, id) => pg.evaluate(i => { const p = PX.passes.find(x => x._id ===
   t('이력 3건(결제·이용기간·횟수) 같은 시각·대표·사유', L.map(l => l.act).join() === 'pay,period,count' && L.every(l => l.at === L[0].at && l.by === 'admin' && l.reason === '25회권으로 정정'), L);
   await row(pg, 'PPp11a').locator('[data-act=passLog]').click(); await pg.waitForSelector('h3:has-text("변경 이력")');
   const lg = await txt(pg.locator('.panel:has(h3:has-text("변경 이력"))'));
-  t('변경 이력 화면: 횟수 전후·잔여·금액·만료·사유·(수강권 수정)', lg.includes('횟수 수정') && lg.includes('유료 30회 → 25회') && lg.includes('서비스 1회 → 2회') && lg.includes('잔여 26회 → 22회') && lg.includes('2,100,000원 → 1,750,000원') && lg.includes('만료 ' + p0.end + ' → ' + add(p0.end, 10)) && lg.includes('25회권으로 정정') && lg.includes('(수강권 수정)'), lg);
+  t('변경 이력 화면: 횟수 전후·잔여·금액·만료·사유·(수강권 수정)', lg.includes('횟수 수정') && lg.includes('유료 30회 → 25회') && lg.includes('서비스 1회 → 2회') && lg.includes('잔여 26회 → 22회') && lg.includes('2,100,000원 → 1,750,000원') && lg.includes('만료 ' + p0.end + ' → ' + add(p0.end, 10)) && lg.includes('25회권으로 정정'), lg);
+  const grp = pg.locator('.panel:has(h3:has-text("변경 이력")) tr.loggrp');
+  t('한 번의 수정 3줄이 한 칸으로 묶여 보임 (한 번에 3건·사유 한 번)', await grp.count() === 1 && (await txt(grp)).includes('한 번에 3건') && (await txt(grp)).split('25회권으로 정정').length === 2 && await grp.locator('div.small').count() === 3, await grp.count() && await txt(grp));
   if (SHOT) await pg.locator('.panel:has(h3:has-text("변경 이력"))').screenshot({ path: SHOT + '/4-변경-이력.png' });
   await pg.click('[data-act=passSelClose]');
   // 5. 차감된 횟수보다 적게 → 바로 막기 안내 + 서버도 BELOW_USED
@@ -89,6 +92,7 @@ const P = (pg, id) => pg.evaluate(i => { const p = PX.passes.find(x => x._id ===
   await pg.waitForSelector('text=저장 전에 확인해 주세요', { timeout: 10000 });
   const imp4 = await txt(panel(pg).locator('table:has(th:has-text("바뀐 뒤"))').first());
   t('영향 표: 이 수강권 소진', imp4.includes('소진'), imp4);
+  t('횟수만 바꾸면 영향 안내에 만료일 자동 변경 안 됨', (await txt(panel(pg).locator('.alert:has-text("저장 전에 확인해 주세요")'))).includes('만료일은 자동 변경되지 않아요'));
   await shot(pg, '5-소진-영향');
   await pg.click('[data-act=pfSave]:has-text("확인했어요 · 저장")'); await pg.waitForSelector('text=수강권을 수정했어요', { timeout: 10000 });
   t('다음 차감 = 자동 시작 수강권', await pg.evaluate(() => PX.plan.p04.next.regular) === 'PPp04b');

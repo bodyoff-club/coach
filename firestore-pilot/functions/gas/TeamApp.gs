@@ -829,7 +829,7 @@ function passEdit_(req, who, cl, p, U) {
     const key = hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([sim.lessons.map(function (l) { return l.id + '>' + l.to; }), sim.impact.map(function (x) { return [x.id, x.after]; }), cntLog]), Utilities.Charset.UTF_8)).slice(0, 16);
     if (String(req.confirm || '') !== key) return { ok: false, error: 'NEED_CONFIRM', key: key, lessons: sim.lessons, impact: sim.impact, used: { regular: Number(U.regular) || 0, service: Number(U.service) || 0 } };
   }
-  const base = { reason: reason, via: 'edit' }, logs = [], at = new Date().toISOString();   // 바뀐 부분마다 따로, 같은 시각
+  const at = new Date().toISOString(), base = { reason: reason, via: 'edit', grp: 'E' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36) }, logs = [];   // grp = 한 번의 수정 묶음 ID (화면에서 한 칸으로 묶어 보여 줘요)   // 바뀐 부분마다 따로, 같은 시각
   if (payLog) logs.push(Object.assign(passLog_(who, 'pay', Object.assign({}, payLog, base)), { at: at }));
   if (perLog) logs.push(Object.assign(passLog_(who, 'period', Object.assign({}, perLog, base, { lessons: sim.lessons.length })), { at: at }));
   if (cntLog) logs.push(Object.assign(passLog_(who, 'count', Object.assign({}, cntLog, base, { lessons: sim.lessons.length })), { at: at }));
