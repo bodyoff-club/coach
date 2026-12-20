@@ -1,4 +1,4 @@
-// PC 고객 목록 머리글 클릭 정렬 (12-20): 이름·구분·수강권·수면의 질 머리글 → 누를 때마다 방향 전환, 방향 아이콘·aria-sort,
+// PC 고객 목록 머리글 클릭 정렬 (12-20·12-21): 특이사항·과제 뺀 모든 머리글(이름·구분·수강권·최근 입력·수면·피로·스트레스·통증·7일 평균·상태) → 누를 때마다 방향 전환, 방향 아이콘·aria-sort,
 // 상단 '정렬' 드롭다운과 같은 값, 값 없는 회원(수면 미입력·수강권 없음)은 늘 끝, 기본은 위험도+가나다, 서버 요청 0
 // PROJ=demo-sort<새 이름> node tools/e2e/server.js hosting/out/team → node tools/e2e/pc-sort.js   (SHOT=폴더 면 화면 저장)
 const { chromium } = require('playwright');
@@ -20,11 +20,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
     PX.passes.filter(p => p.clientId === vis[2]._id).forEach(p => { p.usage = Object.assign({}, p.usage, { state: '만료' }); });   // 종료 1명
     PX.passes.filter(p => p.clientId === vis[3]._id).forEach(p => { p.usage = Object.assign({}, p.usage, { state: '이용 중', left: 0 }); });   // 잔여 0
     D.checkins = D.checkins.filter(x => ![vis[4]._id, vis[5]._id, vis[6]._id, vis[7]._id].includes(x.clientId));   // 4·5 미입력
-    D.checkins.push({ _id: 's1', clientId: vis[6]._id, date: td, sleep: 2, fatigue: 3, stress: 3 });
-    D.checkins.push({ _id: 's2', clientId: vis[7]._id, date: td, sleep: 9, fatigue: 3, stress: 3 });
+    D.checkins.push({ _id: 's1', clientId: vis[6]._id, date: td, sleep: 2, fatigue: 8, stress: 1 });
+    D.checkins.push({ _id: 's2', clientId: vis[7]._id, date: addDays(td, -3), sleep: 9, fatigue: 1, stress: 9 });
     renderAll();
   });
-  const truth = await pg.evaluate(() => visClients().map(c => { const s = stat(c._id), v = s.latest ? s.latest.sleep : null; return { name: c.name, type: typeLabel(c), k: s.k, pass: liveOf(c._id).length || upOf(c._id).length ? passTotalLeft(c._id) : null, sleep: v === null || v === undefined || v === '' ? null : +v }; }));
+  const truth = await pg.evaluate(() => { const R0 = { danger: 0, warn: 1, ok: 2 }; return visClients().map(c => { const s = stat(c._id), v = s.latest ? s.latest.sleep : null; return { name: c.name, type: typeLabel(c), k: s.k, date: s.latest ? Date.parse(s.latest.date) : null, fat: s.latest ? +s.latest.fatigue : null, str: s.latest ? +s.latest.stress : null, pain: +s.maxPain || 0, avg: s.avg7, status: s.k === 'none' ? null : R0[s.k], pass: liveOf(c._id).length || upOf(c._id).length ? passTotalLeft(c._id) : null, sleep: v === null || v === undefined || v === '' ? null : +v }; }); });
   console.log('members', truth.length, 'nopass', truth.filter(x => x.pass === null).length, 'nosleep', truth.filter(x => x.sleep === null).length, 'types', truth.filter(x => x.type === '웰니스러버').length);
   const col = new Intl.Collator('ko', { numeric: true }).compare, R = { danger: 0, warn: 1, ok: 2, none: 3 };
   const byKey = (k, dir) => truth.slice().sort((a, b) => { const x = a[k], y = b[k]; if (x === null || y === null) return (x === null) - (y === null) || col(a.name, b.name); return dir * (x - y) || col(a.name, b.name); }).map(x => x.name);
@@ -34,6 +34,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
     type: truth.slice().sort((a, b) => (a.type === '웰니스러버' ? 0 : 1) - (b.type === '웰니스러버' ? 0 : 1) || col(a.name, b.name)).map(x => x.name),
     type_d: truth.slice().sort((a, b) => (a.type === '선수' ? 0 : 1) - (b.type === '선수' ? 0 : 1) || col(a.name, b.name)).map(x => x.name),
     pass_d: byKey('pass', -1), pass: byKey('pass', 1), sleep: byKey('sleep', 1), sleep_d: byKey('sleep', -1),
+    date_d: byKey('date', -1), date: byKey('date', 1), fat_d: byKey('fat', -1), fat: byKey('fat', 1), str_d: byKey('str', -1), str: byKey('str', 1),
+    pain_d: byKey('pain', -1), pain: byKey('pain', 1), avg_d: byKey('avg', -1), avg: byKey('avg', 1), status_d: byKey('status', -1),
   };
   const st = () => pg.evaluate(() => ({
     names: [...document.querySelectorAll('#listTbl table.grid tbody tr')].map(r => r.querySelector('td b').textContent),
@@ -45,16 +47,18 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   const api0 = api;
   let s = await st();
   T('처음 = 위험도+가나다 (기본)', s.sel === 'risk' && JSON.stringify(s.names) === JSON.stringify(EXP.risk), s.sel);
-  T('처음엔 활성 머리글 없음', s.on.length === 0 && s.aria.every(a => a === 'none'), s.aria);
-  T('정렬되는 머리글 4개 (이름·구분·수강권·수면의 질)', (await pg.$$eval('th.sortth button', b => b.map(x => x.dataset.v).join())) === 'name,type,pass,sleep');
-  const steps = [['name', 'name', '▲'], ['name', 'name_d', '▼'], ['name', 'name', '▲'], ['type', 'type', '▲'], ['type', 'type_d', '▼'], ['pass', 'pass_d', '▼'], ['pass', 'pass', '▲'], ['sleep', 'sleep', '▲'], ['sleep', 'sleep_d', '▼']];
-  const lbl = { name: '이름 가나다순', name_d: '이름 역순', type: '웰니스러버 먼저', type_d: '선수 먼저', pass_d: '잔여 많은 순', pass: '잔여 적은 순', sleep: '수면 낮은 순', sleep_d: '수면 높은 순' };
+  T('처음엔 상태 머리글 ▲ (위험도 기본)', s.on.join() === 'status' && s.icon === '▲', s.on);
+  T('정렬 머리글 = 특이사항·과제 뺀 전부', (await pg.$$eval('th.sortth button', b => b.map(x => x.dataset.v).join())) === 'name,type,pass,date,sleep,fat,str,pain,avg,status');
+  const steps = [['name', 'name', '▲'], ['name', 'name_d', '▼'], ['name', 'name', '▲'], ['type', 'type', '▲'], ['type', 'type_d', '▼'], ['pass', 'pass_d', '▼'], ['pass', 'pass', '▲'], ['sleep', 'sleep', '▲'], ['sleep', 'sleep_d', '▼'],
+    ['date', 'date_d', '▼'], ['date', 'date', '▲'], ['fat', 'fat_d', '▼'], ['fat', 'fat', '▲'], ['str', 'str_d', '▼'], ['str', 'str', '▲'],
+    ['pain', 'pain_d', '▼'], ['pain', 'pain', '▲'], ['avg', 'avg_d', '▼'], ['avg', 'avg', '▲'], ['status', 'risk', '▲'], ['status', 'status_d', '▼'], ['status', 'risk', '▲']];
+  const lbl = { name: '이름 가나다순', name_d: '이름 역순', type: '웰니스러버 먼저', type_d: '선수 먼저', pass_d: '잔여 많은 순', pass: '잔여 적은 순', sleep: '수면 낮은 순', sleep_d: '수면 높은 순', date_d: '최근 입력 최신', date: '최근 입력 오래된', fat_d: '피로 높은', fat: '피로 낮은', str_d: '스트레스 높은', str: '스트레스 낮은', pain_d: '통증 높은', pain: '통증 낮은', avg_d: '7일 평균 높은', avg: '7일 평균 낮은', risk: '상태 주의 먼저(기본)', status_d: '상태 양호 먼저' };
   for (const [c, want, ic] of steps) {
     await pg.click(`th.sortth [data-act=listSortTh][data-v=${c}]`); await pg.waitForTimeout(120);
     s = await st();
     T(`${c} 클릭 → ${lbl[want]}`, JSON.stringify(s.names) === JSON.stringify(EXP[want]), JSON.stringify(s.names) === JSON.stringify(EXP[want]) ? undefined : [s.names, EXP[want]]);
     T(`  드롭다운 ${want} · 아이콘 ${ic} · aria`, s.sel === want && s.on.join() === c && s.icon === ic && s.aria.filter(a => a !== 'none').length === 1 && s.aria.includes(ic === '▲' ? 'ascending' : 'descending'), s);
-    if (process.env.SHOT && ['pass_d', 'sleep'].includes(want)) await pg.screenshot({ path: `${process.env.SHOT}/머리글-${want}.png`, clip: { x: 0, y: (await pg.locator('#listTbl').boundingBox()).y - 70, width: 1440, height: 560 } });
+    if (process.env.SHOT && ['pass_d', 'sleep', 'fat_d', 'risk'].includes(want)) await pg.screenshot({ path: `${process.env.SHOT}/머리글-${want}.png`, clip: { x: 0, y: (await pg.locator('#listTbl').boundingBox()).y - 70, width: 1440, height: 560 } });
   }
   // 값 없는 회원은 방향과 상관없이 끝
   const tail = (k, names) => { const miss = truth.filter(x => x[k] === null).map(x => x.name); return names.slice(names.length - miss.length).every(n => miss.includes(n)); };
@@ -64,7 +68,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   await pg.selectOption('#listSort', 'pass'); await pg.waitForTimeout(120); s = await st();
   T('드롭다운 수강권 적은 순 → 수강권 머리글 ▲', s.on.join() === 'pass' && s.icon === '▲' && JSON.stringify(s.names) === JSON.stringify(EXP.pass), s.on);
   await pg.selectOption('#listSort', 'risk'); await pg.waitForTimeout(120); s = await st();
-  T('드롭다운 기본 → 아이콘 해제·기본 순서', s.on.length === 0 && JSON.stringify(s.names) === JSON.stringify(EXP.risk));
+  T('드롭다운 기본 → 상태 머리글·기본 순서', s.on.join() === 'status' && JSON.stringify(s.names) === JSON.stringify(EXP.risk));
+  T('미입력 = 피로·스트레스·7일 평균·최근 입력·상태 모두 끝', ['fat', 'str', 'avg', 'date', 'status'].every(k => tail(k, EXP[k + '_d']) && (k === 'status' || tail(k, EXP[k]))));
   // 필터·검색·다시 그리기에도 정렬 유지
   await pg.click('th.sortth [data-act=listSortTh][data-v=sleep]'); await pg.selectOption('#listType', '선수'); await pg.waitForTimeout(120); s = await st();
   const wantF = EXP.sleep.filter(n => truth.find(x => x.name === n).type === '선수');

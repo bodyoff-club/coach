@@ -126,7 +126,7 @@ tr.click:hover td { background: var(--soft); }
 .chip.match { background: var(--blue-soft); color: var(--blue); }
 .banner { background: var(--blue-soft); color: #2a4fb0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
 .modetabs { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0 0 14px; } .modetabs button { border: 0; background: none; font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); } .modetabs button[aria-selected="true"] { background: var(--accent); color: #fff; font-weight: 700; } .modetabs b { margin-left: 4px; }
-table.grid th.sortth { padding: 0; } table.grid th.sortth button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; } table.grid th.sortth button:hover { color: var(--ink); } table.grid th.sortth button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } table.grid th.sortth.on { color: var(--ink); } .sorti { font-size: 10px; opacity: .35; } th.sortth.on .sorti { opacity: 1; color: var(--accent); }   /* [12-20] 고객 목록 머리글 정렬 */
+table.grid th.sortth { padding: 0; } table.grid th.sortth button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; } table.grid th.sortth button:hover { color: var(--ink); } table.grid th.sortth button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } table.grid th.sortth.on { color: var(--ink); } .sorti { font-size: 10px; opacity: .35; } th.sortth.on .sorti { opacity: 1; color: var(--accent); } table.grid th.sortth.num button { justify-content: flex-end; }   /* [12-20] 고객 목록 머리글 정렬 */
 .listbar { justify-content: space-between; } .listbar .bar-l, .listbar .bar-r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .listbar .bar-r { margin-left: auto; }   /* 고객 목록 툴바: 왼쪽 조회(검색·구분·정렬), 오른쪽 끝 액션(추가·앱 푸시) */
 .listq { display: inline-flex; gap: 4px; align-items: center; } .listq input { width: 180px; padding: 6px 10px; } .listq input::-webkit-search-cancel-button { display: none; }
 .daynav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
@@ -2437,23 +2437,34 @@ const listSearchOk = c => { const q = nameKey(listQ); return !q || nameKey(c.nam
 /* [12-20] 정렬: 상단 '정렬' 드롭다운 = 표 머리글 클릭 (같은 값 listSort 하나). 머리글을 누를 때마다 방향이 바뀌고, 다른 칸을 누르면 그 칸의 첫 방향부터.
    값이 없는 회원(수면 미입력·이용 중/예정 수강권 없음)은 방향과 상관없이 맨 끝, 같은 값끼리는 가나다순 */
 const LIST_SORTS = [   // [값, 드롭다운 이름, 머리글 칸, 방향 'a'·'d']
-  ['risk', '위험도+가나다순 (기본)'],
+  ['risk', '위험도+가나다순 (기본)', 'status', 'a'], ['status_d', '상태 양호 먼저', 'status', 'd'],
   ['name', '이름 가나다순', 'name', 'a'], ['name_d', '이름 역순', 'name', 'd'],
   ['type', '구분 웰니스러버 먼저', 'type', 'a'], ['type_d', '구분 선수 먼저', 'type', 'd'],
   ['pass_d', '수강권 잔여 많은 순', 'pass', 'd'], ['pass', '수강권 잔여 적은 순', 'pass', 'a'],
-  ['sleep', '수면의 질 낮은 순', 'sleep', 'a'], ['sleep_d', '수면의 질 높은 순', 'sleep', 'd']];
-const LIST_COL_FIRST = { name: 'name', type: 'type', pass: 'pass_d', sleep: 'sleep' };   // 처음 누를 때 방향: 가나다 · 웰니스러버 먼저 · 잔여 많은 순 · 수면 낮은 순
+  ['sleep', '수면의 질 낮은 순', 'sleep', 'a'], ['sleep_d', '수면의 질 높은 순', 'sleep', 'd'],
+  ['date_d', '최근 입력 최신 순', 'date', 'd'], ['date', '최근 입력 오래된 순', 'date', 'a'],
+  ['fat_d', '피로 높은 순', 'fat', 'd'], ['fat', '피로 낮은 순', 'fat', 'a'],
+  ['str_d', '스트레스 높은 순', 'str', 'd'], ['str', '스트레스 낮은 순', 'str', 'a'],
+  ['pain_d', '통증 높은 순', 'pain', 'd'], ['pain', '통증 낮은 순', 'pain', 'a'],
+  ['avg_d', '7일 평균 피로 높은 순', 'avg', 'd'], ['avg', '7일 평균 피로 낮은 순', 'avg', 'a']];
+const LIST_COL_FIRST = { name: 'name', type: 'type', pass: 'pass_d', sleep: 'sleep', date: 'date_d', fat: 'fat_d', str: 'str_d', pain: 'pain_d', avg: 'avg_d', status: 'risk' };   // 처음 누를 때 방향: 가나다 · 웰니스러버 먼저 · 잔여 많은 순 · 나쁜 쪽 먼저(수면 낮은·피로/스트레스/통증 높은·주의) · 최근 입력 최신
+const listNum = v => v === null || v === undefined || v === '' || isNaN(+v) ? null : +v;
 const listSortDef = () => LIST_SORTS.find(x => x[0] === listSort && !(TEAMX.off && x[2] === 'pass')) || LIST_SORTS[0];
 const listSortOk = v => LIST_SORTS.some(x => x[0] === v && !(TEAMX.off && x[2] === 'pass')) ? v : 'risk';
 const listSortKey = (col, r) => {   // null = 값 없음 → 맨 끝
   if (col === 'type') return typeLabel(r.c) === '웰니스러버' ? 0 : 1;
   if (col === 'pass') return liveOf(r.c._id).length || upOf(r.c._id).length ? passTotalLeft(r.c._id) : null;
-  if (col === 'sleep') { const v = r.s.latest ? r.s.latest.sleep : null; return v === null || v === undefined || v === '' || isNaN(+v) ? null : +v; }
+  if (col === 'sleep') return listNum(r.s.latest ? r.s.latest.sleep : null);
+  if (col === 'fat') return listNum(r.s.latest ? r.s.latest.fatigue : null);
+  if (col === 'str') return listNum(r.s.latest ? r.s.latest.stress : null);
+  if (col === 'date') { const t = r.s.latest ? Date.parse(r.s.latest.date) : NaN; return isNaN(t) ? null : t; }
+  if (col === 'pain') return +r.s.maxPain || 0;   // 통증 '없음' = 0 (값 있음)
+  if (col === 'avg') return r.s.avg7 === null || r.s.avg7 === undefined || isNaN(r.s.avg7) ? null : r.s.avg7;
+  if (col === 'status') return r.s.k === 'none' ? null : LIST_RISK[r.s.k];   // 미입력·기록 없음 = 끝
   return null;
 };
 const listSortFn = (a, b) => {
   const d = listSortDef(), col = d[2], dir = d[3] === 'd' ? -1 : 1;
-  if (!col) return LIST_RISK[a.s.k] - LIST_RISK[b.s.k] || koCmp(a.c.name, b.c.name);
   if (col === 'name') return dir * koCmp(a.c.name, b.c.name);
   const ka = listSortKey(col, a), kb = listSortKey(col, b);
   if (ka === null || kb === null) return (ka === null) - (kb === null) || koCmp(a.c.name, b.c.name);
@@ -2461,10 +2472,10 @@ const listSortFn = (a, b) => {
 };
 const listSortOpts = () => LIST_SORTS.filter(x => !(TEAMX.off && x[2] === 'pass')).map(x => `<option value="${x[0]}"${listSortDef()[0] === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('');
 // 정렬되는 머리글: 버튼 + 방향 아이콘 (지금 정렬 중인 칸만 ▲/▼, 나머지는 흐린 ↕)
-const listTh = (col, label) => {
+const listTh = (col, label, cls) => {
   const d = listSortDef(), on = d[2] === col, up = on && d[3] === 'a';
-  const txt = on ? (col === 'name' ? (up ? '가나다순' : '역순') : d[1].replace(/^\S+ /, '')) : '';
-  return `<th class="sortth${on ? ' on' : ''}" aria-sort="${on ? (up ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="listSortTh" data-v="${col}" title="${on ? esc(txt) + ' · 누르면 반대로' : '눌러서 정렬'}">${label}<span class="sorti" aria-hidden="true">${on ? (up ? '▲' : '▼') : '↕'}</span></button></th>`;
+  const txt = on ? (col === 'name' ? (up ? '가나다순' : '역순') : col === 'status' ? (up ? '주의 먼저' : '양호 먼저') : d[1].replace(/^.*(?= \S+ 순$| \S+ 먼저$)/, '').trim()) : '';
+  return `<th class="sortth${on ? ' on' : ''}${cls ? ' ' + cls : ''}" aria-sort="${on ? (up ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="listSortTh" data-v="${col}" title="${on ? esc(txt) + ' · 누르면 반대로' : '눌러서 정렬'}">${label}<span class="sorti" aria-hidden="true">${on ? (up ? '▲' : '▼') : '↕'}</span></button></th>`;
 };
 function listSumHtml(rows, total) {
   const cnt = k => rows.filter(r => r.s.k === k).length, narrowed = rows.length !== total;
@@ -2558,8 +2569,8 @@ function vListParts() {
     <td class="num">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td>${chip(s.k, s.label)}</td></tr>`;
   }).join('');
   const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 고객이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 고객이 없어요. ` : ''}검색어나 구분을 바꿔 보세요.</div>` : '<div class="panel empty"><strong>아직 고객이 없어요</strong>"+ 고객 추가"로 첫 고객을 등록하세요.</div>') :
-      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '이름')}${listTh('type', '구분')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th title="${md(listDate)} 특이사항" aria-label="특이사항 (${md(listDate)})">특이사항</th><th title="${md(listDate)} 과제" aria-label="과제 (${md(listDate)})">과제</th><th>최근 입력</th>${listTh('sleep', '수면의 질')}<th>피로</th><th>스트레스</th><th>통증</th><th class="num">7일 평균 피로</th><th>상태</th></tr></thead><tbody>${trs}</tbody></table></div>
-      <p class="muted small">이름·구분·수강권·수면의 질 머리글을 누르면 정렬되고, 한 번 더 누르면 반대 순서예요. 수면 미입력·수강권 없는 회원은 늘 맨 아래예요. 특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`;
+      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '이름')}${listTh('type', '구분')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th title="${md(listDate)} 특이사항" aria-label="특이사항 (${md(listDate)})">특이사항</th><th title="${md(listDate)} 과제" aria-label="과제 (${md(listDate)})">과제</th>${listTh('date', '최근 입력')}${listTh('sleep', '수면의 질')}${listTh('fat', '피로')}${listTh('str', '스트레스')}${listTh('pain', '통증')}${listTh('avg', '7일 평균 피로', 'num')}${listTh('status', '상태')}</tr></thead><tbody>${trs}</tbody></table></div>
+      <p class="muted small">특이사항·과제를 뺀 머리글을 누르면 정렬되고, 한 번 더 누르면 반대 순서예요. 값이 없는 회원(미입력·수강권 없음)은 늘 맨 아래예요. 특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`;
   return { filtered, rows, total, sum: listSumHtml(rows, total), tbl };
 }
 
