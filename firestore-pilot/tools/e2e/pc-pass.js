@@ -54,7 +54,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   console.log('sales', (await pg.locator('.panel', { hasText: '대표 전용 매출현황' }).textContent()).replace(/\s+/g, ' ').slice(0, 400));
   await pg.screenshot({ path: '/tmp/e2e/hub2.png', fullPage: true });
-  const nb = await pg.locator('[data-act=noticeReadAll]').count(); if (nb) { await pg.click('[data-act=noticeReadAll]'); await pg.waitForSelector('text=모두 확인했어요'); }
+  const nb = await pg.locator('[data-act=noticeCheckAll]').count(); if (nb) { await pg.click('[data-act=noticeCheckAll]'); await pg.waitForSelector('text=확인했어요'); }
   console.log('notices read', nb, await log());
   // coach view
   const p2 = await br.newPage({ viewport: { width: 1400, height: 1000 } }); p2.on('pageerror', e => errs.push('coach ' + e.message)); p2.on('dialog', d => d.accept());
@@ -73,8 +73,8 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await log();
   await pg.evaluate(() => poll()); await pg.waitForTimeout(800); console.log('admin poll', await log());
   console.log('PX.notices', await pg.evaluate(() => JSON.stringify(PX.notices.slice(-3))), await pg.evaluate(() => view));
-  await pg.waitForSelector('[data-act=noticeReadAll]'); console.log('admin notice', (await pg.locator('.panel', { hasText: '대표 알림' }).textContent()).replace(/\s+/g, ' ').slice(0, 200));
-  await pg.click('[data-act=noticeReadAll]'); await pg.waitForSelector('text=모두 확인했어요'); console.log('read', await log());
+  await pg.waitForSelector('[data-act=noticeCheckAll]'); console.log('admin notice', (await pg.locator('.panel', { hasText: '대표 알림' }).textContent()).replace(/\s+/g, ' ').slice(0, 200));
+  await pg.click('[data-act=noticeCheckAll]'); await pg.waitForSelector('text=확인했어요'); console.log('read', await log());
   // 부분 갱신을 여러 번 합친 결과 = 처음부터 다시 받은 결과?
   console.log('consistency', await pg.evaluate(async () => {
     const r = await rpc({ op: 'tall', full: true }), bad = [];

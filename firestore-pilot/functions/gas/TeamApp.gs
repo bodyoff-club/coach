@@ -19,6 +19,7 @@ function teamOp_(req, who) {
     case 'talias': return teamLocked_(function () { return teamAlias_(who.slot, req.alias, who); });
     case 'tsched': if (req.act === 'range') return schedRange_(req, who); break;   // 기간 조회는 잠그지 않아요
     case 'texam': return teamExamOne_(req, who);   // [12-18] 검사일별 결과 (작성 중이어도, 회원앱과 같은 계산·그래프 값)
+    case 'tread': if (req.act === 'list') { adminOnly_(who); return { ok: true, notices: crow_('notices') }; } break;   // [12-20] '종료·확인 포함 전체 보기' — 지우지 않고 보관한 대표 알림 전부 (평소엔 최근 200건만 받아요)
   }
   // 아래는 쓰기 요청이에요. 한 번에 하나씩 처리해서 중복 클릭·동시 저장이 섞이지 않게 해요
   return teamLocked_(function () {
@@ -31,7 +32,7 @@ function teamOp_(req, who) {
       case 'tlead': return leadSave_(req, who);
       case 'tconvert': return leadConvert_(req, who);
       case 'tpass': return passOp_(req, who);
-      case 'tread': adminOnly_(who); return noticeRead_(req);
+      case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
       case 'tsched': return schedOp_(req, who);
     }
@@ -283,8 +284,19 @@ function notice_(kind, o) {
   teamSave_('notices', id, Object.assign({ kind: kind, date: today_(), at: new Date().toISOString(), read: false }, o));
 }
 
-function noticeRead_(req) {   // 대표 알림 확인 표시
-  const want = {}; (Array.isArray(req.ids) ? req.ids : []).slice(0, 200).forEach(function (i) { want[String(i)] = 1; });
+/* [12-20 진우님] 대표 알림 '확인' 체크(검토 완료). 알림 원본은 지우지 않고 checked {at, by} 칸만 더해요.
+   확인 취소는 checked 를 지우고 unchecked {at, by} 를 남겨요. act 없이 보내면 예전처럼 '읽음'만 (모바일). */
+function noticeRead_(req, who) {
+  const want = {}; (Array.isArray(req.ids) ? req.ids : []).slice(0, 500).forEach(function (i) { want[String(i)] = 1; });
+  const now = new Date().toISOString(), by = who && who.slot || 'admin';
+  if (req.act === 'check' || req.act === 'uncheck') {
+    const on = req.act === 'check';
+    const ops2 = crow_('notices').filter(function (n) { return want[n._id] && (on ? !n.checked : !!n.checked); }).map(function (n) {
+      return { op: 'patch', id: n._id, data: on ? { read: true, readAt: n.readAt || now, checked: { at: now, by: by } } : { checked: null, unchecked: { at: now, by: by } } };
+    });
+    if (ops2.length) { applyOps_('notices', ops2); bumpCols_(['notices']); }
+    return { ok: true, n: ops2.length };
+  }
   const ops = crow_('notices').filter(function (n) { return want[n._id] && !n.read; }).map(function (n) { return { op: 'patch', id: n._id, data: { read: true, readAt: new Date().toISOString() } }; });
   if (ops.length) { applyOps_('notices', ops); bumpCols_(['notices']); }
   return { ok: true, n: ops.length };
@@ -559,7 +571,7 @@ function passOp_(req, who) {
     applyOps_('passes', [{ op: 'put', id: id, data: o }]);
     const moved = passSettle_(cid);   // 수강권이 없어 차감 대기였던 수업이 있으면 이 수강권에 배정
     bumpCols_(moved ? ['passes', 'training'] : ['passes']);
-    notice_(type === 'new' ? (isAdmin ? '수강권 등록' : '강사 수강권 등록') : '수강권 이관 등록', { member: cl.name, clientId: cid, slot: o.coach, coach: staffRow_(o.coach).alias, by: who.slot, read: isAdmin, detail: o.regular + '회권' + (o.service ? '+서비스 ' + o.service + '회' : '') + ' · ' + String(o.cost).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (o.method ? ' · ' + o.method : '') + (wait ? ' · 미결제(결제대기)' : '') + (type === 'new' ? (o.startMode === 'after' ? ' · 기존 수강권 소진 후 시작(' + o.days + '일)' : o.start > today ? ' · ' + o.start + ' 시작' : '') : ' · 매출 제외 · 기준일 ' + o.from) });
+    notice_(type === 'new' ? (isAdmin ? '수강권 등록' : '강사 수강권 등록') : '수강권 이관 등록', { member: cl.name, clientId: cid, passId: id, slot: o.coach, coach: staffRow_(o.coach).alias, by: who.slot, read: isAdmin, detail: o.regular + '회권' + (o.service ? '+서비스 ' + o.service + '회' : '') + ' · ' + String(o.cost).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (o.method ? ' · ' + o.method : '') + (wait ? ' · 미결제(결제대기)' : '') + (type === 'new' ? (o.startMode === 'after' ? ' · 기존 수강권 소진 후 시작(' + o.days + '일)' : o.start > today ? ' · ' + o.start + ' 시작' : '') : ' · 매출 제외 · 기준일 ' + o.from) });
     return { ok: true, id: id };
   }
   const p = mine.filter(function (x) { return x._id === String(req.id || ''); })[0];

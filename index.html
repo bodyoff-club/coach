@@ -1426,7 +1426,7 @@ function passTag(cid) {
   const cur = liveOf(cid)[0] || upOf(cid)[0];
   if (!cur) { const last = all.slice().sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b)))).pop(); return (all.some(pWait) ? waitChip + ' ' : '') + `<span class="chip none">${esc(pState(last) || '종료')}</span>`; }
   const al = planOf(cid).alert, up = upOf(cid).filter(p => p !== cur).reduce((a, p) => a + pUse(p).left, 0);
-  return (liveOf(cid).concat(upOf(cid)).some(pWait) ? waitChip + ' ' : '') + `<span class="chip ${al ? 'warn' : 'ok'}">${pState(cur) === '홀딩 중' ? '홀딩 · ' : ''}잔여 ${pUse(cur).left}회${up ? ' +예정 ' + up : ''}</span> <span class="muted small">${pEnd(cur) ? md(pEnd(cur)) + ' 만료' : '소진 후 시작'}</span>`;
+  return (liveOf(cid).concat(upOf(cid)).some(pWait) ? waitChip + ' ' : '') + `<span class="chip ${al ? 'warn' : 'ok'}">${pState(cur) === '홀딩 중' ? '홀딩 · ' : pState(cur) === '예정' ? '이용 예정 · ' : ''}잔여 ${pUse(cur).left}회${up ? ' +예정 ' + up : ''}</span> <span class="muted small">${pEnd(cur) ? md(pEnd(cur)) + ' 만료' : '소진 후 시작'}</span>`;
 }
 const payText = p => p.payments && p.payments.length ? p.payments.map(x => esc(x.method) + (p.payments.length > 1 ? ' ' + won(x.amount) : '')).join(' · ') : esc(p.method || '수단 미기록');
 function passRow(c, p, label, liveOrUp) {
@@ -1667,14 +1667,56 @@ function tPass(c) {
   const unlUi = unl.length ? `<div class="panel"><h3>미연결 수업 ${unl.length}건</h3>${unl.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · <span class="chip warn">미연결</span> <span class="muted">${esc(String(r.unlinked.at || '').slice(0, 10))} 수강권 삭제</span></p>`).join('')}<p class="small muted" style="margin:6px 0 0">삭제한 수강권에서 차감됐던 수업이에요. 다른 수강권에서 자동으로 차감하지 않아요. 급여는 급여 정산의 수기 조정으로 맞춰 주세요.</p></div>` : '';
   return head + form + table + sel + pendUi + unlUi + '<p class="muted small">잔여·상태·차감 순서는 서버가 수업일지로 계산해요(모바일과 같아요). 수강권이 여러 장이면 시작일 순서로 차감하고, "소진 후 자동 시작" 수강권은 앞 수강권을 다 쓴 다음 첫 차감 수업일부터 이용기간이 시작돼요.</p>';
 }
+/* [12-20 진우님] 대표 알림: 기본은 접어서 최근 3건만, 펼치면 '확인 전' 알림 전부. 알림마다 '확인' 체크(검토 완료).
+   기본 목록에서 빠지는 것: 확인한 알림 · 종료(만료·소진·중단·환불)된 수강권 알림 · 삭제 알림은 확인 전이어도 14일 지나면.
+   알림 원본은 서버에 그대로 보관하고, '종료·확인 포함 전체 보기'로 언제든 다시 봐요. */
+const NX = { open: false, all: false, list: null, more: 100 };
+const NOTICE_DEL_DAYS = 14, NOTICE_FOLD = 3;
+const NOTICE_PASS_KINDS = ['수강권 등록', '강사 수강권 등록', '수강권 이관 등록', '수강권 결제 완료', '환불 요청', '수강 중단', '수강권 환불 완료', '수강권 삭제'];
+function noticePass(n) {   // 알림 → 수강권 (예전 등록 알림은 passId 가 없어 같은 회원·등록 시각으로 찾아요)
+  if (n.passId) return { id: n.passId, p: PX.passes.find(x => x._id === n.passId) || null };
+  if (!/등록$/.test(n.kind || '') || !n.clientId || !n.at) return null;
+  const t = Date.parse(n.at), p = PX.passes.find(x => x.clientId === n.clientId && x.createdAt && Math.abs(Date.parse(x.createdAt) - t) < 120000);
+  return p ? { id: p._id, p } : null;
+}
+function noticeInfo(n, td) {
+  const lk = NOTICE_PASS_KINDS.includes(n.kind) ? noticePass(n) : null, p = lk && lk.p;
+  const age = Math.round((Date.parse(td) - Date.parse(String(n.at || n.date || td).slice(0, 10))) / 864e5);
+  let st = 'open', label = '';
+  if (n.kind === '수강권 삭제' || (lk && !p)) { st = 'del'; label = n.kind === '수강권 삭제' ? '삭제 · 기록 보관' : '수강권 삭제됨'; }
+  else if (p && !PASS_LIVE.includes(pState(p)) && pState(p) !== '예정' && !(p.stop && p.stop.status === '대기')) { st = 'ended'; label = '종료된 수강권 (' + (pState(p) || '종료') + ')'; }
+  const show = !n.checked && st !== 'ended' && !(st === 'del' && age > NOTICE_DEL_DAYS);
+  return { st, label, show, p, isNew: n.read === false && n.by && n.by !== 'admin' };
+}
+function noticePanel(byId) {
+  const td = todayISO(), src = NX.all && NX.list ? NX.list : PX.notices;
+  const rows = src.slice().reverse().map(n => ({ n, i: noticeInfo(n, td) }));
+  const def = rows.filter(x => x.i.show), nNew = def.filter(x => x.i.isNew).length;
+  const list = NX.all ? rows.slice(0, NX.more) : NX.open ? def : def.slice(0, NOTICE_FOLD);
+  const who = c => staffName(c) || '';
+  const stCell = x => { const n = x.n; if (n.checked) return `<span class="chip ok">확인</span><div class="muted small">${esc(String(n.checked.at || '').slice(5, 10).replace('-', '.'))} · ${esc(who(n.checked.by))}</div>`;
+    if (x.i.label) return `<span class="chip none">${esc(x.i.label)}</span>`; return x.i.isNew ? '<span class="chip warn">새 알림</span>' : '<span class="muted small">확인 전</span>'; };
+  const btn = x => x.n.checked ? `<button class="btn small" data-act="noticeUncheck" data-id="${esc(x.n._id)}"${passBusy ? ' disabled' : ''}>확인 취소</button>` : `<button class="btn small" data-act="noticeCheck" data-id="${esc(x.n._id)}" title="검토 완료로 표시하면 기본 목록에서 빠져요"${passBusy ? ' disabled' : ''}>✓ 확인</button>`;
+  const tr = x => { const n = x.n; return `<tr data-nid="${esc(n._id)}"${x.i.isNew && !n.checked ? ' style="background:var(--warn-soft)"' : n.checked || !x.i.show ? ' class="muted"' : ''}><td>${esc(n.date || '')}</td><td>${esc(n.kind || '')}</td><td>${n.clientId && byId[n.clientId] ? `<button class="cellbtn" data-act="passOpen" data-id="${esc(n.clientId)}">${esc(n.member || '')}</button>` : esc(n.member || '')}</td><td>${esc(n.coach || '')}</td><td class="small">${esc(n.detail || '')}</td><td>${stCell(x)}</td><td>${btn(x)}</td></tr>`; };
+  const tbl = list.length ? `<table class="grid" id="noticeTbl"><thead><tr><th>날짜</th><th>종류</th><th>회원</th><th>강사</th><th>내용</th><th>상태</th><th></th></tr></thead><tbody>${list.map(tr).join('')}</tbody></table>` : `<p class="muted small" style="margin:0">${NX.all ? '보관된 알림이 없어요' : '확인할 알림이 없어요'}</p>`;
+  const rest = NX.all ? (rows.length > NX.more ? `<button class="btn small" data-act="noticeMore" style="margin-top:6px">${rows.length - NX.more}건 더 보기</button>` : '') : !NX.open && def.length > NOTICE_FOLD ? `<button class="btn small" data-act="noticeFold" style="margin-top:6px">확인 전 ${def.length - NOTICE_FOLD}건 더 보기</button>` : '';
+  const head = `<div class="bar" style="margin:0 0 8px;flex-wrap:wrap"><h3 style="margin:0">대표 알림</h3>${def.length ? `<span class="chip warn" id="noticeCnt">확인 전 ${def.length}건</span>` : '<span class="muted small" id="noticeCnt">확인할 알림이 없어요</span>'}${nNew ? `<span class="chip warn">새 알림 ${nNew}</span>` : ''}<span class="grow"></span>
+    ${!NX.all && def.length > NOTICE_FOLD ? `<button class="btn small" data-act="noticeFold" aria-expanded="${NX.open}">${NX.open ? '접기' : '펼치기'}</button>` : ''}${!NX.all && def.length ? `<button class="btn small" data-act="noticeCheckAll"${passBusy ? ' disabled' : ''}>모두 확인 (${def.length}건)</button>` : ''}
+    <button class="btn small${NX.all ? ' primary' : ''}" data-act="noticeAll" aria-pressed="${NX.all}">${NX.all ? '☑' : '☐'} 종료·확인 포함 전체 보기</button></div>`;
+  const foot = `<p class="muted small" style="margin:6px 0 0">${NX.all ? `보관된 알림 ${rows.length}건 전체예요 (지우지 않고 보관해요). 흐린 줄은 기본 목록에서 빠진 알림이에요.` : `확인한 알림과 종료된 수강권 알림은 여기서 빠지고, 회원 수강권의 '변경 이력'에 그대로 남아요. 삭제한 수강권 알림은 ${NOTICE_DEL_DAYS}일 동안만 보여요.`}</p>`;
+  return `<div class="panel" id="noticePanel">${head}${tbl}${rest}${foot}</div>`;
+}
+async function noticeListLoad() { try { const r = await rpc({ op: 'tread', act: 'list' }); NX.list = r.notices || []; } catch (e) { NX.list = null; NX.all = false; toast(werr(e)); } }
+async function noticeCheck(ids, on) {
+  if (!ids.length) return;
+  if (await passOp({ op: 'tread', act: on ? 'check' : 'uncheck', ids }, on ? (ids.length > 1 ? ids.length + '건 확인했어요' : '확인했어요') : '확인을 취소했어요') && NX.all) { await noticeListLoad(); renderAll(); }
+}
 /* 수강권 현황 (상단 탭): 알림(대표), 환불 대기, 만료·잔여 알림, 회원별 현황, 매출현황(대표) */
 function vPassHub() {
   if (TEAMX.off) return '<div class="panel empty"><strong>수강권 관리는 TEAM 서버에서 써요</strong>지금 연결된 서버에는 수강권 기능이 없어요.</div>';
   const adm = isAdminView(), vis = visClients(), byId = {}; vis.forEach(c => { byId[c._id] = c; });
   const td = todayISO(), out = [];
-  const unread = adm ? PX.notices.filter(n => n.read === false && n.by && n.by !== 'admin') : [];
-  if (adm) out.push(`<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">대표 알림</h3>${unread.length ? `<span class="chip warn">새 알림 ${unread.length}</span><span class="grow"></span><button class="btn small" data-act="noticeReadAll">모두 확인</button>` : '<span class="muted small">새 알림이 없어요</span>'}</div>
-    ${PX.notices.length ? `<table class="grid"><thead><tr><th>날짜</th><th>종류</th><th>회원</th><th>강사</th><th>내용</th><th></th></tr></thead><tbody>${PX.notices.slice().reverse().slice(0, 30).map(n => { const nw = n.read === false && n.by && n.by !== 'admin'; return `<tr${nw ? ' style="background:var(--warn-soft)"' : ''}><td>${esc(n.date || '')}</td><td>${esc(n.kind || '')}</td><td>${n.clientId && byId[n.clientId] ? `<button class="cellbtn" data-act="passOpen" data-id="${esc(n.clientId)}">${esc(n.member || '')}</button>` : esc(n.member || '')}</td><td>${esc(n.coach || '')}</td><td class="small">${esc(n.detail || '')}</td><td>${nw ? `<button class="btn small" data-act="noticeRead" data-id="${esc(n._id)}">확인</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : ''}</div>`);
+  if (adm) out.push(noticePanel(byId));
   const waits = PX.passes.filter(p => byId[p.clientId] && p.stop && p.stop.status === '대기');
   if (waits.length) out.push(`<div class="panel"><h3>환불 대기 ${waits.length}건</h3><table class="grid"><thead><tr><th>중단일</th><th>회원</th><th>수강권</th><th>요청액</th><th>사유</th><th></th></tr></thead><tbody>${waits.map(p => `<tr><td>${esc(p.stop.date)}</td><td><b>${esc(byId[p.clientId].name)}</b> <span class="muted small">${esc(staffName(p.stop.coach || p.coach))}</span></td><td>${esc(pName(p))} · 결제 ${won(p.cost)}</td><td>${won(p.stop.amount)}</td><td class="small">${esc(p.stop.reason || '')}</td><td>${adm ? `<button class="btn small primary" data-act="passRefundGo" data-id="${esc(p._id)}">환불 완료 기록</button>` : '<span class="muted small">대표 처리 전</span>'}</td></tr>`).join('')}</tbody></table></div>`);
   const alerts = vis.map(c => { const a = planOf(c._id).alert, h = liveOf(c._id).find(p => pHeld(p) && p.hold[1] <= addDays(td, 7)); return a || h ? { c, a, h } : null; }).filter(Boolean);
@@ -4362,8 +4404,12 @@ document.addEventListener('click', async e => {
     switch (a) {
       case 'passOpen': openClient(id, 'pass'); break;
       case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } else if (pWait(p)) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'paydone', id, v: { cost: p.cost, paid: todayISO(), reason: '' }, pays: [{ method: '', amount: p.type === 'migrate' ? '' : p.cost }] }; renderAll(); } break; }
-      case 'noticeRead': await passOp({ op: 'tread', ids: [id] }, '확인했어요'); break;
-      case 'noticeReadAll': { const ids = PX.notices.filter(n => n.read === false && n.by && n.by !== 'admin').map(n => n._id); if (ids.length) await passOp({ op: 'tread', ids }, '모두 확인했어요'); break; }
+      case 'noticeRead': case 'noticeCheck': await noticeCheck([id], true); break;
+      case 'noticeUncheck': await noticeCheck([id], false); break;
+      case 'noticeReadAll': case 'noticeCheckAll': { const td = todayISO(); await noticeCheck(PX.notices.filter(n => noticeInfo(n, td).show).map(n => n._id), true); break; }
+      case 'noticeFold': NX.open = !NX.open; renderAll(); break;
+      case 'noticeMore': NX.more += 100; renderAll(); break;
+      case 'noticeAll': NX.all = !NX.all; NX.more = 100; if (NX.all) { NX.list = null; await noticeListLoad(); } renderAll(); break;
       case 'salesOpen': { const pin = ($('salesPin') || {}).value || ''; if (!pin) { toast('대표 비밀번호를 입력해 주세요'); break; } try { await salesLoad(pin); } catch (e2) { toast(e2.message === 'BAD_PASS' || e2.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요' : werr(e2)); } renderAll(); break; }
       case 'salesLock': salesKey = ''; SALES = null; renderAll(); break;
       case 'nav': view = t.dataset.v; selId = null; confirmDel = false; renderAll(); break;
