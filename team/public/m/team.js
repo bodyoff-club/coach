@@ -762,6 +762,12 @@
     W.modeBar = () => T.role === 'admin' && !admin ? '<div class=mode>' + bt('대표 화면으로 돌아가기', 'switchCoachView(true)', 'active') + '</div>' : '';
     T.rem0 = W.payReminder; W.payReminder = () => '';   // 정산 마감 알림: schedUi 의 정산 연결이 서버 마감 상태로 다시 켜요
     W.stopActions = () => ''; W.dailyCard = () => '';
+    // [12-21] 회원 상세 탭 순서: 트레이닝 · 컨디션 · 통증 · 과제 · 운동검사 (PC 와 같은 흐름). 내부 번호(t)는 그대로라 tab(1) 같은 바로가기는 그대로, 처음 열면 트레이닝
+    const TAB_ORD = [1, 0, 2, 4, 3], TAB_LBL = ['트레이닝', '컨디션', '통증', '과제', '운동검사'];
+    const pf0 = W.profile;
+    W.profile = i => pf0(i).replace(/<div class="tabs ">(?:<button[^>]*onclick="tab\(\d\)"[^>]*>[^<]*<\/button>){5}<\/div>/, () => '<div class="tabs memberTabs">' + TAB_ORD.map((n, j) => bt(TAB_LBL[j], 'tab(' + n + ')', n === t ? 'sel' : '')).join('') + '</div>');
+    const in0 = W.init;
+    W.init = i => { in0(i); if (t === 0) t = 1; };
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));
     W.exams = () => {   // 운동검사: 기능평가 · 심폐지구력 · 결과리포트(준비 중). 검사일별 [수정] = PC 와 같은 입력 화면, [결과] = 회원앱과 같은 계산·그래프 + 발행
       const k = s === 1 ? 1 : s === 2 ? 2 : 0, cid = cidOf(u), R = T.raw || {};
