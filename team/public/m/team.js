@@ -412,6 +412,7 @@
       const sb = f.querySelector('button.btn'); if (sb) sb.textContent = '저장';
       sheet.querySelectorAll('.cancelBooking').forEach(x => x.remove());   // 삭제 버튼 → '취소 · 삭제' 하나로 (사전 취소 / 당일 취소·노쇼 / 잘못 등록)
       if (b) f.insertAdjacentHTML('afterend', bt('취소 · 삭제', 'TEAM.cancelPanel(' + id + ')', 'btn cancelBooking'));
+      if (b && sb) sb.insertAdjacentHTML('beforebegin', '<label>변경 사유 (날짜·시간을 바꿀 때, 선택)' + rsSel() + '</label><label>변경 메모<input name=chgReason maxlength=200 placeholder="선택 입력"></label>');
       typeState(f);
       const t = sheet.querySelector('h2'); if (t && !id) t.textContent = '일정 추가';
     };
@@ -431,7 +432,7 @@
       }
       if (toMin(f.time) + Number(f.len) > 1440) { warn.textContent = '하루 안에 끝나도록 시간을 조정해 주세요.'; return; }
       let req;
-      if (prev) req = Object.assign({ act: 'edit', id: prev._id, type, scope: f.scope === 'future' ? 'future' : 'one', date: f.d, time: f.time, len: Number(f.len), note: String(f.note || '').replace(ADJ, '') }, who);
+      if (prev) req = Object.assign({ act: 'edit', id: prev._id, type, scope: f.scope === 'future' ? 'future' : 'one', date: f.d, time: f.time, len: Number(f.len), note: String(f.note || '').replace(ADJ, ''), code: f.code || '', reason: f.chgReason || '' }, who);
       else {
         req = Object.assign({ act: 'add', type, date: f.d, time: f.time, len: Number(f.len), note: f.note || '', mode: f.mode === 'weekly' ? 'weekly' : 'single' }, who);
         if (req.mode === 'weekly') {
@@ -464,6 +465,9 @@
       }
     };
     // 취소 · 삭제: 사전 취소(회원앱 알림) / 당일 취소·노쇼(차감·급여 각각 선택 → 수업일지로 남음) / 잘못 등록 삭제
+    // [12-20] 취소·불참·변경 사유: 코드(선택) + 메모 (+ 보강 필요). 서버 SCHED_REASONS_ 와 같은 목록
+    const rsList = () => (T.lastTm && T.lastTm.sched && T.lastTm.sched.reasons) || ['회원 개인 사정', '건강·부상', '업무·학업', '강사 사정', '센터 사정', '기타'];
+    const rsSel = () => '<select name=code><option value="">사유 선택 (선택)</option>' + rsList().map(x => '<option>' + esc(x) + '</option>').join('') + '</select>';
     T.cancelPanel = (id, future) => {
       const b = findSlot(id); if (!b || !canEdit(b)) return;
       const priv = b.type === '개인일정', ns = b.d <= D && !priv && b.state !== '노쇼' && !(b.i >= 0 && logged(b)), r = (n, v, t, on, dis) => '<label><input type=radio name=' + n + ' value=' + v + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' required><span>' + t + '</span></label>';
@@ -471,18 +475,20 @@
         (priv ? '<input type=hidden name=how value=del>' : '<fieldset class=pick><legend>처리 방법</legend>' + r('how', 'before', '사전 취소', !ns) + r('how', 'noshow', '당일 취소·노쇼', ns, !ns) + r('how', 'del', '잘못 등록 · 삭제') + '</fieldset>' + (b.d > D ? '<small class=muted>당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.</small>' : b.state === '노쇼' ? '<small class=muted>이미 당일 취소·노쇼로 처리했어요.</small>' : '')) +
         '<div data-ns' + (ns ? '' : ' hidden') + '><fieldset class=pick><legend>수강권</legend>' + r('use', '차감', '차감') + r('use', '미차감', '미차감') + '</fieldset><fieldset class=pick><legend>강사 급여</legend>' + r('salary', '인정', '인정') + r('salary', '제외', '제외') + '</fieldset><small class=muted>수업일지에 \'당일 취소·노쇼\'로 남고 회원앱에서 확인할 수 있어요.</small></div>' +
         (b.series ? '<label data-scope>범위<select name=scope><option value=one>이번만</option><option value=future ' + (future ? 'selected' : '') + '>이번 포함 이후 전체</option></select></label>' : '') +
-        '<label>사유<input name=reason maxlength=200 placeholder="선택 입력"></label><div class=warn role=alert id=cancelWarn></div><button class=btn>확인</button></form>');
+        '<label data-rs>사유' + rsSel() + '</label><label data-rs>메모<input name=reason maxlength=200 placeholder="선택 입력"></label><label data-mk style="display:flex;gap:8px;align-items:center"><input type=checkbox name=makeup value=1 style="width:auto;height:auto;min-height:0;margin:0"> 보강 필요</label><div class=warn role=alert id=cancelWarn></div><button class=btn>확인</button></form>');
       T.cancelState(sheet.querySelector('form'));
     };
     T.cancelState = f => {
       const how = (f.querySelector('[name=how]:checked') || f.elements.how || {}).value, ns = how === 'noshow', box = f.querySelector('[data-ns]'), sc = f.querySelector('[data-scope]');
       box.style.display = ns ? '' : 'none'; box.querySelectorAll('input').forEach(x => { x.disabled = !ns; });
       if (sc) sc.style.display = ns ? 'none' : '';
+      const mk = f.querySelector('[data-mk]'); if (mk) mk.style.display = how === 'del' ? 'none' : '';   // 잘못 등록 삭제엔 보강 없음
     };
     T.saveCancel = async (form, id) => {
       const b = findSlot(id), f = Object.fromEntries(new FormData(form)), how = f.how || 'del', warn = $('#cancelWarn'); if (!b) return;
       if (how === 'noshow' && (!f.use || !f.salary)) { warn.textContent = '수강권 차감과 급여 인정을 각각 골라 주세요.'; return; }
-      const req = how === 'noshow' ? { act: 'cancel', how: 'noshow', id: b._id, use: f.use, salary: f.salary, reason: f.reason || '' } : { act: how === 'before' ? 'cancel' : 'del', id: b._id, scope: f.scope === 'future' ? 'future' : 'one', reason: f.reason || '' };
+      const rs = { code: f.code || '', makeup: f.makeup && how !== 'del' ? 1 : 0 };
+      const req = Object.assign(how === 'noshow' ? { act: 'cancel', how: 'noshow', id: b._id, use: f.use, salary: f.salary, reason: f.reason || '' } : { act: how === 'before' ? 'cancel' : 'del', id: b._id, scope: f.scope === 'future' ? 'future' : 'one', reason: f.reason || '' }, rs);
       const n = req.scope === 'future' ? seriesRows(b).length : 1;
       if (how !== 'noshow' && n > 1 && !confirm('이번 포함 ' + n + '회를 ' + (how === 'before' ? '취소' : '삭제') + '할까요?')) return;
       form.querySelector('button.btn').disabled = true;

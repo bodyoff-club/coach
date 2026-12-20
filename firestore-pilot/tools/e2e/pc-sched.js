@@ -107,8 +107,39 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   // 대표: 다른 강사 예약 보기, 회의, 운영 시간
   const a = await pcLogin('adminPW1');
   await a.click('#tabs [data-v=sched]'); await a.click('[data-act=schedMode][data-v=all]');
-  await a.evaluate(d => { schedWeek = mondayOf(d); renderAll(); }, add(1)); await a.waitForTimeout(200);
-  ok(await a.locator('td div:has-text("민지")').count() >= 1, '대표 전체 보기에 강사 예약');
+  // [12-20] 전체 = 기본 일간(강사별 세로 줄), 주간은 보조 · '오늘' 버튼 · 강사 색 = 모바일 값
+  ok(await a.evaluate(() => sIsDay()) && await a.locator('.sday').count() === 1, '전체 누르면 일간(하루치) 보기');
+  ok(await a.locator('[data-act=schedToday]').count() === 1, '일간 날짜 바에 오늘 버튼');
+  await a.click('[data-act=schedWeek][data-n="1"]'); await a.waitForTimeout(150);
+  ok(await a.evaluate(t => schedDay === t, add(1)), '다음 날 이동');
+  ok(await a.evaluate(() => { const ls = [...document.querySelectorAll('.sday .lane')], hs = [...document.querySelectorAll('.sday .lh .nm')].map(x => x.textContent); const k = hs.indexOf('민지'); return k >= 0 && ls[k].querySelectorAll('.ev').length >= 1; }), '대표 전체(일간) 민지 줄에 강사 예약');
+  await a.screenshot({ path: (process.env.SHOT || '/tmp/e2e') + '/pcsched-day.png' });
+  await a.click('[data-act=schedToday]'); await a.waitForTimeout(150);
+  ok(await a.evaluate(t => schedDay === t, td), '오늘 버튼 → 오늘');
+  await a.click('[data-act=schedSpan][data-v=week]'); await a.waitForTimeout(150);
+  ok(await a.locator('.sday').count() === 0 && await a.locator('[data-act=schedOpenDay]').count() === 7, '주간 전환(보조)');
+  await a.evaluate(d => { schedWeek = mondayOf(d); renderAll(); }, add(1)); await a.waitForTimeout(150);
+  ok(await a.locator('td .scard:has-text("민지")').count() >= 1, '대표 전체(주간)에 강사 예약');
+  await a.click('[data-act=schedWeek][data-n="7"]'); await a.click('[data-act=schedToday]'); await a.waitForTimeout(150);
+  ok(await a.evaluate(t => schedWeek === mondayOf(t), td), '주간: 오늘 버튼 → 오늘 있는 주');
+  await a.screenshot({ path: (process.env.SHOT || '/tmp/e2e') + '/pcsched-week-all.png' });
+  await a.click('[data-act=schedMode][data-v=mine]'); await a.click('[data-act=schedMode][data-v=all]'); await a.waitForTimeout(150);
+  ok(await a.evaluate(() => sIsDay()), '다시 전체 누르면 일간');
+  await a.click('[data-act=schedMode][data-v=mine]'); await a.waitForTimeout(150);
+  ok(await a.locator('.sday').count() === 0 && await a.locator('[data-act=schedSpan]').count() === 0, '내 스케줄은 주간 그대로');
+  // 강사 색: 모바일(team.js paint/tints)과 같은 값
+  const m2 = await br.newPage({ viewport: { width: 420, height: 900 } });
+  await m2.goto(B + '/m/index.html'); await m2.fill('#teamPw', 'adminPW1'); await m2.click('#loginForm button');
+  await m2.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 });
+  const mCol = await m2.evaluate(() => TEAM.lastTm.staff.map((s, k) => s.code + '=' + paint[k] + '/' + tints[k]).join());
+  const pCol = await a.evaluate(() => PX.staff.map(s => s.code + '=' + sPair(s.code).join('/')).join());
+  ok(mCol === pCol, 'PC 강사 색 = 모바일 (' + pCol + ')');
+  // 색을 바꾸면 PC 도 바뀜 (서버 강사 설정 공유)
+  const k1 = await a.evaluate(() => PX.staff.find(s => s.code !== 'admin').code);
+  await a.evaluate(async c => { await rpc({ op: 'tstaff', code: c, color: '#d79a55' }); await teamFull(); renderAll(); }, k1).catch(e => console.log('color', e.message));
+  ok(await a.evaluate(c => sColor(c), k1) === '#d79a55', '강사 색 변경 → PC 반영');
+  await m2.close();
+  await a.click('[data-act=schedMode][data-v=all]'); await a.waitForTimeout(150);
   await a.screenshot({ path: '/tmp/e2e/pcsched-2-admin.png' });
   await a.click('[data-act=schedMeetForm]'); await a.fill('#sfDate', add(2)); await a.fill('#sfTime', '13:00');
   await a.click('[data-act=schedSave]'); await a.waitForTimeout(1500);
