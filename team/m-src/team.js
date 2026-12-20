@@ -225,9 +225,10 @@
     (SC.bookings || []).forEach(b => {
       const i = keep[b.clientId], st = T.staff.find(x => x.code === b.coach);
       const type = b.type || '정규';
-      slots.push({ id: ++sn, _id: b._id, coach: cI(b.coach), i: i == null ? -1 : i, type, title: b.title || '', clientId: b.clientId || '', leadId: b.leadId || '', state: b.state || '', name: type === '개인일정' ? (b.title || '개인일정') : b.name || (i != null ? names[i] : ''), d: b.date, time: b.time, len: Number(b.len) || 50, note: (b.adjust ? ADJ : '') + (b.note || ''), series: b.series || null, adjust: b.adjust || '', past: !!(st && b.gen && Number(st.gen) !== Number(b.gen)) });
+      slots.push({ id: ++sn, _id: b._id, coach: cI(b.coach), i: i == null ? -1 : i, type, title: b.title || '', clientId: b.clientId || '', leadId: b.leadId || '', state: b.state || '', name: type === '개인일정' ? (b.title || '개인일정') : b.name || (i != null ? names[i] : ''), d: b.date, time: b.time, len: Number(b.len) || 50, note: (b.adjust ? ADJ : '') + (b.note || ''), series: b.series || null, adjust: b.adjust || '', raw: b, past: !!(st && b.gen && Number(st.gen) !== Number(b.gen)) });
     });
     serial = sn;
+    T.cancels = SC.cancels || []; T.passRaw = tm.passes || [];   // [12-20] 사전 취소한 예약(사유 보기용, 시간표·겹침엔 안 들어가요) · 사유 연결용 수강권 원본
     (SC.agenda || []).forEach(x => {
       if (x.kind === 'off') breaks.push({ _id: x._id, c: x.c === 'all' ? -1 : cI(x.c), start: x.start, end: x.end, label: x.label || '' });
       else if (x.kind === 'meet') meetings.push({ _id: x._id, d: x.date, time: x.time, len: Number(x.len) || 60, label: x.label || '' });
@@ -375,8 +376,9 @@
       return title(manage ? (d === D ? '오늘 수업' : md(d) + ' 수업') : '오늘 수업 · ' + md(d), manage ? bt('＋ 일정 추가', 'booking()', 'mini hot') : bt('스케줄 〉', 'chosen=D;go(4)')) + '<div class=summaryline>예약 ' + lessons.length + '명' + (d <= D ? '　·　기록 완료 ' + done + '명　·　미기록 ' + (lessons.length - done) + '명' : '') + (pv ? '　·　개인일정 ' + pv + '건' : '') + '</div><div class="box agenda">' + (rows.map(b => {
         const priv = b.type === '개인일정', ns = b.state === '노쇼', ok = !priv && (ns || logged(b)), future = d > D, act = future || priv || isLead(b.i) ? 'booking(' + b.id + ')' : 'openSlot(' + b.id + ')';
         const st = priv ? '개인일정' : ns ? '당일 취소·노쇼' : ok ? '✓ 기록 완료' : dayOff(b.coach, d) ? '휴무 · 조정 필요' : future ? '수업 예정' : '미기록';
-        return '<div class=session><button class=slot style="' + tone(b.coach) + '" onclick="' + act + '"><time>' + b.time + '<small>' + endTime(b) + '</small></time><span class="grow ' + (ok ? 'finished' : '') + '"><strong>' + esc(lbl(b)) + chip(b) + '</strong><small>' + [st, b.series ? '반복' : '', esc(b.note || (isLead(b.i) ? '상담 회원' : !priv && b.i >= 0 && people[b.i] ? people[b.i].kind : ''))].filter(Boolean).join(' · ') + '</small></span>' + (!future && manage && act.startsWith('openSlot') ? I(6) : '') + '</button>' + bt(manage ? '수정' : ok ? '보기' : '기록', manage ? 'booking(' + b.id + ')' : act, manage || ok ? 'mini' : 'mini hot') + '</div>';
-      }).join('') || '<p class=muted>등록된 일정이 없어요.</p>') + '</div>';
+        const rl = T.rsLine ? T.rsLine(b.raw) : '';
+        return '<div class=session><button class=slot style="' + tone(b.coach) + '" onclick="' + act + '"><time>' + b.time + '<small>' + endTime(b) + '</small></time><span class="grow ' + (ok ? 'finished' : '') + '"><strong>' + esc(lbl(b)) + chip(b) + '</strong><small>' + [st, b.series ? '반복' : '', esc(b.note || (isLead(b.i) ? '상담 회원' : !priv && b.i >= 0 && people[b.i] ? people[b.i].kind : ''))].filter(Boolean).join(' · ') + '</small></span>' + (!future && manage && act.startsWith('openSlot') ? I(6) : '') + '</button>' + bt(manage ? '수정' : ok ? '보기' : '기록', manage ? 'booking(' + b.id + ')' : act, manage || ok ? 'mini' : 'mini hot') + '</div>' + rl;
+      }).join('') + (T.rsCancelRows ? T.rsCancelRows(d) : '') || '<p class=muted>등록된 일정이 없어요.</p>') + '</div>';
     };
     // 전체 시간표: 유형은 이름 앞 작은 글씨, 다른 강사의 개인일정은 '개인일정'만
     W.overlayRows = d => slots.filter(b => b.d === d && !b.past && selected.has(b.coach)).map(b => Object.assign({}, b, { name: (b.type && b.type !== '정규' ? b.type + ' · ' : '') + (b.type === '개인일정' ? (b.title || '') : lbl(b)), a: toMin(b.time), end: toMin(b.time) + b.len })).map(b => Object.assign(b, { name: b.name.replace(/ · $/, '') })).sort((a, b) => a.a - b.a || a.coach - b.coach);
@@ -384,7 +386,7 @@
     W.slotInfo = j => {
       const b = W.overlayRows(chosen)[j]; if (!b) return;
       const ok = canEdit(b) && !b.past;
-      panel(crew[b.coach] + ' · 일정', box('<b>' + esc(b.type === '개인일정' && !b.title ? '개인일정' : lbl(b)) + chip(b) + '</b><p>' + chosen + '<br>' + b.time + ' – ' + clock(b.end) + ' · ' + b.len + '분' + (b.state === '노쇼' ? '<br>당일 취소·노쇼 처리됨' : '') + '</p>') + (ok ? bt('일정 수정', 'booking(' + b.id + ')', 'btn') + bt('취소 · 삭제', 'TEAM.cancelPanel(' + b.id + ')', 'btn cancelBooking') : '<small>다른 코치의 일정은 조회만 가능해요.</small>'));
+      panel(crew[b.coach] + ' · 일정', box('<b>' + esc(b.type === '개인일정' && !b.title ? '개인일정' : lbl(b)) + chip(b) + '</b><p>' + chosen + '<br>' + b.time + ' – ' + clock(b.end) + ' · ' + b.len + '분' + (b.state === '노쇼' ? '<br>당일 취소·노쇼 처리됨' : '') + '</p>') + (T.rsLine ? T.rsLine(b.raw) : '') + (ok ? bt('일정 수정', 'booking(' + b.id + ')', 'btn') + bt('취소 · 삭제', 'TEAM.cancelPanel(' + b.id + ')', 'btn cancelBooking') : '<small>다른 코치의 일정은 조회만 가능해요.</small>'));
     };
     // 회원 고르기: 강사 = 본인 담당, 대표 = 전체 · 체험이면 상담 회원도
     W.optionsFor = (v = '', sel = -1) => '<option value="">' + (T.bkType === '체험' ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + (admin ? ids : ids.filter(i => own(i) === me())).concat(T.bkType === '체험' || isLead(sel) ? people.map((x, i) => i).filter(i => isLead(i) && (admin || people[i].coach === me())) : []).filter(i => people[i] && !people[i].gone && (!people[i].prospect || T.bkType === '체험' || sel === i) && names[i].includes(String(v).trim())).map(i => '<option value="' + i + '" ' + (sel === i ? 'selected' : '') + '>' + esc(names[i]) + ' · ' + (admin && people[i].coach !== me() ? crew[people[i].coach] + ' · ' : '') + (people[i].prospect ? '상담 회원' : people[i].kind + ' ' + (people[i].number || '')) + '</option>').join('');
@@ -468,6 +470,53 @@
     // [12-20] 취소·불참·변경 사유: 코드(선택) + 메모 (+ 보강 필요). 서버 SCHED_REASONS_ 와 같은 목록
     const rsList = () => (T.lastTm && T.lastTm.sched && T.lastTm.sched.reasons) || ['회원 개인 사정', '건강·부상', '업무·학업', '강사 사정', '센터 사정', '기타'];
     const rsSel = () => '<select name=code><option value="">사유 선택 (선택)</option>' + rsList().map(x => '<option>' + esc(x) + '</option>').join('') + '</select>';
+    /* [12-20] 사유 보기 (PC 와 같은 규칙): 상태 취소=사전 취소 · 불참=당일 취소·노쇼 · 변경=시간 바꾸며 사유 남긴 것. 연결한 기록(홀딩·중단·수업일지)은 원래 기록에서 읽어요 */
+    const trn = () => (T.raw && T.raw.training) || [];
+    const rsName = c => crew[T.cI(c)] || (c === 'admin' ? '대표' : c || '');
+    const rsLesson = b => (b.lessonId && trn().find(r => r._id === b.lessonId)) || (b.state === '노쇼' ? trn().find(r => r.clientId === b.clientId && r.date === b.date && r.status === '당일 취소·노쇼') : null);
+    const rsStat = b => {
+      if (!b) return null;
+      if (b.del && b.del.kind === 'cancel') return Object.assign({ st: '취소', label: '사전 취소' }, b.del);
+      if (b.state === '노쇼') { const r = b.reason || {}, L = rsLesson(b), lg = (b.log || []).filter(l => l.act === '당일 취소·노쇼').pop() || {}; return { st: '불참', label: '당일 취소·노쇼', code: r.code || '', why: r.why != null ? r.why : (lg.why || ''), ref: r.ref || (!r.code && !r.why && !lg.why && L && L.reason ? { kind: 'lesson', id: L._id } : null), makeup: !!r.makeup, at: r.at || lg.at, by: r.by || lg.by }; }
+      const c = (b.log || []).filter(l => l.act === '변경' && l.moved).pop(); if (c && (c.code || c.why)) return { st: '변경', label: '일정 변경', code: c.code || '', why: c.why || '', at: c.at, by: c.by, from: c.from, to: c.to };
+      return null;
+    };
+    const rsRefs = b => {
+      if (!b || !b.clientId) return [];
+      const out = [];
+      T.passRaw.filter(p => p.clientId === b.clientId).forEach(p => {
+        const hs = (p.log || []).filter(l => l.act === 'hold' && Array.isArray(l.hold));
+        hs.forEach(l => { if (l.hold[0] <= b.date && b.date <= l.hold[1]) out.push({ kind: 'hold', id: p._id, at: l.at, text: '수강권 홀딩 ' + l.hold[0] + '~' + l.hold[1] + ' · ' + (l.reason || p.holdReason || '') }); });
+        if (!hs.length && p.hold && p.hold[0] <= b.date && b.date <= p.hold[1]) out.push({ kind: 'hold', id: p._id, at: '', text: '수강권 홀딩 ' + p.hold[0] + '~' + p.hold[1] + ' · ' + (p.holdReason || '') });
+        if (p.stop && p.stop.date <= b.date) out.push({ kind: 'stop', id: p._id, text: '수강 중단 ' + p.stop.date + ' · ' + (p.stop.reason || '') });
+      });
+      trn().filter(r => r.clientId === b.clientId && r.date === b.date && (r.reason || r.status === '당일 취소·노쇼')).forEach(r => out.push({ kind: 'lesson', id: r._id, text: '수업일지 ' + r.date + ' · ' + (r.status || '') + (r.reason ? ' · ' + r.reason : '') }));
+      return out;
+    };
+    const rsRefText = (ref, b) => { if (!ref) return ''; const h = rsRefs(b).find(x => x.kind === ref.kind && x.id === ref.id && (ref.kind !== 'hold' || !ref.at || x.at === ref.at)); return h ? h.text : ref.kind === 'lesson' ? '수업일지' : '수강권 기록'; };
+    const rsShort = (x, b) => { const t = x.code || x.why || (x.ref ? rsRefText(x.ref, b).replace(/^(수강권 |수업일지 )/, '') : ''); return t.length > 16 ? t.slice(0, 16) + '…' : t; };
+    const rsAll = () => slots.map(s => s.raw).filter(Boolean).concat(T.cancels || []);
+    if (!document.getElementById('teamRsn')) document.head.insertAdjacentHTML('beforeend', '<style id=teamRsn>.rsnLine{display:flex;gap:6px;align-items:center;width:100%;margin:6px 0 0;padding:7px 10px;border:1px solid #eee7d6;border-radius:12px;background:#fffaf0;font-size:12.5px;color:#4a4740;text-align:left;min-height:0}.rsnLine b{white-space:nowrap}.rsnLine span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rsnLine i{font-style:normal;color:#b7b2a5}.rsnLine.st-불참 b{color:#b52e3c}.rsnLine.st-변경 b{color:#aa530c}.rsnLine.st-취소 b{color:#6d6a62}.cxRow{opacity:.6}.cxRow time{text-decoration:line-through}.rsTable{width:100%;border-collapse:collapse;font-size:13.5px}.rsTable th{width:86px;text-align:left;color:#8a877f;font-weight:600;padding:8px 6px 8px 0;vertical-align:top}.rsTable td{padding:8px 0;border-bottom:1px solid #f0ede5;overflow-wrap:anywhere}.rsLog{font-size:12.5px;color:#5f5c55;margin:4px 0 0;padding:0 0 0 16px}</style>');
+    // 카드 아래 한 줄: 상태 · 짧은 사유 › (누르면 상세)
+    T.rsLine = b => { const x = rsStat(b); if (!x || !canEdit({ coach: T.cI(b.coach), i: keepIdx(b.clientId) })) return ''; return '<button class="rsnLine st-' + x.st + '" onclick="TEAM.rsInfo(\'' + b._id + '\')"><b>' + (x.st === '불참' ? '당일 취소·노쇼' : x.st) + '</b><span>' + esc(rsShort(x, b) || '사유 보기') + '</span><i>›</i></button>'; };
+    const keepIdx = cid => { const k = T.cIdx && T.cIdx[cid]; return k == null ? -1 : k; };
+    // 내 스케줄 목록 끝: 그날 사전 취소한 예약 (흐리게)
+    T.rsCancelRows = d => (T.cancels || []).filter(b => b.date === d && T.cI(b.coach) === me()).sort((a, b) => a.time.localeCompare(b.time)).map(b => '<div class="session cxRow"><button class=slot style="' + tone(T.cI(b.coach)) + '" onclick="TEAM.rsInfo(\'' + b._id + '\')"><time>' + b.time + '<small>' + clock(toMin(b.time) + Number(b.len)) + '</small></time><span class=grow><strong>' + esc(b.type === '개인일정' ? (b.title || '개인일정') : (b.clientId && keepIdx(b.clientId) >= 0 ? names[keepIdx(b.clientId)] : b.name || '')) + chip(b) + '</strong><small>사전 취소</small></span></button>' + bt('사유', 'TEAM.rsInfo(\'' + b._id + '\')', 'mini') + '</div>' + T.rsLine(b)).join('');
+    T.rsInfo = id => {
+      const b = rsAll().find(x => x._id === id); if (!b) return toast('일정을 찾지 못했어요');
+      const x = rsStat(b), L = rsLesson(b), when = v => esc(String(v || '').slice(0, 16).replace('T', ' ')), nm = b.type === '개인일정' ? (b.title || '개인일정') : (keepIdx(b.clientId) >= 0 ? names[keepIdx(b.clientId)] : b.name || '');
+      const row = (k, v) => v ? '<tr><th>' + k + '</th><td>' + v + '</td></tr>' : '';
+      let mk = '';
+      if (x && x.st !== '변경') {
+        if (!x.makeup) mk = '없음';
+        else { const nb = rsAll().filter(o => !o.del && o.clientId && o.clientId === b.clientId && o._id !== b._id && o.date >= b.date && String(((o.log || [])[0] || {}).at || '') >= String(x.at || '')).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time))[0]; mk = nb ? '보강 예약 ' + esc(nb.date) + ' ' + esc(nb.time) + ' · ' + esc(rsName(nb.coach)) : '<b style="color:#aa530c">보강 필요 · 아직 보강 예약 없음</b>'; }
+      }
+      const use = !x ? '' : x.st === '취소' ? '차감 없음 (사전 취소는 수업일지를 만들지 않아요)' : x.st === '불참' ? (L ? esc(L.use || '차감') + ' <small>(수업일지 기준)</small>' : esc(b.use || '')) : '예약 변경은 차감과 관계없어요';
+      const pay = !x ? '' : x.st === '취소' ? '정산 대상 아님' : x.st === '불참' ? (L ? '급여 ' + esc(L.salary || '인정') + ' → ' + (L.salary === '제외' ? '정산 제외' : '정산 포함') : '급여 ' + esc(b.salary || '')) : '수업일지 기준 (변경 전후 같은 수업)';
+      const refT = x && x.ref ? rsRefText(x.ref, b) : '';
+      const log = (b.log || []).map(l => '<li>' + when(l.at) + ' · ' + esc(rsName(l.by)) + ' · ' + esc(l.act === '당일 취소·노쇼' ? '불참' : l.act) + (l.from && l.to ? ' · ' + esc(l.from + ' → ' + l.to) : '') + (l.code || l.why ? ' · ' + esc([l.code, l.why].filter(Boolean).join(' · ')) : '') + '</li>').join('');
+      panel((x ? x.label : '일정') + ' · ' + nm, box('<p>' + esc(b.date) + ' ' + esc(b.time) + ' – ' + clock(toMin(b.time) + Number(b.len)) + ' · ' + esc(rsName(b.coach)) + '</p><table class=rsTable>' + (x ? row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '—') + row('연결한 기록', refT ? esc(refT) + ' <small>(원래 기록)</small>' : '') + row('처리', esc(rsName(x.by)) + ' · ' + when(x.at)) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '사유 없음')) + '</table>') + (log ? box('<b>변경 이력</b><ul class=rsLog>' + log + '</ul>') : ''));
+    };
     T.cancelPanel = (id, future) => {
       const b = findSlot(id); if (!b || !canEdit(b)) return;
       const priv = b.type === '개인일정', ns = b.d <= D && !priv && b.state !== '노쇼' && !(b.i >= 0 && logged(b)), r = (n, v, t, on, dis) => '<label><input type=radio name=' + n + ' value=' + v + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' required><span>' + t + '</span></label>';
@@ -475,6 +524,7 @@
         (priv ? '<input type=hidden name=how value=del>' : '<fieldset class=pick><legend>처리 방법</legend>' + r('how', 'before', '사전 취소', !ns) + r('how', 'noshow', '당일 취소·노쇼', ns, !ns) + r('how', 'del', '잘못 등록 · 삭제') + '</fieldset>' + (b.d > D ? '<small class=muted>당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.</small>' : b.state === '노쇼' ? '<small class=muted>이미 당일 취소·노쇼로 처리했어요.</small>' : '')) +
         '<div data-ns' + (ns ? '' : ' hidden') + '><fieldset class=pick><legend>수강권</legend>' + r('use', '차감', '차감') + r('use', '미차감', '미차감') + '</fieldset><fieldset class=pick><legend>강사 급여</legend>' + r('salary', '인정', '인정') + r('salary', '제외', '제외') + '</fieldset><small class=muted>수업일지에 \'당일 취소·노쇼\'로 남고 회원앱에서 확인할 수 있어요.</small></div>' +
         (b.series ? '<label data-scope>범위<select name=scope><option value=one>이번만</option><option value=future ' + (future ? 'selected' : '') + '>이번 포함 이후 전체</option></select></label>' : '') +
+        (() => { const refs = rsRefs(b.raw); T.rsRefsNow = refs; return refs.length ? '<div data-ref style="margin:6px 0;padding:10px 12px;border-radius:12px;background:#eef3ff;font-size:13px"><b>이미 남긴 사유가 있어요.</b> 연결하면 다시 적지 않아도 돼요 (원래 기록을 보여 줘요).' + refs.map((r, k) => '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type=radio name=ref value=' + k + ' style="width:auto;height:auto;min-height:0;margin:2px 0 0"> <span>' + esc(r.text) + '</span></label>').join('') + '<label style="display:flex;gap:8px;margin-top:6px"><input type=radio name=ref value="" checked style="width:auto;height:auto;min-height:0;margin:2px 0 0"> <span>연결 안 함</span></label></div>' : ''; })() +
         '<label data-rs>사유' + rsSel() + '</label><label data-rs>메모<input name=reason maxlength=200 placeholder="선택 입력"></label><label data-mk style="display:flex;gap:8px;align-items:center"><input type=checkbox name=makeup value=1 style="width:auto;height:auto;min-height:0;margin:0"> 보강 필요</label><div class=warn role=alert id=cancelWarn></div><button class=btn>확인</button></form>');
       T.cancelState(sheet.querySelector('form'));
     };
@@ -488,6 +538,7 @@
       const b = findSlot(id), f = Object.fromEntries(new FormData(form)), how = f.how || 'del', warn = $('#cancelWarn'); if (!b) return;
       if (how === 'noshow' && (!f.use || !f.salary)) { warn.textContent = '수강권 차감과 급여 인정을 각각 골라 주세요.'; return; }
       const rs = { code: f.code || '', makeup: f.makeup && how !== 'del' ? 1 : 0 };
+      const rf = f.ref !== undefined && f.ref !== '' && how !== 'del' ? (T.rsRefsNow || [])[Number(f.ref)] : null; if (rf) rs.ref = { kind: rf.kind, id: rf.id, at: rf.at || '' };
       const req = Object.assign(how === 'noshow' ? { act: 'cancel', how: 'noshow', id: b._id, use: f.use, salary: f.salary, reason: f.reason || '' } : { act: how === 'before' ? 'cancel' : 'del', id: b._id, scope: f.scope === 'future' ? 'future' : 'one', reason: f.reason || '' }, rs);
       const n = req.scope === 'future' ? seriesRows(b).length : 1;
       if (how !== 'noshow' && n > 1 && !confirm('이번 포함 ' + n + '회를 ' + (how === 'before' ? '취소' : '삭제') + '할까요?')) return;
