@@ -1365,7 +1365,7 @@ async function loadDetail(cid) {
 const PX = { passes: [], plan: {}, notices: [], methods: ['현금', '카드', '계좌이체'], staff: [], leads: [] };
 let PF = null, passSel = null, SALES = null, salesKey = '', salesM = '', passBusy = false, passHubTab = 'all';
 const PASS_LIVE = ['이용 중', '홀딩 중'];
-const PASS_ERR = { NEED_REASON: '사유를 2글자 이상 적어 주세요.', NO_CHANGE: '바뀐 날짜가 없어요.', STOPPED: '중단·환불된 수강권은 이용기간을 바꿀 수 없어요. 먼저 "중단 취소" 해 주세요.', NOT_STARTED: '아직 시작 전인 자동 시작 수강권이에요. 첫 차감 수업 뒤에 바꿀 수 있어요.', HOLD_RANGE: '홀딩 기간이 새 이용기간 안에 들어가야 해요. 홀딩을 먼저 해제해 주세요.', BAD_FROM: '이관 기준일이 새 이용기간 안에 있어야 해요.', HOLD_HAS_LESSON: '홀딩 기간에 이미 차감된 수업이 있어요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요. 매출·환불 기록이 남아야 해요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 "중단 취소" 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 이 화면에서 삭제할 수 없어요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '수강권을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', BAD_REQ: '입력값을 확인해 주세요.' };
+const PASS_ERR = { NEED_REASON: '사유를 2글자 이상 적어 주세요.', NO_CHANGE: '바뀐 날짜가 없어요.', STOPPED: '중단·환불된 수강권은 이용기간을 바꿀 수 없어요. 먼저 "중단 취소" 해 주세요.', NOT_STARTED: '아직 시작 전인 자동 시작 수강권이에요. 첫 차감 수업 뒤에 바꿀 수 있어요.', HOLD_RANGE: '홀딩 기간이 새 이용기간 안에 들어가야 해요. 홀딩을 먼저 해제해 주세요.', BAD_FROM: '이관 기준일이 새 이용기간 안에 있어야 해요.', HOLD_HAS_LESSON: '홀딩 기간에 이미 차감된 수업이 있어요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요. 매출·환불 기록이 남아야 해요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 "중단 취소" 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 이 화면에서 삭제할 수 없어요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '수강권을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', NOT_WAIT: '이미 결제 완료된 수강권이에요.', ALREADY_WAIT: '이미 미결제 상태예요.', BAD_PAY_DATE: '결제일을 확인해 주세요. (오늘까지)', UNPAID_REFUND: '미결제 수강권은 받은 돈이 없어 환불 요청 없이 중단만 할 수 있어요. 환불 요청액을 0으로 해 주세요.', BAD_REQ: '입력값을 확인해 주세요.' };
 const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
 function pxTake(tm) {
   if (!tm) return;
@@ -1377,7 +1377,7 @@ function pxTake(tm) {
   if (Array.isArray(tm.staff)) PX.staff = tm.staff;
   if (Array.isArray(tm.leads)) PX.leads = tm.leads;
 }
-const pKey = p => (p.startMode === 'after' ? '9999-12-31' : String(p.start || '')) + '|' + String(p.paid || '') + '|' + String(p.createdAt || '');   // 서버 차감 순서와 같게
+const pKey = p => (p.startMode === 'after' ? '9999-12-31' : String(p.start || '')) + '|' + String(p.reg || p.paid || '') + '|' + String(p.createdAt || '');   // 서버 차감 순서와 같게
 const passesOf = cid => PX.passes.filter(p => p.clientId === cid).sort((a, b) => pKey(a).localeCompare(pKey(b)));
 const pUse = p => p.usage || { left: 0, used: 0, leftRegular: 0, leftService: 0 };
 const pState = p => (p.usage && p.usage.state) || (p.stop ? '중단' : '');
@@ -1385,6 +1385,8 @@ const pStart = p => (p.usage && p.usage.aStart) || (p.startMode === 'after' ? ''
 const pEnd = p => (p.usage && p.usage.aEnd) || (p.startMode === 'after' ? '' : p.end);
 const pName = p => 'PT ' + p.regular + '회' + (+p.service ? ' + 서비스 ' + p.service + '회' : '');
 const pPeriod = p => p.startMode === 'after' && !pStart(p) ? '기존 수강권 소진 후 시작 · 이용기간 ' + p.days + '일' : pStart(p) + ' ~ ' + pEnd(p);
+const pWait = p => p && p.payState === 'wait';   // [12-20] 미결제(결제대기)
+const waitChip = '<span class="chip warn">미결제</span>';
 const pHeld = (p, d) => { d = d || todayISO(); return !!(p.hold && p.hold[0] <= d && d <= p.hold[1]); };
 const liveOf = cid => passesOf(cid).filter(p => PASS_LIVE.includes(pState(p))).sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b))));
 const upOf = cid => passesOf(cid).filter(p => pState(p) === '예정');
@@ -1395,7 +1397,7 @@ const staffName = code => { if (!code) return ''; const s = PX.staff.find(x => x
 // 모바일 canPass 와 같은 규칙 (서버가 한 번 더 검사해요)
 const canPass = (c, kind) => { if (isAdminView()) return true; if (['migrate', 'pay', 'period', 'refund', 'unstop', 'sales', 'read'].includes(kind)) return false; return !!(c && ME && ownerCode(c) === ME.slot); };
 const PASS_ALERT = { today: () => '오늘 수강권이 끝나요', soon: a => a.days + '일 뒤 수강권이 끝나요', left: a => '수강권이 ' + a.left + '회 남았어요' };
-const PASS_ACT = { add: '신규 등록', migrate: '기존 수강권 이관', hold: '홀딩', unhold: '홀딩 해제', pay: '결제금액 수정', period: '이용기간 수정', close: '새 수강권으로 종료', stop: '수강 중단', refund: '환불 완료', unstop: '중단 취소' };
+const PASS_ACT = { add: '신규 등록', migrate: '기존 수강권 이관', paydone: '결제 완료', unpay: '미결제로 되돌림', hold: '홀딩', unhold: '홀딩 해제', pay: '결제금액 수정', period: '이용기간 수정', close: '새 수강권으로 종료', stop: '수강 중단', refund: '환불 완료', unstop: '중단 취소' };
 function passNote(cid) {
   const pl = planOf(cid), nx = pl.next || {}, byId = id => PX.passes.find(p => p._id === id);
   const nextP = nx.regular && byId(nx.regular), svcP = nx.service && byId(nx.service), n = liveOf(cid).length + upOf(cid).length;
@@ -1411,9 +1413,9 @@ function passTag(cid) {
   const all = passesOf(cid), cl = D.clients.find(x => x._id === cid);
   if (!all.length) return closedNoPass(cl) ? `<span class="chip warn">종료 · 수강권 없음</span> <span class="muted small">${esc(md(cl.closed.date || ''))} 수동</span>` : '<span class="chip none">미등록</span>';
   const cur = liveOf(cid)[0] || upOf(cid)[0];
-  if (!cur) { const last = all.slice().sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b)))).pop(); return `<span class="chip none">${esc(pState(last) || '종료')}</span>`; }
+  if (!cur) { const last = all.slice().sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b)))).pop(); return (all.some(pWait) ? waitChip + ' ' : '') + `<span class="chip none">${esc(pState(last) || '종료')}</span>`; }
   const al = planOf(cid).alert, up = upOf(cid).filter(p => p !== cur).reduce((a, p) => a + pUse(p).left, 0);
-  return `<span class="chip ${al ? 'warn' : 'ok'}">${pState(cur) === '홀딩 중' ? '홀딩 · ' : ''}잔여 ${pUse(cur).left}회${up ? ' +예정 ' + up : ''}</span> <span class="muted small">${pEnd(cur) ? md(pEnd(cur)) + ' 만료' : '소진 후 시작'}</span>`;
+  return (liveOf(cid).concat(upOf(cid)).some(pWait) ? waitChip + ' ' : '') + `<span class="chip ${al ? 'warn' : 'ok'}">${pState(cur) === '홀딩 중' ? '홀딩 · ' : ''}잔여 ${pUse(cur).left}회${up ? ' +예정 ' + up : ''}</span> <span class="muted small">${pEnd(cur) ? md(pEnd(cur)) + ' 만료' : '소진 후 시작'}</span>`;
 }
 const payText = p => p.payments && p.payments.length ? p.payments.map(x => esc(x.method) + (p.payments.length > 1 ? ' ' + won(x.amount) : '')).join(' · ') : esc(p.method || '수단 미기록');
 function passRow(c, p, label, liveOrUp) {
@@ -1421,7 +1423,8 @@ function passRow(c, p, label, liveOrUp) {
   const b = (act, txt, cls) => `<button class="btn small${cls ? ' ' + cls : ''}" data-act="${act}" data-id="${esc(p._id)}"${passBusy ? ' disabled' : ''}>${txt}</button>`;
   const acts = [b('passHist', sel && passSel.what === 'hist' ? '이용내역 닫기' : '이용내역'), b('passLog', sel && passSel.what === 'log' ? '변경 이력 닫기' : '변경 이력')];
   if (liveOrUp && PASS_LIVE.includes(pState(p)) && !st && canPass(c, 'hold')) acts.push(b('passHold', pHeld(p) ? '홀딩 해제' : '홀딩'));
-  if (canPass(c, 'pay')) acts.push(b('passPay', '결제금액 수정'));
+  if (pWait(p) && canPass(c, 'pay')) acts.push(b('passPaid', '결제 완료', 'primary'));   // [12-20] 입금 확인 → 결제일·수단·금액 (대표만)
+  if (canPass(c, 'pay')) acts.push(b('passPay', pWait(p) ? '예정 금액 수정' : '결제금액 수정'));
   if (canPass(c, 'period') && !st && pStart(p)) acts.push(b('passPeriod', '이용기간 수정'));   // [12-20] 대표만 (서버도 대표만)
   if (liveOrUp && !st && canPass(c, 'stop')) acts.push(b('passStop', '중단 · 환불', 'danger'));
   if (st && st.status === '대기' && canPass(c, 'refund')) acts.push(b('passRefund', '환불 완료 기록', 'primary'));
@@ -1430,10 +1433,10 @@ function passRow(c, p, label, liveOrUp) {
   const state = pState(p) || '-', tone = state === '이용 중' ? 'ok' : state === '예정' ? 'none' : state === '홀딩 중' ? 'warn' : 'none';
   const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
   const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
-  return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
+  return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
     <td>${esc(pPeriod(p))}<div class="muted small">${p.startMode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
     <td class="num"><b>${u.left}</b>회<div class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService}</div></td><td class="num">${u.used} / ${total}회</td>
-    <td>${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div></td><td>${esc(staffName(p.coach))}</td>
+    <td>${pWait(p) ? `${waitChip}<div class="muted small">예정 ${won(p.cost)} · ${esc(p.reg || '')} 등록 · 매출 제외</div>` : `${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div>`}</td><td>${esc(staffName(p.coach))}</td>
     <td>${chip(tone, esc(state))}${holdTxt}${stopTxt}</td><td><div class="bar" style="margin:0;gap:4px;flex-wrap:wrap">${acts.join('')}</div></td></tr>`;
 }
 function passHistView(c, p) {
@@ -1442,13 +1445,14 @@ function passHistView(c, p) {
   const set = new Set(ids), recs = D.training.filter(r => r.clientId === c._id && set.has(r._id)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const u0 = p.used0 ? (+p.used0.regular || 0) + (+p.used0.service || 0) : 0;
   return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">${esc(pName(p))} 이용내역</h3><span class="muted small">${esc(pState(p))} · ${esc(pPeriod(p))}</span><span class="grow"></span><button class="btn small" data-act="passSelClose">닫기</button></div>
-    <p class="small" style="margin:0 0 8px">결제 ${esc(p.paid)} · ${payText(p)} · ${won(p.cost)} · 사용 ${u.used}회${u0 ? ' (이관 전 ' + u0 + '회 포함)' : ''} · 잔여 ${u.left}회 (유료 ${u.leftRegular} · 서비스 ${u.leftService})</p>
+    <p class="small" style="margin:0 0 8px">${pWait(p) ? '미결제(결제대기) · 예정 ' + won(p.cost) : '결제 ' + esc(p.paid) + ' · ' + payText(p) + ' · ' + won(p.cost)} · 사용 ${u.used}회${u0 ? ' (이관 전 ' + u0 + '회 포함)' : ''} · 잔여 ${u.left}회 (유료 ${u.leftRegular} · 서비스 ${u.leftService})</p>
     ${recs.length ? `<table class="grid"><thead><tr><th>날짜</th><th>수업 유형</th><th>상태</th><th>차감</th><th>담당</th></tr></thead><tbody>${recs.map(r => `<tr class="click" data-act="passGoLesson" data-id="${esc(r._id)}"><td>${esc(r.date)}</td><td>${esc(r.kind || '')}</td><td>${esc(r.status || '진행')}</td><td>${r.kind === '서비스' ? '서비스 1회' : '유료 1회'}</td><td>${esc(staffName((r.basis && r.basis.coach) || r.by || p.coach))}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">차감된 수업이 없어요.</p>'}</div>`;
 }
+const PASS_PAYST = { wait: '미결제', done: '결제 완료' };
 function passLogView(c, p) {
   const L = (p.log || []).slice().reverse();
   return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">${esc(pName(p))} 변경 이력</h3><span class="grow"></span><button class="btn small" data-act="passSelClose">닫기</button></div>
-    ${L.length ? `<table class="grid"><thead><tr><th>일시</th><th>처리자</th><th>내용</th></tr></thead><tbody>${L.map(l => `<tr><td>${esc(lsDay(l.at) || String(l.at || '').slice(0, 16).replace('T', ' '))}</td><td>${esc(staffName(l.by))}</td><td>${esc(PASS_ACT[l.act] || l.act)}${l.cost ? ' · ' + won(l.cost[0]) + ' → ' + won(l.cost[1]) : ''}${l.method && l.method[0] !== l.method[1] ? ' · ' + esc(l.method[0] || '미기록') + ' → ' + esc(l.method[1]) : ''}${l.paid && l.paid[0] !== l.paid[1] ? ' · 결제일 ' + esc(l.paid[0]) + ' → ' + esc(l.paid[1]) : ''}${l.start && l.start[0] !== l.start[1] ? ' · 시작 ' + esc(l.start[0]) + ' → ' + esc(l.start[1]) : ''}${l.end && l.end[0] !== l.end[1] ? ' · 만료 ' + esc(l.end[0]) + ' → ' + esc(l.end[1]) : ''}${l.act === 'unhold' && l.back ? ' · 남은 ' + l.back + '일 당김' + (l.held ? ' (실제 홀딩 ' + esc(l.held.join(' ~ ')) + ')' : ' (홀딩 취소)') : ''}${l.lessons ? ' · 수업 배정 ' + l.lessons + '건 변경' : ''}${l.hold ? ' · ' + esc(l.hold.join(' ~ ')) : ''}${l.date ? ' · ' + esc(l.date) : ''}${l.amount ? ' · 환불 요청 ' + won(l.amount) : ''}${l.actual != null ? ' · 환불 ' + esc(l.method || '') + ' ' + won(l.actual) + ' (' + esc(l.completed || '') + ')' : ''}${l.reason ? ' · ' + esc(l.reason) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">기록이 없어요.</p>'}</div>`;
+    ${L.length ? `<table class="grid"><thead><tr><th>일시</th><th>처리자</th><th>내용</th></tr></thead><tbody>${L.map(l => `<tr><td>${esc(lsDay(l.at) || String(l.at || '').slice(0, 16).replace('T', ' '))}</td><td>${esc(staffName(l.by))}</td><td>${esc(PASS_ACT[l.act] || l.act)}${l.state && l.state[0] !== l.state[1] ? ' · ' + (l.state[0] ? PASS_PAYST[l.state[0]] + ' → ' : '') + PASS_PAYST[l.state[1]] : ''}${l.cost ? (l.cost[0] == null ? ' · 예정 ' + won(l.cost[1]) : l.cost[0] !== l.cost[1] ? ' · ' + won(l.cost[0]) + ' → ' + won(l.cost[1]) : '') : ''}${l.method && l.method[0] !== l.method[1] ? ' · ' + esc(l.method[0] || (l.act === 'paydone' ? '없음' : '미기록')) + ' → ' + esc(l.method[1] || '없음') : ''}${l.paid && l.paid[0] !== l.paid[1] ? ' · 결제일 ' + esc(l.paid[0] || '없음') + ' → ' + esc(l.paid[1] || '없음') : ''}${l.start && l.start[0] !== l.start[1] ? ' · 시작 ' + esc(l.start[0]) + ' → ' + esc(l.start[1]) : ''}${l.end && l.end[0] !== l.end[1] ? ' · 만료 ' + esc(l.end[0]) + ' → ' + esc(l.end[1]) : ''}${l.act === 'unhold' && l.back ? ' · 남은 ' + l.back + '일 당김' + (l.held ? ' (실제 홀딩 ' + esc(l.held.join(' ~ ')) + ')' : ' (홀딩 취소)') : ''}${l.lessons ? ' · 수업 배정 ' + l.lessons + '건 변경' : ''}${l.hold ? ' · ' + esc(l.hold.join(' ~ ')) : ''}${l.date ? ' · ' + esc(l.date) : ''}${l.amount ? ' · 환불 요청 ' + won(l.amount) : ''}${l.actual != null ? ' · 환불 ' + esc(l.method || '') + ' ' + won(l.actual) + ' (' + esc(l.completed || '') + ')' : ''}${l.reason ? ' · ' + esc(l.reason) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">기록이 없어요.</p>'}</div>`;
 }
 // 결제수단: 선택형 박스 + 금액, 수단 추가(복합결제), 합계 = 결제금액
 function pfPays() {
@@ -1517,24 +1521,31 @@ function pfView(c) {
   const radio = (key, val, txt) => `<label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><input type="radio" name="pf_${key}" data-pf="${key}" value="${val}"${v[key] === val ? ' checked' : ''}>${txt}</label>`;
   const btns = (txt) => `<div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="pfSave"${passBusy ? ' disabled' : ''}>${txt}</button><button class="btn" data-act="pfCancel">취소</button></div>`;
   if (PF.kind === 'add') {
-    const mig = v.type === 'migrate', after = !mig && v.startMode === 'after';
+    const mig = v.type === 'migrate', after = !mig && v.startMode === 'after', wait = v.payState === 'wait';
     return `<div class="panel"><h3>수강권 등록 · ${esc(c.name)}</h3>
       ${isAdminView() ? `<div style="margin:0 0 8px"><span class="small muted" style="margin-right:8px">등록 방식</span>${radio('type', 'new', '신규 결제')}${radio('type', 'migrate', '기존 수강권 이관')}</div>` : ''}
-      <p class="small muted" style="margin:0 0 8px">${mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (isAdminView() ? '' : ' 등록하면 대표에게 바로 알림이 가요.')}</p>
-      <div class="fgrid in">${f('최초 유료 횟수', 'regular', '', 'min="1"')}${f('서비스 횟수', 'service')}${f('결제금액 (원)', 'cost')}${f('결제일', 'paid', 'date', 'max="' + td + '"')}</div>
-      ${pfPays()}
+      <div style="margin:0 0 8px"><span class="small muted" style="margin-right:8px">결제 상태</span>${radio('payState', 'done', '결제 완료')}${radio('payState', 'wait', '미결제 (결제대기)')}</div>
+      <p class="small muted" style="margin:0 0 8px">${mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' + (wait ? ' 미결제로 등록하고, 입금이 확인되면 "결제 완료"로 바꿔 주세요. 결제 완료 뒤에도 매출에는 넣지 않아요.' : '') : wait ? '결제 전이에요. 수업 차감은 바로 되고 매출에는 넣지 않아요. 입금이 확인되면 대표가 "결제 완료"에서 결제일·결제수단·금액을 넣으면 그 결제일 매출로 들어가요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.'}${isAdminView() || mig ? '' : ' 등록하면 대표에게 바로 알림이 가요.'}</p>
+      <div class="fgrid in">${f('최초 유료 횟수', 'regular', '', 'min="1"')}${f('서비스 횟수', 'service')}${f(wait ? '예정 금액 (원)' : '결제금액 (원)', 'cost')}${wait ? '' : f('결제일', 'paid', 'date', 'max="' + td + '"')}</div>
+      ${wait ? '' : pfPays()}
       ${mig ? '' : `<div style="margin:6px 0"><span class="small muted" style="margin-right:8px">이용 시작</span>${radio('startMode', 'after', '기존 수강권 소진 후 자동 시작')}${radio('startMode', 'date', '지정한 날짜부터 시작')}</div>`}
       ${after ? `<div class="fgrid in">${pfDurUi(v)}</div>${pfDurFoot(v)}<p class="small muted" style="margin:0">실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</p>`
         : `<div class="fgrid in">${f('시작일 (이용기간)', 'start', 'date', 'max="' + (mig ? td : addDays(td, 366)) + '"')}${pfDurUi(v)}${f('만료일 (유효기간)', 'end', 'date', 'min="' + td + '"')}</div>${pfDurFoot(v)}`}
       ${mig ? `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">이관 정보</legend><div class="fgrid in">${f('이관 기준일', 'from', 'date', 'max="' + td + '"')}${f('남은 유료 횟수', 'leftRegular')}${f('남은 서비스 횟수', 'leftService')}</div>
-        <p class="small muted" style="margin:6px 0 0">기준일 수업을 차감하기 전 기준으로 입력해 주세요. 기준일 당일 수업부터 차감·급여 집계되고, 그 전 일지는 과거 기록으로만 남아요. 이관 결제금액은 매출에 들어가지 않고, 결제금액 ÷ 최초 유료 횟수가 급여 회당 기준이 돼요. 결제수단은 아는 경우에만 입력해 주세요.</p><p id="pfMig" class="small" style="margin:6px 0 0"><b>${esc(pfMigText(c._id))}</b></p></fieldset>` : ''}
+        <p class="small muted" style="margin:6px 0 0">기준일 수업을 차감하기 전 기준으로 입력해 주세요. 기준일 당일 수업부터 차감·급여 집계되고, 그 전 일지는 과거 기록으로만 남아요. 이관 결제금액은 매출에 들어가지 않고, 결제금액 ÷ 최초 유료 횟수가 급여 회당 기준이 돼요.${wait ? '' : ' 결제수단은 아는 경우에만 입력해 주세요.'}</p><p id="pfMig" class="small" style="margin:6px 0 0"><b>${esc(pfMigText(c._id))}</b></p></fieldset>` : ''}
       ${pfFlag(v)}<p class="small muted" style="margin:8px 0 0">결제 건마다 따로 등록돼요. 기존 수강권 횟수에 합치지 않고, 기존 수강권은 그대로 이어서 써요.</p>${btns('등록')}</div>`;
   }
   if (!p) return '';
+  if (PF.kind === 'pay' && pWait(p)) return `<div class="panel"><h3>예정 금액 수정 · ${esc(pName(p))} ${waitChip}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))} · 미결제라 매출에 넣지 않아요. 결제일·결제수단은 입금 확인 뒤 "결제 완료"에서 넣어요.</p>
+      <div class="fgrid in">${f('예정 금액 (원)', 'cost')}<label style="grid-column:span 2">수정 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div><p class="small muted" style="margin:6px 0 0">변경 전후 금액과 처리자·시각이 이력에 남아요.</p>${btns('저장')}</div>`;
+  if (PF.kind === 'paydone') return `<div class="panel"><h3>결제 완료 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))} · ${esc(p.reg || '')} 미결제 등록 · 예정 ${won(p.cost)}</p>
+      <div class="fgrid in">${f('결제금액 (원)', 'cost')}${f('결제일', 'paid', 'date', 'max="' + td + '"')}<label style="grid-column:span 2">메모 (선택)<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div>${pfPays()}
+      <p class="small muted" style="margin:0">${p.type === 'migrate' ? '이관 수강권이라 결제 완료 뒤에도 매출에 넣지 않아요. 결제수단은 아는 경우에만 입력해 주세요.' : '결제일 달 매출에 들어가요.'} 결제금액이 예정 금액과 다르면, 이미 저장된 수업의 급여 회당 기준은 그대로 두고 급여 정산 화면에서 미확정 달만 다시 계산할 수 있어요(확정·지급·마감된 달은 바뀌지 않아요). 상태·금액·결제일 전후와 처리자·시각이 이력에 남아요.</p>${btns('결제 완료로 바꾸기')}</div>`;
   if (PF.kind === 'pay') return `<div class="panel"><h3>결제금액 수정 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))}${p.type === 'migrate' ? ' · 이관(매출 제외)' : ''}</p>
       <div class="fgrid in">${f('결제금액 (원)', 'cost')}${f('결제일', 'paid', 'date', 'max="' + td + '"')}<label style="grid-column:span 2">수정 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div>${pfPays()}<details class="pfOv"${v.flag || v.ovVal !== '' ? ' open' : ''} style="margin:8px 0"><summary class="small muted">정산 예외 · 수강권 단가/비율 (선택)</summary>${pfFlag(v)}
       <div class="bar" style="margin:6px 0 0"><span class="small muted">이 수강권만 다르게 정산</span><input type="number" min="0" step="${v.ovKind === 'unit' ? 1 : 0.1}" data-pf="ovVal" value="${esc(v.ovVal)}" placeholder="비우면 기존 계산" style="max-width:150px"><select data-pf="ovKind" style="max-width:150px"><option value="pct"${v.ovKind === 'unit' ? '' : ' selected'}>비율 (%)</option><option value="unit"${v.ovKind === 'unit' ? ' selected' : ''}>회당 기준 (원)</option></select></div>
-      <p class="small muted" style="margin:4px 0 0">비율 = 횟수별 규칙 대신 이 비율 · 회당 기준 = 결제금액 ÷ 정규 횟수 대신 이 금액. 확정·지급·마감된 달은 바뀌지 않고 그 다음 미확정 달 수업부터 적용돼요.${pfOvNow(p)}</p></details><p class="small muted" style="margin:0">변경 전후 금액과 처리자·시각이 이력에 남아요.</p>${btns('저장')}</div>`;
+      <p class="small muted" style="margin:4px 0 0">비율 = 횟수별 규칙 대신 이 비율 · 회당 기준 = 결제금액 ÷ 정규 횟수 대신 이 금액. 확정·지급·마감된 달은 바뀌지 않고 그 다음 미확정 달 수업부터 적용돼요.${pfOvNow(p)}</p></details><p class="small muted" style="margin:0">변경 전후 금액과 처리자·시각이 이력에 남아요.</p>${btns('저장')}
+      <details style="margin:10px 0 0"><summary class="small muted">입금 확인을 잘못 했나요? 미결제로 되돌리기</summary><p class="small muted" style="margin:6px 0">결제일·결제수단을 지우고 미결제로 돌려요. 그 결제 달 매출에서 빠지고, 위 '수정 사유'가 이력에 남아요.</p><button class="btn small danger" data-act="pfUnpay"${passBusy ? ' disabled' : ''}>미결제로 되돌리기</button></details></div>`;
   if (PF.kind === 'period') {   // [12-20] 이용기간 수정 (대표만)
     const srv = PF.srv, after = p.startMode === 'after', nm = id => { const x = id && PX.passes.find(q => q._id === id); return x ? pName(x) + (x === p ? ' (이 수강권)' : '') : '차감 대기'; };
     const hold = p.hold && p.hold[1] >= td ? p.hold : null, days = v.start && v.end && v.end >= v.start ? Math.round((Date.parse(v.end) - Date.parse(v.start)) / 864e5) + 1 : 0;
@@ -1556,12 +1567,12 @@ function pfView(c) {
       : list.length ? (srv && srv.policy === 'reassign' ? `<div class="alert" role="alert">이 수강권에서 차감된 수업 <b>${list.length}건</b>이 있어요. 삭제하면 연결을 풀고 남은 수강권에 처음 순서대로 다시 차감해요(없으면 차감 대기). 수업 기록 자체는 지우지 않아요.</div>`
         : `<div class="alert" role="alert">이 수강권에서 차감된 수업 <b>${list.length}건</b>이 있어요. 삭제하면 이 수업들은 연결만 풀리고 <b>'미연결'</b>로 표시돼요. 다른 수강권에서 자동으로 다시 차감하지 않고, 수업 기록도 지우지 않아요. 급여가 달라지면 급여 정산의 <b>수기 조정</b>(금액+메모)으로 맞춰 주세요.</div>`) : '<p class="small muted" style="margin:0 0 8px">이 수강권에서 차감된 수업은 없어요.</p>';
     const ready = srv && srv.error === 'HAS_LESSONS';
-    return `<div class="panel" style="border-color:var(--danger,#d64545)"><h3>수강권 삭제 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))} · 결제 ${esc(p.paid)} ${won(p.cost)}${p.type === 'migrate' ? ' · 이관(매출 제외)' : ' · 삭제하면 그 달 매출에서 빠져요'}</p>${warnTxt}${tbl}
+    return `<div class="panel" style="border-color:var(--danger,#d64545)"><h3>수강권 삭제 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(pPeriod(p))} · ${pWait(p) ? '미결제 · 예정' : '결제 ' + esc(p.paid)} ${won(p.cost)}${p.type === 'migrate' ? ' · 이관(매출 제외)' : ' · 삭제하면 그 달 매출에서 빠져요'}</p>${warnTxt}${tbl}
       <div class="fgrid in"><label style="grid-column:span 2">삭제 사유 (필수, 2글자 이상)<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}" placeholder="예: 횟수 잘못 입력, 중복 등록"></label></div>
       <p class="small muted" style="margin:8px 0 0">삭제한 수강권의 원래 내용·사유·삭제자·시각은 대표 알림의 삭제 이력에 남아요. 되돌릴 때는 그 내용대로 다시 등록해 주세요.</p>
       ${srv && (srv.error === 'PAY_LOCKED' || srv.error === 'HAS_LESSONS_BLOCKED') ? `<div class="bar" style="margin:12px 0 0"><button class="btn" data-act="pfCancel">닫기</button></div>` : `<div class="bar" style="margin:12px 0 0"><button class="btn danger" data-act="pfSave"${passBusy ? ' disabled' : ''}>${ready ? `연결 수업 ${list.length}건 ${srv.policy === 'reassign' ? '다시 배정하고' : '미연결로 두고'} 삭제` : '삭제'}</button><button class="btn" data-act="pfCancel">취소</button></div>`}</div>`;
   }
-  if (PF.kind === 'stop') return `<div class="panel"><h3>수강 중단 · 환불 요청 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${p.type === 'migrate' ? '이관 수강권 · ' : ''}결제 ${won(p.cost)}</p><div class="fgrid in">${f('중단일', 'date', 'date', 'min="' + esc(pStart(p) || p.start || '') + '" max="' + td + '"')}${f('환불 요청액 (원) · 환불 없이 중단이면 0', 'amount', '', 'max="' + (+p.cost || 0) + '"')}<label style="grid-column:span 2">중단 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div><p class="small muted" style="margin:8px 0 0">중단일까지의 수업만 차감되고, 그 뒤로는 차감되지 않아요. 환불 요청액이 있으면 대표 알림에 환불 요청으로 남아요. 실제 환불 완료는 대표가 기록해요.</p>${btns(isAdminView() ? '중단하기' : '중단하고 대표에게 전달')}</div>`;
+  if (PF.kind === 'stop') return `<div class="panel"><h3>수강 중단 · 환불 요청 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${p.type === 'migrate' ? '이관 수강권 · ' : ''}${pWait(p) ? '미결제 · 받은 돈이 없어 환불 요청 없이 중단만 해요 (환불 요청액 0)' : '결제 ' + won(p.cost)}</p><div class="fgrid in">${f('중단일', 'date', 'date', 'min="' + esc(pStart(p) || p.start || '') + '" max="' + td + '"')}${f('환불 요청액 (원) · 환불 없이 중단이면 0', 'amount', '', 'max="' + (+p.cost || 0) + '"')}<label style="grid-column:span 2">중단 사유<input data-pf="reason" maxlength="200" value="${esc(v.reason || '')}"></label></div><p class="small muted" style="margin:8px 0 0">중단일까지의 수업만 차감되고, 그 뒤로는 차감되지 않아요. 환불 요청액이 있으면 대표 알림에 환불 요청으로 남아요. 실제 환불 완료는 대표가 기록해요.</p>${btns(isAdminView() ? '중단하기' : '중단하고 대표에게 전달')}</div>`;
   if (PF.kind === 'refund') return `<div class="panel"><h3>실제 환불 완료 기록 · ${esc(pName(p))}</h3><p class="small muted" style="margin:0 0 8px">${esc(p.stop.date)} 중단 · ${esc(p.stop.reason || '')} · 환불 요청 ${won(p.stop.amount)} · 결제 ${won(p.cost)} (${esc(p.paid)})</p><div class="fgrid in">${f('실제 환불액 (원)', 'amount', '', 'max="' + (+p.cost || 0) + '"')}${f('실제 환불일', 'refundedOn', 'date', 'min="' + esc(p.paid) + '" max="' + td + '"')}</div><div style="margin:8px 0"><span class="small muted" style="margin-right:8px">환불 수단</span>${PX.methods.map(m => radio('method', m, esc(m))).join('')}</div><p class="small muted" style="margin:0">매출현황에서 환불일 기준으로 빠져요.</p>${btns('환불 완료 기록')}</div>`;
   return '';
 }
@@ -1605,7 +1616,8 @@ function vSales() {
   const tbl = (hd, rows) => rows.length ? `<table class="grid"><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="muted small">없어요</p>';
   return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">대표 전용 매출현황</h3><input type="month" id="salesMonth" value="${esc(salesM)}" aria-label="조회 월"><span class="grow"></span><button class="btn small" data-act="salesLock">잠그기</button></div>
     <div class="sum"><div><span class="muted small">결제 합계</span><b>${won(S.gross)}</b></div><div><span class="muted small">완료된 환불</span><b>−${won(S.returned)}</b></div><div><span class="muted small">환불 반영 매출</span><b>${won(S.net)}</b></div>${Object.keys(by).map(k => `<div><span class="muted small">${esc(k)}</span><b>${won(by[k].paid)}</b>${by[k].refund ? `<span class="muted small">환불 −${won(by[k].refund)}</span>` : ''}</div>`).join('')}</div>
-    <p class="small muted">신규 결제는 결제일, 환불은 실제 환불일 기준이에요. 기존 수강권 이관은 결제에 넣지 않아요.</p>
+    <p class="small muted">신규 결제는 결제일, 환불은 실제 환불일 기준이에요. 기존 수강권 이관과 미결제(결제대기) 수강권은 결제에 넣지 않아요.</p>
+    ${(S.unpaid || []).length ? `<h4>미결제 ${S.unpaid.length}건 · 예정 ${won(S.unpaid.reduce((a, x) => a + (+x.amount || 0), 0))} <span class="muted small">(매출 제외 · 달과 상관없이 전체)</span></h4>` + tbl(['등록일', '회원', '강사', '수강권', '예정 금액', ''], S.unpaid.map(x => [esc(x.reg), esc(x.member) + (x.migrate ? ' (이관)' : ''), esc(x.coach), 'PT ' + esc(x.regular) + '회' + (+x.service ? ' + 서비스 ' + esc(x.service) : ''), won(x.amount), `<button class="btn small primary" data-act="passRefundGo" data-id="${esc(x.id)}">결제 완료 처리</button>`])) : ''}
     ${S.pending.length ? `<h4>환불 대기 ${S.pending.length}건</h4>` + tbl(['중단일', '회원', '강사', '요청액', ''], S.pending.map(x => [esc(x.date), esc(x.member), esc(x.coach), won(x.amount), `<button class="btn small" data-act="passRefundGo" data-id="${esc(x.id)}">환불 처리</button>`])) : ''}
     <h4>결제 ${S.payments.length}건</h4>${tbl(['결제일', '회원', '강사', '수강권', '결제수단', '금액'], S.payments.map(x => [esc(x.date), esc(x.member), esc(x.coach), 'PT ' + esc(x.regular) + '회' + (+x.service ? ' + 서비스 ' + esc(x.service) : ''), x.methods.map(y => esc(y.method) + (x.methods.length > 1 ? ' ' + won(y.amount) : '')).join('<br>'), won(x.amount)]))}
     <h4>완료 환불 ${S.refunds.length}건</h4>${tbl(['환불일', '회원', '강사', '수단', '환불액'], S.refunds.map(x => [esc(x.date), esc(x.member) + (x.migrate ? ' (이관)' : ''), esc(x.coach), esc(x.method), won(x.amount)]))}</div>`;
@@ -1622,15 +1634,17 @@ async function passOp(req, msg) {
 async function pfSave(c) {
   const v = PF.v, td = todayISO();
   if (PF.kind === 'add') {
-    const mig = v.type === 'migrate', ps = pfCheckPays(!mig && +v.cost > 0); if (!ps) return;
-    const d = { type: mig ? 'migrate' : 'new', regular: +v.regular, service: +v.service || 0, cost: +v.cost || 0, payments: ps, paid: v.paid, start: v.start, end: v.end };
+    const mig = v.type === 'migrate', wait = v.payState === 'wait', ps = wait ? [] : pfCheckPays(!mig && +v.cost > 0); if (!ps) return;
+    const d = { type: mig ? 'migrate' : 'new', regular: +v.regular, service: +v.service || 0, cost: +v.cost || 0, payments: ps, paid: wait ? '' : v.paid, start: v.start, end: v.end };
+    if (wait) d.payState = 'wait';   // [12-20] 미결제(결제대기): 결제일·결제수단 없이, 금액은 예정 금액
+    else if (!v.paid || v.paid > td) return toast('결제일을 확인해 주세요 (오늘까지)');
     if (v.flag) d.payFlag = { on: true, memo: String(v.flagMemo || '').trim() };
     if (!(d.regular >= 1)) return toast('최초 유료 횟수를 입력해 주세요');
     if (!mig && v.startMode === 'after') { Object.assign(d, { startMode: 'after', days: +v.dur, start: '', end: '' }); if (!pfDurOk(d.days)) return toast('유효기간(일)을 1~1000일로 정해 주세요'); }
     else if (!mig) { d.startMode = 'date'; if (!v.start || !v.end || v.end < v.start || v.end < td) return toast('시작일과 만료일을 확인해 주세요 (만료일은 오늘 이후)'); }
     if (mig) { Object.assign(d, { from: v.from, leftRegular: +v.leftRegular, leftService: +v.leftService || 0 }); if (v.leftRegular === '' || v.leftRegular == null) return toast('남은 유료 횟수를 입력해 주세요'); if (d.leftRegular > d.regular || d.leftService > d.service) return toast('남은 횟수가 최초 횟수보다 많아요'); if (v.from < v.start || v.from > v.end) return toast('이관 기준일은 이용기간 안이어야 해요'); }
     PF.reqId = PF.reqId || newId();
-    if (await passOp({ op: 'tpass', act: 'add', clientId: c._id, data: d, reqId: PF.reqId }, mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요')) PF = null;
+    if (await passOp({ op: 'tpass', act: 'add', clientId: c._id, data: d, reqId: PF.reqId }, (mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요') + (wait ? ' · 미결제' : ''))) PF = null;
     return;
   }
   const id = PF.id, p = PX.passes.find(x => x._id === id); if (!p) { PF = null; return; }
@@ -1656,7 +1670,10 @@ async function pfSave(c) {
     finally { passBusy = false; renderAll(); }
     return;
   }
-  if (PF.kind === 'pay') { const ps = pfCheckPays(p.type === 'new' && +v.cost > 0); if (!ps) return; if (!String(v.reason || '').trim()) return toast('수정 사유를 적어 주세요'); const ovS = String(v.ovVal == null ? '' : v.ovVal).trim(); if (ovS !== '' && !(+ovS >= 0 && (v.ovKind === 'unit' ? Number.isInteger(+ovS) : +ovS <= 100))) return toast(v.ovKind === 'unit' ? '회당 기준은 0원 이상 정수로 적어 주세요' : '비율은 0~100% 로 적어 주세요');
+  if (PF.kind === 'pay' && pWait(p)) { if (!String(v.reason || '').trim()) return toast('수정 사유를 적어 주세요'); if (!(+v.cost >= 0) || v.cost === '') return toast('예정 금액을 확인해 주세요'); req = { act: 'pay', cost: +v.cost, reason: v.reason.trim() }; msg = '예정 금액을 수정했어요'; }
+  else if (PF.kind === 'paydone') { const ps = pfCheckPays(p.type !== 'migrate' && +v.cost > 0); if (!ps) return; if (v.cost === '' || !(+v.cost >= 0)) return toast('결제금액을 확인해 주세요'); if (!v.paid || v.paid > td) return toast('결제일을 확인해 주세요 (오늘까지)');
+    req = { act: 'paydone', cost: +v.cost, paid: v.paid, payments: ps, reason: String(v.reason || '').trim() }; msg = p.type === 'migrate' ? '결제 완료로 바꿨어요 (이관 · 매출 제외)' : '결제 완료로 바꿨어요 · ' + v.paid.slice(0, 7) + ' 매출에 반영'; }
+  else if (PF.kind === 'pay') { const ps = pfCheckPays(p.type === 'new' && +v.cost > 0); if (!ps) return; if (!String(v.reason || '').trim()) return toast('수정 사유를 적어 주세요'); const ovS = String(v.ovVal == null ? '' : v.ovVal).trim(); if (ovS !== '' && !(+ovS >= 0 && (v.ovKind === 'unit' ? Number.isInteger(+ovS) : +ovS <= 100))) return toast(v.ovKind === 'unit' ? '회당 기준은 0원 이상 정수로 적어 주세요' : '비율은 0~100% 로 적어 주세요');
     req = { act: 'pay', cost: +v.cost, payments: ps, paid: v.paid, reason: v.reason.trim(), payFlag: { on: !!v.flag, memo: String(v.flagMemo || '').trim() }, payOv: ovS === '' ? null : { kind: v.ovKind === 'unit' ? 'unit' : 'pct', value: +ovS } }; msg = '결제 정보를 수정했어요'; }
   else if (PF.kind === 'hold') { if (!v.until || v.until < td || !String(v.reason || '').trim()) return toast('기간과 홀딩 사유를 확인해 주세요'); req = { act: 'hold', until: v.until, reason: v.reason.trim() }; msg = '홀딩을 적용했어요'; }
   else if (PF.kind === 'stop') { const amount = Math.max(0, Math.round(+v.amount || 0)); if (!v.date || v.date > td || !String(v.reason || '').trim()) return toast('중단일과 사유를 확인해 주세요'); if (amount > (+p.cost || 0)) return toast('환불 요청액이 결제금액보다 많아요'); req = { act: 'stop', date: v.date, reason: v.reason.trim(), amount }; msg = amount > 0 ? '수강권을 중단하고 대표에게 환불 요청을 남겼어요' : '수강권을 중단했어요'; }
@@ -1667,8 +1684,10 @@ async function pfSave(c) {
 function passAction(a, t, c) {
   const id = t.dataset.id, td = todayISO(), p = id ? PX.passes.find(x => x._id === id) : null;
   switch (a) {
-    case 'passNew': { const hasOpen = passesOf(c._id).some(x => ['이용 중', '홀딩 중', '예정'].includes(pState(x)) && pUse(x).left > 0); PF = { cid: c._id, kind: 'add', v: { type: 'new', regular: 20, service: 0, cost: '', paid: td, startMode: hasOpen ? 'after' : 'date', days: 90, start: td, end: '', from: td, leftRegular: '', leftService: 0, dur: 90, durSel: '90', durLock: false }, pays: [{ method: '', amount: '' }] }; pfDurDefault(PF.v); if (PF.v.startMode === 'after') PF.v.end = addDays(td, PF.v.dur - 1); passSel = null; renderAll(); return true; }
+    case 'passNew': { const hasOpen = passesOf(c._id).some(x => ['이용 중', '홀딩 중', '예정'].includes(pState(x)) && pUse(x).left > 0); PF = { cid: c._id, kind: 'add', v: { type: 'new', payState: 'done', regular: 20, service: 0, cost: '', paid: td, startMode: hasOpen ? 'after' : 'date', days: 90, start: td, end: '', from: td, leftRegular: '', leftService: 0, dur: 90, durSel: '90', durLock: false }, pays: [{ method: '', amount: '' }] }; pfDurDefault(PF.v); if (PF.v.startMode === 'after') PF.v.end = addDays(td, PF.v.dur - 1); passSel = null; renderAll(); return true; }
     case 'passPay': if (p) { PF = { cid: c._id, kind: 'pay', id, v: { cost: p.cost, paid: p.paid, reason: '', flag: !!(p.payFlag && p.payFlag.on), flagMemo: p.payFlag && p.payFlag.memo || '', ovKind: (pfOvLast(p) || {}).kind || 'pct', ovVal: pfOvLast(p) ? String(pfOvLast(p).value) : '' }, pays: (p.payments && p.payments.length ? p.payments : [{ method: '', amount: '' }]).map(x => ({ method: x.method, amount: x.amount })) }; renderAll(); } return true;
+    case 'passPaid': if (p && pWait(p) && isAdminView()) { PF = { cid: c._id, kind: 'paydone', id, v: { cost: p.cost, paid: td, reason: '' }, pays: [{ method: '', amount: p.type === 'migrate' ? '' : p.cost }] }; passSel = null; renderAll(); } return true;
+    case 'pfUnpay': { const q = PF && PF.kind === 'pay' ? PX.passes.find(x => x._id === PF.id) : null; if (!q || pWait(q)) return true; const reason = String(PF.v.reason || '').trim(); if (reason.length < 2) { toast('위 "수정 사유"에 되돌리는 이유를 2글자 이상 적어 주세요'); return true; } if (confirm('이 수강권을 미결제로 되돌릴까요? 결제일·결제수단이 지워지고 그 달 매출에서 빠져요.')) passOp({ op: 'tpass', act: 'unpay', clientId: c._id, id: q._id, reason }, '미결제로 되돌렸어요').then(ok => { if (ok) { PF = null; renderAll(); if (SALES && salesKey) salesLoad(salesKey).catch(() => {}); } }); return true; }
     case 'passPeriod': if (p && isAdminView()) { PF = { cid: c._id, kind: 'period', id, v: { start: pStart(p), end: pEnd(p), reason: '' }, pays: [], srv: null }; passSel = null; renderAll(); } return true;
     case 'passHold': if (p) {
       if (pHeld(p)) { if (confirm('오늘부터 홀딩을 해제할까요? 사용하지 않은 홀딩 일수만큼 만료일이 앞당겨져요.')) passOp({ op: 'tpass', act: 'unhold', clientId: c._id, id }, '홀딩을 해제했어요'); return true; }
@@ -4233,7 +4252,7 @@ document.addEventListener('click', async e => {
     }
     switch (a) {
       case 'passOpen': openClient(id, 'pass'); break;
-      case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } break; }
+      case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } else if (pWait(p)) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'paydone', id, v: { cost: p.cost, paid: todayISO(), reason: '' }, pays: [{ method: '', amount: p.type === 'migrate' ? '' : p.cost }] }; renderAll(); } break; }
       case 'noticeRead': await passOp({ op: 'tread', ids: [id] }, '확인했어요'); break;
       case 'noticeReadAll': { const ids = PX.notices.filter(n => n.read === false && n.by && n.by !== 'admin').map(n => n._id); if (ids.length) await passOp({ op: 'tread', ids }, '모두 확인했어요'); break; }
       case 'salesOpen': { const pin = ($('salesPin') || {}).value || ''; if (!pin) { toast('대표 비밀번호를 입력해 주세요'); break; } try { await salesLoad(pin); } catch (e2) { toast(e2.message === 'BAD_PASS' || e2.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요' : werr(e2)); } renderAll(); break; }

@@ -345,7 +345,12 @@ function leadConvert_(req, who) {
    차감 횟수는 저장하지 않고 수업일지(training)에서 매번 계산해요 → 같은 일지가 두 번 차감되지 않아요.
    결제: payments [{ method: 현금|카드|계좌이체, amount }] 합계 = cost (복합결제). 결제금액 수정은 대표만.
    급여 회당 기준 = cost ÷ regular (이관도 같음). 모든 변경은 log [{ at, by, act, ... }] 에 남겨요.
-   강사 간 회원 이관(ttransfer)과는 별개 기능이에요. */
+   강사 간 회원 이관(ttransfer)과는 별개 기능이에요.
+   [12-20 진우님] 미결제(결제대기): payState 'wait' — 신규·이관 모두 가능. 결제일(paid)·결제수단 없이 등록하고 cost = 예정 금액.
+     회차 등록·수업 차감은 그대로, 매출에서는 빠져요(salesMonth_). 등록일은 reg 에 남겨 차감 순서·자동 시작 기준으로 써요(결제일이 나중에 들어와도 배정이 바뀌지 않게).
+     act 'paydone'(대표만) = 결제일·결제수단·결제금액을 넣어 결제 완료로 → 그 결제일 달 매출 (이관은 그대로 매출 제외).
+     act 'unpay'(대표만, 사유) = 잘못 누른 결제 완료를 다시 미결제로. 모두 log 에 상태·금액·결제일 전후와 처리자·시각이 남아요.
+     금액이 바뀌어도 이미 저장된 수업의 회당 기준(basis)은 그대로라, 확정·지급·마감된 달은 바뀌지 않아요(미확정 달만 급여 '재계산' 흐름). */
 function isDate_(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(d)); }
 function intIn_(v, lo, hi) { const n = Number(v); if (!Number.isSafeInteger(n) || n < lo || n > hi) throw new Error('BAD_PASS_VALUE'); return n; }
 function addDay_(d, n) { return new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10); }
@@ -357,6 +362,7 @@ function payments_(list, cost, required) {
   return ps;
 }
 function methodText_(ps) { return ps.map(function (x) { return x.method; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).join('+'); }
+function pPassName_(p) { return Number(p.regular) + '회권' + (Number(p.service) ? '+서비스 ' + p.service + '회' : ''); }
 function passLog_(who, act, o) { return Object.assign({ at: new Date().toISOString(), by: who.slot, gen: staffRow_(who.slot).gen, act: act }, o || {}); }
 /* 차감 규칙 (PC·모바일 공통, 여기서만 계산):
    수업 유형(kind)이 없는 일지 = 일반 운동기록 → 차감 안 함
@@ -373,7 +379,7 @@ function lessonDebit_(r) { if (!r || !r.kind) return false; return r.use ? r.use
 function passMode_(p) { return p.startMode === 'after' ? 'after' : 'date'; }
 function passOrder_(a, b) {
   const ka = passMode_(a) === 'date' ? String(a.start || '') : '9999-12-31', kb = passMode_(b) === 'date' ? String(b.start || '') : '9999-12-31';
-  return ka.localeCompare(kb) || String(a.paid || '').localeCompare(String(b.paid || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a._id).localeCompare(String(b._id));
+  return ka.localeCompare(kb) || String(a.reg || a.paid || '').localeCompare(String(b.reg || b.paid || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a._id).localeCompare(String(b._id));
 }
 function lessonOrder_(a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.doneAt || a.updatedAt || '').localeCompare(String(b.doneAt || b.updatedAt || '')) || String(a._id).localeCompare(String(b._id)); }
 function passPlan_(passes, logs, today) {
@@ -399,7 +405,7 @@ function passPlan_(passes, logs, today) {
     for (var i = 0; i < Q.length; i++) {
       const p = Q[i];
       if (passMode_(p) === 'after' && !S[p._id].aStart) {
-        if (left(p, t) <= 0 || d < String(p.paid || p.start || '')) continue;
+        if (left(p, t) <= 0 || d < String(p.reg || p.paid || p.start || '')) continue;   // reg = 미결제로 등록한 날 (결제일이 나중이어도 등록일부터)
         var ok = true; for (var j = 0; j < i; j++) if (!done(Q[j], d)) { ok = false; break; }
         if (!ok) continue;
         if (!dry) S[p._id].aStart = d;
@@ -517,8 +523,9 @@ function passOp_(req, who) {
     if (req.reqId) { const done = mine.filter(function (p) { return p.lastReq === String(req.reqId); })[0]; if (done) return { ok: true, id: done._id, dup: true }; }
     const q = req.data || {}, type = q.type === 'migrate' ? 'migrate' : 'new';
     if (type === 'migrate' && !isAdmin) throw new Error('FORBIDDEN');   // 기존 수강권 최초 이관은 대표만
-    const o = { clientId: cid, type: type, regular: intIn_(q.regular, 1, 1000), service: intIn_(q.service, 0, 1000), cost: intIn_(q.cost, 0, 1e9), paid: String(q.paid || ''), start: String(q.start || ''), end: String(q.end || '') };
-    o.payments = payments_(q.payments, o.cost, type === 'new' && o.cost > 0); o.method = methodText_(o.payments);
+    const wait = q.payState === 'wait';   // [12-20] 미결제(결제대기): 결제일·결제수단 없이, cost = 예정 금액
+    const o = { clientId: cid, type: type, regular: intIn_(q.regular, 1, 1000), service: intIn_(q.service, 0, 1000), cost: intIn_(q.cost, 0, 1e9), paid: wait ? today : String(q.paid || ''), start: String(q.start || ''), end: String(q.end || '') };
+    o.payments = wait ? [] : payments_(q.payments, o.cost, type === 'new' && o.cost > 0); o.method = methodText_(o.payments);
     if (type === 'new' && q.startMode === 'after') {   // 기존 수강권 소진 후 자동 시작: 시작·만료일은 실제 첫 차감 수업 날짜부터 이용기간(일)으로 계산해요
       o.startMode = 'after'; o.days = intIn_(q.days, 1, 1000); o.start = ''; o.end = '';
       if (!isDate_(o.paid) || o.paid > today) throw new Error('BAD_PASS_DATE');
@@ -534,14 +541,15 @@ function passOp_(req, who) {
       const lr = intIn_(q.leftRegular, 0, o.regular), ls = intIn_(q.leftService, 0, o.service);   // 기준일 수업 차감 전 남은 횟수
       o.used0 = { regular: o.regular - lr, service: o.service - ls };
     }
+    if (wait) { o.payState = 'wait'; o.reg = today; o.paid = ''; }   // 날짜 검사는 오늘(등록일)로 통과시키고 결제일은 비워요
     // 재등록: 기존 수강권은 그대로 두고 결제 건마다 따로 만들어요 (횟수 합산·기존 수강권 자동 종료 없음)
     if (q.payFlag && q.payFlag.on) o.payFlag = { on: true, memo: String(q.payFlag.memo || '').trim().slice(0, 100), at: new Date().toISOString(), by: who.slot };   // [12-18] 정산 예외 (확인필요 배지용, 계산은 그대로)
-    Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate')] });
+    Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate', wait ? { state: [null, 'wait'], cost: [null, o.cost] } : null)] });
     const id = 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
     applyOps_('passes', [{ op: 'put', id: id, data: o }]);
     const moved = passSettle_(cid);   // 수강권이 없어 차감 대기였던 수업이 있으면 이 수강권에 배정
     bumpCols_(moved ? ['passes', 'training'] : ['passes']);
-    notice_(type === 'new' ? (isAdmin ? '수강권 등록' : '강사 수강권 등록') : '수강권 이관 등록', { member: cl.name, clientId: cid, slot: o.coach, coach: staffRow_(o.coach).alias, by: who.slot, read: isAdmin, detail: o.regular + '회권' + (o.service ? '+서비스 ' + o.service + '회' : '') + ' · ' + String(o.cost).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (o.method ? ' · ' + o.method : '') + (type === 'new' ? (o.startMode === 'after' ? ' · 기존 수강권 소진 후 시작(' + o.days + '일)' : o.start > today ? ' · ' + o.start + ' 시작' : '') : ' · 매출 제외 · 기준일 ' + o.from) });
+    notice_(type === 'new' ? (isAdmin ? '수강권 등록' : '강사 수강권 등록') : '수강권 이관 등록', { member: cl.name, clientId: cid, slot: o.coach, coach: staffRow_(o.coach).alias, by: who.slot, read: isAdmin, detail: o.regular + '회권' + (o.service ? '+서비스 ' + o.service + '회' : '') + ' · ' + String(o.cost).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (o.method ? ' · ' + o.method : '') + (wait ? ' · 미결제(결제대기)' : '') + (type === 'new' ? (o.startMode === 'after' ? ' · 기존 수강권 소진 후 시작(' + o.days + '일)' : o.start > today ? ' · ' + o.start + ' 시작' : '') : ' · 매출 제외 · 기준일 ' + o.from) });
     return { ok: true, id: id };
   }
   const p = mine.filter(function (x) { return x._id === String(req.id || ''); })[0];
@@ -567,6 +575,30 @@ function passOp_(req, who) {
   } else if (req.act === 'period') {   // [12-20] 이용기간(시작일·만료일) 수정 — 대표만, 사유 필수, 변경 이력
     if (!isAdmin) throw new Error('FORBIDDEN');
     return passPeriod_(req, who, cl, p, U);
+  } else if (req.act === 'pay' && p.payState === 'wait') {   // [12-20] 미결제 수강권은 예정 금액만 고쳐요 (결제일·수단은 '결제 완료'에서)
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    const cost = intIn_(req.cost, 0, 1e9), reason = String(req.reason || '').trim().slice(0, 200);
+    if (!reason) throw new Error('BAD_REQ');
+    data = { cost: cost };
+    const ext = passPayExtra_(req, p, who, reason); Object.assign(data, ext.data);
+    data.log = (p.log || []).concat([passLog_(who, 'pay', Object.assign({ cost: [p.cost, cost], state: ['wait', 'wait'], reason: reason }, ext.log))]);
+  } else if (req.act === 'paydone') {   // [12-20] 미결제 → 결제 완료 (대표만): 결제일·결제수단·결제금액. 그 결제일 달 매출에 들어가요 (이관은 매출 제외 그대로)
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    if (p.payState !== 'wait') throw new Error('NOT_WAIT');
+    const cost = intIn_(req.cost, 0, 1e9), paid = String(req.paid || ''), memo = String(req.reason || '').trim().slice(0, 200);
+    if (!isDate_(paid) || paid > today) throw new Error('BAD_PAY_DATE');
+    const ps = payments_(req.payments, cost, p.type === 'new' && cost > 0);
+    data = { payState: null, cost: cost, payments: ps, method: methodText_(ps), paid: paid, payDone: { at: new Date().toISOString(), by: who.slot } };
+    data.log = (p.log || []).concat([passLog_(who, 'paydone', { state: ['wait', 'done'], cost: [p.cost, cost], method: ['', methodText_(ps)], paid: ['', paid], reason: memo })]);
+    notice_('수강권 결제 완료', { member: cl.name, clientId: cid, passId: p._id, slot: p.coach || ownerOf_(cl), coach: staffRow_(p.coach || ownerOf_(cl)).alias, by: who.slot, read: true, detail: pPassName_(p) + ' · ' + paid + ' ' + methodText_(ps) + ' ' + String(cost).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (p.type === 'migrate' ? ' · 이관(매출 제외)' : '') });
+  } else if (req.act === 'unpay') {   // [12-20] 잘못 누른 결제 완료를 미결제로 되돌려요 (대표만, 사유). 그 결제 달 매출에서 빠져요
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    if (p.payState === 'wait') throw new Error('ALREADY_WAIT');
+    if (p.stop && (p.stop.status === '대기' || p.stop.status === '완료')) throw new Error(p.stop.status === '완료' ? 'REFUNDED' : 'REFUND_WAIT');
+    const reason = String(req.reason || '').trim().slice(0, 200);
+    if (reason.length < 2) throw new Error('NEED_REASON');
+    data = { payState: 'wait', reg: p.reg || p.paid || today, paid: '', payments: [], method: '', payDone: null };
+    data.log = (p.log || []).concat([passLog_(who, 'unpay', { state: ['done', 'wait'], paid: [p.paid, ''], method: [p.method || '', ''], cost: [p.cost, p.cost], reason: reason })]);
   } else if (req.act === 'pay') {   // 결제금액·결제수단·결제일 수정은 대표만
     if (!isAdmin) throw new Error('FORBIDDEN');
     const cost = intIn_(req.cost, 0, 1e9), paid = String(req.paid || p.paid), reason = String(req.reason || '').trim().slice(0, 200);
@@ -578,6 +610,7 @@ function passOp_(req, who) {
   } else if (req.act === 'stop') {   // 수강 중단 (+ 환불 요청). 담당 강사·대표. 중단일 다음 날부터 차감되지 않아요. 환불 요청액 0 = 환불 없이 중단
     if (p.stop) throw new Error('ALREADY');
     const date = String(req.date || today), reason = String(req.reason || '').trim().slice(0, 200), amount = intIn_(req.amount, 0, Number(p.cost) || 0);
+    if (amount > 0 && p.payState === 'wait') throw new Error('UNPAID_REFUND');   // [12-20] 미결제 수강권은 받은 돈이 없어 환불 요청 없이 중단만
     if (!isDate_(date) || date > today || (U.aStart && date < U.aStart) || !reason) throw new Error('BAD_REQ');
     const st = { date: date, reason: reason, amount: amount, status: amount > 0 ? '대기' : '중단', by: who.slot, at: new Date().toISOString(), coach: ownerOf_(cl) };
     data = { stop: st, log: (p.log || []).concat([passLog_(who, 'stop', { date: date, amount: amount, reason: reason })]) };
@@ -716,7 +749,7 @@ function salesMonth_(req) {
   const pays = [], refunds = [], by = {}; PASS_METHODS_.forEach(function (m) { by[m] = { paid: 0, refund: 0 }; });
   crow_('passes').forEach(function (p) {
     const coach = staffRow_(p.coach || 'admin').alias;
-    if (p.type !== 'migrate' && String(p.paid || '').slice(0, 7) === key && Number(p.cost) > 0) {
+    if (p.type !== 'migrate' && p.payState !== 'wait' && String(p.paid || '').slice(0, 7) === key && Number(p.cost) > 0) {   // [12-20] 미결제(결제대기)는 매출에서 빼요
       const list = p.payments && p.payments.length ? p.payments : [{ method: p.method || '미기록', amount: Number(p.cost) }];
       list.forEach(function (x) { (by[x.method] = by[x.method] || { paid: 0, refund: 0 }).paid += Number(x.amount) || 0; });
       pays.push({ id: p._id, date: p.paid, member: names[p.clientId] || '', coach: coach, amount: Number(p.cost), methods: list, regular: p.regular, service: p.service });
@@ -729,7 +762,8 @@ function salesMonth_(req) {
   });
   const gross = pays.reduce(function (a, x) { return a + x.amount; }, 0), returned = refunds.reduce(function (a, x) { return a + x.amount; }, 0);
   const pending = crow_('passes').filter(function (p) { return p.stop && p.stop.status === '대기'; }).map(function (p) { return { id: p._id, clientId: p.clientId, member: names[p.clientId] || '', date: p.stop.date, amount: p.stop.amount, reason: p.stop.reason, cost: p.cost, paid: p.paid, coach: staffRow_(p.stop.coach || p.coach || 'admin').alias }; });
-  return { ok: true, month: key, gross: gross, returned: returned, net: gross - returned, byMethod: by, payments: pays.sort(function (a, b) { return b.date.localeCompare(a.date); }), refunds: refunds.sort(function (a, b) { return b.date.localeCompare(a.date); }), pending: pending };
+  const unpaid = crow_('passes').filter(function (p) { return p.payState === 'wait'; }).map(function (p) { return { id: p._id, clientId: p.clientId, member: names[p.clientId] || '', reg: p.reg || '', amount: Number(p.cost) || 0, migrate: p.type === 'migrate', regular: p.regular, service: p.service, coach: staffRow_(p.coach || 'admin').alias }; }).sort(function (a, b) { return String(a.reg).localeCompare(String(b.reg)); });   // [12-20] 미결제 목록 (매출 제외, 달과 상관없이 전부)
+  return { ok: true, month: key, unpaid: unpaid, gross: gross, returned: returned, net: gross - returned, byMethod: by, payments: pays.sort(function (a, b) { return b.date.localeCompare(a.date); }), refunds: refunds.sort(function (a, b) { return b.date.localeCompare(a.date); }), pending: pending };
 }
 
 /* ── 수업 확인 (자필서명 대체) ──────────────────────────────────────

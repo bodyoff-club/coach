@@ -88,19 +88,19 @@ class Engine2 {
   lessonFrom(cid, passRows, today) {
     let lf = addDays(today, -LESSON_MIN_DAYS);
     const floor = addDays(today, -LESSON_MAX_DAYS), old = addDays(today, -PASS_GRACE_DAYS);
-    (passRows || []).forEach(j => { let p; try { p = JSON.parse(j); } catch (e) { return; } if (p.clientId !== cid) return; if (p.end && p.end < old) return; const s = [p.from, p.start, p.paid].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''))).sort()[0]; if (s && s < lf) lf = s; });
+    (passRows || []).forEach(j => { let p; try { p = JSON.parse(j); } catch (e) { return; } if (p.clientId !== cid) return; if (p.end && p.end < old) return; const s = [p.from, p.start, p.paid, p.reg].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''))).sort()[0]; if (s && s < lf) lf = s; });
     return lf < floor ? floor : lf;
   }
   // 수업 조회 기간보다 먼저 시작해서 이미 끝난 수강권 (그 기간 수업이 메모리에 다 없어요)
   oldPasses(rows, lf, today) {
     const t = rows.get('passes'), out = [], old = addDays(today, -PASS_GRACE_DAYS); if (!t) return out;
-    t.forEach((x, id) => { let p; try { p = JSON.parse(x.j); } catch (e) { return; } const s = [p.from, p.start, p.paid].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (p.end && p.end < old && s && s < lf) out.push(id); });
+    t.forEach((x, id) => { let p; try { p = JSON.parse(x.j); } catch (e) { return; } const s = [p.from, p.start, p.paid, p.reg].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (p.end && p.end < old && s && s < lf) out.push(id); });
     return out;
   }
   // 그 수강권 기간의 수업만 원본에서 읽어 .gs 계산으로 사용 횟수를 확정해요 (수강권마다 한 번)
   async settle(cid, rows, ids, fz, mv) {
     let lo = '9999', hi = '0000';
-    ids.forEach(id => { const p = JSON.parse(rows.get('passes').get(id).j); const s = [p.from, p.start, p.paid].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (s < lo) lo = s; if (p.end > hi) hi = p.end; });
+    ids.forEach(id => { const p = JSON.parse(rows.get('passes').get(id).j); const s = [p.from, p.start, p.paid, p.reg].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))).sort()[0]; if (s < lo) lo = s; if (p.end > hi) hi = p.end; });
     const q = await this.recs(cid).where('col', '==', 'training').where('d', '>=', lo).where('d', '<=', hi).get(); this.reads += q.size;   // 사용 횟수는 수업일지만으로 계산해요 (색인: recs col+d)
     const ext = new Map(); rows.forEach((t, col) => ext.set(col, new Map(t)));
     q.forEach(d => { const x = d.data(); if (!LESSON_COLS.has(x.col)) return; if (!ext.has(x.col)) ext.set(x.col, new Map()); ext.get(x.col).set(x.id, { j: x.j, d: x.d }); });
