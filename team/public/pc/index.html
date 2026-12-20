@@ -126,6 +126,7 @@ tr.click:hover td { background: var(--soft); }
 .chip.match { background: var(--blue-soft); color: var(--blue); }
 .banner { background: var(--blue-soft); color: #2a4fb0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
 .modetabs { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0 0 14px; } .modetabs button { border: 0; background: none; font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); } .modetabs button[aria-selected="true"] { background: var(--accent); color: #fff; font-weight: 700; } .modetabs b { margin-left: 4px; }
+.listbar { justify-content: space-between; } .listbar .bar-l, .listbar .bar-r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .listbar .bar-r { margin-left: auto; }   /* 고객 목록 툴바: 왼쪽 조회(검색·구분·정렬), 오른쪽 끝 액션(추가·앱 푸시) */
 .listq { display: inline-flex; gap: 4px; align-items: center; } .listq input { width: 180px; padding: 6px 10px; } .listq input::-webkit-search-cancel-button { display: none; }
 .daynav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .daynav b { min-width: 92px; text-align: center; }
@@ -2195,11 +2196,11 @@ function vList() {
   const qUi = `<span class="listq"><input type="search" id="listQ" value="${esc(listQ)}" placeholder="이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="listQx" data-act="listQClear" aria-label="검색어 지우기"${listQ ? '' : ' hidden'}>✕</button></span>`;
   if (isLead) return `${tabsUi}${modeUi}<h2>상담 회원</h2><p class="lead">정식 회원으로 전환하기 전 상담·체험 회원이에요. 상담 기록 추가·체험 예약·정식 전환은 모바일 회원 관리에서 해요. 기존 체험PT 회원은 눌러서 예전 기록을 볼 수 있어요.</p>${warn}
     <div id="listSum">${P.sum}</div>
-    <div class="bar"><span class="grow"></span>${qUi}</div>
+    <div class="bar listbar"><div class="bar-l">${qUi}</div></div>
     <div id="listTbl">${P.tbl}</div>`;
   return `${tabsUi}${modeUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 고객을 열면 정확히 보여요.</div>` : ''}${alert}${dueBanner}${lsBanner}${banner}
     <div id="listSum">${P.sum}</div>
-    <div class="bar"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 앱 푸시</button>` : ''}<span class="grow"></span>${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div>${add}${sendPanel}
+    <div class="bar listbar"><div class="bar-l">${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div><div class="bar-r"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 앱 푸시</button>` : ''}</div></div>${add}${sendPanel}
     <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
     <div id="listTbl">${P.tbl}</div>`;
 }
