@@ -126,6 +126,7 @@ tr.click:hover td { background: var(--soft); }
 .chip.match { background: var(--blue-soft); color: var(--blue); }
 .banner { background: var(--blue-soft); color: #2a4fb0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
 .modetabs { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0 0 14px; } .modetabs button { border: 0; background: none; font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); } .modetabs button[aria-selected="true"] { background: var(--accent); color: #fff; font-weight: 700; } .modetabs b { margin-left: 4px; }
+table.grid th.sortth { padding: 0; } table.grid th.sortth button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; } table.grid th.sortth button:hover { color: var(--ink); } table.grid th.sortth button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } table.grid th.sortth.on { color: var(--ink); } .sorti { font-size: 10px; opacity: .35; } th.sortth.on .sorti { opacity: 1; color: var(--accent); }   /* [12-20] 고객 목록 머리글 정렬 */
 .listbar { justify-content: space-between; } .listbar .bar-l, .listbar .bar-r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .listbar .bar-r { margin-left: auto; }   /* 고객 목록 툴바: 왼쪽 조회(검색·구분·정렬), 오른쪽 끝 액션(추가·앱 푸시) */
 .listq { display: inline-flex; gap: 4px; align-items: center; } .listq input { width: 180px; padding: 6px 10px; } .listq input::-webkit-search-cancel-button { display: none; }
 .daynav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
@@ -2283,7 +2284,38 @@ const listFilterOk = c => {
   return !TEAMX.off && memberState(c) === f[0];
 };
 const listSearchOk = c => { const q = nameKey(listQ); return !q || nameKey(c.name).includes(q); };
-const listSortFn = (a, b) => (listSort === 'name' ? 0 : LIST_RISK[a.s.k] - LIST_RISK[b.s.k]) || koCmp(a.c.name, b.c.name);
+/* [12-20] 정렬: 상단 '정렬' 드롭다운 = 표 머리글 클릭 (같은 값 listSort 하나). 머리글을 누를 때마다 방향이 바뀌고, 다른 칸을 누르면 그 칸의 첫 방향부터.
+   값이 없는 회원(수면 미입력·이용 중/예정 수강권 없음)은 방향과 상관없이 맨 끝, 같은 값끼리는 가나다순 */
+const LIST_SORTS = [   // [값, 드롭다운 이름, 머리글 칸, 방향 'a'·'d']
+  ['risk', '위험도+가나다순 (기본)'],
+  ['name', '이름 가나다순', 'name', 'a'], ['name_d', '이름 역순', 'name', 'd'],
+  ['type', '구분 웰니스러버 먼저', 'type', 'a'], ['type_d', '구분 선수 먼저', 'type', 'd'],
+  ['pass_d', '수강권 잔여 많은 순', 'pass', 'd'], ['pass', '수강권 잔여 적은 순', 'pass', 'a'],
+  ['sleep', '수면의 질 낮은 순', 'sleep', 'a'], ['sleep_d', '수면의 질 높은 순', 'sleep', 'd']];
+const LIST_COL_FIRST = { name: 'name', type: 'type', pass: 'pass_d', sleep: 'sleep' };   // 처음 누를 때 방향: 가나다 · 웰니스러버 먼저 · 잔여 많은 순 · 수면 낮은 순
+const listSortDef = () => LIST_SORTS.find(x => x[0] === listSort && !(TEAMX.off && x[2] === 'pass')) || LIST_SORTS[0];
+const listSortOk = v => LIST_SORTS.some(x => x[0] === v && !(TEAMX.off && x[2] === 'pass')) ? v : 'risk';
+const listSortKey = (col, r) => {   // null = 값 없음 → 맨 끝
+  if (col === 'type') return typeLabel(r.c) === '웰니스러버' ? 0 : 1;
+  if (col === 'pass') return liveOf(r.c._id).length || upOf(r.c._id).length ? passTotalLeft(r.c._id) : null;
+  if (col === 'sleep') { const v = r.s.latest ? r.s.latest.sleep : null; return v === null || v === undefined || v === '' || isNaN(+v) ? null : +v; }
+  return null;
+};
+const listSortFn = (a, b) => {
+  const d = listSortDef(), col = d[2], dir = d[3] === 'd' ? -1 : 1;
+  if (!col) return LIST_RISK[a.s.k] - LIST_RISK[b.s.k] || koCmp(a.c.name, b.c.name);
+  if (col === 'name') return dir * koCmp(a.c.name, b.c.name);
+  const ka = listSortKey(col, a), kb = listSortKey(col, b);
+  if (ka === null || kb === null) return (ka === null) - (kb === null) || koCmp(a.c.name, b.c.name);
+  return dir * (ka - kb) || koCmp(a.c.name, b.c.name);
+};
+const listSortOpts = () => LIST_SORTS.filter(x => !(TEAMX.off && x[2] === 'pass')).map(x => `<option value="${x[0]}"${listSortDef()[0] === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('');
+// 정렬되는 머리글: 버튼 + 방향 아이콘 (지금 정렬 중인 칸만 ▲/▼, 나머지는 흐린 ↕)
+const listTh = (col, label) => {
+  const d = listSortDef(), on = d[2] === col, up = on && d[3] === 'a';
+  const txt = on ? (col === 'name' ? (up ? '가나다순' : '역순') : d[1].replace(/^\S+ /, '')) : '';
+  return `<th class="sortth${on ? ' on' : ''}" aria-sort="${on ? (up ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="listSortTh" data-v="${col}" title="${on ? esc(txt) + ' · 누르면 반대로' : '눌러서 정렬'}">${label}<span class="sorti" aria-hidden="true">${on ? (up ? '▲' : '▼') : '↕'}</span></button></th>`;
+};
 function listSumHtml(rows, total) {
   const cnt = k => rows.filter(r => r.s.k === k).length, narrowed = rows.length !== total;
   return `<div class="sum"><div><span class="muted small">🔴 주의</span><b>${cnt('danger')}</b></div><div><span class="muted small">🟠 관찰</span><b>${cnt('warn')}</b></div><div><span class="muted small">🟢 양호</span><b>${cnt('ok')}</b></div><div><span class="muted small">⚪ 미입력</span><b>${cnt('none')}</b></div><div><span class="muted small">표시 인원</span><b>${rows.length}${narrowed ? `<span class="muted small" style="font-weight:400"> / ${total}명</span>` : '명'}</b></div></div>`;
@@ -2294,6 +2326,7 @@ function listRefresh() {
   if (!sum || !tbl || view !== 'list') { renderAll(); return; }
   const p = vListParts(); sum.innerHTML = p.sum; tbl.innerHTML = p.tbl;
   const x = $('listQx'); if (x) x.hidden = !listQ;
+  const so = $('listSort'); if (so && so.value !== listSortDef()[0]) so.value = listSortDef()[0];   // 머리글로 바꿔도 드롭다운이 같은 값
 }
 
 function vList() {
@@ -2329,7 +2362,7 @@ function vList() {
     <div id="listTbl">${P.tbl}</div>`;
   return `${tabsUi}${modeUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 고객을 열면 정확히 보여요.</div>` : ''}${alert}${dueBanner}${lsBanner}${banner}
     <div id="listSum">${P.sum}</div>
-    <div class="bar listbar"><div class="bar-l">${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort"><option value="risk"${listSort !== 'name' ? ' selected' : ''}>위험도+가나다순 (기본)</option><option value="name"${listSort === 'name' ? ' selected' : ''}>가나다순</option></select></label></div><div class="bar-r"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 앱 푸시</button>` : ''}</div></div>${add}${sendPanel}
+    <div class="bar listbar"><div class="bar-l">${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort">${listSortOpts()}</select></label></div><div class="bar-r"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 앱 푸시</button>` : ''}</div></div>${add}${sendPanel}
     <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
     <div id="listTbl">${P.tbl}</div>`;
 }
@@ -2375,8 +2408,8 @@ function vListParts() {
     <td class="num">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td>${chip(s.k, s.label)}</td></tr>`;
   }).join('');
   const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 고객이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 고객이 없어요. ` : ''}검색어나 구분을 바꿔 보세요.</div>` : '<div class="panel empty"><strong>아직 고객이 없어요</strong>"+ 고객 추가"로 첫 고객을 등록하세요.</div>') :
-      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${TEAMX.off ? '' : '<th>수강권</th>'}<th title="${md(listDate)} 특이사항" aria-label="특이사항 (${md(listDate)})">특이사항</th><th title="${md(listDate)} 과제" aria-label="과제 (${md(listDate)})">과제</th><th>최근 입력</th><th>수면의 질</th><th>피로</th><th>스트레스</th><th>통증</th><th class="num">7일 평균 피로</th><th>상태</th></tr></thead><tbody>${trs}</tbody></table></div>
-      <p class="muted small">특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`;
+      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '이름')}${listTh('type', '구분')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th title="${md(listDate)} 특이사항" aria-label="특이사항 (${md(listDate)})">특이사항</th><th title="${md(listDate)} 과제" aria-label="과제 (${md(listDate)})">과제</th><th>최근 입력</th>${listTh('sleep', '수면의 질')}<th>피로</th><th>스트레스</th><th>통증</th><th class="num">7일 평균 피로</th><th>상태</th></tr></thead><tbody>${trs}</tbody></table></div>
+      <p class="muted small">이름·구분·수강권·수면의 질 머리글을 누르면 정렬되고, 한 번 더 누르면 반대 순서예요. 수면 미입력·수강권 없는 회원은 늘 맨 아래예요. 특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`;
   return { filtered, rows, total, sum: listSumHtml(rows, total), tbl };
 }
 
@@ -4373,7 +4406,7 @@ document.addEventListener('change', e => {
   if (t.id === 'salesMonth') { if (t.value && salesKey) { salesM = t.value; salesLoad(salesKey).then(renderAll, () => { salesKey = ''; SALES = null; renderAll(); }); } return; }
   if (t.id === 'repPick') { repSel = t.value; renderAll(); return; }
   if (t.id === 'listType') { listType = t.value; renderAll(); return; }
-  if (t.id === 'listSort') { listSort = t.value === 'name' ? 'name' : 'risk'; listRefresh(); return; }
+  if (t.id === 'listSort') { listSort = listSortOk(t.value); listRefresh(); return; }
   if (t.id === 'listDateIn') { if (t.value) { listDate = t.value; renderAll(); } return; }
   if (t.id === 'taskLib') { const e = getEx().find(x => x._id === t.value); if (e) { drafts.task.name = e.name; drafts.task.how = e.how || ''; drafts.task.feel = e.feel || ''; drafts.task.stop = e.stop || ''; drafts.task.video = e.video || ''; drafts.task.dose = e.dose || ''; if (e.dsets) drafts.task.sets = e.dsets; } renderAll(); return; }
   if (t.dataset.d === 'cond.date') { const ex = D.checkins.find(x => x.clientId === selId && x.date === t.value); if (ex) Object.assign(drafts.cond, { sleep: ex.sleep, fatigue: ex.fatigue, stress: ex.stress }); delete drafts.cond.sleepH; delete drafts.cond.diet; delete drafts.cond.dietMemo; renderAll(); return; }
@@ -4605,6 +4638,7 @@ document.addEventListener('click', async e => {
       case 'logout': doLogout(''); break;
       case 'listMode': { listMode = t.dataset.v === 'lead' ? 'lead' : 'member'; leadOpenId = null; renderAll(); break; }
       case 'leadOpen': { leadOpenId = leadOpenId === t.dataset.id ? null : t.dataset.id; listRefresh(); break; }
+      case 'listSortTh': { const col = t.dataset.v, d = listSortDef(); listSort = d[2] === col ? (LIST_SORTS.find(x => x[2] === col && x[3] !== d[3]) || d)[0] : listSortOk(LIST_COL_FIRST[col]); listRefresh(); break; }
       case 'listQClear': { listQ = ''; listRefresh(); const q = $('listQ'); if (q) { q.value = ''; q.focus(); } break; }
       case 'listDay': { const n = +t.dataset.n; listDate = n === 0 ? todayISO() : addDays(listDate, n); renderAll(); break; }
       case 'toggleSend': showSend = !showSend; renderAll(); break;
