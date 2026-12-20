@@ -34,3 +34,5 @@
    앞 수강권 기간 날짜로 소급 작성 → 저장 안내 '이후 수업 N건의 수강권 배정을 다시 맞췄어요' · 앞 수강권 넘치지 않음 · 자동 시작 수강권 시작·만료일 당김 · 급여 확정 달 막기 문구 (6항목). 서버 단위: functions/test/lesson-redo.test.js (6개)
 18. 고객 목록 툴바 배치 (12-20): `PROJ=demo-lb<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-listbar.js` (SHOT=폴더 면 화면 저장)
    왼쪽 [이름 검색][구분][정렬] · 오른쪽 끝 [+ 고객 추가][오늘 과제 앱 푸시] 순서·정렬·간격 10px·푸시는 보조 버튼(누르면 패널만) · PC 1440 / 패드 1180·820 / 폰 390 넘침 없음 (34항목)
+19. 고객 상세 탭 순서 (12-20): `PROJ=demo-tab<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-tabs.js`
+   트레이닝 > 컨디션 > 통증 > 과제 > 기능평가 > 결과 리포트 > 수강권 · 처음 열면 트레이닝 · 탭마다 선택 1개·내용 · 다시 열어도 트레이닝 · 대표·강사 (25항목)

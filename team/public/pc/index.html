@@ -1860,7 +1860,7 @@ const chip = (t, s) => `<span class="chip ${t}">${s}</span>`;
 const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-</span>' : chip(tone, (Math.round(v * 10) / 10));
 
 /* ───────── 화면 상태 ───────── */
-let view = 'list', selId = null, dtab = 'cond', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
+let view = 'list', selId = null, dtab = 'train', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
 const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
 let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null;   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, showSend = false;
@@ -2341,7 +2341,8 @@ function vDetail() {
     <button class="btn small" data-act="editInfo">정보 수정</button>
     ${confirmDel ? '<span class="msg" style="margin:0;padding:4px 10px">이 고객과 모든 기록을 지울까요? 되돌릴 수 없어요.</span><button class="btn small danger" data-act="delYes">삭제</button><button class="btn small" data-act="delNo">취소</button>' : '<button class="btn small danger" data-act="delAsk">고객 삭제</button>'}</div>
     <div class="pills">${chip(s.k, s.label)}${L && s.recent ? pill(toneBad(L.fatigue), '피로', L.fatigue) + pill(toneBad(L.stress), '스트레스', L.stress) + pill(toneSleep(L.sleep), '수면의 질', L.sleep) : '<span class="muted small" style="align-self:center">최근 체크인이 없어요</span>'}${pill(s.maxPain ? tonePain(s.maxPain) : 'ok', '통증', s.maxPain || '없음')}</div>`;
-  const tabs = [['cond', '컨디션'], ['train', '트레이닝']].concat(TEAMX.off ? [] : [['pass', '수강권']], [['pain', '통증'], ['assess', '기능평가'], ['task', '과제'], ['report', '결과 리포트']]);
+  // 탭 순서 (12-20 진우님): 트레이닝 > 컨디션 > 통증 > 과제 > 기능평가 > 결과 리포트 > 수강권. 처음 열면 맨 앞 트레이닝
+  const tabs = [['train', '트레이닝'], ['cond', '컨디션'], ['pain', '통증'], ['task', '과제'], ['assess', '기능평가'], ['report', '결과 리포트']].concat(TEAMX.off ? [] : [['pass', '수강권']]);
   if (LITE && !DETAIL.includes(c._id)) setTimeout(() => loadDetail(c._id), 0);   // 목록 요약만 받은 회원이면 상세를 받아요
   const wait = LITE && !DETAIL.includes(c._id) ? '<p class="muted small" style="margin:0 0 8px">이 회원의 전체 기록을 불러오는 중이에요…</p>' : '';
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
@@ -4253,7 +4254,7 @@ document.addEventListener('change', e => {
 if (/Firefox/.test(navigator.userAgent)) document.addEventListener('click', e => {
   const d = e.target; if (d && d.matches && d.matches('input[type=date]')) { try { d.showPicker(); } catch (_) {} }
 });
-function openClient(id, tab) { selId = id; view = 'detail'; dtab = tab || 'cond'; PF = null; passSel = null; histRegion = null; painDelKey = null; drafts.cond = null; drafts.tr = null; trDelId = null; drafts.snap = null; rxDirty = false; confirmDel = false; editName = false; asMode = 'list'; asEditId = null; drafts.as = {}; repSel = null; editInfo = false; weekStart = mondayOf(todayISO()); taskEditId = null; drafts.task = null; confirmTask = null; noteSheet = null; renderAll(); window.scrollTo(0, 0); }
+function openClient(id, tab) { selId = id; view = 'detail'; dtab = tab || 'train'; PF = null; passSel = null; histRegion = null; painDelKey = null; drafts.cond = null; drafts.tr = null; trDelId = null; drafts.snap = null; rxDirty = false; confirmDel = false; editName = false; asMode = 'list'; asEditId = null; drafts.as = {}; repSel = null; editInfo = false; weekStart = mondayOf(todayISO()); taskEditId = null; drafts.task = null; confirmTask = null; noteSheet = null; renderAll(); window.scrollTo(0, 0); }
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t) return;
   if ((t.dataset.act === 'closeSheet' || t.dataset.act === 'noteClose') && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
@@ -4279,7 +4280,7 @@ document.addEventListener('click', async e => {
       case 'salesOpen': { const pin = ($('salesPin') || {}).value || ''; if (!pin) { toast('대표 비밀번호를 입력해 주세요'); break; } try { await salesLoad(pin); } catch (e2) { toast(e2.message === 'BAD_PASS' || e2.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요' : werr(e2)); } renderAll(); break; }
       case 'salesLock': salesKey = ''; SALES = null; renderAll(); break;
       case 'nav': view = t.dataset.v; selId = null; confirmDel = false; renderAll(); break;
-      case 'open': openClient(id, 'cond'); break;
+      case 'open': openClient(id, 'train'); break;
       case 'back': view = 'list'; selId = null; renderAll(); break;
       case 'slotTab': slotTab = t.dataset.v; renderAll(); break;
       case 'toggleAdd': showAdd = !showAdd; renderAll(); break;
@@ -4288,7 +4289,7 @@ document.addEventListener('click', async e => {
         if (n.dob && ageFromDob(n.dob) === null) { toast('생년월일을 확인해 주세요 (오늘 이전 날짜)'); break; }
         const nAge = n.dob ? ageFromDob(n.dob) : num(n.age);   // 생년월일 = 선택. 넣으면 나이는 자동 계산해서 같이 저장
         const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: nAge }, n.dob ? { dob: n.dob } : {}, { note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin') } : {}));
-        drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요'); selId = rid; view = 'detail'; dtab = 'cond'; renderAll(); break;
+        drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요'); selId = rid; view = 'detail'; dtab = 'train'; renderAll(); break;
       }
       case 'dtab': dtab = t.dataset.t; renderAll(); break;
       case 'delAsk': confirmDel = true; renderAll(); break;
