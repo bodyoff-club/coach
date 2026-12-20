@@ -52,6 +52,15 @@ test('미결제: 환불 요청 중단은 막고, 예정 금액만 고칠 수 있
   const lg = p.log[p.log.length - 1]; assert.ok(lg.act === 'pay' && lg.cost[0] === 700000 && lg.cost[1] === 680000 && lg.reason === '할인 반영');
 });
 
+test('급여 정산: 미결제 수강권 수업은 예정 금액 기준 계산 + 미결제 표시·건수 요약', async () => {
+  const ym2 = addD(-2).slice(0, 7), r = await coach('admin', { op: 'tpay', act: 'month', ym: ym2 });
+  assert.ok(r.ok !== false, r.error);
+  const a = r.coaches.find(x => x.logs.some(l => l.id === 'p10_' + addD(-2))), l = a.logs.find(x => x.id === 'p10_' + addD(-2));
+  assert.ok(l.unpaid && l.unpaid.cost === 680000, JSON.stringify(l.unpaid)); assert.strictEqual(l.unit, 70000);
+  assert.strictEqual(a.pay.unpaid.n, 1);
+  assert.strictEqual(a.pay.unpaid.amount, l.cat === 'none' || l.issue ? 0 : l.amount);
+});
+
 test('결제 완료 전환: 대표만, 결제일·수단·금액 → 그 결제일 달 매출에 들어가요. 이미 저장된 수업 회당 기준은 그대로', async () => {
   const pay = { cost: 650000, paid: addD(-1), payments: [{ method: '계좌이체', amount: 650000 }] };
   assert.strictEqual((await op('step1', 'paydone', 'p10', NEW, pay)).error, 'FORBIDDEN');
@@ -100,4 +109,14 @@ test('소진 후 자동 시작 미결제: 등록일부터 시작 가능, 결제�
   const p = await passOf(r.id); assert.strictEqual(p.usage.aStart, today); assert.strictEqual(p.usage.used, 1);
   assert.ok((await op('admin', 'paydone', 'p30', r.id, { cost: 480000, paid: today, payments: [{ method: '현금', amount: 480000 }] })).ok);
   const p2 = await passOf(r.id); assert.strictEqual(p2.usage.aStart, today); assert.strictEqual(p2.usage.used, 1);
+});
+
+test('미결제 기준일: 지난 날짜로 고르면 그날부터 자동 시작 수강권이 차감해요 (미래·형식 오류는 거절)', async () => {
+  await put('training', [lesson('p30', addD(-3), 'staff2')]);
+  assert.strictEqual((await coach('admin', { op: 'tpass', act: 'add', clientId: 'p30', reqId: 'pu-5x', data: { type: 'new', payState: 'wait', reg: addD(1), regular: 8, service: 0, cost: 1, startMode: 'after', days: 60 } })).error, 'BAD_REG_DATE');
+  // p30 의 앞 수강권(pu-4)은 오늘 시작 → -3일 수업은 차감 대기. 기준일 -4 로 새 미결제 수강권을 넣으면 그 수업이 새 수강권에서 차감
+  const r = await coach('admin', { op: 'tpass', act: 'add', clientId: 'p30', reqId: 'pu-5', data: { type: 'new', payState: 'wait', reg: addD(-4), regular: 8, service: 0, cost: 400000, startMode: 'date', start: addD(-4), end: addD(60) } });
+  assert.ok(r.ok, r.error);
+  const a = await all(), p = a.passes.find(x => x._id === r.id); assert.strictEqual(p.reg, addD(-4));
+  assert.strictEqual(a.all.data.training.find(t => t._id === 'p30_' + addD(-3)).passId, r.id, '기준일 뒤 지난 수업이 새 미결제 수강권에서 차감');
 });

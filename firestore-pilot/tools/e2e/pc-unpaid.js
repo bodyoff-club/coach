@@ -20,23 +20,53 @@ const openMember = async (pg, name) => {   // 수강권 없는 회원은 현황 
 };
 const row = pg => pg.locator('tr:has([data-act=passHist])').first();
 const rowText = async pg => (await row(pg).innerText()).replace(/\s+/g, ' ');
+const api = async (pass, req) => JSON.parse(await (await fetch(B + '/api', { method: 'POST', body: JSON.stringify(Object.assign({ as: 'coach', pass }, req)) })).text());
 const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${h}"))`).first().innerText()).replace(/\s+/g, ' ');
 (async () => {
   const br = await chromium.launch();
   const pg = await login(br, 'adminPW1');
   const td = await pg.evaluate(() => todayISO()), ym = td.slice(0, 7);
+  // 0. 가상 회원 10 에 수강권 없이 쓴 수업 1건 (미결제 수강권을 등록하면 거기서 차감 → 급여 정산에 미결제로 보여야 해요)
+  const LD = add(td, -2), w = await api('step1PW1', { op: 'batch', ops: [{ col: 'training', op: 'put', id: 'p10_' + LD, data: { clientId: 'p10', date: LD, ex: '수업', status: '진행', kind: '정규 PT', use: '차감', coach: 'step1', gen: 1 } }] });
+  t('준비: 수업 1건 저장', w && w.ok !== false, w);
+  await pg.evaluate(async () => { await teamLoad(); renderAll(); }).catch(() => {});
   // 1. 신규 결제 · 미결제 등록 (가상 회원 10: 수강권 없음)
   await openMember(pg, '가상 회원 10');
   await pg.click('[data-act=passNew]'); await pg.waitForSelector('h3:has-text("수강권 등록")');
   await pg.check('input[name=pf_payState][value=wait]');
   t('미결제 고르면 결제일·결제수단 칸이 사라지고 예정 금액', await pg.locator('[data-pf=paid]').count() === 0 && await pg.locator('[data-pp]').count() === 0 && (await panelText(pg, '수강권 등록')).includes('예정 금액'));
-  await pg.fill('[data-pf=regular]', '10'); await pg.fill('[data-pf=cost]', '700000');
+  t('미결제 기준일 칸 · 기본값 오늘', await pg.$eval('[data-pf=reg]', e => e.value) === td);
+  await pg.fill('[data-pf=reg]', add(td, -3));   // 지난 날짜 기준일 (서버에 reg 로 저장)
+  await pg.fill('[data-pf=regular]', '10'); await pg.click('[data-pf=cost]'); await pg.keyboard.type('700000');
+  t('예정 금액 칸: 치는 동안 콤마 700,000 · 내부 값은 숫자만', await pg.$eval('[data-pf=cost]', e => e.value) === '700,000' && await pg.evaluate(() => PF.v.cost) === '700000', await pg.$eval('[data-pf=cost]', e => e.value));
   await pg.check('input[name=pf_startMode][value=date]').catch(() => {});
   await pg.fill('[data-pf=start]', add(td, -5));
   await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=수강권을 등록했어요 · 미결제', { timeout: 10000 });
   const r1 = await rowText(pg);
   t("목록에 '미결제' 배지·예정 금액·매출 제외", r1.includes('미결제') && r1.includes('예정 700,000원') && r1.includes('매출 제외'), r1);
   const pid = await pg.evaluate(() => PX.passes.find(x => x.clientId === 'p10' && x.payState === 'wait')._id);
+  const sv = await api('adminPW1', { op: 'tall', full: true });
+  t('서버에는 숫자 700000 으로 저장', sv.passes.find(x => x._id === pid).cost === 700000, sv.passes.find(x => x._id === pid).cost);
+  t('기준일 저장 (오늘 −3일)', sv.passes.find(x => x._id === pid).reg === add(td, -3), sv.passes.find(x => x._id === pid).reg);
+  t('수업이 미결제 수강권에서 차감', sv.passes.find(x => x._id === pid).usage.used === 1);
+  // 1-2. 급여 정산: 미결제 배지 상시 · 상단 요약 · 미결제만 모아보기 · 강사 상세 필터
+  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('h2:has-text("급여 정산")');
+  await pg.evaluate(ym => { PAYX.ym = ym; PAYX.data = {}; renderAll(); }, LD.slice(0, 7)); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, LD.slice(0, 7), { timeout: 15000 });
+  const sumMsg = (await pg.locator('.msg:has-text("미결제 수강권 수업")').innerText()).replace(/\s+/g, ' ');
+  const pv = await pg.evaluate(ym => { const a = PAYX.data[ym].coaches.find(x => x.pay.unpaid && x.pay.unpaid.n); return a ? { k: a.slot + '~' + a.gen, amt: a.pay.unpaid.amount, n: a.pay.unpaid.n } : null; }, LD.slice(0, 7));
+  t('정산 상단 요약: 미결제 1건 · 예정 급여 합계', pv && pv.n === 1 && sumMsg.includes('미결제 수강권 수업 1건') && sumMsg.includes('예정 급여 합계 ' + pv.amt.toLocaleString('ko-KR') + '원'), [sumMsg, pv]);
+  const coachRow = (await pg.locator(`tr[data-act=payOpen][data-id="${pv.k}"] td`).first().innerText()).replace(/\s+/g, ' ');
+  t("강사 행: '미결제 1' 배지가 맨 앞 (확인 필요 배지보다 먼저)", /미결제 1/.test(coachRow) && (coachRow.indexOf('확인') < 0 || coachRow.indexOf('미결제') < coachRow.indexOf('확인')), coachRow);
+  await pg.click('[data-act=payUnpAll]');
+  const allT = (await pg.locator('.msg:has-text("미결제 수강권 수업") table').innerText()).replace(/\s+/g, ' ');
+  t('미결제만 모아보기: 가상 회원 10 · 예정 700,000원', allT.includes('가상 회원 10') && allT.includes('예정 700,000원'), allT);
+  await pg.click(`button[data-act=payUnpGo][data-id="${pv.k}"]`);
+  const detRows = await pg.locator('.panel:has(button[data-act=payCat]) tbody tr').allInnerTexts();
+  t("상세 '미결제' 필터: 그 수업만 · 행마다 '미결제' 배지(접힘 없이)", await pg.evaluate(() => PAYX.cat) === 'unpaid' && detRows.length === 1 && detRows[0].includes('가상 회원 10') && detRows[0].includes('미결제'), detRows);
+  await pg.click('[data-act=payCat][data-v=""]');
+  const allRows = await pg.locator('.panel:has(button[data-act=payCat]) tbody tr').allInnerTexts();
+  t("'전체'로 봐도 그 수업 행에 '미결제' 배지", allRows.some(r => r.includes('가상 회원 10') && r.includes('미결제')), allRows);
+  await openMember(pg, '가상 회원 10');
   // 2. 차감 가능: 서버에 수업을 넣는 대신 화면 데이터로 확인 (수업일지 저장 흐름은 기존 시험)
   t("'결제 완료' 버튼 (대표)", await row(pg).locator('[data-act=passPaid]').count() === 1);
   const hub = await pg.evaluate(() => passTag('p10'));   // 고객 목록·수강권 현황 목록이 같이 쓰는 한 줄 요약
@@ -50,12 +80,15 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   // 4. 미결제 목록의 '결제 완료 처리' → 결제 완료 양식
   await pg.click('[data-act=passRefundGo]:has-text("결제 완료 처리")'); await pg.waitForSelector('h3:has-text("결제 완료")');
   await pg.fill('[data-pf=cost]', '650000'); await pg.fill('[data-pf=paid]', td);
+  t('결제 완료 결제금액 칸 콤마 650,000', await pg.$eval('[data-pf=cost]', e => e.value) === '650,000');
   await pg.click('[data-act=pfSave]');
   t('결제수단 없으면 막기', await pg.locator('text=결제수단').count() > 0);
   await pg.check('input[name=pp_0][value=계좌이체]'); await pg.fill('[data-pp="0.amount"]', '650000');
+  t('결제수단 금액 칸도 콤마 650,000 · 합계 일치 안내', await pg.$eval('[data-pp="0.amount"]', e => e.value) === '650,000' && (await pg.textContent('#pfSum')).includes('결제금액과 같아요'), await pg.textContent('#pfSum'));
   await pg.fill('[data-pf=reason]', '입금 확인');
   await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=결제 완료로 바꿨어요', { timeout: 10000 });
   const r2 = await rowText(pg);
+  t('서버 결제금액 숫자 650000', (await api('adminPW1', { op: 'tall', full: true })).passes.find(x => x._id === pid).cost === 650000);
   t('결제 완료 뒤 목록: 배지 없음·결제일·650,000원·계좌이체', !r2.includes('미결제') && r2.includes(td) && r2.includes('650,000원') && r2.includes('계좌이체'), r2);
   await row(pg).locator('[data-act=passLog]').click(); await pg.waitForSelector('h3:has-text("변경 이력")');
   const lg = await panelText(pg, '변경 이력');
@@ -78,7 +111,8 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   // 예정 금액 수정 (미결제)
   await row(pg).locator('[data-act=passPay]:has-text("예정 금액 수정")').click(); await pg.waitForSelector('h3:has-text("예정 금액 수정")');
   t('예정 금액 수정 양식엔 결제일·결제수단 없음', await pg.locator('[data-pf=paid]').count() === 0 && await pg.locator('[data-pp]').count() === 0);
-  await pg.fill('[data-pf=cost]', '640000'); await pg.fill('[data-pf=reason]', '할인'); await pg.click('[data-act=pfSave]');
+  await pg.fill('[data-pf=cost]', '640000'); await pg.fill('[data-pf=reason]', '할인');
+  t('결제금액 수정 칸 콤마 640,000', await pg.$eval('[data-pf=cost]', e => e.value) === '640,000'); await pg.click('[data-act=pfSave]');
   await pg.waitForSelector('text=예정 금액을 수정했어요', { timeout: 10000 });
   t('예정 640,000원', (await rowText(pg)).includes('예정 640,000원'), await rowText(pg));
   // 6. 이관도 미결제 (가상 회원 20) → 결제 완료 뒤에도 매출 제외
@@ -86,6 +120,7 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   await pg.click('[data-act=passNew]'); await pg.waitForSelector('h3:has-text("수강권 등록")');
   await pg.check('input[name=pf_type][value=migrate]'); await pg.check('input[name=pf_payState][value=wait]');
   await pg.fill('[data-pf=regular]', '20'); await pg.fill('[data-pf=cost]', '1200000');
+  t('이관 결제금액 칸 콤마 1,200,000', await pg.$eval('[data-pf=cost]', e => e.value) === '1,200,000');
   await pg.fill('[data-pf=start]', add(td, -30)); await pg.fill('[data-pf=leftRegular]', '12');
   await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=기존 수강권을 이관했어요 · 미결제', { timeout: 10000 });
   const r3 = await rowText(pg);

@@ -541,7 +541,11 @@ function passOp_(req, who) {
       const lr = intIn_(q.leftRegular, 0, o.regular), ls = intIn_(q.leftService, 0, o.service);   // 기준일 수업 차감 전 남은 횟수
       o.used0 = { regular: o.regular - lr, service: o.service - ls };
     }
-    if (wait) { o.payState = 'wait'; o.reg = today; o.paid = ''; }   // 날짜 검사는 오늘(등록일)로 통과시키고 결제일은 비워요
+    if (wait) {   // [12-20] 기준일(reg): 기본 오늘, 지난 날짜 선택 가능 (어제 수업도 이 수강권에서 차감되게). 소진 후 자동 시작은 이 날부터 시작할 수 있어요
+      const reg = q.reg ? String(q.reg) : today;
+      if (!isDate_(reg) || reg > today || reg < addDay_(today, -366)) throw new Error('BAD_REG_DATE');
+      o.payState = 'wait'; o.reg = reg; o.paid = '';
+    }   // 날짜 검사는 오늘(등록일)로 통과시키고 결제일은 비워요
     // 재등록: 기존 수강권은 그대로 두고 결제 건마다 따로 만들어요 (횟수 합산·기존 수강권 자동 종료 없음)
     if (q.payFlag && q.payFlag.on) o.payFlag = { on: true, memo: String(q.payFlag.memo || '').trim().slice(0, 100), at: new Date().toISOString(), by: who.slot };   // [12-18] 정산 예외 (확인필요 배지용, 계산은 그대로)
     Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate', wait ? { state: [null, 'wait'], cost: [null, o.cost] } : null)] });

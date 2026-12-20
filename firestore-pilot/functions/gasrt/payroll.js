@@ -124,6 +124,7 @@ function payMonth_(ym) {
     if (p) {   // [12-18] 정산 예외·오버라이드·0원 (확인필요 배지용, 오버라이드 회당 기준은 계산에 씀)
       const ov = payOvOf_(p, ym); if (ov) { l.ov = ov; if (ov.kind === 'unit' && bs) { l.unitBase = l.unit; l.unit = ov.value; } }
       if (p.payFlag && p.payFlag.on) l.flag = { memo: String(p.payFlag.memo || '') };
+      if (p.payState === 'wait') l.unpaid = { reg: String(p.reg || ''), cost: Number(p.cost || 0) };   // [12-20] 미결제 수강권 수업: 예정 금액 기준 계산 그대로, 화면에 '미결제' 배지 (지금 상태 기준)
       if (bs && Number(p.cost || 0) === 0) {   // [12-19] 0원 확인 키에 '마지막으로 0원이 된 결제 수정 시각'을 붙여, 금액을 고쳤다가 다시 0원이 되면 새로 확인필요로 떠요
         var z = ''; (p.log || []).forEach(function (g) { if (g && g.act === 'pay' && g.cost && Number(g.cost[1]) === 0 && Number(g.cost[0]) !== 0) z = String(g.at || ''); });
         l.zero = z || true;
@@ -171,7 +172,7 @@ function payAmounts_(a, ym) {
   if (!pay && a.slot !== '?') issues.push({ issue: '정산 기준 미설정 (기본급·단가)' });
   const lessons = cats.reg.amount + cats.svc.amount + cats.trial.amount + cats.noshow.amount;
   a.pay = { cats: cats, base: base, baseAdj: rec && rec.baseAdj || null, baseSet: pay ? Number(pay.base || 0) : null, bonus: rec ? rec.bonus || [] : [], deduct: rec ? rec.deduct || [] : [],
-    unlinked: a.logs.filter(function (l) { return l.unlinked; }).length, lessons: lessons, total: base + lessons + sum(rec && rec.bonus) - sum(rec && rec.deduct), issues: issues, costChanged: a.logs.filter(function (l) { return l.newUnit != null; }).length,
+    unlinked: a.logs.filter(function (l) { return l.unlinked; }).length, unpaid: a.logs.filter(function (l) { return l.unpaid; }).reduce(function (o, l) { o.n++; if (l.cat !== 'none' && !l.issue) o.amount += Number(l.amount || 0); return o; }, { n: 0, amount: 0 }), lessons: lessons, total: base + lessons + sum(rec && rec.bonus) - sum(rec && rec.deduct), issues: issues, costChanged: a.logs.filter(function (l) { return l.newUnit != null; }).length,
     state: rec ? rec.state || 'draft' : 'draft', paidOn: rec && rec.paidOn || '', paidAmount: rec && rec.paidAmount != null ? rec.paidAmount : null, snap: rec && rec.snap || null, recLog: rec && rec.log || [] };
   // [12-19] 참고 차액 (자동 입력 없음): 수강권 오버라이드가 있는 정규 수업마다
   //   반영분 = 오버라이드로 바뀐 금액 (비율 %, 비율 방식의 회당 기준 — 이미 지급액에 들어 있음) = 지금 금액 − 오버라이드 없을 때 금액
