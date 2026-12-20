@@ -548,8 +548,14 @@ function passOp_(req, who) {
     }   // 날짜 검사는 오늘(등록일)로 통과시키고 결제일은 비워요
     // 재등록: 기존 수강권은 그대로 두고 결제 건마다 따로 만들어요 (횟수 합산·기존 수강권 자동 종료 없음)
     if (q.payFlag && q.payFlag.on) o.payFlag = { on: true, memo: String(q.payFlag.memo || '').trim().slice(0, 100), at: new Date().toISOString(), by: who.slot };   // [12-18] 정산 예외 (확인필요 배지용, 계산은 그대로)
-    Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate', wait ? { state: [null, 'wait'], cost: [null, o.cost] } : null)] });
     const id = 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    var logX = wait ? { state: [null, 'wait'], cost: [null, o.cost] } : null;
+    if (q.payOv) {   // [12-20] 등록 때 수강권 단가/비율 (직전 수강권 조건 불러오기 등) — 결제 수정과 같은 규칙, 대표만
+      if (!isAdmin) throw new Error('FORBIDDEN');
+      const ext = passPayExtra_({ payOv: q.payOv }, { _id: id, payOv: [] }, who, '등록');
+      if (ext.data.payOv) { o.payOv = ext.data.payOv; logX = Object.assign(logX || {}, { payOv: ext.log.payOv }); }
+    }
+    Object.assign(o, { coach: ownerOf_(cl), gen: staffRow_(ownerOf_(cl)).gen, by: who.slot, createdAt: new Date().toISOString(), lastReq: req.reqId ? String(req.reqId).slice(0, 40) : '', log: [passLog_(who, type === 'new' ? 'add' : 'migrate', logX)] });
     applyOps_('passes', [{ op: 'put', id: id, data: o }]);
     const moved = passSettle_(cid);   // 수강권이 없어 차감 대기였던 수업이 있으면 이 수강권에 배정
     bumpCols_(moved ? ['passes', 'training'] : ['passes']);
