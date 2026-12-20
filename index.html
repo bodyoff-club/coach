@@ -1204,6 +1204,12 @@ const weekOf = mon => [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
 const mdn = iso => (+iso.slice(5, 7)) + '/' + (+iso.slice(8, 10));
 const fmtMD = iso => mdn(iso) + ' (' + DOWN[wdOf(iso)] + ')';
 const num = v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v))) ? null : Number(v);
+// 생년월일(YYYY-MM-DD) → 만 나이 (12-20 진우님). ref = 기준일(기본 오늘). 형식이 틀리거나 기준일보다 뒤면 null
+const ageFromDob = (dob, ref) => { const b = String(dob || ''), r = ref || todayISO(); if (!/^\d{4}-\d{2}-\d{2}$/.test(b) || b > r) return null; return Number(r.slice(0, 4)) - Number(b.slice(0, 4)) - (r.slice(5) < b.slice(5) ? 1 : 0); };
+// 고객 나이 표시: 생년월일이 있으면 오늘 기준으로 계산(해가 바뀌어도 맞게), 없으면 예전 '나이' 칸 그대로 (나이만 있는 기존 고객 호환)
+const clientAge = c => { const a = ageFromDob(c && c.dob); return a !== null ? a : num(c && c.age); };
+// 고객 추가·수정 화면의 생년월일 + 나이 칸. 생년월일을 넣으면 나이는 자동 계산(읽기 전용), 비우면 나이를 직접 입력해요
+const dobAgeFields = (dn, d) => { const a = ageFromDob(d.dob), v = a !== null ? a : (d.age === null || d.age === undefined ? '' : d.age); return `<label>생년월일 <span class="muted small">(선택)</span><input type="date" data-d="${dn}.dob" max="${todayISO()}" value="${esc(d.dob || '')}"></label><label>나이<input type="number" min="0" data-d="${dn}.age" data-agefor="${dn}" value="${esc(v)}"${a !== null ? ' readonly title="생년월일로 자동 계산돼요"' : ''}></label>`; };
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600); }
 
 /* ───────── 저장소 (구글 시트 · Apps Script 서버) ───────── */
@@ -2125,7 +2131,7 @@ function vList() {
       <label>구분<select data-d="newC.type"><option value="선수"${(drafts.newC.type || '선수') === '선수' ? ' selected' : ''}>선수</option><option value="웰니스러버"${drafts.newC.type === '웰니스러버' ? ' selected' : ''}>웰니스러버</option></select></label>
       <label>종목·목표<input data-d="newC.sport" value="${esc(drafts.newC.sport === undefined ? ((drafts.newC.type || '선수') === '선수' ? '테니스' : '') : drafts.newC.sport)}"></label>
       <label>성별<select data-d="newC.sex"><option${drafts.newC.sex === '남' ? ' selected' : ''}>남</option><option${drafts.newC.sex === '여' ? ' selected' : ''}>여</option></select></label>
-      <label>나이<input type="number" min="0" data-d="newC.age" value="${esc(drafts.newC.age || '')}"></label>
+      ${dobAgeFields('newC', drafts.newC)}
       <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
   const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
@@ -2221,7 +2227,7 @@ function embOpen(c, id) {
 function embBio(c, d) {   // 회원정보에 생년월일·성별이 없을 때 안내 (검사지에서 따로 입력하지 않아요)
   const miss = [!c.dob ? '생년월일' : '', !c.sex ? '성별' : ''].filter(Boolean);
   if (!miss.length) return `<p class="mbio">${esc(c.sex)} · ${esc(c.dob)} · 검사일 기준 만 ${d.date && c.dob ? Math.floor(calc({ dob: c.dob, date: d.date }, PAR).age) : '-'}세 <span class="muted">(회원정보)</span></p>`;
-  return `<p class="mnote">회원정보에 ${miss.join('·')}이 없어요. 모바일 회원 화면의 '회원 정보 → 수정'에서 입력해 주세요. 없으면 나이·성별 기준을 쓰는 영역(한 발 균형·심폐지구력 등)은 미측정으로 계산돼요.${!c.dob && d.dob ? ` 지금은 이전 검사의 생년월일(${esc(d.dob)})을 써요.` : ''}</p>`;
+  return `<p class="mnote">회원정보에 ${miss.join('·')}이 없어요. '고객 정보 수정'(PC) 또는 모바일 '회원 정보 → 수정'에서 입력해 주세요. 없으면 나이·성별 기준을 쓰는 영역(한 발 균형·심폐지구력 등)은 미측정으로 계산돼요.${!c.dob && d.dob ? ` 지금은 이전 검사의 생년월일(${esc(d.dob)})을 써요.` : ''}</p>`;
 }
 function embHead(d, need) {
   const names = SLOT_LIST.map(x => x.name).filter(Boolean), ex = exName(d);
@@ -2277,7 +2283,7 @@ function vDetail() {
   const pill = (t, l, v) => `<div class="pill ${t}">${l}<b>${v}</b></div>`;
   const head = `<div class="bar" style="margin-bottom:0"><button class="btn small" data-act="back">← 목록</button>
     <h2 style="margin:0">${esc(c.name)}</h2>
-    <span class="muted">${typeLabel(c)}${c.sport ? ' · ' + esc(c.sport) : ''}${c.age ? ' · ' + esc(c.age) + '세' : ''}${c.sex ? ' · ' + esc(c.sex) : ''}${c.note ? ' · ' + esc(c.note) : ''}</span><span class="grow"></span>
+    <span class="muted">${typeLabel(c)}${c.sport ? ' · ' + esc(c.sport) : ''}${clientAge(c) !== null ? ' · ' + clientAge(c) + '세' : ''}${c.sex ? ' · ' + esc(c.sex) : ''}${c.note ? ' · ' + esc(c.note) : ''}</span><span class="grow"></span>
     <button class="btn small" data-act="editInfo">정보 수정</button>
     ${confirmDel ? '<span class="msg" style="margin:0;padding:4px 10px">이 고객과 모든 기록을 지울까요? 되돌릴 수 없어요.</span><button class="btn small danger" data-act="delYes">삭제</button><button class="btn small" data-act="delNo">취소</button>' : '<button class="btn small danger" data-act="delAsk">고객 삭제</button>'}</div>
     <div class="pills">${chip(s.k, s.label)}${L && s.recent ? pill(toneBad(L.fatigue), '피로', L.fatigue) + pill(toneBad(L.stress), '스트레스', L.stress) + pill(toneSleep(L.sleep), '수면의 질', L.sleep) : '<span class="muted small" style="align-self:center">최근 체크인이 없어요</span>'}${pill(s.maxPain ? tonePain(s.maxPain) : 'ok', '통증', s.maxPain || '없음')}</div>`;
@@ -2286,7 +2292,7 @@ function vDetail() {
   const wait = LITE && !DETAIL.includes(c._id) ? '<p class="muted small" style="margin:0 0 8px">이 회원의 전체 기록을 불러오는 중이에요…</p>' : '';
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
   const body = wait + (dtab === 'pass' ? tPass(c) : dtab === 'cond' ? tCond(c, s) : dtab === 'train' ? tTrain(c, s) : dtab === 'pain' ? tPain(c, s) : dtab === 'assess' ? tAssess(c) : dtab === 'report' ? tReport(c) : dtab === 'task' ? tTasks(c) : dtab === 'notes' ? tNotes(c) : tRx(c, s));
-  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label><label>나이<input type="number" min="0" data-d="edit.age" value="${esc(drafts.edit.age === null || drafts.edit.age === undefined ? '' : drafts.edit.age)}"></label><label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label style="grid-column:span 2;flex-direction:row;align-items:center;gap:8px;display:flex"><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''} style="width:auto"> 수강 종료로 표시 <span class="muted small">(수강권 없이 '종료'로 분류. 이용 중·예정 수강권이 생기면 진행중이 우선해요)</span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
+  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label>${dobAgeFields('edit', drafts.edit)}<label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label style="grid-column:span 2;flex-direction:row;align-items:center;gap:8px;display:flex"><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''} style="width:auto"> 수강 종료로 표시 <span class="muted small">(수강권 없이 '종료'로 분류. 이용 중·예정 수강권이 생기면 진행중이 우선해요)</span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
   return head + info + nav + body;
 }
 
@@ -3194,7 +3200,7 @@ const ageGrp = age => age < 12 ? 0 : age < 14 ? 1 : age < 16 ? 2 : 3;
 // 한 번의 검사 기록 → 규준 비교 항목들. 성별·나이가 없거나 연령 범위 밖이면 이유를 note 로 돌려줘요.
 function euroItems(c, r) {
   if (!r) return [];
-  const k = calc(r, PAR), sx = (r.sex || c.sex) === '남' ? 'M' : (r.sex || c.sex) === '여' ? 'F' : null, age = k.age !== null ? k.age : (n(c.age));
+  const k = calc(r, PAR), sx = (r.sex || c.sex) === '남' ? 'M' : (r.sex || c.sex) === '여' ? 'F' : null, age = k.age !== null ? k.age : clientAge(c);
   const mk = (key, val, det, f, why) => Object.assign({ key, val, det }, EURO_SRC[key], why ? { note: why } : {}, f || {});
   const out = [], need = (key, has) => { if (!has) return 'none'; if (!sx || age === null || age === undefined) return '성별과 생년월일을 입력하면 비교할 수 있어요'; const a = EURO_SRC[key].age; if (age < a[0] || age >= a[1]) return `이 기준은 만 ${a[0]}~${a[1] - 1}세용이에요`; return ''; };
   const jl = n(r.jlj), gL = n(r.gpL), gR = n(r.gpR), grip = (gL !== null && gR !== null) ? (gL + gR) / 2 : null;
@@ -3815,7 +3821,7 @@ function reportBody(c, r, k) {
   const exWhy = x => { const e = getEx().find(y => y.muscle === x.muscle && y.name === x.exercise) || {}; return e.why || ''; };
   const rxh = rxs.length ? `<h2 class="sec">이번 운동 처방</h2><table><thead><tr><th>타깃 근육</th><th>이 운동으로</th><th>세트 · 반복</th></tr></thead><tbody>${rxs.map(x => `<tr><td class="lbl">${esc(x.muscle)}</td><td>${esc(x.exercise)}${exWhy(x) ? `<div class="ds">${esc(exWhy(x))}</div>` : ''}</td><td class="c">${esc(x.sets)}세트 · ${esc(x.reps)}</td></tr>`).join('')}</tbody></table>` : '';
   const box = (t, v, ph) => `<div class="box"><b>${t}</b>${esc(v || ph)}</div>`;
-  const ageTxt = k.age !== null ? '만 ' + fx(k.age, 1) + '세' : (c.age ? '만 ' + c.age + '세' : '');
+  const ageTxt = k.age !== null ? '만 ' + fx(k.age, 1) + '세' : (clientAge(c) !== null ? '만 ' + clientAge(c) + '세' : '');
   const stage = isWL(c) ? (k.fmsTotal !== null ? `<div><b>움직임 점수(FMS)</b>${k.fmsTotal} / 21</div>` : '') : (k.mstage && k.age !== null && k.age < 18 ? `<div><b>성장 단계(추정)</b>${esc(STAGE_TXT[k.mstage] || '')}</div>` : '');
   return `<h1>움직임 체크 결과</h1><div class="sub">바디오프짐 · 기능평가 리포트</div>
     <div class="meta"><div><b>이름</b>${esc(c.name)}</div><div><b>검사일</b>${esc(r.date)}</div><div><b>나이</b>${ageTxt}</div><div><b>검사자</b>${esc(exName(r))}</div>${stage}</div>
@@ -4155,6 +4161,7 @@ document.addEventListener('input', e => {
     if (dn === 'ns' && k === 'match') renderAll();
     if (t.type === 'range') { const v = t.closest('.slide').querySelector('.val'); if (v) v.textContent = t.value; }
     if (dn === 'newC' && k === 'type') renderAll();
+    if ((dn === 'newC' || dn === 'edit') && k === 'dob') { const a = ageFromDob(t.value), el = document.querySelector(`[data-agefor="${dn}"]`); if (el) { el.readOnly = a !== null; if (a !== null) { el.value = a; drafts[dn].age = a; } } }   // 생년월일 → 나이 자동 (다시 그리지 않아서 입력 중 포커스 유지)
     if (dn === 'tr' && k === 'type') { const tr = drafts.tr, [kind, status] = String(t.value).split('|'); Object.assign(tr, kind ? Object.assign({ kind, status }, trLessonDefault(kind, status)) : { kind: '', status: '', use: '', salary: '' }); renderAll(); }
     if (dn === 'tr' && k === 'date' && drafts.tr && (drafts.tr._id || drafts.tr.draftId)) { drafts.tr.date = t.value; renderAll(); }   // 수정·이어 쓰기 중에는 같은 수업 ID 로 날짜만 바꿔요
     else if (dn === 'tr' && k === 'date') { if (drafts.tr) drafts.tr.date = t.value; renderAll(); }
@@ -4214,7 +4221,9 @@ document.addEventListener('click', async e => {
       case 'toggleAdd': showAdd = !showAdd; renderAll(); break;
       case 'addClient': {
         const n = drafts.newC; if (!n.name || !n.name.trim()) { toast('이름을 입력해 주세요'); break; }
-        const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: num(n.age), note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin') } : {}));
+        if (n.dob && ageFromDob(n.dob) === null) { toast('생년월일을 확인해 주세요 (오늘 이전 날짜)'); break; }
+        const nAge = n.dob ? ageFromDob(n.dob) : num(n.age);   // 생년월일 = 선택. 넣으면 나이는 자동 계산해서 같이 저장
+        const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: nAge }, n.dob ? { dob: n.dob } : {}, { note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin') } : {}));
         drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요'); selId = rid; view = 'detail'; dtab = 'cond'; renderAll(); break;
       }
       case 'dtab': dtab = t.dataset.t; renderAll(); break;
@@ -4386,8 +4395,8 @@ document.addEventListener('click', async e => {
         await put('apub', id, { clientId: c._id, date: r.date, snap: apubSnap(r), at: new Date().toISOString() }); toast('기능검사를 회원 앱에 발행했어요'); renderAll(); break;
       }
       case 'asUnpub': if (apubOf(id)) { await del('apub', id); toast('기능검사 발행을 취소했어요'); renderAll(); } break;
-      case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '', owner: ownerCode(c), closed: !!c.closed }; renderAll(); break;
-      case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: num(e2.age), note: (e2.note || '').trim() }); if (!TEAMX.off) { if (e2.closed && !c.closed) cc.closed = { date: todayISO(), by: (ME && ME.slot) || '' }; else if (!e2.closed) delete cc.closed; }   // 수동 종료 (회원 문서 한 칸)
+      case 'editInfo': editInfo = !editInfo; if (editInfo) drafts.edit = { name: c.name, type: isWL(c) ? '웰니스러버' : '선수', sport: c.sport || '', sex: c.sex || '남', dob: c.dob || '', age: c.age === null || c.age === undefined ? '' : c.age, note: c.note || '', owner: ownerCode(c), closed: !!c.closed }; renderAll(); break;
+      case 'saveInfo': { const e2 = drafts.edit; if (!e2.name || !e2.name.trim()) { toast('이름을 입력해 주세요'); break; } if (e2.dob && ageFromDob(e2.dob) === null) { toast('생년월일을 확인해 주세요 (오늘 이전 날짜)'); break; } const cc = Object.assign({}, c); delete cc._id; Object.assign(cc, { name: e2.name.trim(), type: e2.type || '선수', sport: (e2.sport || '').trim(), sex: e2.sex || '', age: e2.dob ? ageFromDob(e2.dob) : num(e2.age), note: (e2.note || '').trim() }); if (e2.dob) cc.dob = e2.dob; else if (c.dob) cc.dob = '';   // 생년월일 선택 · 넣으면 나이 자동, 비우면 나이 직접 입력값 if (!TEAMX.off) { if (e2.closed && !c.closed) cc.closed = { date: todayISO(), by: (ME && ME.slot) || '' }; else if (!e2.closed) delete cc.closed; }   // 수동 종료 (회원 문서 한 칸)
         const moved = isAdminView() && e2.owner && e2.owner !== ownerCode(c); if (isAdminView() && e2.owner) cc.owner = e2.owner; await put('clients', c._id, cc); editInfo = false; toast(moved ? slotLabel(e2.owner) + ' 담당으로 옮겼어요' : '저장했어요'); renderAll(); break; }
       case 'repSave': { const rec = D.assessments.find(x => x._id === repSel); if (!rec) break; const o = Object.assign({}, rec); delete o._id; ['coachOpinion', 'coachHome', 'coachNext'].forEach(k => { const v = (drafts.rep[k] || '').trim(); if (v) o[k] = v; else delete o[k]; }); o.updatedAt = new Date().toISOString(); await put('assessments', repSel, o); toast('코치 의견을 저장했어요'); break; }
       case 'repDl': { const r = repRecord(), k = calc(r, PAR); await saveFile(c.name + '_' + (r.date || '') + '_움직임체크결과.html', reportDocHtml(c, r, k)); break; }

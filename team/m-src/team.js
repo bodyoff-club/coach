@@ -852,8 +852,10 @@
     W.saveInfo = (e, i) => {
       e.preventDefault(); const p = Object.fromEntries(new FormData(e.target)); p.name = String(p.name || '').trim(); if (!p.name) return e.target.elements.name.focus();
       const d = { name: p.name, type: p.kind === '선수' ? '선수' : '웰니스러버', sport: String(p.goal || '').trim(), sex: p.sex || '', note: String(p.note || '').trim(), dob: p.dob || '' };
+      if (d.dob && ageOn(d.dob, D) === '') return alert('생년월일을 확인해 주세요 (오늘 이전 날짜).');
+      if (d.dob) d.age = ageOn(d.dob, D);   // [12-20] 생년월일을 넣으면 나이(만)도 같이 저장 · 비우면 기존 나이 칸은 그대로 (나이만 있는 회원 호환)
       if (i < 0) {
-        const id = newId(); Object.assign(d, { age: null, createdAt: D }); if (admin) d.owner = T.codes[Number(p.coach)] || 'admin';
+        const id = newId(); Object.assign(d, { createdAt: D }); if (!d.dob) d.age = null; if (admin) d.owner = T.codes[Number(p.coach)] || 'admin';
         sheet.close(); save([{ op: 'put', col: 'clients', id, data: d }], '회원을 추가했어요');
       } else {
         const ck = e.target.elements.closed, was = people[i] && people[i].closed;
@@ -932,6 +934,14 @@
     const origEdit = W.editInfo;
     W.editInfo = (i, f) => {
       origEdit(i, f); const sm = sheet.querySelector('form small'); if (sm && /가상 회원/.test(sm.textContent)) sm.remove();
+      { // [12-20] 생년월일 옆 만 나이 자동 표시 (생년월일은 선택). 생년월일 없이 나이만 있던 회원은 기존 나이를 보여줘요
+        const dob = sheet.querySelector('form input[name=dob]'), old = i >= 0 && people[i] && people[i].age !== '' && people[i].age != null ? people[i].age : '';
+        if (dob) {
+          dob.insertAdjacentHTML('afterend', '<small id=dobAge></small>'); const out = sheet.querySelector('#dobAge');
+          const upd = () => { const a = ageOn(dob.value, D); out.textContent = dob.value ? (a === '' ? '오늘 이전 날짜로 입력해 주세요' : '만 ' + a + '세 (자동 계산)') : (old !== '' ? '기존 나이 ' + old + '세 · 생년월일을 넣으면 자동 계산돼요' : '선택 · 넣으면 나이가 자동 계산돼요'); };
+          dob.addEventListener('input', upd); dob.addEventListener('change', upd); upd();
+        }
+      }
       const fm = sheet.querySelector('form'), btn = fm && fm.querySelector('button.btn');
       if (fm && btn && i >= 0 && people[i] && !people[i].prospect) btn.insertAdjacentHTML('beforebegin', '<label style="display:flex;align-items:center;gap:8px"><input type=checkbox name=closed style="width:auto"' + (people[i].closed ? ' checked' : '') + '> 수강 종료로 표시</label><small>수강권 없이 \'종료\'로 분류해요. 이용 중·예정 수강권이 생기면 진행 중이 우선해요.</small>');   // [12-18] 수동 종료
     };
