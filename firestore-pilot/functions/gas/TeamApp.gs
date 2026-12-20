@@ -576,6 +576,9 @@ function passOp_(req, who) {
     if (isAfter) data.ext = Math.max(0, (Number(p.ext) || 0) - back); else data.end = addDay_(p.end, -back);
     data.log = (p.log || []).concat([passLog_(who, 'unhold', { held: data.hold || null, was: p.hold, back: back, end: [U.aEnd, addDay_(U.aEnd, -back)] })]);   // [12-20] 실제 홀딩 기간·당긴 일수도 남겨요
     settle = {};
+  } else if (req.act === 'edit') {   // [12-20] 수강권 수정: 결제·이용기간·횟수 한 번에 (대표만, 사유, 바뀐 부분별 이력)
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    return passEdit_(req, who, cl, p, U);
   } else if (req.act === 'period') {   // [12-20] 이용기간(시작일·만료일) 수정 — 대표만, 사유 필수, 변경 이력
     if (!isAdmin) throw new Error('FORBIDDEN');
     return passPeriod_(req, who, cl, p, U);
@@ -700,15 +703,26 @@ function payLockedMonths_(months) {
   }).sort();
 }
 function passPeriod_(req, who, cl, p, U) {
-  const cid = cl._id, today = today_(), reason = String(req.reason || '').trim().slice(0, 200);
+  const today = today_(), reason = String(req.reason || '').trim().slice(0, 200);
   if (reason.length < 2) throw new Error('NEED_REASON');
-  if (p.stop) throw new Error('STOPPED');
+  const pd = passPeriodData_(p, U, req.start, req.end, today);
+  if (!pd) throw new Error('NO_CHANGE');
+  const sim = passSim_(cl._id, p, pd.data, pd.range);
+  if (sim.locked.length) return { ok: false, error: 'PAY_LOCKED', months: sim.locked, lessons: sim.lessons };
+  if (sim.lessons.length && Number(req.confirm) !== sim.lessons.length) return { ok: false, error: 'HAS_LESSONS', lessons: sim.lessons };
+  pd.data.log = (p.log || []).concat([passLog_(who, 'period', { start: [pd.oldS, pd.start], end: [pd.oldE, pd.end], reason: reason, lessons: sim.lessons.length })]);
+  passSimApply_(cl._id, p, pd.data, sim);
+  return { ok: true, start: pd.start, end: pd.end, lessons: sim.lessons };
+}
+/* 이용기간 바꿀 때 수강권에 넣을 값 (바뀐 게 없으면 null). passPeriod_·passEdit_ 공용 */
+function passPeriodData_(p, U, reqStart, reqEnd, today) {
   const isAfter = passMode_(p) === 'after';
+  const oldS = isAfter ? String(U.aStart || '') : String(p.start || ''), oldE = isAfter ? String(U.aEnd || '') : String(p.end || '');
+  const start = String(reqStart || oldS), end = String(reqEnd || oldE);
+  if (start === oldS && end === oldE) return null;
+  if (p.stop) throw new Error('STOPPED');
   if (isAfter && !U.aStart) throw new Error('NOT_STARTED');
-  const oldS = isAfter ? U.aStart : String(p.start || ''), oldE = isAfter ? U.aEnd : String(p.end || '');
-  const start = String(req.start || oldS), end = String(req.end || oldE);
   if (!isDate_(start) || !isDate_(end) || start > end || start > addDay_(today, 366) || end > addDay_(today, 3660)) throw new Error('BAD_PASS_DATE');
-  if (start === oldS && end === oldE) throw new Error('NO_CHANGE');
   const hold = p.hold && p.hold[1] >= today ? p.hold : null;   // 지금·앞으로의 홀딩
   if (hold && (hold[0] < start || hold[1] > end)) throw new Error('HOLD_RANGE');
   const data = {};
@@ -719,13 +733,21 @@ function passPeriod_(req, who, cl, p, U) {
     if (p.type === 'migrate') { if (!(p.from >= start && p.from <= end)) throw new Error('BAD_FROM'); }
     else data.from = start;
   }
-  // 배정이 어떻게 바뀌는지 미리 계산 (저장 전)
+  const dateMode = data.startMode === 'date' || (!isAfter);
+  return { data: data, oldS: oldS, oldE: oldE, start: start, end: end, range: { from: dateMode && p.type === 'migrate' ? String(p.from || start) : start, end: end } };
+}
+/* 저장 전에 배정이 어떻게 바뀌는지 미리 계산 (이용기간·횟수·결제일 공통).
+   range {from,end} = 이용기간이 바뀌어서 새 기간 밖으로 나간 이 수강권의 수업 연결을 풀어 봐야 할 때.
+   돌려줌: lessons = 차감 수강권이 바뀌는 수업, locked = 그 수업 중 급여 확정·지급·마감 달, impact = 잔여·시작·만료·상태가 바뀌는 수강권 */
+function passSim_(cid, p, data, range) {
+  const today = today_();
   const np = Object.assign({}, p, data); Object.keys(data).forEach(function (k) { if (data[k] === null) delete np[k]; });
-  const nFrom = passMode_(np) === 'date' ? (np.type === 'migrate' ? np.from : np.start) : start;
   const tr = trainingNow_().filter(function (r) { return r.clientId === cid; });
-  const out = {}; tr.forEach(function (r) { if (r.passId === p._id && (r.date < nFrom || r.date > end)) out[r._id] = 1; });
+  const out = {};
+  if (range) tr.forEach(function (r) { if (r.passId === p._id && (r.date < range.from || r.date > range.end)) out[r._id] = 1; });
   const sim = tr.map(function (r) { return out[r._id] ? Object.assign({}, r, { passId: null, basis: null }) : r; });
-  const P2 = passesNow_().filter(function (x) { return x.clientId === cid; }).map(function (x) { return x._id === p._id ? np : x; });
+  const mine = passesNow_().filter(function (x) { return x.clientId === cid; });
+  const P2 = mine.map(function (x) { return x._id === p._id ? np : x; });
   const plan0 = planOf_(cid), plan1 = passPlan_(P2, sim, today);
   const ch = [];
   tr.forEach(function (r) {
@@ -735,16 +757,85 @@ function passPeriod_(req, who, cl, p, U) {
   });
   ch.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   const months = {}; ch.forEach(function (x) { months[String(x.date).slice(0, 7)] = 1; });
-  const locked = payLockedMonths_(months);
-  if (locked.length) return { ok: false, error: 'PAY_LOCKED', months: locked, lessons: ch };
-  if (ch.length && Number(req.confirm) !== ch.length) return { ok: false, error: 'HAS_LESSONS', lessons: ch };
-  data.log = (p.log || []).concat([passLog_(who, 'period', { start: [oldS, start], end: [oldE, end], reason: reason, lessons: ch.length })]);
+  const pick = function (b) { return b ? { left: b.left, leftRegular: b.leftRegular, leftService: b.leftService, used: b.used, aStart: b.aStart || '', aEnd: b.aEnd || '', state: b.state } : null; };
+  const impact = [];
+  P2.slice().sort(passOrder_).forEach(function (x) {
+    const b0 = pick(plan0.by[x._id]), b1 = pick(plan1.by[x._id]);
+    if (x._id === p._id || JSON.stringify(b0) !== JSON.stringify(b1)) impact.push({ id: x._id, name: pPassName_(x._id === p._id ? p : x), self: x._id === p._id, before: b0, after: b1 });
+  });
+  return { lessons: ch, locked: payLockedMonths_(months), out: out, impact: impact };
+}
+function passSimApply_(cid, p, data, sim) {
   applyOps_('passes', [{ op: 'patch', id: p._id, data: data }]);
   PLANS_ = null;
-  if (Object.keys(out).length) { applyOps_('training', Object.keys(out).map(function (id) { return { op: 'patch', id: id, data: { passId: null, basis: null } }; })); PLANS_ = null; }
+  const outIds = Object.keys(sim.out || {});
+  if (outIds.length) { applyOps_('training', outIds.map(function (id) { return { op: 'patch', id: id, data: { passId: null, basis: null } }; })); PLANS_ = null; }
   const moved = passSettle_(cid);
-  bumpCols_(moved || Object.keys(out).length ? ['passes', 'training'] : ['passes']);
-  return { ok: true, start: start, end: end, lessons: ch };
+  bumpCols_(moved || outIds.length ? ['passes', 'training'] : ['passes']);
+}
+/* [12-20 진우님] 수강권 수정 — 결제(결제일·금액·수단·정산 예외/단가) · 이용기간 · 횟수(유료/서비스)를 한 화면에서. 대표만, 사유 2자+.
+   - 결제금액 수정과 이용기간 수정을 나눠 둔 건 화면 흐름 때문이었고, 권한(대표만)·사유·이력 규칙은 같아서 하나로 합쳤어요.
+   - 이력은 예전처럼 바뀐 부분마다 따로 남겨요(act 'pay'·'period'·'count', 같은 시각·처리자·사유, via 'edit').
+     급여 정산(payroll.js)이 act 'pay' 의 금액 전후를 읽어서 그대로 둬요.
+   - 횟수: 이미 차감된 횟수(이관 전 사용 포함)보다 적게 줄일 수 없어요(BELOW_USED). 중단·환불된 수강권은 못 바꿔요(STOPPED).
+     이미 저장된 수업의 급여 회당 기준(basis)은 그대로 두고, 앞으로 차감되는 수업부터 새 횟수로 계산해요(미확정 달은 급여 정산에서 다시 계산 가능).
+   - 차감 수강권이 바뀌는 수업이 급여 확정·지급·마감 달에 있으면 막아요(PAY_LOCKED, 소급 없음).
+   - 차감이 바뀌는 수업이 있거나, 이미 사용한 수강권의 횟수를 바꾸면 먼저 영향(수업 목록·잔여·시작·만료)을 돌려주고(NEED_CONFIRM, key),
+     대표가 확인해 같은 key 로 다시 보내야 저장해요. */
+function passEdit_(req, who, cl, p, U) {
+  const cid = cl._id, today = today_(), reason = String(req.reason || '').trim().slice(0, 200);
+  if (reason.length < 2) throw new Error('NEED_REASON');
+  const data = {}, wait = p.payState === 'wait';
+  var payLog = null, perLog = null, cntLog = null;
+  // 1) 결제
+  if (req.cost !== undefined || req.paid !== undefined || req.payments !== undefined) {
+    const cost = req.cost === undefined ? Number(p.cost) || 0 : intIn_(req.cost, 0, 1e9);
+    if (wait) {   // 미결제는 예정 금액만 (결제일·수단은 '결제 완료'에서)
+      if (cost !== Number(p.cost)) { data.cost = cost; payLog = { cost: [p.cost, cost], state: ['wait', 'wait'] }; }
+    } else {
+      const paid = String(req.paid || p.paid);
+      if (!isDate_(paid) || paid > today) throw new Error('BAD_PAY_DATE');
+      const ps = payments_(req.payments !== undefined ? req.payments : (p.payments || []), cost, p.type === 'new' && cost > 0), mt = methodText_(ps);
+      if (cost !== Number(p.cost) || paid !== String(p.paid || '') || JSON.stringify(ps) !== JSON.stringify(p.payments || [])) {
+        Object.assign(data, { cost: cost, payments: ps, method: mt, paid: paid });
+        payLog = { cost: [p.cost, cost], method: [p.method || '', mt], paid: [p.paid, paid] };
+      }
+    }
+  }
+  const ext = passPayExtra_(req, p, who, reason);
+  if (Object.keys(ext.data).length) { Object.assign(data, ext.data); payLog = Object.assign(payLog || { cost: [p.cost, data.cost != null ? data.cost : p.cost] }, wait ? { state: ['wait', 'wait'] } : {}, ext.log); }
+  // 2) 이용기간
+  const pd = (req.start !== undefined || req.end !== undefined) ? passPeriodData_(p, U, req.start, req.end, today) : null;
+  if (pd) { Object.assign(data, pd.data); perLog = { start: [pd.oldS, pd.start], end: [pd.oldE, pd.end] }; }
+  // 3) 횟수 (유료/서비스)
+  if (req.regular !== undefined || req.service !== undefined) {
+    const r = req.regular === undefined ? Number(p.regular) : intIn_(req.regular, 1, 1000), sv = req.service === undefined ? Number(p.service) || 0 : intIn_(req.service, 0, 1000);
+    if (r !== Number(p.regular) || sv !== (Number(p.service) || 0)) {
+      if (p.stop) throw new Error('STOPPED');
+      const usedR = Number(U.regular) || 0, usedS = Number(U.service) || 0;
+      if (r < usedR || sv < usedS) return { ok: false, error: 'BELOW_USED', used: { regular: usedR, service: usedS } };
+      data.regular = r; data.service = sv;
+      cntLog = { regular: [Number(p.regular), r], service: [Number(p.service) || 0, sv] };
+    }
+  }
+  if (!Object.keys(data).length) throw new Error('NO_CHANGE');
+  const sim = passSim_(cid, p, data, pd ? pd.range : null);
+  if (sim.locked.length) return { ok: false, error: 'PAY_LOCKED', months: sim.locked, lessons: sim.lessons, impact: sim.impact };
+  const self = sim.impact.filter(function (x) { return x.self; })[0] || {};
+  if (cntLog) cntLog.left = [U.left == null ? null : U.left, self.after ? self.after.left : null];
+  const warnCount = !!cntLog && (Number(U.used) || 0) > 0;
+  const others = sim.impact.filter(function (x) { return !x.self; });
+  if (sim.lessons.length || warnCount || others.length) {
+    const key = hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([sim.lessons.map(function (l) { return l.id + '>' + l.to; }), sim.impact.map(function (x) { return [x.id, x.after]; }), cntLog]), Utilities.Charset.UTF_8)).slice(0, 16);
+    if (String(req.confirm || '') !== key) return { ok: false, error: 'NEED_CONFIRM', key: key, lessons: sim.lessons, impact: sim.impact, used: { regular: Number(U.regular) || 0, service: Number(U.service) || 0 } };
+  }
+  const base = { reason: reason, via: 'edit' }, logs = [], at = new Date().toISOString();   // 바뀐 부분마다 따로, 같은 시각
+  if (payLog) logs.push(Object.assign(passLog_(who, 'pay', Object.assign({}, payLog, base)), { at: at }));
+  if (perLog) logs.push(Object.assign(passLog_(who, 'period', Object.assign({}, perLog, base, { lessons: sim.lessons.length })), { at: at }));
+  if (cntLog) logs.push(Object.assign(passLog_(who, 'count', Object.assign({}, cntLog, base, { lessons: sim.lessons.length })), { at: at }));
+  data.log = (p.log || []).concat(logs);
+  passSimApply_(cid, p, data, sim);
+  return { ok: true, lessons: sim.lessons, impact: sim.impact, parts: logs.map(function (l) { return l.act; }) };
 }
 /* 매출현황 (대표만): 신규 결제는 결제일, 환불은 실제 환불일 기준. 이관 수강권 결제는 매출에서 빼요(환불은 실제로 나간 돈이라 넣어요) */
 function salesMonth_(req) {

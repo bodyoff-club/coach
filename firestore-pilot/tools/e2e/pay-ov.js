@@ -25,7 +25,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   ok((await pg.locator('[data-pf=flagMemo]').count()) === 1, 'PC 등록: 체크하면 메모 칸');
   await pg.click('[data-act=pfCancel]'); await pg.waitForTimeout(200);
   // 결제 수정: 접힌 영역 → 정산 예외 + 회당 기준 오버라이드
-  await pg.click(`[data-act=passPay][data-id=${pid}]`); await pg.waitForSelector('text=결제금액 수정');
+  await pg.click(`[data-act=passEdit][data-id=${pid}]`); await pg.waitForSelector('h3:has-text("수강권 수정")');
   ok(!(await pg.locator('details.pfOv').getAttribute('open')) && !(await pg.isVisible('[data-pf=ovVal]')), 'PC 결제 수정: 오버라이드는 접혀 있고 비어 있음');
   await pg.click('details.pfOv summary'); await pg.check('[data-pf=flag]'); await pg.waitForTimeout(200);
   await pg.fill('[data-pf=flagMemo]', '지인 할인'); await pg.selectOption('[data-pf=ovKind]', 'unit'); await pg.fill('[data-pf=ovVal]', '150000');

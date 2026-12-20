@@ -100,20 +100,20 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   await pg.evaluate(async () => { await salesLoad(salesKey); renderAll(); });
   st = await panelText(pg, '대표 전용 매출현황');
   t('결제일 달 매출: 결제 합계 +650,000원 · 미결제 목록 없음', await pg.evaluate(() => SALES.gross) === g0 + 650000 && await inPays() && !st.includes('미결제 1건'), st.slice(0, 400));
-  // 5. 미결제로 되돌리기 (결제금액 수정 안쪽, 사유 필요)
+  // 5. 미결제로 되돌리기 (수강권 수정 안쪽, 사유 필요)
   await openMember(pg, '가상 회원 10');
-  await row(pg).locator('[data-act=passPay]').click(); await pg.waitForSelector('h3:has-text("결제금액 수정")');
+  await row(pg).locator('[data-act=passEdit]').click(); await pg.waitForSelector('h3:has-text("수강권 수정")');
   await pg.click('summary:has-text("미결제로 되돌리기")'); await pg.click('[data-act=pfUnpay]');
   t('사유 없으면 되돌리기 막기', await pg.locator('text=되돌리는 이유').count() > 0);
   await pg.fill('[data-pf=reason]', '입금 확인 착오'); await pg.click('[data-act=pfUnpay]');
   await pg.waitForSelector('text=미결제로 되돌렸어요', { timeout: 10000 });
   t('되돌린 뒤 다시 미결제 배지', (await rowText(pg)).includes('미결제'), await rowText(pg));
   // 예정 금액 수정 (미결제)
-  await row(pg).locator('[data-act=passPay]:has-text("예정 금액 수정")').click(); await pg.waitForSelector('h3:has-text("예정 금액 수정")');
-  t('예정 금액 수정 양식엔 결제일·결제수단 없음', await pg.locator('[data-pf=paid]').count() === 0 && await pg.locator('[data-pp]').count() === 0);
+  await row(pg).locator('[data-act=passEdit]').click(); await pg.waitForSelector('h3:has-text("수강권 수정")');
+  t('미결제 수강권 수정 양식엔 결제일·결제수단 없음', await pg.locator('[data-pf=paid]').count() === 0 && await pg.locator('[data-pp]').count() === 0);
   await pg.fill('[data-pf=cost]', '640000'); await pg.fill('[data-pf=reason]', '할인');
   t('결제금액 수정 칸 콤마 640,000', await pg.$eval('[data-pf=cost]', e => e.value) === '640,000'); await pg.click('[data-act=pfSave]');
-  await pg.waitForSelector('text=예정 금액을 수정했어요', { timeout: 10000 });
+  await pg.waitForSelector('text=수강권을 수정했어요', { timeout: 10000 });
   t('예정 640,000원', (await rowText(pg)).includes('예정 640,000원'), await rowText(pg));
   // 6. 이관도 미결제 (가상 회원 20) → 결제 완료 뒤에도 매출 제외
   await openMember(pg, '가상 회원 20');

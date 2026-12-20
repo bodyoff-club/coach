@@ -38,9 +38,9 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   // unhold
   await pg.click('[data-act=passHold] >> nth=0'); await pg.waitForSelector('text=홀딩을 해제했어요').catch(() => console.log('unhold toast missing'));
   await pg.waitForTimeout(400);
-  // pay edit on new pass (last row with 결제금액 수정)
-  await pg.click('[data-act=passPay] >> nth=-1'); await pg.fill('[data-pf=cost]', '450000'); await pg.fill('[data-pp="0.amount"]', '250000'); await pg.fill('[data-pf=reason]', '할인 적용');
-  await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=결제금액을 수정했어요');
+  // pay edit on new pass (last row '수정' = 수강권 수정)
+  await pg.click('[data-act=passEdit] >> nth=-1'); await pg.fill('[data-pf=cost]', '450000'); await pg.fill('[data-pp="0.amount"]', '250000'); await pg.fill('[data-pf=reason]', '할인 적용');
+  await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=수강권을 수정했어요');
   await pg.click('[data-act=passLog] >> nth=-1'); await pg.waitForTimeout(200);
   console.log('log', (await pg.locator('.panel', { hasText: '변경 이력' }).last().textContent()).replace(/\s+/g, ' ').slice(0, 300));
   // stop with refund on new pass
@@ -64,7 +64,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   console.log('coach hub has sales', await p2.locator('text=매출현황').count(), 'notices', await p2.locator('text=대표 알림').count());
   await p2.click('tr.click[data-act=passOpen] >> nth=0'); await p2.waitForSelector('text=전체 잔여');
   await p2.click('[data-act=passNew]');
-  console.log('coach migrate option', await p2.locator('[data-pf=type][value=migrate]').count(), 'pay edit btns', await p2.locator('[data-act=passPay]').count());
+  console.log('coach migrate option', await p2.locator('[data-pf=type][value=migrate]').count(), 'pay edit btns', await p2.locator('[data-act=passEdit]').count());
   await p2.screenshot({ path: '/tmp/e2e/coach.png', fullPage: true });
   // other coach changes → admin poll gets delta
   await p2.fill('[data-pf=regular]', '8'); await p2.fill('[data-pf=cost]', '400000'); await p2.check('[data-pp="0.method"][value="현금"]'); await p2.fill('[data-pp="0.amount"]', '400000');
