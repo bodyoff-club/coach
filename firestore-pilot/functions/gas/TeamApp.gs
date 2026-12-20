@@ -921,14 +921,33 @@ function lessonComplete_(req, who) {
   const mkey = function (r) { return [r.date, r.kind, r.status, r.use].join('|'); };
   if (old && old.passId && mkey(old) === mkey(doc)) { doc.passId = old.passId; if (old.basis) doc.basis = old.basis; }   // 차감에 관계없는 수정은 배정·정산 기준 그대로
   crow_('passes');
-  if (lessonDebit_(doc) && !doc.passId && !doc.unlinked) {   // 홀딩 중인 날에는 다음 수강권으로 넘어가지 않고 저장을 막아요
-    const sim = trainingNow_().filter(function (r) { return r.clientId === cid && r._id !== id; }).concat([Object.assign({}, doc, { _id: id })]);
-    const pl = passPlan_(passesNow_().filter(function (p) { return p.clientId === cid; }), sim, today_());
-    if (!pl.assign[id] && pl.miss[id] === 'hold') throw new Error('ON_HOLD_LESSON');
-    const as0 = pl.assign[id], pp = as0 && passesNow_().filter(function (p) { return p._id === as0.passId; })[0];
-    if (pp) { doc.passId = pp._id; doc.basis = passBasis_(pp, as0.from, doc); }   // 저장할 때 한 번에 (따로 고쳐 쓰지 않게)
+  /* [12-20 진우님] 지난 날짜로 소급 작성하거나 날짜·유형·차감 여부를 고치면, 그 날짜 이후 차감 수업의 수강권 배정을 처음 순서대로 다시 계산해요.
+     (앞 수강권이 넘치지 않고, 넘친 수업은 다음·자동 시작 수강권으로 넘어가 시작·만료일도 따라와요)
+     배정이 바뀌는 수업이 급여 정산 확정·지급·마감된 달에 있으면 저장을 막아요(LESSON_PAY_LOCKED, 소급 없음). 배정이 그대로인 수업의 정산 기준(basis)은 건드리지 않아요. */
+  const others = trainingNow_().filter(function (r) { return r.clientId === cid && r._id !== id; });
+  const touched = old ? mkey(old) !== mkey(doc) && (lessonDebit_(old) || lessonDebit_(doc)) : lessonDebit_(doc);
+  const reFrom = touched ? (old && old.date < doc.date ? old.date : doc.date) : '';
+  const redo = reFrom ? others.filter(function (r) { return r.passId && r.date >= reFrom && lessonDebit_(r) && !r.unlinked; }) : [];
+  const needSelf = lessonDebit_(doc) && !doc.passId && !doc.unlinked, moves = [];
+  if (needSelf || redo.length) {
+    const redoIds = {}; redo.forEach(function (r) { redoIds[r._id] = 1; });
+    const sim = others.map(function (r) { return redoIds[r._id] ? Object.assign({}, r, { passId: null, basis: null }) : r; }).concat([Object.assign({}, doc, { _id: id })]);
+    const PS = passesNow_().filter(function (p) { return p.clientId === cid; }), byP = {}; PS.forEach(function (p) { byP[p._id] = p; });
+    const pl = passPlan_(PS, sim, today_());
+    if (needSelf) {   // 홀딩 중인 날에는 다음 수강권으로 넘어가지 않고 저장을 막아요
+      if (!pl.assign[id] && pl.miss[id] === 'hold') throw new Error('ON_HOLD_LESSON');
+      const as0 = pl.assign[id], pp = as0 && byP[as0.passId];
+      if (pp) { doc.passId = pp._id; doc.basis = passBasis_(pp, as0.from, doc); }   // 저장할 때 한 번에 (따로 고쳐 쓰지 않게)
+    }
+    redo.forEach(function (r) {
+      const a = pl.assign[r._id], to = a && byP[a.passId] ? a.passId : '';
+      if (to !== r.passId) moves.push({ r: r, a: a, to: to });
+    });
+    const months = {}; moves.forEach(function (x) { months[String(x.r.date).slice(0, 7)] = 1; });
+    if (payLockedMonths_(months).length) throw new Error('LESSON_PAY_LOCKED');
   }
   applyOps_('training', [{ op: 'put', id: id, data: doc }]);
+  if (moves.length) { applyOps_('training', moves.map(function (x) { return { op: 'patch', id: x.r._id, data: x.to ? { passId: x.to, basis: passBasis_(passesNow_().filter(function (p) { return p._id === x.to; })[0], x.a.from, x.r) } : { passId: null, basis: null } }; })); PLANS_ = null; }
   if (typeof mirrorTraining_ === 'function') mirrorTraining_([{ op: 'put', id: id }]);   // 코치 화면 batch 저장과 같이 트레이닝 시트 보기용 칸도 맞춰요
   const pub = crow_('lessonpub').filter(function (p) { return p._id === id; })[0];
   const major = function (r) { return [r.date, r.kind, r.status, r.use, r.coach].join('|'); };
@@ -939,7 +958,7 @@ function lessonComplete_(req, who) {
   PLANS_ = null; passSettle_(cid);   // 이 수업(과 차감 대기였던 수업)에 수강권 배정·정산 기준 저장
   const pl2 = planOf_(cid), as = pl2.assign[id];
   bumpCols_(['training', 'lessonpub', 'lessondrafts']);
-  return { ok: true, id: id, published: true, edited: !!old, debit: lessonDebit_(doc) ? (as ? { passId: as.passId, from: as.from, leftAfter: pl2.after[id] } : { passId: '', miss: pl2.miss[id] || 'none' }) : null };
+  return { ok: true, id: id, published: true, edited: !!old, moved: moves.map(function (x) { return { id: x.r._id, date: x.r.date, from: x.r.passId, to: x.to }; }), debit: lessonDebit_(doc) ? (as ? { passId: as.passId, from: as.from, leftAfter: pl2.after[id] } : { passId: '', miss: pl2.miss[id] || 'none' }) : null };
 }
 /* 회원앱 수강권 조회 (본인 것만). 결제금액·결제수단·환불금액·급여는 보내지 않아요. left = 지금 실제 잔여, usage[].leftAfter = 그 수업 직후 잔여 */
 function memberPasses_(c, today) {
