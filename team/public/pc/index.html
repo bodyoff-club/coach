@@ -1484,7 +1484,7 @@ function pfDurNote(v) {
 }
 function pfDurUi(v) {
   const custom = v.durSel === 'custom' || !PD.some(x => String(x.days) === String(v.dur));
-  return `<label>유효기간<select id="pfDurSel" data-pf="durSel">${pfDurOpts(v)}</select></label><label id="pfDurC"${custom ? '' : ' hidden'}>직접 입력 (일)<input type="number" data-pf="durN" min="1" max="1000" inputmode="numeric" value="${esc(v.dur)}"></label>`;
+  return `<label>유효기간<select id="pfDurSel" data-pf="durSel">${pfDurOpts(v)}</select></label><label id="pfDurC"${custom ? '' : ' style="display:none"'}>직접 입력 (일)<input type="number" data-pf="durN" min="1" max="1000" inputmode="numeric" value="${esc(v.dur)}"></label>`;
 }
 const pfDurFoot = v => `<p class="small muted" style="margin:4px 0 0"><span id="pfDurNote">${esc(pfDurNote(v))}</span>${v.durLock ? ` <button class="btn small" data-act="pfDurReset">설정 기준으로</button>` : ''}</p>`;
 // 입력 하나 바뀔 때: 화면을 다시 그리지 않고 드롭다운·만료일·안내만 고쳐요 (입력 중 커서 유지)
@@ -1497,7 +1497,7 @@ function pfDurInput(key) {
   else if (key === 'start') { pfDurEnd(v); }
   else return false;
   const sel = $('pfDurSel'); if (sel) sel.innerHTML = pfDurOpts(v);
-  const c = $('pfDurC'), custom = v.durSel === 'custom' || !PD.some(x => String(x.days) === String(v.dur)); if (c) { c.hidden = !custom; const i = c.querySelector('input'); if (i && key !== 'durN') i.value = v.dur; }
+  const c = $('pfDurC'), custom = v.durSel === 'custom' || !PD.some(x => String(x.days) === String(v.dur)); if (c) { c.style.display = custom ? '' : 'none'; const i = c.querySelector('input'); if (i && key !== 'durN') i.value = v.dur; }
   const e = document.querySelector('input[data-pf="end"]'); if (e && key !== 'end' && !after) e.value = v.end || '';
   const n = $('pfDurNote'); if (n) n.textContent = pfDurNote(v);
   if (key === 'durSel' || key === 'durN' || key === 'end') { if (!document.querySelector('[data-act="pfDurReset"]') && n) n.insertAdjacentHTML('afterend', ' <button class="btn small" data-act="pfDurReset">설정 기준으로</button>'); }

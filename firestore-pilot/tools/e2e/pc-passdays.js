@@ -34,6 +34,7 @@ const add = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d
   await pg.click('[data-act=passNew]'); await pg.waitForSelector('#pfDurSel');
   if (await pg.locator('[data-pf=startMode][value=date]').count()) await pg.check('[data-pf=startMode][value=date]');
   const val = () => pg.$eval('#pfDurSel', s => s.value), end = () => pg.$eval('[data-pf=end]', e => e.value);
+  t('직접 입력 칸은 처음에 숨김', !(await pg.isVisible('#pfDurC')));
   t('처음 20회 → 100일 선택', await val() === '100', await val());
   t('만료일 = 시작일 포함 100일', await end() === add(td, 99), await end());
   await pg.fill('[data-pf=regular]', '10');
