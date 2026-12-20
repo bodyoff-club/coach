@@ -23,7 +23,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await pg.check('[data-pp="0.method"][value="카드"]'); await pg.fill('[data-pp="0.amount"]', '300000');
   await pg.click('[data-act=pfPayAdd]'); await pg.check('[data-pp="1.method"][value="현금"]'); await pg.fill('[data-pp="1.amount"]', '200000');
   console.log('sum', await pg.textContent('#pfSum'));
-  await pg.check('[data-pf=startMode][value=after]'); await pg.click('[data-act=pfDays][data-n="60"]');
+  await pg.check('[data-pf=startMode][value=after]'); await pg.selectOption('#pfDurSel', '60');
   await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=수강권을 등록했어요');
   await pg.waitForTimeout(500);
   console.log('add', await log());

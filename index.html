@@ -241,6 +241,17 @@ window.addEventListener('error',function(e){var m='오류: '+e.message+' (줄 '+
 /* ───────── 기준 데이터 ───────── */
 const TH_DEFAULT = { fatHigh: 8, vasHigh: 7, fatMid: 6, vasMid: 4, sleepLow: 3 };
 let TH = Object.assign({}, TH_DEFAULT);
+// 수강권 횟수-유효기간 기준표 (센터 설정 settings/passdays). 등록 화면 유효기간 드롭다운의 기본값이에요.
+const PD_DEFAULT = [{ n: 8, days: 60 }, { n: 10, days: 60 }, { n: 16, days: 90 }, { n: 20, days: 90 }, { n: 24, days: 120 }, { n: 30, days: 150 }];
+let PD = PD_DEFAULT.map(x => Object.assign({}, x));
+function pdClean(rows) {
+  const out = [], seen = {};
+  (Array.isArray(rows) ? rows : []).forEach(r => { const n = Math.round(+(r && r.n)), d = Math.round(+(r && r.days)); if (n >= 1 && n <= 1000 && d >= 1 && d <= 1000 && !seen[n]) { seen[n] = 1; out.push({ n, days: d }); } });
+  return out.sort((a, b) => a.n - b.n);
+}
+function pdTake(st) { const r = (st || []).find(x => x._id === 'passdays'); const rows = r && pdClean(r.rows); PD = rows && rows.length ? rows : PD_DEFAULT.map(x => Object.assign({}, x)); }
+// 횟수의 기본 일수: 같은 횟수 → 그보다 적은 횟수 중 가장 큰 것 → 가장 작은 횟수
+function pdDays(n) { n = +n; if (!PD.length) return 90; const eq = PD.find(x => x.n === n); if (eq) return eq.days; const lo = PD.filter(x => x.n < n); return (lo.length ? lo[lo.length - 1] : PD[0]).days; }
 const TH_LABELS = [['fatHigh', '피로도 🔴 주의 (이상)'], ['vasHigh', '통증 강도 🔴 주의 (이상)'], ['fatMid', '피로도 🟠 관찰 (이상)'], ['vasMid', '통증 강도 🟠 관찰 (이상)'], ['sleepLow', '수면의 질 🟠 관찰 (이하)']];
 const REGIONS = (() => {
   // [id, 이름, 중심x, 중심y, 가로반경, 세로반경] — 앞모습 기준. 사람의 오른쪽이 화면 왼쪽이에요.
@@ -1253,7 +1264,7 @@ function applyTeam(tm) {
   if (!tm.partial || !TVERS) { TEAMX.skip = true; applyAll(tm.all); TEAMX.skip = false; }
   else {
     const a = tm.all; Object.keys(a.data || {}).forEach(c => { if (COLS.indexOf(c) >= 0 || c === 'creds') { D[c] = a.data[c]; loaded[c] = true; } });
-    if (a.data && a.data.settings) { const st = a.data.settings, th = st.find(x => x._id === 'th'); TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {}); }
+    if (a.data && a.data.settings) { const st = a.data.settings, th = st.find(x => x._id === 'th'); TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {}); pdTake(st); }
     SITE_URL = a.siteUrl || SITE_URL; ME = a.me || ME; SLOT_LIST = a.slots || SLOT_LIST; lastVer = a.ver; online = true;
   }
   if (tm.lessonState) TEAMX.ls = tm.lessonState;
@@ -1266,7 +1277,7 @@ function takeSync() { const s = TSYNC; TSYNC = null; return s && applyTeam(s); }
 function applyAll(r) {
   COLS.forEach(c => { D[c] = (r.data && r.data[c]) || []; loaded[c] = true; });
   const st = (r.data && r.data.settings) || [], th = st.find(x => x._id === 'th');
-  TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {});
+  TH = Object.assign({}, TH_DEFAULT, (th && th.values) || {}); pdTake(st);
   SITE_URL = r.siteUrl || '';   // Code.gs 에 고정한 주소 > 직접 지정 > 자동
   ME = r.me || null; SLOT_LIST = r.slots || [];
   PUSHI = r.push || { ready: false, why: '', subs: {} };
@@ -1456,6 +1467,42 @@ function pfMigText(cid) {
   const logs = D.training.filter(o => o.clientId === cid && o.date >= v.from && o.date <= v.end && o.kind && o.use === '차감'), sv = logs.filter(o => o.kind === '서비스').length;
   return '기존 사용 횟수 · 유료 ' + (r - lr) + '회 · 서비스 ' + (s2 - ls) + '회 · ' + (logs.length ? '기준일부터 이미 작성된 수업일지 ' + logs.length + '건이 차감될 예정이에요. 등록 후 잔여 유료 ' + (lr - (logs.length - sv)) + '회 · 서비스 ' + (ls - sv) + '회 (일지마다 한 번만 차감돼요)' : '기준일부터 작성된 수업일지가 없어요.');
 }
+// 유효기간 드롭다운: 횟수 → 설정 기본 일수. 드롭다운·직접 입력·만료일 수정 뒤(durLock)에는 횟수를 바꿔도 덮어쓰지 않아요.
+// 일수는 시작일 포함이에요 (90일 = 시작일 + 89일이 만료일). '소진 후 자동 시작'의 이용기간(일)과 같은 셈이에요.
+const pfDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000) + 1;
+const pfDurOk = n => n >= 1 && n <= 1000;
+function pfDurEnd(v) { if (v.startMode === 'after' && v.type !== 'migrate') { v.days = v.dur; return; } if (v.start && pfDurOk(+v.dur)) v.end = addDays(v.start, +v.dur - 1); }
+function pfDurDefault(v) { v.dur = pdDays(v.regular); v.durSel = String(v.dur); pfDurEnd(v); }
+function pfDurOpts(v) {
+  const base = pdDays(v.regular), list = [...new Set(PD.map(x => x.days))].sort((a, b) => a - b), cur = v.durSel === 'custom' ? 'custom' : String(v.dur);
+  const has = list.some(d => String(d) === cur);
+  return list.map(d => { const ns = PD.filter(x => x.days === d).map(x => x.n + '회').join('·'); return `<option value="${d}"${String(d) === cur ? ' selected' : ''}>${d}일 (${ns}${d === base ? ' 기본' : ''})</option>`; }).join('') + `<option value="custom"${has ? '' : ' selected'}>직접 입력</option>`;
+}
+function pfDurNote(v) {
+  const r = +v.regular, base = pdDays(r);
+  return (r >= 1 ? '설정 기준 ' + r + '회 = ' + base + '일. ' : '') + (v.durLock ? '직접 고른 유효기간이라 횟수를 바꿔도 그대로 둬요. ' : '횟수를 바꾸면 설정 기준으로 바뀌어요. ') + (v.startMode === 'after' && v.type !== 'migrate' ? '' : '시작일 포함 ' + (pfDurOk(+v.dur) ? v.dur : '?') + '일째가 만료일이에요.');
+}
+function pfDurUi(v) {
+  const custom = v.durSel === 'custom' || !PD.some(x => String(x.days) === String(v.dur));
+  return `<label>유효기간<select id="pfDurSel" data-pf="durSel">${pfDurOpts(v)}</select></label><label id="pfDurC"${custom ? '' : ' hidden'}>직접 입력 (일)<input type="number" data-pf="durN" min="1" max="1000" inputmode="numeric" value="${esc(v.dur)}"></label>`;
+}
+const pfDurFoot = v => `<p class="small muted" style="margin:4px 0 0"><span id="pfDurNote">${esc(pfDurNote(v))}</span>${v.durLock ? ` <button class="btn small" data-act="pfDurReset">설정 기준으로</button>` : ''}</p>`;
+// 입력 하나 바뀔 때: 화면을 다시 그리지 않고 드롭다운·만료일·안내만 고쳐요 (입력 중 커서 유지)
+function pfDurInput(key) {
+  const v = PF.v, after = v.startMode === 'after' && v.type !== 'migrate';
+  if (key === 'regular') { if (!v.durLock && +v.regular >= 1) pfDurDefault(v); }
+  else if (key === 'durSel') { v.durLock = true; if (v.durSel !== 'custom') { v.dur = +v.durSel; pfDurEnd(v); } }
+  else if (key === 'durN') { v.durLock = true; v.durSel = 'custom'; v.dur = v.durN === '' ? '' : +v.durN; pfDurEnd(v); }
+  else if (key === 'end') { v.durLock = true; if (v.start && v.end && v.end >= v.start) { v.dur = pfDiff(v.start, v.end); v.durSel = PD.some(x => x.days === v.dur) ? String(v.dur) : 'custom'; } }
+  else if (key === 'start') { pfDurEnd(v); }
+  else return false;
+  const sel = $('pfDurSel'); if (sel) sel.innerHTML = pfDurOpts(v);
+  const c = $('pfDurC'), custom = v.durSel === 'custom' || !PD.some(x => String(x.days) === String(v.dur)); if (c) { c.hidden = !custom; const i = c.querySelector('input'); if (i && key !== 'durN') i.value = v.dur; }
+  const e = document.querySelector('input[data-pf="end"]'); if (e && key !== 'end' && !after) e.value = v.end || '';
+  const n = $('pfDurNote'); if (n) n.textContent = pfDurNote(v);
+  if (key === 'durSel' || key === 'durN' || key === 'end') { if (!document.querySelector('[data-act="pfDurReset"]') && n) n.insertAdjacentHTML('afterend', ' <button class="btn small" data-act="pfDurReset">설정 기준으로</button>'); }
+  return true;
+}
 function pfLive() { const s = $('pfSum'); if (s) s.textContent = pfSumText(); const m = $('pfMig'); if (m && PF) m.textContent = pfMigText(PF.cid); }
 function pfView(c) {
   const v = PF.v, td = todayISO(), p = PF.id ? PX.passes.find(x => x._id === PF.id) : null;
@@ -1470,8 +1517,8 @@ function pfView(c) {
       <div class="fgrid in">${f('최초 유료 횟수', 'regular', '', 'min="1"')}${f('서비스 횟수', 'service')}${f('결제금액 (원)', 'cost')}${f('결제일', 'paid', 'date', 'max="' + td + '"')}</div>
       ${pfPays()}
       ${mig ? '' : `<div style="margin:6px 0"><span class="small muted" style="margin-right:8px">이용 시작</span>${radio('startMode', 'after', '기존 수강권 소진 후 자동 시작')}${radio('startMode', 'date', '지정한 날짜부터 시작')}</div>`}
-      ${after ? `<div class="fgrid in">${f('이용기간 (일)', 'days', '', 'min="1" max="1000"')}</div><div class="bar" style="margin:6px 0">${[30, 60, 90, 180].map(n => `<button class="btn small" data-act="pfDays" data-n="${n}">${n}일</button>`).join('')}</div><p class="small muted" style="margin:0">실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</p>`
-        : `<div class="fgrid in">${f('시작일 (이용기간)', 'start', 'date', 'max="' + (mig ? td : addDays(td, 366)) + '"')}${f('만료일 (유효기간)', 'end', 'date', 'min="' + td + '"')}</div>`}
+      ${after ? `<div class="fgrid in">${pfDurUi(v)}</div>${pfDurFoot(v)}<p class="small muted" style="margin:0">실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</p>`
+        : `<div class="fgrid in">${f('시작일 (이용기간)', 'start', 'date', 'max="' + (mig ? td : addDays(td, 366)) + '"')}${pfDurUi(v)}${f('만료일 (유효기간)', 'end', 'date', 'min="' + td + '"')}</div>${pfDurFoot(v)}`}
       ${mig ? `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">이관 정보</legend><div class="fgrid in">${f('이관 기준일', 'from', 'date', 'max="' + td + '"')}${f('남은 유료 횟수', 'leftRegular')}${f('남은 서비스 횟수', 'leftService')}</div>
         <p class="small muted" style="margin:6px 0 0">기준일 수업을 차감하기 전 기준으로 입력해 주세요. 기준일 당일 수업부터 차감·급여 집계되고, 그 전 일지는 과거 기록으로만 남아요. 이관 결제금액은 매출에 들어가지 않고, 결제금액 ÷ 최초 유료 횟수가 급여 회당 기준이 돼요. 결제수단은 아는 경우에만 입력해 주세요.</p><p id="pfMig" class="small" style="margin:6px 0 0"><b>${esc(pfMigText(c._id))}</b></p></fieldset>` : ''}
       ${pfFlag(v)}<p class="small muted" style="margin:8px 0 0">결제 건마다 따로 등록돼요. 기존 수강권 횟수에 합치지 않고, 기존 수강권은 그대로 이어서 써요.</p>${btns('등록')}</div>`;
@@ -1561,7 +1608,7 @@ async function pfSave(c) {
     const d = { type: mig ? 'migrate' : 'new', regular: +v.regular, service: +v.service || 0, cost: +v.cost || 0, payments: ps, paid: v.paid, start: v.start, end: v.end };
     if (v.flag) d.payFlag = { on: true, memo: String(v.flagMemo || '').trim() };
     if (!(d.regular >= 1)) return toast('최초 유료 횟수를 입력해 주세요');
-    if (!mig && v.startMode === 'after') { Object.assign(d, { startMode: 'after', days: +v.days, start: '', end: '' }); if (!(d.days >= 1)) return toast('이용기간(일)을 입력해 주세요'); }
+    if (!mig && v.startMode === 'after') { Object.assign(d, { startMode: 'after', days: +v.dur, start: '', end: '' }); if (!pfDurOk(d.days)) return toast('유효기간(일)을 1~1000일로 정해 주세요'); }
     else if (!mig) { d.startMode = 'date'; if (!v.start || !v.end || v.end < v.start || v.end < td) return toast('시작일과 만료일을 확인해 주세요 (만료일은 오늘 이후)'); }
     if (mig) { Object.assign(d, { from: v.from, leftRegular: +v.leftRegular, leftService: +v.leftService || 0 }); if (v.leftRegular === '' || v.leftRegular == null) return toast('남은 유료 횟수를 입력해 주세요'); if (d.leftRegular > d.regular || d.leftService > d.service) return toast('남은 횟수가 최초 횟수보다 많아요'); if (v.from < v.start || v.from > v.end) return toast('이관 기준일은 이용기간 안이어야 해요'); }
     PF.reqId = PF.reqId || newId();
@@ -1591,7 +1638,7 @@ async function pfSave(c) {
 function passAction(a, t, c) {
   const id = t.dataset.id, td = todayISO(), p = id ? PX.passes.find(x => x._id === id) : null;
   switch (a) {
-    case 'passNew': { const hasOpen = passesOf(c._id).some(x => ['이용 중', '홀딩 중', '예정'].includes(pState(x)) && pUse(x).left > 0); PF = { cid: c._id, kind: 'add', v: { type: 'new', regular: 20, service: 0, cost: '', paid: td, startMode: hasOpen ? 'after' : 'date', days: 90, start: td, end: addDays(td, 90), from: td, leftRegular: '', leftService: 0 }, pays: [{ method: '', amount: '' }] }; passSel = null; renderAll(); return true; }
+    case 'passNew': { const hasOpen = passesOf(c._id).some(x => ['이용 중', '홀딩 중', '예정'].includes(pState(x)) && pUse(x).left > 0); PF = { cid: c._id, kind: 'add', v: { type: 'new', regular: 20, service: 0, cost: '', paid: td, startMode: hasOpen ? 'after' : 'date', days: 90, start: td, end: '', from: td, leftRegular: '', leftService: 0, dur: 90, durSel: '90', durLock: false }, pays: [{ method: '', amount: '' }] }; pfDurDefault(PF.v); if (PF.v.startMode === 'after') PF.v.end = addDays(td, PF.v.dur - 1); passSel = null; renderAll(); return true; }
     case 'passPay': if (p) { PF = { cid: c._id, kind: 'pay', id, v: { cost: p.cost, paid: p.paid, reason: '', flag: !!(p.payFlag && p.payFlag.on), flagMemo: p.payFlag && p.payFlag.memo || '', ovKind: (pfOvLast(p) || {}).kind || 'pct', ovVal: pfOvLast(p) ? String(pfOvLast(p).value) : '' }, pays: (p.payments && p.payments.length ? p.payments : [{ method: '', amount: '' }]).map(x => ({ method: x.method, amount: x.amount })) }; renderAll(); } return true;
     case 'passHold': if (p) {
       if (pHeld(p)) { if (confirm('오늘부터 홀딩을 해제할까요? 사용하지 않은 홀딩 일수만큼 만료일이 앞당겨져요.')) passOp({ op: 'tpass', act: 'unhold', clientId: c._id, id }, '홀딩을 해제했어요'); return true; }
@@ -1605,7 +1652,7 @@ function passAction(a, t, c) {
     case 'passSelClose': passSel = null; renderAll(); return true;
     case 'pfCancel': PF = null; renderAll(); return true;
     case 'pfSave': if (PF) pfSave(c); return true;
-    case 'pfDays': if (PF) { PF.v.days = +t.dataset.n; renderAll(); } return true;
+    case 'pfDurReset': if (PF) { PF.v.durLock = false; pfDurDefault(PF.v); renderAll(); } return true;
     case 'pfPayAdd': if (PF) { PF.pays.push({ method: '', amount: '' }); renderAll(); } return true;
     case 'pfPayDel': if (PF) { PF.pays.splice(+t.dataset.n, 1); renderAll(); } return true;
     case 'passGoLesson': dtab = 'train'; renderAll(); return true;
@@ -4058,10 +4105,18 @@ async function slotAct(a, t) {
   } catch (e) { toast(pwErr(e)); }
   return true;
 }
+// 설정 · 수강권 횟수-유효기간 기준표 (대표만, 이 센터에만 저장)
+function vPassDaysSet() {
+  if (!drafts.pd) drafts.pd = PD.map(x => ({ n: x.n, days: x.days }));
+  const rows = drafts.pd.map((r, i) => `<tr><td><input type="number" min="1" max="1000" inputmode="numeric" data-pd="${i}.n" value="${esc(r.n)}" style="width:90px" aria-label="횟수"> 회</td><td><input type="number" min="1" max="1000" inputmode="numeric" data-pd="${i}.days" value="${esc(r.days)}" style="width:90px" aria-label="기본 유효기간 일수"> 일</td><td><button class="btn small" data-act="pdDel" data-n="${i}">삭제</button></td></tr>`).join('');
+  return `<h3 style="margin-top:22px">수강권 유효기간 기준</h3><p class="lead">수강권 등록(신규 결제·기존 수강권 이관)에서 최초 유료 횟수를 넣으면 여기 일수가 유효기간 기본값으로 골라져요. 등록 화면에서 바꿀 수 있고, 일수는 시작일을 포함해 세요. 표에 없는 횟수는 그보다 적은 횟수 중 가장 가까운 줄을 따라요.</p>
+    <div class="panel" style="max-width:520px"><table class="grid"><thead><tr><th>횟수</th><th>기본 유효기간</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">줄이 없어요. ＋ 줄 추가를 눌러 주세요.</td></tr>'}</tbody></table>
+    <div class="bar" style="margin:12px 0 0"><button class="btn small" data-act="pdAdd">＋ 줄 추가</button><span class="grow"></span><button class="btn primary" data-act="pdSave"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="pdReset">기본값으로</button></div></div>`;
+}
 function vSet() {
   if (!isAdminView()) return `<h2>설정</h2>${vAccount()}`;
   if (!drafts.th) drafts.th = Object.assign({}, TH);
-  return `<h2>설정</h2>${vAccount()}${TEAMX.off ? '' : vStaffSet()}<h3 style="margin-top:22px">고객 상태 색 기준</h3><p class="lead">고객 상태 색(🔴🟠🟢)을 나누는 기준이에요. 제가 정한 시작값이라 고객들을 보면서 조정하세요.</p>
+  return `<h2>설정</h2>${vAccount()}${TEAMX.off ? '' : vStaffSet() + vPassDaysSet()}<h3 style="margin-top:22px">고객 상태 색 기준</h3><p class="lead">고객 상태 색(🔴🟠🟢)을 나누는 기준이에요. 제가 정한 시작값이라 고객들을 보면서 조정하세요.</p>
     <div class="panel"><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${TH_LABELS.map(t => `<label>${t[1]}<input type="number" min="0" max="10" data-d="th.${t[0]}" value="${esc(drafts.th[t[0]])}"></label>`).join('')}</div>
     <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveTh"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="resetTh">기본값으로</button></div></div>
     <div class="panel"><h3>응답 속도 기록 <span class="muted small">(최근 ${PERF.length}건 · 걸린 시간 = 요청부터 응답까지, 서버 처리 = Apps Script 안에서 걸린 시간)</span></h3>${PERF.length ? `<table class="grid"><thead><tr><th>시각</th><th>요청</th><th>걸린 시간</th><th>서버 처리</th></tr></thead><tbody>${PERF.map(x => `<tr><td>${x.at}</td><td>${esc(x.op)}</td><td>${x.ms}ms${x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')}</td><td>${x.server == null ? '-' : x.server + 'ms'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">아직 기록이 없어요.</p>'}</div>`;
@@ -4087,7 +4142,8 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'listQ') { listQ = t.value; listRefresh(); return; }
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
-  if (t.dataset.pf && PF) { PF.v[t.dataset.pf] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.pf === 'type' || t.dataset.pf === 'startMode' || t.type === 'radio' || t.type === 'checkbox') renderAll(); else pfLive(); return; }   // 수강권 양식
+  if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
+  if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
   if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.value; if (t.type === 'radio') renderAll(); else pfLive(); return; }
   if (t.id === 'vasRange') { painSheet.vas = Number(t.value); $('vasVal').textContent = t.value; return; }
   if (t.id === 'painMemo') { painSheet.memo = t.value; return; }
@@ -4443,6 +4499,17 @@ document.addEventListener('click', async e => {
       }
       case 'exDel': await del('exercises', id); toast('삭제했어요'); break;
       case 'saveTh': { const v = {}; TH_LABELS.forEach(x => { const n = num(drafts.th[x[0]]); v[x[0]] = n === null ? TH_DEFAULT[x[0]] : n; }); if (store) await batch([{ op: 'put', col: 'settings', id: 'th', data: { values: v } }]); TH = Object.assign({}, TH_DEFAULT, v); toast('저장했어요'); renderAll(); break; }
+      case 'pdAdd': { if (!drafts.pd) drafts.pd = []; const last = drafts.pd[drafts.pd.length - 1]; drafts.pd.push({ n: '', days: last ? last.days : 90 }); renderAll(); break; }
+      case 'pdDel': if (drafts.pd) { drafts.pd.splice(+t.dataset.n, 1); renderAll(); } break;
+      case 'pdSave': {
+        const raw = drafts.pd || [], bad = raw.find(r => !(Math.round(+r.n) >= 1 && Math.round(+r.n) <= 1000 && Math.round(+r.days) >= 1 && Math.round(+r.days) <= 1000));
+        if (bad) { toast('횟수와 일수를 1~1000으로 입력해 주세요'); break; }
+        const ns = raw.map(r => Math.round(+r.n)); if (new Set(ns).size !== ns.length) { toast('같은 횟수가 두 줄 있어요. 하나만 남겨 주세요'); break; }
+        if (!raw.length) { toast('한 줄 이상 남겨 주세요'); break; }
+        const rows = pdClean(raw); if (store) await batch([{ op: 'put', col: 'settings', id: 'passdays', data: { rows } }]);
+        PD = rows; drafts.pd = null; toast('수강권 유효기간 기준을 저장했어요'); renderAll(); break;
+      }
+      case 'pdReset': drafts.pd = PD_DEFAULT.map(x => ({ n: x.n, days: x.days })); toast('기본값을 불러왔어요. 저장을 눌러야 바뀌어요'); renderAll(); break;
       case 'resetTh': if (store) await batch([{ op: 'put', col: 'settings', id: 'th', data: { values: TH_DEFAULT } }]); TH = Object.assign({}, TH_DEFAULT); drafts.th = null; toast('기본값으로 되돌렸어요'); renderAll(); break;
     }
   } catch (err) { busy = false; toast(werr(err)); }

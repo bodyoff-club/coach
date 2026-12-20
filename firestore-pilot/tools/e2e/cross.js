@@ -25,7 +25,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await pc.click('[data-act=passNew]');
   await pc.fill('[data-pf=regular]', '10'); await pc.fill('[data-pf=cost]', '600000');
   await pc.check('[data-pp="0.method"][value="카드"]'); await pc.fill('[data-pp="0.amount"]', '600000');
-  await pc.check('[data-pf=startMode][value=after]'); await pc.click('[data-act=pfDays][data-n="60"]');
+  await pc.check('[data-pf=startMode][value=after]'); await pc.selectOption('#pfDurSel', '60');
   await pc.click('[data-act=pfSave]'); await pc.waitForSelector('text=수강권을 등록했어요');
   const pcPasses = await pc.evaluate(() => passesOf('p01').map(p => ({ id: p._id, regular: p.regular })));
   ok(pcPasses.length === before + 1, 'PC 수강권 등록 (' + before + '→' + pcPasses.length + '개)');

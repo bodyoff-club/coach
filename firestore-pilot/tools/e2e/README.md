@@ -22,3 +22,5 @@
 11. 수강권 삭제·수동 종료 (12-18): `PLATFORM=1 PROJ=demo-del<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pass-del.js` (27항목). 서버 단위: functions/test/pass-del.test.js
 12. 회원 계정·링크 → 회원앱 탭 (12-19): `PROJ=demo-appacct<새 이름(소문자)> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-appacct.js`
    과제 탭 = 체크표·등록된 과제·과제 추가 + 바로가기 1줄(계정·이용·링크·오늘과제 문구 DOM 0) · 과제 등록/체크/수정 · 회원앱 탭 같은 회원 ID 선택 → 로그인(발급·새 비밀번호·끄기)·이용 상태(정기 알림·정지·해제)·최신 주소 복사·처음 등록 안내 · 목록 즉시 갱신 · PC 1440 / 12.9" 패드 가로·세로 / 폰 390 (42항목)
+13. 수강권 유효기간 기준표 (12-20): `PROJ=demo-pd<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-passdays.js`
+   설정 탭 횟수-유효기간 표(기본 8·10·16·20·24·30회, 줄 추가·삭제·같은 횟수 거부·저장 유지) · 등록 화면 드롭다운 기본값·시작일 포함 만료일 계산 · 드롭다운/직접 입력/만료일 수정 뒤 횟수 바꿔도 유지 · 설정 기준으로 되돌리기 · 소진 후 자동 시작·이관 같은 규칙 (25항목)
