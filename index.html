@@ -2113,6 +2113,7 @@ const sGo = d => { schedDay = d; schedWeek = sWeekOf(d); };
 const sAll = () => { const m = new Map(); SX.bookings.forEach(b => m.set(b._id, b)); Object.values(SXR).forEach(l => l.forEach(b => { if (!m.has(b._id)) m.set(b._id, b); })); return [...m.values()]; };
 /* [12-20] 취소·불참·변경 사유. 상태: 취소(사전 취소) · 불참(당일 취소·노쇼) · 변경. 사유 = 코드 + 메모 + 참조(홀딩·중단·수업일지 — 원문은 그 기록에서 읽어요) */
 const S_RSN = () => SX.reasons || ['회원 개인 사정', '건강·부상', '업무·학업', '강사 사정', '센터 사정', '기타'];
+const sCxShow = c => !sAll().some(x => x.coach === c.coach && x.date === c.date && sMin(x.time) < sMin(c.time) + Number(c.len) && sMin(c.time) < sMin(x.time) + Number(x.len));   // [12-21] 그 시간에 다른 일정이 들어오면 취소 표시는 가려요 (기록은 그대로)
 const sCancels = () => { const m = new Map(); (SX.cancels || []).forEach(b => m.set(b._id, b)); Object.values(SXC).forEach(l => l.forEach(b => { if (!m.has(b._id)) m.set(b._id, b); })); return [...m.values()]; };
 const sAny = id => sAll().find(x => x._id === id) || sCancels().find(x => x._id === id);
 const sLesson = b => (b.lessonId && D.training.find(r => r._id === b.lessonId)) || (b.state === '노쇼' ? D.training.find(r => r.clientId === b.clientId && r.date === b.date && r.status === '당일 취소·노쇼') : null);
@@ -2189,7 +2190,7 @@ function vSched() {
     return `<th style="min-width:120px;${d === td ? 'background:var(--warn-soft)' : ''}"${d === td ? ' id="schedTodayCol"' : ''}>${schedMode === 'all' ? `<button class="btn small" style="padding:2px 8px" data-act="schedOpenDay" data-d="${d}" title="이 날 강사별 보기">${'월화수목금토일'[days.indexOf(d)]} ${mdn(d)}</button>` : `${'월화수목금토일'[days.indexOf(d)]} ${mdn(d)}`}${d === td ? ' <span class="chip ok">오늘</span>' : ''}${offs.map(x => `<div><span class="chip warn">${esc(x.c === 'all' ? '센터' : staffName(x.c))} 휴무${x.label ? ' · ' + esc(x.label) : ''}</span></div>`).join('')}</th>`;
   }).join('');
   const cell = d => {
-    const list = all.filter(b => b.date === d && codes.includes(b.coach)).concat(sCancels().filter(b => b.date === d && codes.includes(b.coach))).sort((a, b) => a.time.localeCompare(b.time) || a.coach.localeCompare(b.coach));
+    const list = all.filter(b => b.date === d && codes.includes(b.coach)).concat(sCancels().filter(b => b.date === d && codes.includes(b.coach) && sCxShow(b))).sort((a, b) => a.time.localeCompare(b.time) || a.coach.localeCompare(b.coach));
     const items = list.map(b => {
       const cx = !!b.del, done = sLogged(b), off = sOff(b.coach, d), x = sStat(b), st = sPriv(b) ? '' : x ? sBadge(b) : done ? '<span class="chip ok">기록 완료</span>' : off || b.adjust ? '<span class="chip warn">조정 필요</span>' : d > td ? '' : '<span class="chip danger">미기록</span>';
       const mine = sMine(b);
@@ -2211,7 +2212,7 @@ function vSched() {
 function vSchedDay(codes, all, adm, td) {
   const d = schedDay, cols = sStaff().map(s => s.code).filter(c => codes.includes(c));
   const rows = all.filter(b => b.date === d && cols.includes(b.coach)).sort((a, b) => a.time.localeCompare(b.time));
-  const cxs = sCancels().filter(b => b.date === d && cols.includes(b.coach));
+  const cxs = sCancels().filter(b => b.date === d && cols.includes(b.coach) && sCxShow(b));
   const meets = sMeets(d), h = sHours(d), PX_MIN = 1.1;
   const start = Math.floor(Math.min(sMin(h[0]), ...rows.map(b => sMin(b.time)), ...meets.map(m => sMin(m.time))) / 60) * 60;
   const end = Math.ceil(Math.max(sMin(h[1]), ...rows.map(b => sMin(b.time) + Number(b.len)), ...meets.map(m => sMin(m.time) + Number(m.len))) / 60) * 60;
@@ -2223,7 +2224,7 @@ function vSchedDay(codes, all, adm, td) {
   const ev = b => {
     const cx = !!b.del, done = sLogged(b), off = sOff(b.coach, d), mine = sMine(b), a = sMin(b.time), len = Number(b.len), x = sStat(b);
     const st = sPriv(b) ? '' : x ? '' : done ? ' · ✓ 기록' : off || b.adjust ? ' · 조정 필요' : d < td || (d === td && a + len <= nowM) ? ' · 미기록' : '';
-    return `<div class="ev${cx ? ' cx' : ''}${mine ? ' click' : ''}"${mine ? ` data-act="${cx || x ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}"` : ''} style="${sTone(b.coach)};top:${y(a)}px;height:${Math.max(18, len * PX_MIN - 2)}px;${cx ? 'left:40%;z-index:0' : ''}" title="${esc(b.time + '–' + sEnd(b) + ' ' + sName(b) + (b.note ? ' · ' + b.note : '') + (x ? ' · ' + x.label + (x.code || x.why ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : '') : ''))}"><b>${esc(b.time)} ${esc(sName(b))}</b><div class="small">${x ? sBadge(b) : esc(sType(b)) + (b.series ? ' · 반복' : '') + esc(st)}</div></div>`;
+    return `<div class="ev${cx ? ' cx' : ''}${mine ? ' click' : ''}"${mine ? ` data-act="${cx || x ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}"` : ''} style="${sTone(b.coach)};top:${y(a)}px;height:${Math.max(18, len * PX_MIN - 2)}px;${cx ? 'z-index:0' : ''}" title="${esc(b.time + '–' + sEnd(b) + ' ' + sName(b) + (b.note ? ' · ' + b.note : '') + (x ? ' · ' + x.label + (x.code || x.why ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : '') : ''))}"><b>${esc(b.time)} ${esc(sName(b))}</b><div class="small">${x ? sBadge(b) : esc(sType(b)) + (b.series ? ' · 반복' : '') + esc(st)}</div></div>`;
   };
   const meetBox = m => `<div class="mt" style="top:${y(sMin(m.time))}px;height:${Math.max(16, Number(m.len) * PX_MIN - 2)}px">${esc(m.time)}–${esc(sEnd(m))} 회의 · ${esc(m.label)}</div>`;
   const head = cols.map(c => { const off = sOff(c, d), n = rows.filter(b => b.coach === c && !sPriv(b)).length; return `<div class="lh" style="${sTone(c)}"><span class="nm"><i class="sdot"></i>${esc(staffName(c))}</span><small>${off ? `<span class="chip warn">휴무${off.label ? ' · ' + esc(off.label) : ''}</span>` : '수업 ' + n + '건'}</small></div>`; }).join('');
