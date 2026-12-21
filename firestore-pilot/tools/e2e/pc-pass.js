@@ -51,7 +51,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await pg.click('[data-act=passRefund] >> nth=0'); await pg.check('[data-pf=method][value="계좌이체"]'); await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=환불 완료를 기록했어요');
   // hub: notices + sales
   await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('text=대표 알림');
-  await pg.click('[data-act=phTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
+  await pg.click('#tabs [data-v=pay]'); await pg.click('[data-act=payTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   console.log('sales', (await pg.locator('.panel', { hasText: '대표 전용 매출현황' }).textContent()).replace(/\s+/g, ' ').slice(0, 400));
   await pg.screenshot({ path: '/tmp/e2e/hub2.png', fullPage: true });
   const nb = await pg.locator('[data-act=noticeCheckAll]').count(); if (nb) { await pg.click('[data-act=noticeCheckAll]'); await pg.waitForSelector('text=확인했어요'); }
@@ -73,7 +73,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await log();
   await pg.evaluate(() => poll()); await pg.waitForTimeout(800); console.log('admin poll', await log());
   console.log('PX.notices', await pg.evaluate(() => JSON.stringify(PX.notices.slice(-3))), await pg.evaluate(() => view));
-  await pg.click('[data-act=phTab][data-v=pass]'); await pg.click('[data-act=phNote]');
+  await pg.click('#tabs [data-v=pass]'); await pg.click('[data-act=phNote]');
   await pg.waitForSelector('[data-act=noticeCheckAll]'); console.log('admin notice', (await pg.locator('.panel', { hasText: '대표 알림' }).textContent()).replace(/\s+/g, ' ').slice(0, 200));
   await pg.click('[data-act=noticeCheckAll]'); await pg.waitForSelector('text=확인했어요'); console.log('read', await log());
   // 부분 갱신을 여러 번 합친 결과 = 처음부터 다시 받은 결과?

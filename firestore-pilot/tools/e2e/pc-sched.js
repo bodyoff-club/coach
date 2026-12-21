@@ -127,7 +127,10 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await m2.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 });
   const mCol = await m2.evaluate(() => TEAM.lastTm.staff.map((s, k) => s.code + '=' + paint[k] + '/' + tints[k]).join());
   const pCol = await a.evaluate(() => PX.staff.map(s => s.code + '=' + sPair(s.code).join('/')).join());
-  ok(mCol === pCol, 'PC 강사 색 = 모바일 (' + pCol + ')');
+  // [12-21] 색을 정한 강사·겹치지 않는 강사 = 모바일과 같은 색. 색을 안 정한 강사가 지정 색과 겹칠 때만 PC 는 남는 색 (대표·민지 같은 보라 방지)
+  const mm = Object.fromEntries(mCol.split(',').map(x => x.split('='))), pm = Object.fromEntries(pCol.split(',').map(x => x.split('=')));
+  const diff = Object.keys(pm).filter(c => pm[c] !== mm[c]), mDup = Object.keys(mm).filter(c => Object.keys(mm).some(d => d !== c && mm[d] === mm[c]));
+  ok(diff.every(c => mDup.includes(c)) && new Set(Object.values(pm)).size === Object.keys(pm).length, 'PC 강사 색 = 모바일 (겹치던 ' + diff.join(',') + ' 만 남는 색) · PC 강사 색 겹침 없음 (' + pCol + ')');
   // 색을 바꾸면 PC 도 바뀜 (서버 강사 설정 공유)
   const k1 = await a.evaluate(() => PX.staff.find(s => s.code !== 'admin').code);
   await a.evaluate(async c => { await rpc({ op: 'tstaff', code: c, color: '#d79a55' }); await teamFull(); renderAll(); }, k1).catch(e => console.log('color', e.message));

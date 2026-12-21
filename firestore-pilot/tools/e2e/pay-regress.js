@@ -97,7 +97,7 @@ const passPay = (cid, id, payOv, payFlag) => api({ op: 'tpass', act: 'pay', clie
     const pg = await br.newPage({ viewport: vp, hasTouch: mob || dev.includes('패드'), isMobile: dev === '모바일' });
     if (!mob) {
       await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', 'adminPW1'); await pg.click('[data-act=login]'); await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 });
-      await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('h2:has-text("급여 정산")');
+      await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")');
       await pg.evaluate(ym => { PAYX.ym = ym; PAYX.data = {}; renderAll(); }, DEC); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, DEC, { timeout: 15000 }); await pg.waitForTimeout(300);
       const ui = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('tr[data-act=payOpen]')].map(tr => [tr.querySelector('td b').textContent, Number((tr.children[tr.children.length - (isAdminView() ? 4 : 3)].querySelector('b') || tr.children[0]).textContent.replace(/[^0-9]/g, ''))])));
       rec(7, dev + ' 강사별 세전 합계 = 서버', srv, ui);

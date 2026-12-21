@@ -24,7 +24,7 @@ const won = v => Number(v).toLocaleString('ko-KR') + '원';
     await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]');
     await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); return pg;
   };
-  const goPay = async pg => { await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('h2:has-text("급여 정산")'); await pg.evaluate(ym => { PAYX.ym = ym; renderAll(); }, PREV); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, PREV, { timeout: 10000 }); await pg.waitForTimeout(300); };
+  const goPay = async pg => { await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); await pg.evaluate(ym => { PAYX.ym = ym; renderAll(); }, PREV); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, PREV, { timeout: 10000 }); await pg.waitForTimeout(300); };
   // 1) 강사: 본인 것만 · 상세 자동 · 대표 기능 없음
   const c = await pcLogin(S1); await goPay(c);
   const ct = await c.locator('#main').innerText();

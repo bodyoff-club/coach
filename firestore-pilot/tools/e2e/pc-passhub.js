@@ -35,25 +35,27 @@ const A = r => api('adminPW1', r);
   await pg.evaluate(async () => { await teamLoad(); renderAll(); });
   await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
   // 1. 상단
-  const head = await pg.evaluate(() => { const h2 = document.querySelector('.dsh h2'); const cs = getComputedStyle(h2); return { txt: h2.textContent, fs: cs.fontSize, fw: cs.fontWeight, tabs: [...document.querySelectorAll('[data-act=phTab]')].map(b => b.textContent.trim()), lock: !!document.querySelector('[data-act=phTab][data-v=sales] svg'), reg: (document.querySelector('[data-act=phPickOpen]') || {}).textContent, lead: !!document.querySelector('#main p.lead') }; });
+  const head = await pg.evaluate(() => { const h2 = document.querySelector('.dsh h2'); const cs = getComputedStyle(h2); return { txt: h2.textContent, fs: cs.fontSize, fw: cs.fontWeight, tabs: document.querySelectorAll('[data-act=phTab]').length, reg: (document.querySelector('[data-act=phPickOpen]') || {}).textContent, lead: !!document.querySelector('#main p.lead') }; });
   await pg.click('#tabs [data-v=list]'); const lh = await pg.evaluate(() => { const cs = getComputedStyle(document.querySelector('.dsh h2')); return [cs.fontSize, cs.fontWeight]; }); await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
   t('제목 = 회원관리와 같은 크기·굵기', head.txt === '수강권' && head.fs === lh[0] && head.fw === lh[1], [head, lh]);
-  t('탭: 수강권 현황 | 🔒 매출현황 · ＋ 수강권 등록 · 설명 문구 없음', head.tabs.join('|') === '수강권 현황|매출현황' && head.lock && /수강권 등록/.test(head.reg) && !head.lead, head);
+  t('수강권 페이지: 전환 탭 없음 · ＋ 수강권 등록 · 설명 문구 없음', head.tabs === 0 && /수강권 등록/.test(head.reg) && !head.lead && !(await pg.$('#salesPin')), head);
   await pg.click('[data-act=phHelp]'); t('도움말(?)에 예전 설명', (await pg.textContent('#phHelp')).includes('소진 후 자동 시작')); await pg.click('[data-act=phHelp]');
   // 2. 카드 = 화면 밖에서 따로 센 값
   const exp = await pg.evaluate(() => { const td = todayISO(), L = D.clients.filter(c => !c.heldAsLead), o = { use: 0, soon: 0, low: 0, hold: 0, up: 0, re: [] };
     L.forEach(c => { const ps = PX.passes.filter(p => p.clientId === c._id), st = p => p.usage.state, live = ps.filter(p => ['이용 중', '홀딩 중'].includes(st(p))).sort((a, b) => a.usage.aEnd.localeCompare(b.usage.aEnd)), up = ps.filter(p => st(p) === '예정');
       const cur = live[0]; if (cur) { if (st(cur) === '이용 중') o.use++; else o.hold++; const dd = Math.round((Date.parse(cur.usage.aEnd) - Date.parse(td)) / 864e5); if (dd >= 0 && dd <= 7) o.soon++; if (cur.usage.left <= 3) { o.low++; if (!up.length) o.re.push(c._id); } } else if (up.length) o.up++; });
     return o; });
-  const cards = async () => pg.$$eval('.phcards button', bs => bs.map(b => ({ v: b.dataset.v, l: b.querySelector('span').textContent, n: parseInt(b.querySelector('b').textContent), on: b.getAttribute('aria-pressed') === 'true', bg: getComputedStyle(b).backgroundImage, color: getComputedStyle(b.querySelector('b')).color })));
+  const cards = async () => pg.$$eval('.phcards button', bs => bs.map(b => ({ v: b.dataset.v, l: b.querySelector('span').textContent, n: parseInt(b.querySelector('b').textContent), on: b.getAttribute('aria-pressed') === 'true', bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b.querySelector('b')).color, lc: getComputedStyle(b.querySelector('span')).color, w: Math.round(b.getBoundingClientRect().width) })));
   let C = await cards();
-  t('카드 5개 순서·이름', C.map(c => c.l).join(',') === '이용 중,만료 임박,잔여 3회 이하,홀딩,이용 예정', C.map(c => c.l));
-  t('카드 숫자 = 기준대로 센 값', C[0].n === exp.use && C[1].n === exp.soon && C[2].n === exp.low && C[3].n === exp.hold && C[4].n === exp.up && exp.soon >= 1 && exp.low >= 2 && exp.hold >= 1 && exp.up >= 1, { C: C.map(c => c.n), exp });
-  t('카드 기본 = 흰 글자·차콜, 장식 점 없음', C.every(c => c.color === 'rgb(255, 255, 255)' && !c.on) && !(await pg.$('.phcards .dot')), C);
+  t('카드 6개 순서·이름·같은 너비', C.map(c => c.l).join(',') === '이용 중,만료 임박,잔여 3회 이하,재등록 확인 필요,홀딩,이용 예정' && Math.max(...C.map(c => c.w)) - Math.min(...C.map(c => c.w)) <= 1, C.map(c => [c.l, c.w]));
+  t('카드 숫자 = 기준대로 센 값', C[0].n === exp.use && C[1].n === exp.soon && C[2].n === exp.low && C[3].n === exp.re.length && C[4].n === exp.hold && C[5].n === exp.up && exp.soon >= 1 && exp.low >= 2 && exp.hold >= 1 && exp.up >= 1, { C: C.map(c => c.n), exp });
+  const box = await pg.$eval('.phcards', e => { const cs = getComputedStyle(e); return { bg: cs.backgroundColor, bd: cs.borderTopWidth + ' ' + cs.borderTopColor, h: Math.round(e.getBoundingClientRect().height), sep: getComputedStyle(e.children[1], '::before').width }; });
+  t('카드 밝게: 흰 배경·얇은 연회색 테두리·세로 구분선·높이 ≤ 예전 106px의 85%', box.bg === 'rgb(255, 255, 255)' && box.bd.startsWith('1px') && box.sep === '1px' && box.h <= 90 && box.h >= 70, box);
+  t('카드 기본: 항목명 중간 회색·숫자 차콜, 장식 점 없음', C.every(c => !c.on && c.lc === 'rgb(119, 115, 107)' && (c.n ? c.color === 'rgb(33, 33, 36)' : true)) && !(await pg.$('.phcards .dot, .phcards svg')), C);
   const rowIds = () => pg.$$eval('#phTbl tbody tr', trs => trs.map(r => r.dataset.id));
   const n0 = (await rowIds()).length, api0 = reqs.length;
   await pg.click('.phcards [data-v=low]'); C = await cards(); let ids = await rowIds();
-  t('잔여 3회 이하 누르면 그 회원만 · 버터옐로우', ids.length === exp.low && ids.includes('p03') && ids.includes('p05') && C[2].on && C[2].bg.includes('gradient') && C[2].color !== 'rgb(255, 255, 255)', { ids, C: C[2] });
+  t('잔여 3회 이하 누르면 그 회원만 · 연한 버터옐로우', ids.length === exp.low && ids.includes('p03') && ids.includes('p05') && C[2].on && C[2].bg === 'rgb(255, 246, 213)' && C.filter(c => c.on).length === 1, { ids, C: C[2] });
   const lowCell = await pg.$eval('#phTbl tr[data-id=p03] .phl', e => [e.textContent, getComputedStyle(e).color]);
   t('잔여 3회 이하 = 오렌지 글씨', lowCell[0] === '3회' && lowCell[1] === 'rgb(240, 138, 0)', lowCell);
   const p05 = await pg.$eval('#phTbl tr[data-id=p05]', e => e.innerText.replace(/\s+/g, ' '));
@@ -72,9 +74,11 @@ const A = r => api('adminPW1', r);
   const ub = await pg.$eval('#phTbl tr[data-id=p06]', () => getComputedStyle(document.querySelector('#phTbl .phb.ok')).backgroundColor);
   t('이용 중 = 연한 그린', ub === 'rgb(227, 245, 233)', ub);
   // 4. 검색·필터·정렬
-  await pg.click('[data-act=phRe]'); ids = await rowIds();
-  t('재등록 확인 필요 필터 = 잔여 3회 이하 + 다음 없음', ids.slice().sort().join() === exp.re.slice().sort().join() && ids.includes('p03') && !ids.includes('p05'), { ids, re: exp.re });
-  await pg.click('[data-act=phRe]');
+  await pg.click('.phcards [data-v=re]'); ids = await rowIds();
+  t('재등록 확인 필요 카드 = 잔여 3회 이하 + 다음 없음 · 툴바엔 버튼 없음', ids.slice().sort().join() === exp.re.slice().sort().join() && ids.includes('p03') && !ids.includes('p05') && !(await pg.$('[data-act=phRe]')), { ids, re: exp.re });
+  await pg.click('.phcards [data-v=re]'); t('다시 누르면 해제', (await rowIds()).length === n0);
+  const z = await pg.evaluate(() => { const b = [...document.querySelectorAll('.phcards button')].find(x => parseInt(x.querySelector('b').textContent) === 0); return b ? getComputedStyle(b.querySelector('b')).color : 'none'; });
+  t('0명 숫자 = 연한 회색', z === 'none' || z === 'rgb(201, 198, 191)', z);
   await pg.fill('#phQ', '회원 0 3'); ids = await rowIds(); const foc = await pg.evaluate(() => document.activeElement.id);
   await pg.fill('#phQ', '03'); const ids2 = await rowIds();
   t('이름 실시간 검색·포커스 유지', ids2.length === 1 && ids2[0] === 'p03' && foc === 'phQ', { ids, ids2, foc });
@@ -132,18 +136,29 @@ const A = r => api('adminPW1', r);
   t('회원 선택 → 기존 등록 화면 → 저장 → 다음 수강권에 표시', (await pg.$eval('#phTbl tr[data-id=p06]', e => e.innerText)).includes('PT 10회'));
   // 8. 매출현황
   const s0 = reqs.length;
-  await pg.click('[data-act=phTab][data-v=sales]'); await pg.waitForSelector('#salesPin');
-  t('매출현황: 비밀번호 전 tsales 요청 0 · 매출 숫자 없음', !reqs.slice(s0).some(x => x.includes('tsales')) && !(await pg.textContent('#main')).includes('환불 반영 매출') && await pg.locator('.phcards').count() === 0);
+  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")');
+  const pt = await pg.evaluate(() => ({ h2: document.querySelector('.dsh h2').textContent, tabs: [...document.querySelectorAll('.dsh .modetabs [role=tab]')].map(b => [b.textContent.trim(), b.getAttribute('aria-selected')]), lock: !!document.querySelector('[data-act=payTab][data-v=sales] svg'), cls: document.querySelector('.dsh .modetabs').className }));
+  t('정산 페이지: 제목 정산 · [급여 정산 | 🔒 매출현황] 회원관리와 같은 탭 · 기본 급여 정산', pt.h2 === '정산' && pt.tabs.map(x => x.join(':')).join('|') === '급여 정산:true|매출현황:false' && pt.lock && pt.cls === 'modetabs', pt);
+  await pg.click('[data-act=payTab][data-v=sales]'); await pg.waitForSelector('#salesPin');
+  t('매출현황: 비밀번호 전 tsales 요청 0 · 매출 숫자 없음', !reqs.slice(s0).some(x => x.includes('tsales')) && !(await pg.textContent('#main')).includes('환불 반영 매출'));
   await pg.fill('#salesPin', 'wrong'); await pg.click('[data-act=salesOpen]'); await pg.waitForTimeout(500);
   t('틀린 비밀번호 = 안 열림', await pg.evaluate(() => !salesKey && !SALES));
   await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   t('맞으면 매출현황(이관·미결제 제외 안내 그대로)', (await pg.textContent('#main')).includes('기존 수강권 이관과 미결제'));
-  if (SHOT) await pg.screenshot({ path: SHOT + '/4-매출현황.png' });
-  await pg.click('[data-act=phTab][data-v=pass]'); await pg.click('[data-act=phTab][data-v=sales]');
+  if (SHOT) await pg.screenshot({ path: SHOT + '/4-정산-매출현황.png' });
+  await pg.click('[data-act=payTab][data-v=pay]'); await pg.click('[data-act=payTab][data-v=sales]');
   t('탭을 다시 열면 비밀번호 다시', await pg.locator('#salesPin').count() === 1 && await pg.evaluate(() => !SALES));
   await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
-  await pg.click('#tabs [data-v=list]'); await pg.click('#tabs [data-v=pass]');
-  t('다른 메뉴 다녀오면 수강권 현황 + 잠김', await pg.evaluate(() => PH.tab === 'pass' && !salesKey && !SALES));
+  await pg.click('#tabs [data-v=list]'); await pg.click('#tabs [data-v=pay]');
+  t('다른 메뉴 다녀오면 급여 정산 + 잠김', await pg.evaluate(() => PAYX.tab === 'pay' && !salesKey && !SALES));
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
+  // 4. 담당 강사 이름: 내부 계정 이름(staff1·step2) 대신 설정 이름 / 강사 N
+  const nm2 = await pg.evaluate(() => { const codes = [...new Set(D.clients.map(c => ownerCode(c)).concat(PX.passes.map(p => p.coach)))].filter(Boolean); const out = codes.map(c => [c, staffName(c)]); const fake = staffName('staff9'); const txt = document.body.innerText; return { out, fake, raw: /\b(staff|step)\d\b/.test(document.querySelector('#main').innerText) }; });
+  t('강사 이름: 코드가 화면에 안 나옴 · 이름 없는 계정은 강사 N', nm2.out.every(([c, n]) => n && n !== c && !/^(staff|step)\d/.test(n)) && nm2.fake === '강사 9' && !nm2.raw, nm2);
+  const rawIn = [];
+  for (const v of ['list', 'pass', 'sched', 'pay', 'app', 'set']) { await pg.click(`#tabs [data-v=${v}]`); await pg.waitForTimeout(700); const m = (await pg.textContent('#main')).match(/\b(staff|step)\d\b|스탭\s?\d/g); if (m) rawIn.push([v, m]); }
+  t('PC 모든 페이지: 내부 계정 이름(staff1·step2·스탭2) 표시 없음', !rawIn.length, rawIn);
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
   // 화면 크기
   if (SHOT) { await pg.click('[data-act=phClose]').catch(() => {}); await pg.screenshot({ path: SHOT + '/1-수강권-1440.png' }); }
   for (const w of [1180, 1024, 820, 390]) {
@@ -157,8 +172,9 @@ const A = r => api('adminPW1', r);
   const p2 = await br.newPage({ viewport: { width: 1440, height: 1000 } }); p2.errs = []; p2.on('pageerror', e => p2.errs.push(e.message));
   await p2.goto(B + '/pc/index.html'); await p2.fill('#pw', 'step1PW1'); await p2.click('[data-act=login]'); await p2.waitForSelector('table.grid tbody tr.click', { timeout: 20000 });
   await p2.click('#tabs [data-v=pass]'); await p2.waitForSelector('#phTbl');
-  const cv = await p2.evaluate(() => ({ sales: document.querySelectorAll('[data-act=phTab][data-v=sales]').length, note: document.querySelectorAll('.phnbar').length, coach: document.querySelectorAll('#phCoach').length, rows: [...document.querySelectorAll('#phTbl tbody tr')].map(r => r.dataset.id), mine: D.clients.filter(c => !c.heldAsLead).map(c => c._id) }));
-  t('강사: 매출 탭·대표 알림·담당 강사 필터 없음, 본인 회원만', !cv.sales && !cv.note && !cv.coach && cv.rows.length === cv.mine.length, cv);
+  await p2.click('#tabs [data-v=pay]'); await p2.waitForSelector('.dsh h2:has-text("정산")'); const ps2 = await p2.evaluate(() => document.querySelectorAll('[data-act=payTab][data-v=sales], #salesPin').length); await p2.click('#tabs [data-v=pass]'); await p2.waitForSelector('#phTbl');
+  const cv = await p2.evaluate(() => ({ sales: document.querySelectorAll('[data-act=payTab][data-v=sales]').length, note: document.querySelectorAll('.phnbar').length, coach: document.querySelectorAll('#phCoach').length, rows: [...document.querySelectorAll('#phTbl tbody tr')].map(r => r.dataset.id), mine: D.clients.filter(c => !c.heldAsLead).map(c => c._id) }));
+  t('강사: 정산에 매출 탭 없음 · 대표 알림·담당 강사 필터 없음, 본인 회원만', !ps2 && !cv.sales && !cv.note && !cv.coach && cv.rows.length === cv.mine.length, cv);
   await p2.click('#phTbl tbody tr >> nth=0'); await p2.waitForSelector('#phDetail');
   const cb = await p2.$$eval('#phDetail button', b => b.map(x => x.dataset.act));
   t('강사 상세: 수정·삭제 없음(권한 그대로)', !cb.includes('passEdit') && !cb.includes('passDel') && cb.includes('passHist'), cb);

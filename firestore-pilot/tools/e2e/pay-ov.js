@@ -33,7 +33,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   all = await api({ op: 'tall', full: true }); const p = all.passes.find(x => x._id === pid);
   ok(p.payFlag && p.payFlag.memo === '지인 할인' && p.payOv && p.payOv[0].kind === 'unit' && p.payOv[0].value === 150000 && p.payOv[0].from <= ym, 'PC 결제 수정 → 서버 저장 (정산 예외·회당 기준, 확정 전 달부터)', p.payOv);
   // 급여 정산: 확인필요 배지
-  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('h2:has-text("급여 정산")'); await pg.evaluate(y => { PAYX.ym = y; PAYX.data = {}; renderAll(); }, ym);
+  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); await pg.evaluate(y => { PAYX.ym = y; PAYX.data = {}; renderAll(); }, ym);
   await pg.waitForFunction(y => PAYX.data[y] && PAYX.data[y].coaches, ym, { timeout: 10000 }); await pg.waitForTimeout(300);
   const v1 = await api({ op: 'tpay', act: 'month', ym }), s1 = v1.coaches.find(a => a.slot === 'step1');
   ok(s1.pay.review.need > 0 && s1.pay.total === s0.pay.total, '서버: 확인필요 ' + s1.pay.review.need + '건, 고정 금액 방식이라 금액 그대로', [s0.pay.total, s1.pay.total]);
