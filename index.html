@@ -626,6 +626,12 @@ main.ds { container: dsmain / inline-size; }
 .sg-h { position: sticky; top: 0; z-index: 5; background: #f5f4f0; border-bottom: 1.5px solid #d6d2c8; border-left: 1px solid #e3e0d9; min-height: 60px; padding: 6px 4px; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 18px; font-weight: 800; color: var(--ds-ink); text-align: center; min-width: 0; }
 .sg-h.today { background: #fff5cf; }
+/* 12-21 3차: 내 스케줄만 요일 medium 중간 회색·날짜 semibold 진한 회색, 머리글 높이 약 10% 줄임 (전체는 그대로) */
+.sg.my .sg-h { min-height: 54px; padding: 5px 4px; }
+.sg.my .sg-c { min-height: 54px; }
+.sg.my .sg-h .wd { font-size: 16px; font-weight: 500; color: #7a766d; }
+.sg.my .sg-h .dn { font-size: 17px; font-weight: 600; color: #3a3834; min-width: 31px; height: 31px; border-radius: 16px; }
+.sg.my .sg-h.today .dn { font-weight: 600; }
 .sg-h .wd { margin-right: 6px; } .sg-h .dn { display: inline-grid; place-items: center; min-width: 34px; height: 34px; border-radius: 17px; padding: 0 4px; box-sizing: border-box; }
 .sg-h .dh, .sg-h .sopen { display: inline-flex; align-items: center; }
 .sg-h.today .dn { background: var(--ds-butter); font-weight: 800; }
@@ -3045,7 +3051,7 @@ function sGrid(cols, V, cw) {
     const offL = off ? `<div class="soff"><div>${S_IC.cal}<b>휴무</b>${off.label ? `<small>${esc(off.label)}</small>` : ''}</div></div>` : '';
     return `<div class="slane${off ? ' off' : ''}${isT ? ' today' : ''}" style="grid-column:${ci + 2}" data-act="schedSlot" data-d="${d}" data-c="${esc(c.coach || '')}" data-o="${oa}-${oe}" data-b="${busy}" data-ok="${c.ok && !off ? 1 : 0}">${offL}${na}${free}${packed.map(x => x._m ? sMeetCard(x, y) : sCard(x, Object.assign({ who: c.who, cc: c.cc }, o))).join('')}${now}</div>`;
   };
-  return `<div class="sgrid" id="sgrid" data-s="${st}" data-e="${en}" tabindex="-1"><div class="sg" style="--n:${cols.length};--H:${H}px;--cw:${cw}px"><div class="sg-c"></div>${cols.map((c, ci) => `<div class="sg-h${c.d === V.td && !V.dayV ? ' today' : ''}" style="grid-column:${ci + 2}">${c.head}</div>`).join('')}<div class="sg-g">${times}</div><div class="sg-l" aria-hidden="true">${lines}</div>${cols.map(lane).join('')}</div></div>`;
+  return `<div class="sgrid" id="sgrid" data-s="${st}" data-e="${en}" tabindex="-1"><div class="sg${schedMode === 'mine' ? ' my' : ''}" style="--n:${cols.length};--H:${H}px;--cw:${cw}px"><div class="sg-c"></div>${cols.map((c, ci) => `<div class="sg-h${c.d === V.td && !V.dayV ? ' today' : ''}" style="grid-column:${ci + 2}">${c.head}</div>`).join('')}<div class="sg-g">${times}</div><div class="sg-l" aria-hidden="true">${lines}</div>${cols.map(lane).join('')}</div></div>`;
 }
 function vSched() {
   if (TEAMX.off) return '<div class="panel empty"><strong>스케줄은 TEAM 서버에서 써요</strong>지금 연결된 서버에는 스케줄 기능이 없어요.</div>';
