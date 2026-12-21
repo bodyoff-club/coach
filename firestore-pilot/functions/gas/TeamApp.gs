@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -43,6 +43,7 @@ function teamOp_(req, who) {
       case 'tlead': return leadSave_(req, who);
       case 'tconvert': return leadConvert_(req, who);
       case 'tleadstage': return leadStage_(req, who);
+      case 'tleaddel': adminOnly_(who); return leadDelete_(req, who);
       case 'tpass': return passOp_(req, who);
       case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
@@ -103,7 +104,7 @@ function teamAll_(who, chg) {
   const mineIds = {}; if (!isAdmin) crow_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
   const r = { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color, lsSeen: String(rawStaff_(who.slot).lsSeen || LS_INTRO_) },   // lsSeen = [12-21] 회원 수업 확인 알림을 마지막으로 본 시각 (PC·모바일 같은 값)
     staff: staff, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
-  if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot); });   // 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
+  if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return !l.deleted && (isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot)); });   // [12-22] 삭제한 상담 회원은 안 보내요. 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   if (want('notices')) r.notices = isAdmin ? crow_('notices').slice(-200) : [];
   if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
   if (want('training', 'lessonpub', 'lessonacks', 'clients')) r.lessonState = lessonStates_(function (cid) { return isAdmin || !!mineIds[cid]; });
@@ -263,7 +264,7 @@ function teamSlotInfo_() {
   });
   return out;
 }
-function openLeads_(code) { return crow_('leads').filter(function (l) { return l.owner === code && !l.clientId; }).map(function (l) { return l._id; }); }
+function openLeads_(code) { return crow_('leads').filter(function (l) { return l.owner === code && !l.clientId && !l.deleted; }).map(function (l) { return l._id; }); }
 function ownedIds_(code) { return rows_('clients').filter(function (c) { return ownerOf_(c) === code; }).map(function (c) { return c._id; }); }
 function teamTransfer_(req, who) {
   const to = String(req.to || ''), ids = Array.isArray(req.ids) ? req.ids.map(String) : [], lids = Array.isArray(req.leadIds) ? req.leadIds.map(String) : [];
@@ -281,7 +282,7 @@ function teamTransfer_(req, who) {
   if (lids.length) {   // 상담 회원(아직 전환 전)도 같은 방식으로 담당만 바꿔요
     const lops = [];
     crow_('leads').forEach(function (l) {
-      if (lids.indexOf(l._id) < 0 || l.clientId || l.owner === to) return;
+      if (lids.indexOf(l._id) < 0 || l.clientId || l.deleted || l.owner === to) return;
       const o = {}; Object.keys(l).forEach(function (k) { if (k !== '_id') o[k] = l[k]; }); o.owner = to;
       lops.push({ op: 'put', id: l._id, data: o });
     });
@@ -319,7 +320,7 @@ function noticeRead_(req, who) {
 function leadSave_(req, who) {
   const isAdmin = who.role === 'admin', id = req.id ? String(req.id) : '';
   if (req.reqId) { const done = crow_('leads').filter(function (l) { return l.lastReq === String(req.reqId); })[0]; if (done) return { ok: true, id: done._id, dup: true }; }   // 같은 저장 버튼을 두 번 눌러도 한 번만
-  const cur = id ? crow_('leads').filter(function (l) { return l._id === id; })[0] : null;
+  const cur = id ? crow_('leads').filter(function (l) { return l._id === id && !l.deleted; })[0] : null;
   if (id && !cur) throw new Error('NOT_FOUND');
   if (cur && !isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
   if (cur && cur.clientId) throw new Error('CONVERTED');
@@ -347,7 +348,7 @@ function leadStage_(req, who) {
   if (!ids.length || ids.length > 200 || (ids.length > 1 && !isAdmin)) throw new Error('BAD_REQ');
   const all = crow_('leads'), ops = [], at = new Date().toISOString(), skip = [];
   ids.forEach(function (id) {
-    const cur = all.filter(function (l) { return l._id === id; })[0];
+    const cur = all.filter(function (l) { return l._id === id && !l.deleted; })[0];
     if (!cur) throw new Error('NOT_FOUND');
     if (!isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
     if (cur.clientId) throw new Error('CONVERTED');
@@ -360,10 +361,29 @@ function leadStage_(req, who) {
   if (ops.length) { applyOps_('leads', ops); bumpCols_(['leads']); }
   return { ok: true, n: ops.length, skipped: skip.length };
 }
+/* [12-22 진우님] 상담 회원 삭제 (대표만): 지우지 않고 deleted {at, by, why} 표시만 해서 화면·목록에서 빼요(상담 기록은 서버에 그대로).
+   전환한 상담 회원은 지울 수 없어요(회원 쪽에서). 앞으로의 체험 예약이 남아 있으면 먼저 취소하게 해요.
+   기존 체험PT 회원(heldAsLead) 문서는 그대로 두고 heldDeleted 표시만 → 수강 회원 목록에도 안 나와요 */
+function leadDelete_(req, who) {
+  const id = String(req.id || ''), why = String(req.why || '').trim().slice(0, 100);
+  const l = crow_('leads').filter(function (x) { return x._id === id; })[0];
+  if (!l || l.deleted) throw new Error('NOT_FOUND');
+  if (l.clientId) throw new Error('CONVERTED');
+  const td = today_(), trial = crow_('bookings').filter(function (b) { return b.leadId === id && !b.clientId && !b.del && String(b.date) >= td; });
+  if (trial.length) throw new Error('HAS_TRIAL');
+  const o = {}; Object.keys(l).forEach(function (k) { if (k !== '_id') o[k] = l[k]; });
+  o.deleted = { at: new Date().toISOString(), by: who.slot, why: why };
+  applyOps_('leads', [{ op: 'put', id: id, data: o }]);
+  const held = crow_('clients').filter(function (c) { return c.heldAsLead === id || (l.fromClient && c._id === l.fromClient && c.heldAsLead); });
+  if (held.length) applyOps_('clients', held.map(function (c) { return { op: 'patch', id: c._id, data: { heldDeleted: id } }; }));
+  bumpCols_(held.length ? ['leads', 'clients'] : ['leads']);
+  notice_('상담 회원 삭제', { member: l.name, slot: l.owner, coach: staffRow_(l.owner).alias, detail: '상담 ' + (l.history || []).length + '건 보관' + (why ? ' · ' + why : '') });
+  return { ok: true };
+}
 function normName_(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
 function leadConvert_(req, who) {
   const isAdmin = who.role === 'admin', id = String(req.id || '');
-  const l = crow_('leads').filter(function (x) { return x._id === id; })[0];
+  const l = crow_('leads').filter(function (x) { return x._id === id && !x.deleted; })[0];
   if (!l) throw new Error('NOT_FOUND');
   if (!isAdmin && l.owner !== who.slot) throw new Error('FORBIDDEN');
   if (l.clientId) return { ok: true, clientId: l.clientId, already: true };   // 두 번 눌러도 회원은 한 명만
@@ -1319,7 +1339,7 @@ function schedCountPlan_(base, req, ctx) {
     unassigned: linked ? ok.slice(k) : [], over: linked && direct && need > full ? need - full : 0, short: ok.length < need };
 }
 function schedLead_(id, who) {
-  const l = crow_('leads').filter(function (x) { return x._id === id; })[0];
+  const l = crow_('leads').filter(function (x) { return x._id === id && !x.deleted; })[0];
   if (!l) throw new Error('NOT_FOUND');
   if (l.clientId) return { client: l.clientId };   // 이미 전환된 상담 회원 → 정식 회원으로 예약
   if (who.role !== 'admin' && l.owner !== who.slot) throw new Error('FORBIDDEN');

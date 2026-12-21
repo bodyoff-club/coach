@@ -69,11 +69,33 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   T('  예전 단계로 바꾸기 → BAD_REQ', await rpc2({ op: 'tleadstage', ids: ['LOLD'], stage: '체험 PT 완료' }) === 'BAD_REQ');
   await p2.selectOption('#listTbl select[data-id=LOLD]', '보류'); await idle(p2);
   T('  본인 상담 중 → 보류', await p2.evaluate(() => leadHist(PX.leads.find(l => l._id === 'LOLD'))[0].stage === '보류'));
+  // [12-22] 상담 회원 삭제 (대표만, 서버에 보관)
+  T('강사: 삭제 버튼 없음', await p2.evaluate(async () => { leadStart('LOLD', false); renderAll(); await new Promise(r => setTimeout(r, 100)); const x = !document.querySelector('[data-act=leadDel]'); LF = null; renderAll(); return x; }));
+  T('  강사가 삭제 요청 → FORBIDDEN', await rpc2({ op: 'tleaddel', id: 'LOLD' }) === 'FORBIDDEN');
+  const L1 = 'LT' + cs[0].id, L3 = 'LT' + cs[2].id;
+  await pg.close(); pg = await page(); await login(pg, 'adminPW1'); await pg.click('.slottabs [data-v=all]'); await pg.click('.modetabs [data-v=lead]'); await sleep(200);
+  const td = await pg.evaluate(() => addDays(todayISO(), 3));
+  await run('applyOps_', ['bookings', [{ op: 'put', id: 'BT1', data: { type: '체험', clientId: '', leadId: L3, title: '', name: '김현지', coach: 'admin', date: td, time: '23:30', len: 50 } }]]); await run('bumpCols_', [['bookings']]);
+  const n0 = await pg.evaluate(() => +document.querySelectorAll('.modetabs b')[1].textContent);
+  await pg.click(`[data-act=leadEdit][data-id="${L1}"]`); await sleep(150);
+  T('대표: 상담 기록 화면에 상담 회원 삭제 버튼', await pg.locator('[data-act=leadDel]').count() === 1);
+  if (SHOT) await pg.screenshot({ path: SHOT + '/3-삭제-버튼.png' });
+  await pg.click('[data-act=leadDel]'); await idle(pg);
+  const d1 = await pg.evaluate(id => ({ inPX: PX.leads.some(l => l._id === id), list: document.querySelector('#listTbl').textContent.includes('김영도'), n: +document.querySelectorAll('.modetabs b')[1].textContent, form: !!LF }), L1);
+  T('  삭제 → 목록·카운트에서 빠짐·기존 체험PT 회원 줄도 안 남음', !d1.inPX && !d1.list && d1.n === n0 - 1 && !d1.form, d1);
+  const raw = (await run('crow_', ['leads'])).result || [];
+  const kept1 = Array.isArray(raw) ? raw.find(l => l._id === L1) : null;
+  T('  서버에는 상담 기록 그대로 보관(deleted 표시만)', kept1 && kept1.deleted && kept1.deleted.by === 'admin' && kept1.history.length === 5 && kept1.fromClient === cs[0].id, kept1 || raw);
+  T('  지운 상담 회원에 기록 추가 → NOT_FOUND', await pg.evaluate(id => rpc({ op: 'tlead', id, entry: { date: todayISO(), stage: '보류', body: 'x' } }).then(() => 'ok', e => e.message), L1) === 'NOT_FOUND');
+  T('  수강 회원 목록에도 안 나옴', await pg.evaluate(n => { listMode = 'member'; renderAll(); const x = !document.querySelector('#listTbl').textContent.includes(n); listMode = 'lead'; renderAll(); return x; }, '김영도'));
+  await pg.click(`[data-act=leadEdit][data-id="${L3}"]`); await sleep(150); await pg.click('[data-act=leadDel]'); await idle(pg);
+  T('앞으로의 체험 예약 있으면 막고 안내', await pg.evaluate(id => PX.leads.some(l => l._id === id), L3) && (await pg.textContent('#toast')).includes('체험 예약'));
   // 모바일
   const m = await br.newPage({ viewport: { width: 393, height: 852 } }); m.on('pageerror', e => errs.push('m ' + e.message));
   await m.goto(B + '/m/index.html'); await m.waitForSelector('#teamPw', { timeout: 20000 }); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm .btn');
   await m.waitForFunction(() => window.TEAM && TEAM.pass && !TEAM.busy, null, { timeout: 20000 }); await sleep(1200);
   T('모바일: 일괄 바꾼 상담 회원 최근 = 보류', await m.evaluate(() => { const p = people.find(x => x && x.prospect && x.name === '김현지'); return p && p.history[0].stage === '보류' && p.history.length === 3; }));
+  T('모바일: 삭제한 상담 회원 안 보임', await m.evaluate(() => !people.some(x => x && x.name === '김영도')));
   T('오류 없음', !errs.length, errs);
   console.log('passed', ok, 'failed', bad); await br.close(); process.exit(bad ? 1 : 0);
 })();
