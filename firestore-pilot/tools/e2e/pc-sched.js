@@ -57,7 +57,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await m.evaluate(() => breaks.length) === 1, '모바일에 PC 휴무 반영');
   // 모바일에서 예약 → PC 부분 갱신
   await m.evaluate(d => { go(4); chosen = d; draw(); }, add(3));
-  await m.click('button:has-text("＋ 일정 추가")'); await m.selectOption('select[name=member]', { index: 1 }); await m.fill('input[name=time]', '11:00');
+  await m.click('button.svAdd'); await m.selectOption('select[name=member]', { index: 1 }); await m.fill('input[name=time]', '11:00');
   await m.dispatchEvent('#nbF input[name=time]', 'change'); await m.waitForTimeout(400); await m.waitForFunction(() => TEAM.nb && !TEAM.nb.loading); await m.click('#nbGo'); await m.waitForTimeout(1500);
   await pc.evaluate(() => poll()); await pc.waitForTimeout(1500);
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.time === '11:00'), add(3)), 'PC 에 모바일 예약 반영 (20초 확인 = 바뀐 탭만)');

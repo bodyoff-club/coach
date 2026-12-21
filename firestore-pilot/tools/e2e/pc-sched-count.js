@@ -117,7 +117,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await m.goto(B + '/m/index.html'); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm button');
   await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await wait(300);
   await m.evaluate(d => { go(4); chosen = d; draw(); }, add(9)); await wait(300);
-  await m.click('button:has-text("＋ 일정 추가")'); await m.waitForSelector('#nbF');
+  await m.click('button.svAdd'); await m.waitForSelector('#nbF');
   const msettle = async () => { await wait(450); await m.waitForFunction(() => TEAM.nb && !TEAM.nb.loading, null, { timeout: 8000 }); };
   const legends = await m.locator('#nbF legend').allInnerTexts();
   ok(legends[0] === '일정 유형' && legends[1] === '등록 방식', '모바일 순서: ' + legends.join(' › '));
@@ -149,7 +149,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const u12 = await pc2.evaluate(() => PX.passes.filter(p => p.clientId === 'p12').map(p => p.usage.leftRegular).join(','));
   ok(u12 === '10,10', '모바일 반복 등록 뒤에도 차감 없음 (' + u12 + ')');
   // 모바일 체험 = 직접 입력만
-  await m.click('button:has-text("＋ 일정 추가")'); await m.click('#nbF label:has(input[name=type][value="체험"])'); await m.click('#nbF label:has(input[name=rep][value="1"])'); await wait(200);
+  await m.click('button.svAdd'); await m.click('#nbF label:has(input[name=type][value="체험"])'); await m.click('#nbF label:has(input[name=rep][value="1"])'); await wait(200);
   ok(await m.locator('#nbF input[name=cnt][value=all]').isDisabled() && await m.locator('#nbF input[name=num]').isVisible(), '모바일 체험: 직접 입력만');
   ok(!errs.length, '화면 오류 없음 ' + errs.join(' / '));
   await br.close();

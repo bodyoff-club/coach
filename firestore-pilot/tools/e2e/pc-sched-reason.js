@@ -93,8 +93,8 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   // 7. [12-21] 모바일 카드에도 사유 · 사전 취소 예약 · 상세 · 기존 사유 연결
   const mday = async d => { await m.evaluate(d => { if (document.querySelector('dialog[open]')) sheet.close(); chosen = d; scheduleView(0); go(4); }, d); await m.waitForTimeout(250); };
   await mday(add(1));
-  ok(await m.locator('.cxRow').count() === 1 && await m.locator('.rsnLine.st-취소:has-text("건강·부상")').count() === 1, '모바일 내 스케줄: 사전 취소 예약 흐리게 + 사유 한 줄');
-  await m.click('.rsnLine.st-취소'); await m.waitForTimeout(200);
+  ok(await m.locator('.svc.cx').count() === 1 && await m.locator('.svc.cx:has-text("건강·부상")').count() === 1, '모바일 내 스케줄: 사전 취소 예약 흐리게 + 사유 한 줄');
+  await m.click('.svc.cx'); await m.waitForTimeout(200);
   const mi = await m.locator('#sheet').innerText();
   ok(/허리 통증으로 이번 주 쉬어요/.test(mi) && /민지/.test(mi) && /정산 대상 아님/.test(mi) && /보강 예약/.test(mi), '모바일 상세: 원문·처리자·정산·보강');
   if (SHOT) await m.screenshot({ path: SHOT + '/6-모바일-취소-상세.png' });
@@ -118,9 +118,9 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   // 8. [12-21] 모바일 '전체'에도 취소 수업 (흐리게·사유) → 같은 시간에 다른 수업이 들어오면 가려짐 (기록은 보관)
   const board = async d => { await m.evaluate(d => { if (document.querySelector('dialog[open]')) sheet.close(); chosen = d; go(4); scheduleView(2); }, d); await m.waitForTimeout(250); };
   await board(add(1));
-  ok(await m.locator('.timeline .cxEv:has-text("건강·부상")').count() === 1, '모바일 전체 시간표: 취소 수업 + 사유');
+  ok(await m.locator('.svBoard .svbEv.cx:has-text("건강·부상")').count() === 1, '모바일 전체 시간표: 취소 수업 + 사유');
   if (SHOT) await m.screenshot({ path: SHOT + '/8-모바일-전체-취소.png', fullPage: true });
-  await m.click('.timeline .cxEv'); await m.waitForTimeout(200);
+  await m.click('.svBoard .svbEv.cx'); await m.waitForTimeout(200);
   ok(/허리 통증/.test(await m.locator('#sheet').innerText()), '모바일 전체: 누르면 사유 상세');
   const fill = await R({ act: 'add', clientId: m2, date: add(1), time: '10:00', len: 50 });
   ok(fill.ok, '취소한 시간에 다른 수업 등록');
@@ -131,9 +131,9 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await pc.evaluate(id => SX.cancels.some(b => b._id === id), a.ids[0]), '취소 기록·사유는 그대로 보관');
   await m.reload(); await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }).catch(async () => { await m.fill('#teamPw', 'step1PW1'); await m.click('#loginForm button'); await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); });
   await m.waitForTimeout(300); await board(add(1));
-  ok(await m.locator('.timeline .cxEv').count() === 0, '모바일 전체: 가려짐');
+  ok(await m.locator('.svBoard .svbEv.cx').count() === 0, '모바일 전체: 가려짐');
   await m.evaluate(d => { chosen = d; go(4); scheduleView(0); }, add(1)); await m.waitForTimeout(200);
-  ok(await m.locator('.cxRow').count() === 0, '모바일 내 스케줄: 가려짐');
+  ok(await m.locator('.svc.cx').count() === 0, '모바일 내 스케줄: 가려짐');
   ok(!errs.length, '화면 오류 없음 ' + JSON.stringify(errs));
   await br.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

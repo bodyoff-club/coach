@@ -903,6 +903,200 @@
       const f = Object.fromEntries(new FormData(form));
       try { await schedCall({ act: 'hours', wk: [f.ws, f.we], we: [f.ss, f.se] }, '운영 시간을 저장했어요'); sheet.close(); draw(); } catch (e) { alert(sErr(e)); }
     };
+    /* ── [12-21] 모바일 스케줄 화면 개편 (진우님 시안) — 화면만 바꿔요 (서버 요청·저장·권한·읽기 그대로)
+       상단: 스케줄 제목 · 오늘 · 설정(휴무·센터 회의·공통 빈 시간·운영 시간) · 노란 ＋ / 탭 4개 그대로
+       주간 달력: 테두리·날짜 입력칸 없이 연월(누르면 달력) · 좌우 화살표 · 월~일 같은 너비 · 선택한 날만 버터옐로우 · 일정 점 · 좌우 스와이프
+       목록: '오늘 수업 N건'(개인일정·센터 회의·노쇼 제외) + 빈 시간 찾기 · 두 줄 수업 카드(누르면 상세 → 일지·수정·취소) · 빈 시간 '＋ 15:00–17:00 예약 가능'
+       전체: 강사별 일간 시간표(시간축 고정·좌우 스크롤·시간 비례 카드·현재 시간선은 오늘만, 1분마다 기기 시간으로) */
+    const SV_TC = { '정규': 'reg', '서비스': 'svc', '체험': 'trial', '개인일정': 'priv', '센터 회의': 'meet' };
+    const svChip = t => '<em class="svChip sv-' + (SV_TC[t] || 'reg') + '">' + esc(t) + '</em>';
+    const svNowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+    const SVG = p => '<svg viewBox="0 0 24 24" aria-hidden=true fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round>' + p + '</svg>';
+    const SV_GO = SVG('<path d="m9 6 6 6-6 6"/>'), SV_FIND = SVG('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), SV_OK = SVG('<path d="m5 12.5 4.2 4.2L19 7"/>'),
+      SV_SET = SVG('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>');
+    const svDow = d => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()];
+    const svDay = d => Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8, 10)) + '일 (' + svDow(d) + ')';
+    const svLeft = b => {   // 회원 유형 옆 잔여: 정규 = 정규 잔여, 서비스 = 서비스 잔여 (일정 추가 화면과 같은 수강권 기준)
+      if (!b.clientId || !NB_LINK[b.type]) return '';
+      const ps = (T.passRaw || []).filter(p => p.clientId === b.clientId && p.usage && ['이용 중', '홀딩 중', '예정'].includes(p.usage.state) && !(p.stop && p.stop.status === '대기'));
+      if (!ps.length) return '수강권 없음';
+      return '잔여 ' + ps.reduce((a, p) => a + (Number(b.type === '서비스' ? p.usage.leftService : p.usage.leftRegular) || 0), 0) + '회';
+    };
+    const svIsLesson = b => b.type !== '개인일정' && b.state !== '노쇼';
+    const svCount = rows => rows.filter(svIsLesson).length;
+    const svCard = (b, next, now) => {
+      const priv = b.type === '개인일정', ns = b.state === '노쇼', lead = isLead(b.i), end = toMin(b.time) + b.len, past = b.d < D || (b.d === D && end <= now);
+      const note = esc(String(b.note || '').replace(ADJ, ''));
+      let sub;
+      if (priv) sub = '개인일정' + (note ? ' · ' + note : '');
+      else if (ns) sub = '<span class=svNs>당일 취소·노쇼</span>';
+      else if (logged(b)) sub = '<span class=svOk>' + SV_OK + '일지 작성 완료</span>';
+      else if (b.adjust || dayOff(b.coach, b.d)) sub = '<span class=svWarn>' + (dayOff(b.coach, b.d) ? '휴무 · ' : '') + '일정 조정 필요</span>';
+      else if (past && !lead && b.i >= 0) sub = '<span class=svMiss><i></i>일지 미작성</span>';
+      else sub = [lead ? '상담 회원' : b.i >= 0 && people[b.i] ? esc(people[b.i].kind || '') : '', svLeft(b), b.series ? '반복' : '', note].filter(Boolean).join(' · ');
+      return '<button type=button class="svc' + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
+    };
+    const svCxCard = c => {
+      const x = rsStat(c) || {}, nm = c.type === '개인일정' ? (c.title || '개인일정') : (keepIdx(c.clientId) >= 0 ? names[keepIdx(c.clientId)] : c.name || '');
+      return '<button type=button class="svc cx" onclick="TEAM.rsInfo(\'' + c._id + '\')"><span class=t><b>' + esc(c.time) + '</b><small>' + clock(toMin(c.time) + Number(c.len)) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(nm) + '</strong>' + svChip(c.type || '정규') + '</span><span class=l2>사전 취소' + (rsShort(x, c) ? ' · ' + esc(rsShort(x, c)) : '') + '</span></span><span class=go>' + SV_GO + '</span></button>';
+    };
+    const svMeetCard = m => {
+      const j = meetings.indexOf(m);
+      return '<' + (admin ? 'button type=button onclick="TEAM.svMeet(' + j + ')"' : 'div') + ' class="svc meet"><span class=t><b>' + m.time + '</b><small>' + endTime(m) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(m.label || '센터 회의') + '</strong>' + svChip('센터 회의') + '</span><span class=l2>전체 코치</span></span>' + (admin ? '<span class=go>' + SV_GO + '</span></button>' : '</div>');
+    };
+    // 빈 시간: 기존 '빈 시간 찾기'와 같은 계산 (내 일정 + 센터 회의, 08:00–22:00, 50분 이상). 오늘은 지금 이후만
+    const svFree = (d, now) => {
+      if (d < D || dayOff(me(), d) || closed.has(d.slice(0, 7))) return [];
+      const from = d === D ? Math.ceil(now / 10) * 10 : 0;
+      return freeTimes(busyTimes(me(), d), 480, 1320).map(([a, b]) => [Math.max(a, from), Math.min(b, 1320)]).filter(([a, b]) => b - a >= 50);
+    };
+    const svList = d => {
+      const rows = bookings(d), now = d === D ? svNowMin() : d < D ? 1e9 : -1, it = [];
+      rows.forEach(b => it.push({ a: toMin(b.time), o: 1, h: null, b }));
+      (T.cancels || []).filter(c => c.date === d && T.cI(c.coach) === me() && cxShow(c)).forEach(c => it.push({ a: toMin(c.time), o: 2, h: svCxCard(c) }));
+      meetingRows(d).forEach(m => it.push({ a: toMin(m.time), o: 0, h: svMeetCard(m) }));
+      svFree(d, now).forEach(([a, b]) => it.push({ a, o: 3, h: '<button type=button class=svFree onclick="TEAM.svFill(\'' + d + '\',' + a + ')">＋ ' + clock(a) + '–' + clock(b) + ' 예약 가능</button>' }));
+      it.sort((x, y) => x.a - y.a || x.o - y.o);
+      const nx = d === D ? rows.find(b => svIsLesson(b) && toMin(b.time) > now) : null;   // 다음 수업 = 오늘, 아직 시작 전인 첫 수업 (개인일정·노쇼·취소 제외)
+      const h = it.map(x => x.b ? svCard(x.b, x.b === nx, now) : x.h).join('');
+      return '<div class=svList>' + (h || '<p class=svEmpty>등록된 일정이 없어요.</p>') + '</div>';
+    };
+    W.calendarPage = () => {
+      const active = pay ? 3 : monthly ? 1 : shared ? 2 : 0, day = active === 0 || active === 2;
+      const top = '<div class=svTop><h1 class=svH>스케줄</h1>' + (day ? '<div class=svAct>' + bt('오늘', 'pickDay(D)', 'svToday') + '<button type=button class=svSet aria-label="일정 설정" onclick="TEAM.svSettings()">' + SV_SET + '</button><button type=button class=svAdd aria-label="일정 추가" onclick="booking()">＋</button></div>' : '') + '</div>' +
+        '<div class="scheduleSwitch svTabs">' + ['내 스케줄', '월별 현황', '전체', ...(admin ? ['정산관리'] : [])].map((v, i) => bt(v, 'scheduleView(' + i + ')', active === i ? 'current' : '')).join('') + '</div>';
+      if (pay && admin) return '<div class=sv2>' + top + '</div>' + W.payPage();
+      if (monthly) return '<div class=sv2>' + top + '</div>' + W.monthlyPage(me());
+      const off = (new Date(chosen + 'T00:00:00Z').getUTCDay() + 6) % 7, cs = shared ? [...selected] : [me()];
+      const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
+        '<div class=svWd>' + '월화수목금토일'.split('').map(x => '<span>' + x + '</span>').join('') + '</div><div class=svWk>' + seq(7).map(j => {
+          const d = add(chosen, j - off), dot = cs.some(c => dayOff(c, d)) ? 'off' : ((shared ? W.overlayRows(d) : bookings(d)).length || meetingRows(d).length) ? 'on' : '';
+          return '<button type=button class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i></button>';
+        }).join('') + '</div></section>';
+      const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
+      const dh = '<div class=svDayH><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2>' + (shared ? '' : '<button type=button class=svFind onclick="openings()">' + SV_FIND + '빈 시간 찾기</button>') + '</div>';
+      return '<div class=sv2>' + top + cal + dh + offNotice() + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
+    };
+    // 카드 → 상세 (예전 '수정' 버튼 · 일지 열기는 여기로)
+    T.svOpen = id => {
+      const b = findSlot(id); if (!b) return;
+      const priv = b.type === '개인일정', ns = b.state === 'noshow' || b.state === '노쇼', ed = canEdit(b) && !b.past, done = !priv && logged(b);
+      const canLog = !priv && !ns && !isLead(b.i) && b.d <= D && b.i >= 0 && !b.past && b.coach === me() && own(b.i) === me();
+      const st = priv ? '개인일정' : ns ? '당일 취소·노쇼' : done ? '✓ 일지 작성 완료' : b.d > D ? '수업 예정' : isLead(b.i) ? '체험 · 상담 회원' : '일지 미작성';
+      const info = [b.i >= 0 && people[b.i] && !priv ? (isLead(b.i) ? '상담 회원' : esc(people[b.i].kind || '')) : '', priv ? '' : svLeft(b), b.series ? '매주 반복' : ''].filter(Boolean).join(' · ');
+      panel(esc(lbl(b)), '<div class=svDet><p class=svDetT><b>' + svDay(b.d) + '</b> ' + b.time + ' – ' + endTime(b) + ' · ' + b.len + '분</p><p class=svDetC>' + svChip(b.type || '정규') + '<span>' + st + '</span></p>' + (info ? '<p class=svDetI>' + info + '</p>' : '') + (b.note ? '<p class=svDetI>메모 · ' + esc(String(b.note).replace(ADJ, '일정 조정 필요 · ')) + '</p>' : '') + '</div>' +
+        (T.rsLine ? T.rsLine(b.raw) : '') +
+        (canLog ? bt(done ? '수업일지 보기' : '수업일지 작성', 'sheet.close();openSlot(' + id + ')', 'btn' + (done ? '' : ' svHot')) : '') +
+        (ed ? bt('일정 수정', 'booking(' + id + ')', 'btn') + bt('취소 · 삭제', 'TEAM.cancelPanel(' + id + ')', 'btn cancelBooking') : '<small class=muted>다른 코치의 일정은 조회만 가능해요.</small>'));
+    };
+    T.svMeet = j => { const m = meetings[j]; if (!m || !admin) return; panel('센터 회의', '<div class=svDet><p class=svDetT><b>' + svDay(m.d) + '</b> ' + m.time + ' – ' + endTime(m) + ' · ' + m.len + '분</p><p class=svDetC>' + svChip('센터 회의') + '<span>' + esc(m.label || '') + ' · 전체 코치</span></p></div>' + bt('회의 삭제', 'sheet.close();removeMeeting(' + j + ')', 'btn cancelBooking')); };
+    // 빈 시간 → 그 날짜·시작 시간이 들어간 일정 추가 화면 (예약 요약도 그 시간으로 다시 계산)
+    T.svFill = (d, a) => {
+      chosen = d < D ? D : d; draw(); booking();
+      const f = $('#nbF'); if (!f) return;
+      f.elements.d.value = chosen; f.elements.time.value = clock(a);
+      f.elements.time.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    W.fillSlot = (j, a) => T.svFill(add(chosen < D ? D : chosen, j), a);   // 빈 시간 찾기 목록에서 고른 시간도 같은 방식
+    W.newFree = a => { if (selected.has(me())) T.svFill(chosen, a); };
+    // 설정 메뉴: 휴무 설정 · 센터 회의(대표) · 공통 빈 시간(대표) · 운영 시간(대표)
+    T.svSettings = () => {
+      const it = (t, s, f) => '<button type=button class=svMenuI onclick="' + f + '"><b>' + t + '</b><small>' + s + '</small>' + SV_GO + '</button>';
+      panel('일정 설정', '<div class=svMenu>' + it('휴무 설정', '내 휴무' + (admin ? ' · 센터 전체 휴무·공휴일' : '') + ' 등록·해제', 'offPanel()') +
+        (admin ? it('센터 회의 추가', '전체 코치 일정에 회의 넣기', 'meetingForm()') + it('공통 빈 시간 · 회의', '7일간 모든 코치가 비는 시간', 'commonMeetingTimes()') + it('운영 시간', T.hoursLabel(), 'TEAM.hoursPanel()') : '') + '</div>');
+    };
+    // 주간 달력 좌우 스와이프 → 이전·다음 주
+    if (!T.svSwipe) {
+      T.svSwipe = 1; let sx = 0, sy = 0, on = false;
+      document.addEventListener('touchstart', e => { on = !!(e.target.closest && e.target.closest('.svCal')); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+      document.addEventListener('touchend', e => { if (!on) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) shiftDay(dx < 0 ? 7 : -7); }, { passive: true });
+    }
+    // 전체: 강사별 일간 시간표
+    const SV_PX = 1.15;   // 1분 = 1.15px (1시간 69px)
+    const svPack = evs => {   // 같은 강사 칸에서 겹치면 나란히
+      evs.sort((x, y) => x.a - y.a || y.end - x.end); let cl = [], ce = -1;
+      const flush = () => { const n = Math.max(...cl.map(e => e.k)) + 1; cl.forEach(e => { e.n = n; }); cl = []; };
+      evs.forEach(e => { if (cl.length && e.a >= ce) { flush(); ce = -1; } const used = cl.filter(o => o.end > e.a).map(o => o.k); let k = 0; while (used.includes(k)) k++; e.k = k; cl.push(e); ce = Math.max(ce, e.end); });
+      if (cl.length) flush(); return evs;
+    };
+    const svNowPos = () => { const b = document.querySelector('.svbBody'); if (!b) return; const s = Number(b.dataset.s), e = Number(b.dataset.e), n = svNowMin(), on = b.dataset.d === D && n >= s && n <= e;
+      b.querySelectorAll('[data-svnow]').forEach(x => { x.hidden = !on; x.style.top = (n - s) * SV_PX + 'px'; if (x.tagName === 'TIME') x.textContent = clock(n); }); };
+    if (!T.svTick) T.svTick = setInterval(svNowPos, 60000);   // 1분마다 위치만 옮겨요 (다시 그리기·서버 요청 없음)
+    T.svNowPos = svNowPos;
+    W.sharedBoard = () => {
+      const rows = W.overlayRows(chosen), cols = [...selected].sort((a, b) => a - b);
+      const cx = (T.cancels || []).filter(c => c.date === chosen && selected.has(T.cI(c.coach)) && cxShow(c));
+      const ms = meetingRows(chosen).map(m => ({ a: toMin(m.time), end: toMin(m.time) + m.len, m }));
+      const spans = rows.map(r => [r.a, r.end]).concat(cx.map(c => [toMin(c.time), toMin(c.time) + Number(c.len)]), ms.map(m => [m.a, m.end]));
+      const s = Math.floor(Math.min(T.hs(chosen), ...spans.map(x => x[0])) / 60) * 60, e = Math.ceil(Math.max(T.he(chosen), ...spans.map(x => x[1])) / 60) * 60, H = (e - s) * SV_PX;
+      const chips = [-1, ...seq(crew.length).filter(i => live[i])].map(i => '<button type=button style="' + (i < 0 ? '--c:#28282c;--tint:#eae9e5' : tone(i)) + '" aria-pressed="' + (i < 0 ? cols.length === seq(crew.length).filter(k => live[k]).length : selected.has(i)) + '" onclick="toggleCoach(' + i + ')">' + (i < 0 ? '모두' : '<i></i>' + esc(crew[i])) + '</button>').join('');
+      const free = cols.some(c => dayOff(c, chosen)) ? [] : freeTimes(rows.concat(ms).map(x => ({ a: x.a, end: x.end })).sort((x, y) => x.a - y.a), Math.max(s, chosen === D ? Math.ceil(svNowMin() / 10) * 10 : 0), e).filter(([a, b]) => b - a >= 50);
+      const freeH = free.length ? '<div class=svbFree>' + free.map(([a, b]) => bt('＋ ' + clock(a) + '–' + clock(b), admin ? 'meetingFromGap(' + a + ',' + b + ')' : selected.has(me()) ? 'newFree(' + a + ',' + b + ')' : '', '')).join('') + '</div>' : '';
+      const grid = seq((e - s) / 30 + 1).map(j => '<div class="svbL' + (j % 2 ? ' h' : '') + '" style="top:' + j * 30 * SV_PX + 'px"></div>').join('');
+      const axis = seq((e - s) / 60 + 1).map(j => '<span style="top:' + j * 60 * SV_PX + 'px">' + clock(s + j * 60) + '</span>').join('');
+      const lane = c => {
+        const evs = svPack(rows.map((r, j) => ({ a: r.a, end: r.end, r, j })).filter(x => x.r.coach === c).concat(cx.filter(x => T.cI(x.coach) === c).map(x => ({ a: toMin(x.time), end: toMin(x.time) + Number(x.len), c: x }))));
+        const offH = dayOff(c, chosen) ? '<div class=svbOff><span>휴무</span></div>' : '';
+        return '<div class=svbLane>' + offH + evs.map(x => {
+          const pos = 'top:' + (x.a - s) * SV_PX + 'px;height:' + Math.max(18, (x.end - x.a) * SV_PX - 2) + 'px;left:calc(' + x.k + ' * 100% / ' + x.n + ' + 2px);width:calc(100% / ' + x.n + ' - 4px)';
+          if (x.c) { const z = rsStat(x.c) || {}, nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svbEv cx" style="' + pos + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')" aria-label="취소 ' + esc(x.c.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + '</b><small>취소' + (rsShort(z, x.c) ? ' · ' + esc(rsShort(z, x.c)) : '') + '</small></button>'; }
+          const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인일정') : lbl(r), done = t !== '개인일정' && logged(r);
+          return '<button type=button class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + '" style="' + pos + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' · ' + esc(r.state === '노쇼' ? '노쇼' : t) + '</small></button>';
+        }).join('') + '</div>';
+      };
+      const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
+      const nowOn = chosen === D, n = svNowMin(), nt = (n - s) * SV_PX, hid = nowOn && n >= s && n <= e ? '' : ' hidden';
+      return '<div class=teamPick>' + chips + '</div>' + freeH +
+        '<section class=svBoard><div class=svbScroll><div class=svbIn style="--n:' + cols.length + '">' +
+        '<div class=svbHead><span class=svbCorner></span>' + cols.map(c => '<span class=svbName style="' + tone(c) + '"><i></i>' + esc(crew[c]) + '</span>').join('') + '</div>' +
+        '<div class=svbBody data-s="' + s + '" data-e="' + e + '" data-d="' + chosen + '" style="height:' + H + 'px"><div class=svbAxis>' + axis + '<time data-svnow class=svbNowT style="top:' + nt + 'px"' + hid + '>' + clock(n) + '</time></div>' +
+        '<div class=svbLanes>' + grid + meet + cols.map(lane).join('') + '<div data-svnow class=svbNow style="top:' + nt + 'px"' + hid + '></div></div></div>' +
+        '</div></div></section>';
+    };
+    if (!document.getElementById('teamSv2')) document.head.insertAdjacentHTML('beforeend', '<style id=teamSv2>' +
+      '.sv2 .svTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:22px 0 16px}.sv2 .svH{margin:0;font-size:27px;letter-spacing:-.055em}' +
+      '.svAct{display:flex;align-items:center;gap:8px}.svAct button{height:42px;min-height:42px;border-radius:13px;display:grid;place-items:center;font-weight:700}.svToday{background:#f2f0ea;padding:0 15px;font-size:15px;color:#232326}' +
+      '.svSet{width:42px;background:#f2f0ea;color:#4a4740}.svSet svg{width:20px;height:20px}.svAdd{width:50px;background:#ffe37c;color:#232326;font-size:24px;line-height:1}' +
+      '.sv2 .svTabs{margin:0 0 20px}.sv2 .svTabs button{padding:10px 2px}' +
+      '.svCal{touch-action:pan-y;user-select:none;-webkit-user-select:none}.svYm{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;margin:0 0 16px}' +
+      '.svArr{width:38px;height:36px;min-height:36px;border-radius:12px;background:#f2f0ea;font-size:20px;line-height:1;color:#3a3936;display:grid;place-items:center;padding:0}' +
+      '.svYmL{position:relative;justify-self:center;margin:0;padding:4px 10px;font-size:19px;font-weight:800;letter-spacing:-.03em;color:#232326}.svYmL input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;min-height:0;cursor:pointer;-webkit-appearance:none;appearance:none}' +
+      '.svWd,.svWk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.svWd span{text-align:center;font-size:13px;color:#8a877f;font-weight:600}.svWk{margin-top:7px}' +
+      '.svD{display:grid;justify-items:center;gap:4px;padding:0;background:none;min-height:0;border-radius:0}.svD b{display:grid;place-items:center;width:min(44px,100%);height:42px;border-radius:13px;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;color:#232326}' +
+      '.svD.today:not(.sel) b{color:#b0860c}.svD.sel b{background:#ffe37c}.svD i{width:5px;height:5px;border-radius:50%;background:transparent}.svD i.on{background:#b9972e}.svD i.off{background:#ec7160}' +
+      '.svDayH{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 12px}.svDayH h2{font-size:21px;font-weight:800;letter-spacing:-.04em;margin:0;white-space:nowrap}' +
+      '.svFind{display:flex;align-items:center;gap:6px;height:38px;min-height:38px;padding:0 13px;border-radius:13px;background:#f2f0ea;font-size:14px;font-weight:700;color:#232326;white-space:nowrap}.svFind svg{width:17px;height:17px}' +
+      '.sv2 .offnote{margin:0 0 10px}.svList{display:grid;gap:9px;padding-bottom:calc(84px + env(safe-area-inset-bottom))}.svEmpty{margin:4px 2px;color:#8a877f;font-size:14px}' +
+      '.svc{display:flex;align-items:center;width:100%;padding:12px 12px 12px 16px;background:#fff;border:1px solid #e8e5dd;border-radius:18px;text-align:left;font:inherit;color:#232326;min-height:0;gap:0;box-sizing:border-box}' +
+      '.svc .t{flex:none;width:56px;display:grid;gap:3px}.svc .t b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.svc .t small{font-size:13px;font-weight:600;color:#9a968c;font-variant-numeric:tabular-nums}' +
+      '.svc .bar{flex:none;width:2px;align-self:stretch;margin:2px 14px 2px 6px;border-radius:2px;background:#d8d4ca}.svc .m{flex:1;min-width:0;display:grid;gap:5px}' +
+      '.svc .l1{display:flex;align-items:center;gap:7px;min-width:0}.svc .l1 strong{font-size:16.5px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}' +
+      '.svc .l2{font-size:13.5px;color:#6d6a62;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svc .go{flex:none;display:grid;width:18px;margin-left:6px}.svc .go svg{width:18px;height:18px;color:#aaa69c}' +
+      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:750;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#F7EFD9;color:#7a5a14}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.sv-priv{background:#ECECEC;color:#4f4d48}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
+      '.svBadge{flex:none;margin-left:auto;font-style:normal;background:#28282c;color:#ffe37c;font-size:12px;font-weight:750;line-height:1;padding:6px 9px;border-radius:9px;white-space:nowrap}' +
+      '.svc.svNext{background:#fff4cf;border-color:#f3e2a6}.svc.svNext .bar{background:#dcae1d}.svc.past{background:#fcfbf8}.svc.past .t b,.svc.past .l1 strong{color:#5a5852}.svc.past .t small{color:#aeaaa1}' +
+      '.svc.priv{background:#f3f3f1;border-color:#ebebe8}.svc.meet{background:#f6f9fd;border-color:#e3ebf5}.svc.meet .bar{background:#b9c9de}.svc.cx{opacity:.58;background:#fbfbfa}.svc.cx .t b{text-decoration:line-through}' +
+      '.svOk{display:inline-flex;align-items:center;gap:4px;color:#277653;font-weight:650}.svOk svg{width:15px;height:15px}.svMiss{display:inline-flex;align-items:center;gap:6px;color:#c25a10;font-weight:650}.svMiss i{width:7px;height:7px;border-radius:50%;background:#f08a24}.svWarn{color:#b5462d;font-weight:650}.svNs{color:#a23a3a;font-weight:650}' +
+      '.svFree{width:100%;min-height:0;padding:11px 12px;border-radius:16px;background:#f8f6ef;border:0;font-size:14.5px;font-weight:700;color:#4f4c43;text-align:center;font-variant-numeric:tabular-nums}' +
+      '.svList .rsnLine{margin:-4px 0 0}.svDet{background:#f7f5ef;border-radius:16px;padding:14px 16px;margin:0 0 12px}.svDet p{margin:0}.svDetT{font-size:16px}.svDetC{display:flex;align-items:center;gap:8px;margin-top:8px!important;font-size:14px;font-weight:650}.svDetI{margin-top:6px!important;font-size:13.5px;color:#6d6a62}.btn.svHot{background:#ffe37c;color:#232326}' +
+      '.svMenu{display:grid;gap:8px}.svMenuI{display:grid;grid-template-columns:1fr 18px;align-items:center;gap:2px 8px;width:100%;padding:14px 14px 14px 16px;border-radius:16px;background:#f7f5ef;text-align:left;min-height:0}.svMenuI b{font-size:15.5px}.svMenuI small{grid-row:2;font-size:12.5px;color:#8a877f}.svMenuI svg{grid-row:1/3;grid-column:2;width:18px;color:#aaa69c}' +
+      '.sv2 .teamPick{margin:0 0 10px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.sv2 .teamPick button{flex:none;white-space:nowrap}.svbFree{display:flex;gap:7px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}.svbFree button{flex:none;min-height:0;padding:9px 12px;border-radius:12px;background:#f7f4ea;font-size:13.5px;font-weight:700;color:#4f4c43;font-variant-numeric:tabular-nums}' +
+      '.svBoard{isolation:isolate;border:1px solid #e8e5dd;border-radius:18px;background:#fff;overflow:hidden;margin-bottom:calc(84px + env(safe-area-inset-bottom))}.svbScroll{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}' +
+      '.svbIn{min-width:calc(46px + var(--n) * 104px)}.svbHead{display:flex;border-bottom:1px solid #eeebe3}.svbCorner{flex:none;width:46px;position:sticky;left:0;background:#fff;z-index:4}' +
+      '.svbName{flex:1 1 0;min-width:104px;padding:10px 4px;text-align:center;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.svbName i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:1px}' +
+      '.svbBody{position:relative;display:flex;margin:10px 0 12px}.svbAxis{flex:none;width:46px;position:sticky;left:0;z-index:5;background:#fff}.svbAxis span{position:absolute;right:7px;transform:translateY(-50%);font-size:11px;color:#8a877f;font-variant-numeric:tabular-nums}' +
+      '.svbLanes{position:relative;flex:1;display:flex}.svbL{position:absolute;left:0;right:0;border-top:1px solid #ecebe6;pointer-events:none}.svbL.h{border-top-style:dashed;border-top-color:#f3f2ee}' +
+      '.svbLane{position:relative;flex:1 1 0;min-width:104px;border-left:1px solid #f0efea}.svbOff{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#f4f3f0,#f4f3f0 6px,#fff 6px,#fff 11px);display:grid;place-items:start center;padding-top:8px;font-size:12px;color:#8a877f;font-weight:700}' +
+      '.svbEv{position:absolute;z-index:2;min-height:0;padding:3px 6px;border-radius:9px;border:1px solid #e8e5dd;border-left:3px solid #c9b98a;background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;color:#232326;box-sizing:border-box}' +
+      '.svbEv b,.svbEv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.svbEv b{font-size:12.5px;font-weight:750}.svbEv small{font-size:11px;color:#6d6a62;margin-top:1px}' +
+      '.svbEv.sv-reg{border-left-color:#d4b25a}.svbEv.sv-svc{border-left-color:#5fbf8c}.svbEv.sv-trial{border-left-color:#9b7fd6}.svbEv.sv-priv{border-left-color:#a9a7a2;background:#f6f6f4}.svbEv.ns{opacity:.6}' +
+      '.svbEv.cx{opacity:.55;background:repeating-linear-gradient(135deg,#f7f7f5,#f7f7f5 6px,#fff 6px,#fff 9px);border-left-color:#bdbab2}.svbEv.cx b{text-decoration:line-through}' +
+      '.svbMeet{position:absolute;left:0;right:0;z-index:1;background:#E3EBF5;border-top:2px solid #9fb5d3;pointer-events:none;overflow:hidden}.svbMeet span{position:sticky;left:52px;display:inline-block;padding:3px 8px;font-size:11.5px;font-weight:750;color:#2e4a6e}' +
+      '.svbNow{position:absolute;left:0;right:0;height:0;border-top:1.5px solid #e5484d;z-index:6;pointer-events:none}.svbNowT{position:absolute;right:2px;transform:translateY(-50%);z-index:7;background:#e5484d;color:#fff;font-size:10.5px;font-weight:750;line-height:1;padding:3px 4px;border-radius:6px;font-variant-numeric:tabular-nums}' +
+      '.svbNowT:after{content:"";position:absolute;right:-6px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#e5484d}' +
+      '@media (max-width:360px){.sv2 .svTop{margin:16px 0 12px}.sv2 .svTabs{margin-bottom:14px}.svYm{margin-bottom:12px}.svDayH{margin:18px 0 10px}.svDayH h2{font-size:19px}.svc .t{width:50px}.svc .t b{font-size:16.5px}.svc .bar{margin:2px 10px 2px 4px}.svFind{padding:0 10px}}' +
+      '@media (max-height:720px){.sv2 .svTop{margin:12px 0 12px}.svAct button{height:38px;min-height:38px}.sv2 .svH{font-size:24px}.sv2 .svTabs{margin-bottom:14px}.sv2 .svTabs button{padding:9px 2px}.svYm{margin-bottom:10px}.svArr{height:32px;min-height:32px}.svWk{margin-top:5px}.svD b{height:38px}.svDayH{margin:16px 0 10px}.svDayH h2{font-size:19px}.svFind{height:34px;min-height:34px}}' +
+      '[hidden].svbNow,[hidden].svbNowT{display:none}</style>');
   }
 
   T.openExam = (tab, open) => {
