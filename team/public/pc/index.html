@@ -3708,7 +3708,9 @@ const nameKey = s => String(s || '').toLowerCase().replace(/\s+/g, '');
    · 순위: 정확 일치 0 > 앞부분 일치 1 > 가운데 포함 2, 없으면 -1. KO.order 는 순위로만 다시 세우고 같은 순위끼리는 기존 정렬 그대로(안정 정렬) */
 const KO = (() => {
   const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', CHO_SET = new Set(CHO);
-  const norm = s => String(s == null ? '' : s).normalize('NFC').toLowerCase().replace(/\s+/g, '');
+  const JONG = 'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';   // 받침 자모(U+11A8~) → 호환 자모
+  const jamo = s => s.replace(/[\u1100-\u1112]/g, ch => CHO[ch.charCodeAt(0) - 0x1100]).replace(/[\u11A8-\u11C2]/g, ch => JONG[ch.charCodeAt(0) - 0x11A8]);   // 맥·아이폰 입력기가 조합 중 글자를 첫소리 자모(ᄀ)로 줄 때도 ㄱ 으로
+  const norm = s => jamo(String(s == null ? '' : s).normalize('NFC')).toLowerCase().replace(/\s+/g, '');
   const cho = s => Array.from(norm(s), ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[(c / 588) | 0] : ch; }).join('');
   const isCho = q => q.length > 0 && Array.from(q).every(ch => CHO_SET.has(ch));
   const PAIR = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
