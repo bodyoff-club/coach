@@ -20,16 +20,17 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
     PX.passes.filter(p => p.clientId === vis[2]._id).forEach(p => { p.usage = Object.assign({}, p.usage, { state: '만료' }); });   // 종료 1명
     PX.passes.filter(p => p.clientId === vis[3]._id).forEach(p => { p.usage = Object.assign({}, p.usage, { state: '이용 중', left: 0 }); });   // 잔여 0
     D.checkins = D.checkins.filter(x => ![vis[4]._id, vis[5]._id, vis[6]._id, vis[7]._id].includes(x.clientId));   // 4·5 미입력
+    D.checkins.push({ _id: 's0', clientId: vis[2]._id, date: td, sleep: 1, fatigue: 10, stress: 10 });   // 종료 회원이 '주의' 여도 맨 아래
     D.checkins.push({ _id: 's1', clientId: vis[6]._id, date: td, sleep: 2, fatigue: 8, stress: 1 });
     D.checkins.push({ _id: 's2', clientId: vis[7]._id, date: addDays(td, -3), sleep: 9, fatigue: 1, stress: 9 });
     renderAll();
   });
-  const truth = await pg.evaluate(() => { const R0 = { danger: 0, warn: 1, ok: 2 }; return visClients().map(c => { const s = stat(c._id), v = s.latest ? s.latest.sleep : null; return { name: c.name, type: typeLabel(c), k: s.k, date: s.latest ? Date.parse(s.latest.date) : null, fat: s.latest ? +s.latest.fatigue : null, str: s.latest ? +s.latest.stress : null, pain: +s.maxPain || 0, avg: s.avg7, status: s.k === 'none' ? null : R0[s.k], pass: liveOf(c._id).length || upOf(c._id).length ? passTotalLeft(c._id) : null, sleep: v === null || v === undefined || v === '' ? null : +v }; }); });
+  const truth = await pg.evaluate(() => { const R0 = { danger: 0, warn: 1, ok: 2 }; return visClients().map(c => { const s = stat(c._id), v = s.latest ? s.latest.sleep : null; return { name: c.name, end: memberState(c) === '종료' ? 1 : 0, type: typeLabel(c), k: s.k, date: s.latest ? Date.parse(s.latest.date) : null, fat: s.latest ? +s.latest.fatigue : null, str: s.latest ? +s.latest.stress : null, pain: +s.maxPain || 0, avg: s.avg7, status: s.k === 'none' ? null : R0[s.k], pass: liveOf(c._id).length || upOf(c._id).length ? passTotalLeft(c._id) : null, sleep: v === null || v === undefined || v === '' ? null : +v }; }); });
   console.log('members', truth.length, 'nopass', truth.filter(x => x.pass === null).length, 'nosleep', truth.filter(x => x.sleep === null).length, 'types', truth.filter(x => x.type === '웰니스러버').length);
   const col = new Intl.Collator('ko', { numeric: true }).compare, R = { danger: 0, warn: 1, ok: 2, none: 3 };
   const byKey = (k, dir) => truth.slice().sort((a, b) => { const x = a[k], y = b[k]; if (x === null || y === null) return (x === null) - (y === null) || col(a.name, b.name); return dir * (x - y) || col(a.name, b.name); }).map(x => x.name);
   const EXP = {
-    risk: truth.slice().sort((a, b) => R[a.k] - R[b.k] || col(a.name, b.name)).map(x => x.name),
+    risk: truth.slice().sort((a, b) => a.end - b.end || R[a.k] - R[b.k] || col(a.name, b.name)).map(x => x.name),
     name: truth.map(x => x.name).sort(col), name_d: truth.map(x => x.name).sort(col).reverse(),
     type: truth.slice().sort((a, b) => (a.type === '웰니스러버' ? 0 : 1) - (b.type === '웰니스러버' ? 0 : 1) || col(a.name, b.name)).map(x => x.name),
     type_d: truth.slice().sort((a, b) => (a.type === '선수' ? 0 : 1) - (b.type === '선수' ? 0 : 1) || col(a.name, b.name)).map(x => x.name),
@@ -47,6 +48,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   const api0 = api;
   let s = await st();
   T('처음 = 위험도+가나다 (기본)', s.sel === 'risk' && JSON.stringify(s.names) === JSON.stringify(EXP.risk), s.sel);
+  const ends = truth.filter(x => x.end).map(x => x.name);
+  T('기본 정렬: 수강 종료 회원 = 맨 아래 (12-22)', ends.length > 0 && s.names.slice(-ends.length).every(n => ends.includes(n)), ends);
   T('처음엔 켜진 머리글 없음 (상태 열 없앰 12-21, 상태 정렬은 드롭다운)', s.on.length === 0 && s.aria.every(a => a === 'none'), s.on);
   T('정렬 머리글 = 특이사항·과제 뺀 전부', (await pg.$$eval('th.sortth button', b => b.map(x => x.dataset.v).join())) === 'name,type,pass,date,sleep,fat,str,pain,avg');
   const steps = [['name', 'name', '▲'], ['name', 'name_d', '▼'], ['name', 'name', '▲'], ['type', 'type', '▲'], ['type', 'type_d', '▼'], ['pass', 'pass_d', '▼'], ['pass', 'pass', '▲'], ['sleep', 'sleep', '▲'], ['sleep', 'sleep_d', '▼'],

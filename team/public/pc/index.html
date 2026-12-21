@@ -4012,6 +4012,7 @@ const listSortKey = (col, r) => {   // null = 값 없음 → 맨 끝
 const listSortFn = (a, b) => {
   const d = listSortDef(), col = d[2], dir = d[3] === 'd' ? -1 : 1;
   if (col === 'name') return dir * koCmp(a.c.name, b.c.name);
+  if (d[0] === 'risk' && !TEAMX.off) { const e = (memberState(a.c) === '종료') - (memberState(b.c) === '종료'); if (e) return e; }   // [12-22] 기본 정렬: 수강 종료 회원은 위험도와 상관없이 맨 아래 (종료끼리는 위험도+가나다)
   const ka = listSortKey(col, a), kb = listSortKey(col, b);
   if (ka === null || kb === null) return (ka === null) - (kb === null) || koCmp(a.c.name, b.c.name);
   return dir * (ka - kb) || koCmp(a.c.name, b.c.name);

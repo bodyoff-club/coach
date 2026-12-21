@@ -29,13 +29,13 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   });
   const truth = await pg.evaluate(() => {
     const vis = visClients();
-    return vis.map(c => ({ name: c.name, type: typeLabel(c), live: liveOf(c._id).length, up: upOf(c._id).length, all: passesOf(c._id).length, k: stat(c._id).k }));
+    return vis.map(c => ({ name: c.name, type: typeLabel(c), live: liveOf(c._id).length, up: upOf(c._id).length, all: passesOf(c._id).length, k: stat(c._id).k, st: memberState(c) }));
   });
   console.log('members', truth.length, 'live', truth.filter(x => x.live).length, 'ended', truth.filter(x => x.all && !x.live && !x.up).length, 'uponly', truth.filter(x => !x.live && x.up).length, 'nopass', truth.filter(x => !x.all).length, 'types', [...new Set(truth.map(x => x.type))], 'k', truth.map(x => x.k).join(''));
   const n0 = await names(); T('기본 전체 인원', n0.length === truth.length, n0.length);
   // 기본 정렬: 위험도(주의>관찰>양호>미입력) + 가나다
   const R = { danger: 0, warn: 1, ok: 2, none: 3 }, col = new Intl.Collator('ko', { numeric: true }).compare;
-  const exp = truth.slice().sort((a, b) => R[a.k] - R[b.k] || col(a.name, b.name)).map(x => x.name);
+  const exp = truth.slice().sort((a, b) => (a.st === '종료') - (b.st === '종료') || R[a.k] - R[b.k] || col(a.name, b.name)).map(x => x.name);
   T('기본 정렬 = 위험도+가나다', JSON.stringify(n0) === JSON.stringify(exp));
   let s = await sum(); T('요약 합 = 표시', +s[0] + +s[1] + +s[2] + +s[3] === n0.length && parseInt(s[4]) === n0.length, s);
   const api0 = api;
