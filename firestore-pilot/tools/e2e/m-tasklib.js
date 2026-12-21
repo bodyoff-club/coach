@@ -15,10 +15,10 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await m.waitForSelector('form input[name=name]');
   // [12-18] datalist → 화면 안 목록(검색·터치 선택). 선택하면 하는 방법·느낌·중단 기준도 불러와요 (자세한 시험은 m-result.js)
   await m.click('form input[name=name]'); await m.waitForTimeout(300);
-  const f = await m.evaluate(() => ({ n: document.querySelectorAll('#exLib button').length, ph: document.querySelector('form input[name=name]').placeholder, list: !!document.querySelector('form datalist') }));
+  const f = await m.evaluate(() => ({ n: document.querySelectorAll('#exLib button[data-ex]').length, ph: document.querySelector('form input[name=name]').placeholder, list: !!document.querySelector('form datalist') }));
   ok(!f.list && f.n >= 60, '과제명 검색 목록 ' + f.n + '개');
   ok(/검색/.test(f.ph), '안내 문구: ' + f.ph);
-  await m.locator('#exLib button').first().click(); await m.waitForTimeout(200);
+  await m.locator('#exLib button[data-ex]').first().click(); await m.waitForTimeout(200);
   const after = await m.evaluate(() => ['note', 'feel', 'stop'].filter(k => document.querySelector('form [name=' + k + ']').value));
   ok(after.length === 3, '선택하면 하는 방법·느낌·중단 기준 자동 입력 ' + JSON.stringify(after));
   await m.fill('form input[name=name]', '직접 쓴 과제 (시험)');

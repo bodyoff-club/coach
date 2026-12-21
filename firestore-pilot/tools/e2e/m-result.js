@@ -114,14 +114,14 @@ const snapOf = a => { const o = {}; Object.keys(a).forEach(k => { if (!DROP.incl
   await m.waitForSelector('form input[name=name]');
   ok(await m.locator('form datalist').count() === 0, '예전 datalist 없음 (iOS 드롭다운 문제)');
   await m.click('form input[name=name]'); await m.waitForTimeout(400);
-  const n0 = await m.locator('#exLib button').count();
+  const n0 = await m.locator('#exLib button[data-ex]').count();
   ok(n0 >= 60, '입력칸 누르면 목록 ' + n0 + '개');
   await m.fill('form input[name=name]', '브릿지'); await m.waitForTimeout(200);
-  const hits = await m.locator('#exLib button').allInnerTexts();
+  const hits = await m.locator('#exLib button[data-ex]').allInnerTexts();
   ok(hits.length >= 1 && hits.every(h => /브릿지/.test(h)), '검색 실시간 필터 ' + hits.map(h => h.split('\n')[0]).join(', '));
   await m.screenshot({ path: '/tmp/e2e/m-tasklib-search.png' });
   const lib0 = await m.evaluate(() => JSON.stringify(TEAM_EXLIB.find(e => e.name === '글루트 브릿지')));
-  await m.locator('#exLib button', { hasText: '글루트 브릿지' }).first().tap(); await m.waitForTimeout(200);
+  await m.locator('#exLib button[data-ex]', { hasText: '글루트 브릿지' }).first().tap(); await m.waitForTimeout(200);
   const got = await m.evaluate(() => { const f = document.querySelector('form'); return { name: f.elements.name.value, note: f.elements.note.value, feel: f.elements.feel.value, stop: f.elements.stop.value, video: f.elements.video.value, reps: f.elements.reps.value, sets: f.elements.sets.value, hidden: document.getElementById('exLib').hidden }; });
   ok(got.name === '글루트 브릿지' && got.note.split('\n').length === 3 && got.feel && got.stop && got.hidden, '선택 → 이름·하는 방법(3단계)·느낌·중단 기준 자동 입력 ' + JSON.stringify(got).slice(0, 160));
   await m.fill('form textarea[name=note]', got.note + '\n천천히 내려와요'); await m.fill('form input[name=video]', 'https://youtu.be/dQw4w9WgXcQ');
@@ -133,7 +133,7 @@ const snapOf = a => { const o = {}; Object.keys(a).forEach(k => { if (!DROP.incl
   // 직접 입력
   await m.evaluate(id => { const i = people.findIndex(x => x && x._id === id); init(i); t = 4; day = D; idx = -1; edit = 'a'; push('write', i); }, cid);
   await m.waitForSelector('form input[name=name]'); await m.fill('form input[name=name]', '직접 쓴 과제 (시험)'); await m.waitForTimeout(150);
-  ok(/라이브러리에 없는 운동/.test(await m.locator('#exLib').innerText()) && await m.inputValue('form input[name=name]') === '직접 쓴 과제 (시험)', '직접 입력 유지');
+  ok(/운동사전에 없는 운동/.test(await m.locator('#exLib').innerText()) && await m.inputValue('form input[name=name]') === '직접 쓴 과제 (시험)', '직접 입력 유지');
   // 회원앱에서 과제 설명·영상 링크
   const V2 = await mapi({ op: 'view', token: lg.session });
   const mt = (V2.tasks || []).find(x => x.name === '글루트 브릿지');

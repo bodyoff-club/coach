@@ -103,6 +103,15 @@ dose = {}
 for ln in pc_src[d0:d1].split('\n'):
     mm = re.match(r"\s*" + QS + r":\s*\[(\d+),\s*" + QS, ln)
     if mm: dose[unq(mm.group(1))] = [int(mm.group(2)), unq(mm.group(3))]
+def kv_map(start, one_line=False):
+    i0 = pc_src.index(start); i1 = pc_src.index('\n', i0) if one_line else pc_src.index('\n}', i0)
+    return {unq(k): unq(v) for k, v in re.findall(QS + r":\s*" + QS, pc_src[i0:i1])}
+en = kv_map('const BASE_EN = {')
+part_of = kv_map('const PART_OF = {', True)
+kind_of = {}
+for mm in re.finditer(r"\[([^\]]*)\]\.forEach\(n => KIND_OF\[n\] = " + QS + r"\)", pc_src):
+    for n in re.findall(QS, mm.group(1)): kind_of[unq(n)] = unq(mm.group(2))
+if len(en) < 50 or len(part_of) < 10 or len(kind_of) < 20: raise SystemExit('운동사전 분류를 읽지 못했어요')
 lib, seen = [], set()
 for ln in pc_src[m0:m1].split('\n'):
     if not re.match(r"\s*\['", ln): continue
@@ -111,10 +120,14 @@ for ln in pc_src[m0:m1].split('\n'):
     seen.add((q[0], q[2]))
     e = {'muscle': q[0], 'where': q[1], 'name': q[2], 'how': q[3], 'feel': q[4], 'stop': q[5]}
     if q[2] in dose: e['dsets'], e['dose'] = dose[q[2]]
+    # [12-21] 운동사전 개편: 영문명·부위·유형·난이도(예전 '기초' 표시만 기초, 나머지 미지정)도 PC 와 같은 값으로
+    if q[2] in en: e['en'] = en[q[2]]
+    e['part'] = part_of.get(q[0], '기타'); e['kind'] = kind_of.get(q[2], '근력·안정화')
+    if re.search(r",\s*true\]\s*,?\s*$", ln): e['lv'] = '기초'
     lib.append(e)
 if len(lib) < 50: raise SystemExit('운동 라이브러리를 읽지 못했어요 (' + str(len(lib)) + ')')
 import json
-(out_dir / 'exlib.js').write_text('/* 운동 라이브러리 기본 운동 (PC BASE_EX·BASE_DOSE, 빌드할 때 만들어요). 센터에서 직접 추가한 운동·영상은 서버 데이터에서 합쳐요 */\nwindow.TEAM_EXLIB = ' + json.dumps(lib, ensure_ascii=False) + ';\n', encoding='utf-8')
+(out_dir / 'exlib.js').write_text('/* 운동 라이브러리 기본 운동 (PC BASE_EX·BASE_DOSE, 빌드할 때 만들어요). 센터에서 직접 추가한 운동·영상은 서버 데이터에서 합쳐요 */\nwindow.TEAM_EXLIB = ' + json.dumps(lib, ensure_ascii=False) + ';\nwindow.TEAM_EXPART = ' + json.dumps(part_of, ensure_ascii=False) + ';\n', encoding='utf-8')
 (out_dir / 'config.js').write_text(
     '/* 서버 주소 (빌드할 때 정해져요) */\n'
     f"window.TEAM_API = '{api}';\nwindow.TEAM_ENV = '{env}';\n", encoding='utf-8')

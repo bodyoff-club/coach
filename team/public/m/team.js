@@ -322,6 +322,8 @@
       const days = String(o.days || '').split('').map(vDayToJs).sort();
       ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.length }) });
       delete ops[0].data._id;
+      const xp = T.exPicked; T.exPicked = null;   // [12-21] 운동사전에서 불러온 운동 → 내 최근 사용 (같은 저장 요청, PC 와 같은 pref 문서)
+      if (xp && T.slot) { const pf = T.exPref(); ops.push({ op: 'put', col: 'exercises', id: 'pref_' + T.slot, data: { pref: T.slot, fav: pf.fav.slice(0, 300), recent: [xp].concat(pf.recent.filter(x => x !== xp)).slice(0, 30) } }); }
     } else if (z === 'p') {
       const pt = (painPointsByView.front.concat(painPointsByView.back)).find(p => p.label === o.name);
       const region = pt ? regionOfPoint(pt.id) : '';
@@ -1718,6 +1720,7 @@
           '<p class=muted><small>회원이 직접 보내지 못한 날은 강사가 대신 입력·수정할 수 있어요. 수강권 차감·급여와는 상관없어요.</small></p>';
         return h.replace(tail, extra + tail);
       }
+      if (z === 'a') { T.exPicked = null; T.exF = { tab: 'all', part: '', lv: '' }; }
       if (z === 'a') {   // [12-18] 과제 이름: 운동 라이브러리 검색·선택(화면 안 목록) → 운동명·하는 방법·영상·느낌·중단 기준 자동 입력. 직접 입력도 그대로
         h = h.replace(/<datalist id=lib>[\s\S]*?<\/datalist>/, '')
           .replace(/(<input name="name" type="text" value="[^"]*" required) list=lib>/, '$1 placeholder="운동 이름 검색 또는 직접 입력" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=done role=combobox aria-autocomplete=list aria-expanded=false aria-controls=exLib onfocus="TEAM.exFocus(this)" oninput="TEAM.exShow(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();TEAM.exHide();this.blur()}">')
@@ -1937,6 +1940,9 @@
     // 운동 라이브러리 고르기 (목록은 입력칸 바로 아래 화면 안에, 키보드에 가리지 않게)
     '.exLib{margin:6px 0 0;border:1px solid #e1ddd0;border-radius:14px;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:min(46vh,320px)}.exLib[hidden]{display:none}' +
     '.exLib button{display:block;width:100%;text-align:left;padding:11px 14px;border:0;border-top:1px solid #f0ede5;background:none;color:#232326;font-size:15px;line-height:1.35}.exLib button:first-child{border-top:0}.exLib button small{display:block;font-size:12px;color:#86827a;margin-top:2px}.exLib button:active,.exLib button:focus-visible{background:#fff6d5}' +
+    '.exLibF{position:sticky;top:0;z-index:1;display:flex;gap:4px;align-items:center;padding:6px 8px;background:#fbfaf6;border-bottom:1px solid #eeeae0;flex-wrap:wrap}.exLib .exLibF button{display:inline-block;width:auto;padding:6px 10px;border:0;border-radius:999px;font-size:13px;font-weight:650;color:#4f4c46;background:none}.exLib .exLibF button[aria-pressed=true]{background:#ffdb62;color:#212124}' +
+    '#exLib .exLibF select{min-height:34px!important;height:34px!important;padding:0 8px!important;font-size:13px!important;border-radius:10px!important;border:1px solid #dcd9d2;background-color:#fff;flex:1 1 30%;min-width:0;width:auto!important;margin:0!important}.exStar{font-style:normal;color:#f6b900;margin-right:4px}' +
+    '.lvb{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11px;font-style:normal;font-weight:700;line-height:1.7;vertical-align:1px}.lvb.lv1{background:#e3f3e8;color:#2f6b45}.lvb.lv2{background:#e3eefb;color:#2f5687}.lvb.lv3{background:#fdebd9;color:#8f5418}.lvb.lv4{background:#eee6f8;color:#5e3f8a}' +
     '.exLib .exLibEmpty{padding:12px 14px;font-size:13px;color:#77736a;line-height:1.5}.exLibNote{display:block;margin:6px 2px 0;font-size:12.5px;line-height:1.55;color:#6e6a60}' +
     '</style>');
   syncTop();
@@ -1945,26 +1951,39 @@
      PC 운동 라이브러리와 같은 목록(PC 기본 예시 운동 + 센터에서 직접 추가한 운동, 예시 운동에 붙인 영상 포함).
      불러온 내용은 이 과제에만 복사돼요. 과제에서 고쳐도 라이브러리 원본은 바뀌지 않아요. 직접 입력도 그대로 돼요. */
   const exNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+  /* [12-21] 운동사전 개편과 같은 규칙: 삭제(hidden)·강사별 즐겨찾기/최근 사용(pref)·기본 운동을 고친 문서(baseOf) · 영문명·부위·유형·난이도 */
+  const LV_CLS = { '기초': 'lv1', '초급': 'lv2', '중급': 'lv3', '고급': 'lv4' };
+  T.exSid = e => e.baseOf ? 'b:' + e.baseOf : e._b ? 'b:' + (e.muscle || '') + '|' + e.name : 'o:' + e._id;
+  T.exPref = () => { const p = ((T.raw && T.raw.exercises) || []).find(e => e && e._id === 'pref_' + T.slot) || {}; return { fav: Array.isArray(p.fav) ? p.fav : [], recent: Array.isArray(p.recent) ? p.recent : [] }; };
   T.exLibrary = () => {
-    const docs = (T.raw && T.raw.exercises) || [], vids = {}, key = e => (e.muscle || '') + '|' + e.name;
-    docs.filter(e => e && e.vidFor).forEach(e => { vids[e.vidFor] = e; });
-    const base = (window.TEAM_EXLIB || []).map(e => typeof e === 'string' ? { name: e } : e);
-    const mine = docs.filter(e => e && !e.vidFor && e.name).map(e => { const o = Object.assign({}, e), b = base.find(x => x.name === e.name); if (!o.dose && b && b.dose) { o.dose = b.dose; o.dsets = o.dsets || b.dsets; } return o; }), own = new Set(mine.map(key));
-    return base.filter(e => !own.has(key(e))).concat(mine).map(e => { const v = vids[key(e)]; return e.video || !v ? e : Object.assign({}, e, { video: v.video || '' }); })
+    const docs = ((T.raw && T.raw.exercises) || []).filter(e => e && !e.pref), vids = {}, key = e => (e.muscle || '') + '|' + e.name, PO = window.TEAM_EXPART || {};
+    docs.filter(e => e.vidFor).forEach(e => { vids[e.vidFor] = e; });
+    const base = (window.TEAM_EXLIB || []).map(e => Object.assign(typeof e === 'string' ? { name: e } : Object.assign({}, e), { _b: true }));
+    const mine = docs.filter(e => !e.vidFor && e.name).map(e => { const o = Object.assign({}, e), b = base.find(x => x.name === e.name); if (!o.dose && b && b.dose) { o.dose = b.dose; o.dsets = o.dsets || b.dsets; } if (o.en === undefined && b && b.en) o.en = b.en; o.part = o.part || PO[o.muscle] || '기타'; o.kind = o.kind || (b && b.kind) || '근력·안정화'; return o; }), own = new Set();
+    mine.forEach(e => { own.add(key(e)); if (e.baseOf) own.add(e.baseOf); });
+    return base.filter(e => !own.has(key(e))).concat(mine).filter(e => !e.hidden).map(e => { const v = vids[key(e)] || (e.baseOf && vids[e.baseOf]); return e.video || !v ? e : Object.assign({}, e, { video: v.video || '' }); })
       .sort((p, q) => String(p.name).localeCompare(String(q.name), 'ko'));
   };
+  const lvB = e => LV_CLS[e.lv] ? '<i class="lvb ' + LV_CLS[e.lv] + '">' + esc(e.lv) + '</i>' : '';
   T.exShow = inp => {
     const box = document.getElementById('exLib'); if (!box) return;
+    const F = T.exF || (T.exF = { tab: 'all', part: '', lv: '' }), pf = T.exPref();
     const q = exNorm(inp.value), all = T.exLib = T.exLibrary();
-    const hit = q ? all.filter(e => exNorm(e.name).includes(q) || exNorm(e.muscle).includes(q) || exNorm(e.where).includes(q)) : all;
-    box.innerHTML = hit.length ? hit.map(e => '<button type=button role=option data-ex="' + esc(e.name) + '|' + esc(e.muscle || '') + '">' + esc(e.name) + (e.where || e.muscle ? '<small>' + esc([e.muscle, e.where].filter(Boolean).join(' · ')) + '</small>' : '') + '</button>').join('')
-      : '<div class=exLibEmpty>라이브러리에 없는 운동이에요. 이름을 그대로 쓰면 직접 입력한 과제로 저장돼요.</div>';
-    box.hidden = false; box.scrollTop = 0;
+    let list = F.tab === 'fav' ? all.filter(e => pf.fav.includes(T.exSid(e))) : F.tab === 'recent' ? pf.recent.map(s => all.find(e => T.exSid(e) === s)).filter(Boolean) : all;
+    const hit = list.filter(e => (!F.part || e.part === F.part) && (!F.lv || e.lv === F.lv) && (!q || [e.name, e.en, e.muscle, e.where, e.kw].some(x => exNorm(x).includes(q))));
+    const parts = ['목·눈', '등·어깨', '허리·코어', '엉덩이·고관절', '허벅지·무릎', '종아리·발', '기타'].filter(p => all.some(e => e.part === p));
+    const tb = (k, t) => '<button type=button data-exTab="' + k + '" aria-pressed="' + (F.tab === k) + '">' + t + '</button>';
+    const bar = '<div class=exLibF>' + tb('all', '전체') + tb('fav', '즐겨찾기') + tb('recent', '최근 사용') +
+      '<select data-exF=part aria-label="부위"><option value="">부위</option>' + parts.map(p => '<option' + (F.part === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>' +
+      '<select data-exF=lv aria-label="난이도"><option value="">난이도</option>' + Object.keys(LV_CLS).map(p => '<option' + (F.lv === p ? ' selected' : '') + '>' + p + '</option>').join('') + '</select></div>';
+    box.innerHTML = bar + (hit.length ? hit.map(e => '<button type=button role=option data-ex="' + esc(T.exSid(e)) + '">' + (pf.fav.includes(T.exSid(e)) ? '<em class=exStar>★</em>' : '') + esc(e.name) + lvB(e) + (e.where || e.muscle ? '<small>' + esc([e.part, e.muscle, e.where].filter(Boolean).join(' · ')) + '</small>' : '') + '</button>').join('')
+      : '<div class=exLibEmpty>' + (F.tab === 'fav' && !pf.fav.length ? '즐겨찾기한 운동이 없어요. PC 운동사전에서 ☆ 를 눌러 모아요.' : F.tab === 'recent' && !pf.recent.length ? '과제에서 운동사전으로 불러온 운동이 여기 모여요.' : '운동사전에 없는 운동이에요. 이름을 그대로 쓰면 직접 입력한 과제로 저장돼요.') + '</div>');
+    box.hidden = false;
     inp.setAttribute('aria-expanded', 'true');
   };
   T.exHide = () => { const box = document.getElementById('exLib'); if (box) box.hidden = true; const i = document.querySelector('#taskForm input[name=name],form input[name=name][aria-controls=exLib]'); if (i) i.setAttribute('aria-expanded', 'false'); };
   T.exFocus = inp => {   // 입력칸을 화면 위쪽으로 올려서, 키보드가 올라와도 아래 목록이 보이게
-    T.exShow(inp);
+    T.exShow(inp); const bx = document.getElementById('exLib'); if (bx) bx.scrollTop = 0;
     setTimeout(() => { try { inp.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { inp.scrollIntoView(true); } T.exFit(); }, 280);
   };
   T.exFit = () => {   // 키보드가 차지한 만큼 목록 높이를 줄여요 (visualViewport)
@@ -1983,17 +2002,20 @@
     const kept = [put('note', String(e.how || '').split(' / ').map(x => x.trim()).filter(Boolean).join('\n')), put('video', e.video || ''), put('feel', e.feel || ''), put('stop', e.stop || '')].some(Boolean);
     if (f.elements.reps && !f.elements.reps.value.trim() && e.dose) { f.elements.reps.value = e.dose; auto.reps = e.dose; }
     if (f.elements.sets && e.dsets && (!f.elements.sets.value || f.elements.sets.value === String(auto.sets || '') || (!f._exTouchedSets && f.elements.sets.value === '2'))) { f.elements.sets.value = e.dsets; auto.sets = String(e.dsets); }
-    f._exAuto = auto;
+    f._exAuto = auto; T.exPicked = T.exSid(e);
     const n = document.getElementById('exLibNote');
     if (n) n.textContent = '‘' + e.name + '’ 내용을 불러왔어요. 이 과제에서 고쳐도 운동 라이브러리 원본은 바뀌지 않아요.' + (kept ? ' 직접 고친 칸은 그대로 두었어요.' : '') + (e.video ? '' : ' (영상 링크 없음)');
     T.exHide();
   };
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('#exLib button[data-ex]');
-    if (b) { const [nm, mu] = b.dataset.ex.split('|'), e = (T.exLib || T.exLibrary()).find(x => x.name === nm && (x.muscle || '') === mu) || (T.exLib || []).find(x => x.name === nm); const f = b.closest('form'); if (e && f) T.exApply(f, e); return; }
+    if (b) { const e = (T.exLib || T.exLibrary()).find(x => T.exSid(x) === b.dataset.ex); const f = b.closest('form'); if (e && f) T.exApply(f, e); return; }
+    const tbn = ev.target.closest && ev.target.closest('#exLib button[data-exTab]');   // [12-21] 전체·즐겨찾기·최근 사용
+    if (tbn) { T.exF.tab = tbn.dataset.extab; const i = document.querySelector('input[aria-controls=exLib]'); if (i) { T.exShow(i); document.getElementById('exLib').scrollTop = 0; } return; }
     if (!(ev.target.closest && ev.target.closest('#exLib,input[aria-controls=exLib]'))) T.exHide();
   });
   document.addEventListener('focusin', ev => { if (ev.target && ev.target.closest && !ev.target.closest('#exLib') && ev.target.getAttribute('aria-controls') !== 'exLib') T.exHide(); });
+  document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.exf && T.exF) { T.exF[t.dataset.exf] = t.value; const i = document.querySelector('input[aria-controls=exLib]'); if (i) { T.exShow(i); document.getElementById('exLib').scrollTop = 0; } } });
   document.addEventListener('input', ev => { if (ev.target && ev.target.name === 'sets' && ev.target.form) ev.target.form._exTouchedSets = true; });
 
   /* ── 시작 ── */

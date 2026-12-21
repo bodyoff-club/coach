@@ -41,7 +41,7 @@ http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     let b = ''; for await (const ch of req) b += ch;
-    try { const r = await E.handle(b); const txt = typeof r.result === 'string' ? r.result : JSON.stringify(r.result); let q = {}; try { q = JSON.parse(b); } catch (e) {} LOG.push({ op: q.op + (q.act ? ':' + q.act : ''), since: q.since, lite: q.lite, detail: q.detail, kb: +(txt.length / 1024).toFixed(1) }); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(txt); }
+    try { const r = await E.handle(b); const txt = typeof r.result === 'string' ? r.result : JSON.stringify(r.result); let q = {}; try { q = JSON.parse(b); } catch (e) {} LOG.push({ op: q.op + (q.act ? ':' + q.act : ''), since: q.since, lite: q.lite, detail: q.detail, kb: +(txt.length / 1024).toFixed(1), reads: r.t ? r.t.reads : undefined }); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(txt); }
     catch (e) { res.writeHead(200); res.end(JSON.stringify({ ok: false, error: String(e.message) })); }
     return;
   }
