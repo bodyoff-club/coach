@@ -50,7 +50,7 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   t('기준일 저장 (오늘 −3일)', sv.passes.find(x => x._id === pid).reg === add(td, -3), sv.passes.find(x => x._id === pid).reg);
   t('수업이 미결제 수강권에서 차감', sv.passes.find(x => x._id === pid).usage.used === 1);
   // 1-2. 급여 정산: 미결제 배지 상시 · 상단 요약 · 미결제만 모아보기 · 강사 상세 필터
-  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('h2:has-text("급여 정산")');
+  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")');
   await pg.evaluate(ym => { PAYX.ym = ym; PAYX.data = {}; renderAll(); }, LD.slice(0, 7)); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, LD.slice(0, 7), { timeout: 15000 });
   const sumMsg = (await pg.locator('.msg:has-text("미결제 수강권 수업")').innerText()).replace(/\s+/g, ' ');
   const pv = await pg.evaluate(ym => { const a = PAYX.data[ym].coaches.find(x => x.pay.unpaid && x.pay.unpaid.n); return a ? { k: a.slot + '~' + a.gen, amt: a.pay.unpaid.amount, n: a.pay.unpaid.n } : null; }, LD.slice(0, 7));
@@ -73,7 +73,7 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   t("목록 요약(passTag)에도 '미결제'", hub.includes('미결제'), hub);
   await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
   // 3. 매출현황: 결제에 없음, 미결제 목록에 있음
-  await pg.click('[data-act=phTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
+  await pg.click('#tabs [data-v=pay]'); await pg.click('[data-act=payTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   let st = await panelText(pg, '대표 전용 매출현황');
   const g0 = await pg.evaluate(() => SALES.gross), inPays = () => pg.evaluate(id => SALES.payments.some(x => x.id === id), pid);   // 가상 회원들의 기존 결제가 있어서 늘어난 만큼 비교
   t('매출현황: 미결제 1건 · 예정 700,000원 · 결제 목록엔 없음', st.includes('미결제 1건') && st.includes('예정 700,000원') && !(await inPays()), st.slice(0, 500));
@@ -95,7 +95,7 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   t('변경 이력: 등록(미결제·예정) → 결제 완료(상태·금액·결제일·대표)', lg.includes('신규 등록 · 미결제 · 예정 700,000원') && lg.includes('결제 완료 · 미결제 → 결제 완료 · 700,000원 → 650,000원') && lg.includes('결제일 없음 → ' + td) && lg.includes('대표'), lg);
   await pg.click('[data-act=passSelClose]');
   // 매출 반영
-  await pg.click('#tabs [data-v=pass]'); await pg.click('[data-act=phTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
+  await pg.click('#tabs [data-v=pay]'); await pg.click('[data-act=payTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   await pg.fill('#salesMonth', ym).catch(() => {});
   await pg.evaluate(async () => { await salesLoad(salesKey); renderAll(); });
   st = await panelText(pg, '대표 전용 매출현황');
@@ -128,7 +128,7 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   await row(pg).locator('[data-act=passPaid]').click(); await pg.waitForSelector('h3:has-text("결제 완료")');
   t('이관 결제 완료 안내: 매출 제외 유지', (await panelText(pg, '결제 완료')).includes('결제 완료 뒤에도 매출에 넣지 않아요'));
   await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=이관 · 매출 제외', { timeout: 10000 });
-  await pg.click('#tabs [data-v=pass]'); await pg.click('[data-act=phTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
+  await pg.click('#tabs [data-v=pay]'); await pg.click('[data-act=payTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   await pg.evaluate(async () => { await salesLoad(salesKey); renderAll(); });
   st = await panelText(pg, '대표 전용 매출현황');
   t('이관 결제 완료는 매출에 안 들어가요 (결제 합계 그대로 · 미결제는 회원 10 한 건)', await pg.evaluate(() => SALES.gross) === g0 && st.includes('미결제 1건') && st.includes('640,000원'), st.slice(0, 500));
