@@ -42,10 +42,10 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   const times = await pc.evaluate(m => SX.bookings.filter(b => b.clientId === m).sort((a, b) => a.date.localeCompare(b.date)).map(b => b.time).join(','), mem2);
   ok(times === '15:00,16:00,16:00', '이후 전체 변경 ' + times);
   // 휴무 → 조정 필요
-  await pc.click('[data-act=schedOffForm]'); await pc.fill('#sfStart', add(1)); await pc.fill('#sfEnd', add(1)); await pc.fill('#sfLabel', '교육');
+  await pc.click('[data-act=schedMenu]'); await pc.click('[data-act=schedOffForm]'); await pc.fill('#sfStart', add(1)); await pc.fill('#sfEnd', add(1)); await pc.fill('#sfLabel', '교육');
   await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
   await pc.evaluate(d => { schedWeek = mondayOf(d); renderAll(); }, add(1));
-  ok(await pc.locator('.chip:has-text("조정 필요")').count() >= 2, '휴무일 예약 "조정 필요" 표시');
+  ok(await pc.locator('.sc em:has-text("조정 필요")').count() >= 2, '휴무일 예약 "조정 필요" 표시');
   ok((pc._dlg || []).some(m => /기존 예약 2건/.test(m)), '휴무 등록 때 기존 예약 안내');
   // 모바일에서 같은 데이터
   const m = await br.newPage({ viewport: { width: 420, height: 900 } }); m.on('pageerror', e => errs.push('m:' + e.message));
@@ -73,7 +73,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await pc.locator('#sfMember').count() === 0 && await pc.locator('#sfTitle').count() === 1, '개인일정: 회원 대신 제목');
   await pc.click('[data-act=schedCancel]'); await book(pc, { type: '개인일정', title: '병원', d: add(5), t: '07:00' });
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.type === '개인일정' && b.title === '병원'), add(5)), 'PC 개인일정 저장');
-  ok(await pc.locator('td div:has-text("병원") .tchip').count() >= 1, '시간표에 작은 유형 칩');
+  ok(await pc.locator('.sc.t-own:has-text("병원") .tb').count() >= 1, '시간표 카드에 유형 배지 (개인일정)');
   await pc.evaluate(async () => { await rpc({ op: 'tlead', name: 'PC체험', entry: { date: todayISO(), stage: '상담 중', body: '문의' } }); await teamFull(); renderAll(); });
   await pc.click('[data-act=schedNew]'); await pc.click('[data-act=schedType][data-v=체험]');
   const lv = await pc.locator('#sfMember option:has-text("· 상담 회원")').first().getAttribute('value').catch(() => '');
@@ -102,25 +102,25 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   const a = await pcLogin('adminPW1');
   await a.click('#tabs [data-v=sched]'); await a.click('[data-act=schedMode][data-v=all]');
   // [12-20] 전체 = 기본 일간(강사별 세로 줄), 주간은 보조 · '오늘' 버튼 · 강사 색 = 모바일 값
-  ok(await a.evaluate(() => sIsDay()) && await a.locator('.sday').count() === 1, '전체 누르면 일간(하루치) 보기');
+  ok(await a.evaluate(() => sIsDay()) && await a.locator('.sgrid .sg-h .snm').count() >= 2, '전체 누르면 일간(하루치) 보기');
   ok(await a.locator('[data-act=schedToday]').count() === 1, '일간 날짜 바에 오늘 버튼');
   await a.click('[data-act=schedWeek][data-n="1"]'); await a.waitForTimeout(150);
   ok(await a.evaluate(t => schedDay === t, add(1)), '다음 날 이동');
-  ok(await a.evaluate(() => { const ls = [...document.querySelectorAll('.sday .lane')], hs = [...document.querySelectorAll('.sday .lh .nm')].map(x => x.textContent); const k = hs.indexOf('민지'); return k >= 0 && ls[k].querySelectorAll('.ev').length >= 1; }), '대표 전체(일간) 민지 줄에 강사 예약');
+  ok(await a.evaluate(() => { const ls = [...document.querySelectorAll('.slane')], hs = [...document.querySelectorAll('.sg-h .snm')].map(x => x.textContent.trim()); const k = hs.indexOf('민지'); return k >= 0 && ls[k].querySelectorAll('.sc').length >= 1; }), '대표 전체(일간) 민지 줄에 강사 예약');
   await a.screenshot({ path: (process.env.SHOT || '/tmp/e2e') + '/pcsched-day.png' });
   await a.click('[data-act=schedToday]'); await a.waitForTimeout(150);
   ok(await a.evaluate(t => schedDay === t, td), '오늘 버튼 → 오늘');
   await a.click('[data-act=schedSpan][data-v=week]'); await a.waitForTimeout(150);
-  ok(await a.locator('.sday').count() === 0 && await a.locator('[data-act=schedOpenDay]').count() === 7, '주간 전환(보조)');
+  ok(!(await a.evaluate(() => sIsDay())) && await a.locator('[data-act=schedOpenDay]').count() === 7, '주간 전환(보조)');
   await a.evaluate(d => { schedWeek = mondayOf(d); renderAll(); }, add(1)); await a.waitForTimeout(150);
-  ok(await a.locator('td .scard:has-text("민지")').count() >= 1, '대표 전체(주간)에 강사 예약');
+  ok(await a.evaluate(() => [...document.querySelectorAll('.sc[title]')].some(el => /민지/.test(el.title) && el.querySelector('.sdot'))), '대표 전체(주간)에 강사 예약 (강사 점)');
   await a.click('[data-act=schedWeek][data-n="7"]'); await a.click('[data-act=schedToday]'); await a.waitForTimeout(150);
   ok(await a.evaluate(t => schedWeek === mondayOf(t), td), '주간: 오늘 버튼 → 오늘 있는 주');
   await a.screenshot({ path: (process.env.SHOT || '/tmp/e2e') + '/pcsched-week-all.png' });
   await a.click('[data-act=schedMode][data-v=mine]'); await a.click('[data-act=schedMode][data-v=all]'); await a.waitForTimeout(150);
   ok(await a.evaluate(() => sIsDay()), '다시 전체 누르면 일간');
   await a.click('[data-act=schedMode][data-v=mine]'); await a.waitForTimeout(150);
-  ok(await a.locator('.sday').count() === 0 && await a.locator('[data-act=schedSpan]').count() === 0, '내 스케줄은 주간 그대로');
+  ok(!(await a.evaluate(() => sIsDay())) && await a.locator('[data-act=schedSpan]').count() === 0 && await a.locator('.sg-h').count() === 7, '내 스케줄은 주간 그대로');
   // 강사 색: 모바일(team.js paint/tints)과 같은 값
   const m2 = await br.newPage({ viewport: { width: 420, height: 900 } });
   await m2.goto(B + '/m/index.html'); await m2.fill('#teamPw', 'adminPW1'); await m2.click('#loginForm button');
@@ -135,10 +135,10 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await m2.close();
   await a.click('[data-act=schedMode][data-v=all]'); await a.waitForTimeout(150);
   await a.screenshot({ path: '/tmp/e2e/pcsched-2-admin.png' });
-  await a.click('[data-act=schedMeetForm]'); await a.fill('#sfDate', add(2)); await a.fill('#sfTime', '13:00');
+  await a.click('[data-act=schedMenu]'); await a.click('[data-act=schedMeetForm]'); await a.fill('#sfDate', add(2)); await a.fill('#sfTime', '13:00');
   await a.click('[data-act=schedSave]'); await a.waitForTimeout(1500);
   ok(await a.evaluate(() => SX.agenda.filter(x => x.kind === 'meet').length) === 1, '센터 회의 등록');
-  await a.click('[data-act=schedHoursForm]'); await a.fill('#sfWs', '07:00'); await a.click('[data-act=schedSave]'); await a.waitForTimeout(1500);
+  await a.click('[data-act=schedMenu]'); await a.click('[data-act=schedHoursForm]'); await a.fill('#sfWs', '07:00'); await a.click('[data-act=schedSave]'); await a.waitForTimeout(1500);
   ok(await a.evaluate(() => SX.hours.wk[0]) === '07:00', '운영 시간 저장');
   // 회원 수강권 탭 '다음 예약'
   await a.evaluate(c => openClient(c, 'pass'), mem); await a.waitForTimeout(300);

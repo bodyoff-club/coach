@@ -26,8 +26,8 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   if (SHOT) await pc.screenshot({ path: SHOT + '/1-취소-사유-입력.png' });
   await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
   ok(await pc.evaluate(id => !SX.bookings.some(b => b._id === id) && SX.cancels.some(b => b._id === id && b.del.code === '건강·부상'), a.ids[0]), '시간표에선 빠지고 취소 목록에 사유 저장');
-  ok(await pc.locator('.scard.cx .rsn:has-text("건강·부상")').count() === 1, '카드: 취소 배지 옆 사유 요약');
-  await pc.click('.scard.cx .rsn'); await pc.waitForTimeout(150);
+  ok(await pc.locator('.sc.t-cx .rsn:has-text("건강·부상")').count() === 1, '카드: 취소 표시 옆 사유 요약');
+  await pc.click('.sc.t-cx'); await pc.waitForTimeout(150);
   const info = await pc.locator('.panel:has(h3:has-text("사전 취소"))').innerText();
   ok(/허리 통증으로 이번 주 쉬어요/.test(info) && /민지/.test(info) && /차감 없음/.test(info) && /정산 대상 아님/.test(info) && /아직 보강 예약 없음/.test(info), '상세: 원문·처리자·차감·정산·보강');
   ok(/\d{4}-\d\d-\d\d \d\d:\d\d/.test(info), '상세: 처리 시각');
@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
   const c2 = await pc.evaluate(id => SX.cancels.find(b => b._id === id), b2.ids[0]);
   ok(c2 && c2.del.ref && c2.del.ref.kind === 'hold' && c2.del.why === '', '참조만 저장(원문 복사 없음)');
-  ok(await pc.locator('.scard.cx .rsn:has-text("해외 출장")').count() === 1 || await pc.locator('.scard.cx .rsn:has-text("홀딩")').count() === 1, '카드 요약에 연결한 사유');
+  ok(await pc.locator('.sc.t-cx .rsn:has-text("해외 출장")').count() === 1 || await pc.locator('.sc.t-cx .rsn:has-text("홀딩")').count() === 1, '카드 요약에 연결한 사유');
   await pc.evaluate(id => { SF = { kind: 'info', id }; renderAll(); }, b2.ids[0]);
   ok(/연결한 기록[\s\S]*해외 출장/.test(await pc.locator('.panel:has(h3:has-text("사전 취소"))').innerText()), '상세: 연결한 기록 원문');
   // 3. 불참(당일 취소·노쇼): 코드 → 수업일지 사유, 차감·정산 반영
@@ -61,7 +61,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
   const L = await pc.evaluate(id => { const b = SX.bookings.find(x => x._id === id); const r = sLesson(b); return { st: b.state, rc: b.reason && b.reason.code, lr: r && r.reason, use: r && r.use, sal: r && r.salary }; }, nid);
   ok(L.st === '노쇼' && L.rc === '회원 개인 사정' && L.lr === '회원 개인 사정 · 연락 없이 불참' && L.use === '차감' && L.sal === '제외', '불참: 예약 사유 + 수업일지 사유·차감·급여 ' + JSON.stringify(L));
-  ok(await pc.locator('.scard:has-text("당일 취소·노쇼") .rsn:has-text("회원 개인 사정")').count() === 1, '카드: 불참 배지 옆 사유');
+  ok(await pc.locator('.sc:has-text("당일 취소·노쇼") .rsn:has-text("회원 개인 사정")').count() === 1, '카드: 불참 배지 옆 사유');
   await pc.evaluate(id => { SF = { kind: 'info', id }; renderAll(); }, nid);
   const i3 = await pc.locator('.panel:has(h3:has-text("당일 취소·노쇼"))').innerText();
   ok(/수업일지 기준/.test(i3) && /정산 제외/.test(i3) && /연락 없이 불참/.test(i3), '상세: 차감(수업일지 기준)·정산 제외·원문');
@@ -72,13 +72,13 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await pc.locator('#sfCode').count() === 1, '수정 화면에 변경 사유 칸');
   await pc.fill('#sfTime', '13:00'); await pc.selectOption('#sfCode', '강사 사정'); await pc.fill('#sfReason', '외부 교육');
   await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
-  ok(await pc.locator('.scard:has-text("13:00") .chip:has-text("변경")').count() === 1 && await pc.locator('.scard:has-text("13:00") .rsn:has-text("강사 사정")').count() === 1, '카드: 변경 배지 + 사유');
+  ok(await pc.locator('.sc:has-text("13:00") em:has-text("변경")').count() === 1 && await pc.locator('.sc:has-text("13:00") .rsn:has-text("강사 사정")').count() === 1, '카드: 변경 배지 + 사유');
   await pc.click('[data-act=schedNew]'); await pc.waitForTimeout(100);
   ok(await pc.locator('#sfCode').count() === 0 && await pc.locator('[data-k=code]').count() === 0, '새 수업 등록은 그대로 간단');
   await pc.click('[data-act=schedCancel]');
   // 5. 일간 보기에도 사유
   await pc.evaluate(d => { schedMode = 'all'; schedSpan = 'day'; sGo(d); renderAll(); }, add(1));
-  ok(await pc.locator('.sday .ev.cx .rsn').count() >= 1, '일간 시간표에도 취소 사유 요약');
+  ok(await pc.locator('.slane .sc.t-cx .rsn').count() >= 1, '일간 시간표에도 취소 사유 요약');
   if (SHOT) await pc.screenshot({ path: SHOT + '/5-일간-취소표시.png' });
   // 6. 모바일 같은 데이터 · 사유 칸
   const m = await br.newPage({ viewport: { width: 420, height: 900 } }); m.on('pageerror', e => errs.push('m:' + e.message));
@@ -125,9 +125,9 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   const fill = await R({ act: 'add', clientId: m2, date: add(1), time: '10:00', len: 50 });
   ok(fill.ok, '취소한 시간에 다른 수업 등록');
   await go(add(1));
-  ok(await pc.evaluate(d => { const k = sDays().indexOf(d); return k >= 0 && document.querySelectorAll('.panel table.grid tbody tr')[0].children[k].querySelectorAll('.scard.cx').length === 0; }, add(1)), 'PC 주간: 다른 수업이 들어오면 취소 표시 가려짐');
+  ok(await pc.evaluate(d => { const L = document.querySelector(`.slane[data-d="${d}"]`); return !!L && L.querySelectorAll('.sc.t-cx').length === 0; }, add(1)), 'PC 주간: 다른 수업이 들어오면 취소 표시 가려짐');
   await pc.evaluate(d => { schedMode = 'all'; schedSpan = 'day'; sGo(d); renderAll(); }, add(1));
-  ok(await pc.locator('.sday .ev.cx').count() === 0, 'PC 일간: 가려짐');
+  ok(await pc.locator('.slane .sc.t-cx').count() === 0, 'PC 일간: 가려짐');
   ok(await pc.evaluate(id => SX.cancels.some(b => b._id === id), a.ids[0]), '취소 기록·사유는 그대로 보관');
   await m.reload(); await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }).catch(async () => { await m.fill('#teamPw', 'step1PW1'); await m.click('#loginForm button'); await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); });
   await m.waitForTimeout(300); await board(add(1));
