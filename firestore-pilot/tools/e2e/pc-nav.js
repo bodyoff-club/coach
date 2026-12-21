@@ -25,7 +25,14 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   T('  사이드바에 BODY OFF GYM·ADMIN 글자 없음', !/BODY|ADMIN/.test(await pg.textContent('#side')));
   T('  선택 = 버터 배경 · 검정 글자', await pg.$eval('#tabs [data-v=list]', e => { const c = getComputedStyle(e); return /gradient/.test(c.backgroundImage) && c.color === 'rgb(33, 33, 36)'; }));
   T('  비선택 = 밝은 회색 글자', await pg.$eval('#tabs [data-v=pass]', e => { const m = getComputedStyle(e).color.match(/\d+/g).map(Number); return m[0] > 190 && m[1] > 190; }));
-  const m = await R(pg, '#main'); T('  본문은 사이드바 오른쪽 24~32px', m.l - s.r >= 24 && m.l - s.r <= 32, m.l - s.r);
+  const m = await R(pg, '#main'); T('  본문은 사이드바 오른쪽 40px', m.l - s.r === 40, m.l - s.r);
+  const hb = await R(pg, 'header.top'); T('  위 여백 28~32 · 오른쪽 40 · 머리글과 본문 같은 좌우선', hb.t >= 28 && hb.t <= 32 && 1440 - hb.r === 40 && hb.l === m.l && hb.r === m.r, [hb, m]);
+  const lgb = (await R(pg, '.slogo')).b, first = await R(pg, '#tabs [data-v=list]'); T('  로고 아래 첫 메뉴까지 40px', first.t - lgb === 40, first.t - lgb);
+  const gaps = await pg.$$eval('#tabs [data-act=nav]', b => b.slice(0, 6).map((x, i, a) => i ? Math.round(x.getBoundingClientRect().top - a[i - 1].getBoundingClientRect().bottom) : null).filter(x => x !== null));
+  T('  메뉴 사이 10~12px', gaps.every(g => g >= 10 && g <= 12), gaps);
+  const setb = await R(pg, '#tabs [data-v=set]'), side0 = await R(pg, '#side'), libb = await R(pg, '#tabs [data-v=lib]');
+  T('  설정은 맨 아래 따로', side0.b - setb.b <= 14 && setb.t - libb.b > 40, [setb, libb.b, side0.b]);
+  T('  로고 아래 글자 없음', await pg.$eval('.slogo', e => !e.textContent.trim()));
   T('  머리글 오른쪽: 관리 인원 · 알림 · 잠그기', await pg.evaluate(() => { const a = ['syncState', 'bellBtn', 'logoutBtn'].map(i => document.getElementById(i).getBoundingClientRect()); return a[0].right <= a[1].left && a[1].right <= a[2].left && a.every(r => r.width > 0); }));
   const hd = await R(pg, 'header.top'); T('  머리글 낮게(≤ 72px)', hd.h <= 72, hd.h);
   await pg.evaluate(() => window.scrollTo(0, 600)); await pg.waitForTimeout(100);
@@ -34,10 +41,14 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   if (SHOT) await pg.screenshot({ path: SHOT + '/5-사이드바-1440.png' });
   // 넓은 모니터: 최대 1600·가운데
   await pg.setViewportSize({ width: 2200, height: 1000 }); await pg.waitForTimeout(150);
-  const w2 = await R(pg, '.wrap'); T('2200: 본문 최대 1600 · 남은 칸 가운데', w2.w === 1600 && Math.abs((w2.l - (16 + 96 + 28)) - (2200 - 28 - w2.r)) <= 2, w2);
+  const w2 = await R(pg, '.wrap'); T('2200: 본문 최대 1600 · 남은 칸 가운데', w2.w === 1600 && Math.abs((w2.l - (16 + 96 + 40)) - (2200 - 40 - w2.r)) <= 2, w2);
   // 1024~1279
   await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(150);
-  s = await R(pg, '#side'); T('1180: 사이드바 84px', s.w === 84, s.w);
+  s = await R(pg, '#side'); T('1180: 사이드바 84px · 여백 줄어듦', s.w === 84 && (await R(pg, '#main')).l - s.r === 28, s.w);
+  for (const hh of [700, 560]) { await pg.setViewportSize({ width: 1440, height: hh }); await pg.waitForTimeout(150);
+    const cut = await pg.evaluate(() => { const t = document.getElementById('tabs'), sd = document.getElementById('side').getBoundingClientRect(); return { sc: t.scrollHeight > t.clientHeight + 1, out: [...t.querySelectorAll('[data-act=nav]')].some(b => b.getBoundingClientRect().bottom > sd.bottom) }; });
+    T(`높이 ${hh}: 메뉴 안 잘림`, !cut.sc && !cut.out, cut); if (SHOT && hh === 700) await pg.screenshot({ path: SHOT + '/8-낮은-화면-700.png' }); }
+  await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(150);
   await pg.fill('#listQ', '가상'); await pg.waitForTimeout(150);
   // 1024 미만 → 아래쪽 내비, 상태 유지
   await pg.setViewportSize({ width: 900, height: 1000 }); await pg.waitForTimeout(200);
