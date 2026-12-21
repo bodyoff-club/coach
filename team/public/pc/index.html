@@ -2063,6 +2063,9 @@ const pStart = p => (p.usage && p.usage.aStart) || (p.startMode === 'after' ? ''
 const pEnd = p => (p.usage && p.usage.aEnd) || (p.startMode === 'after' ? '' : p.end);
 const pName = p => 'PT ' + p.regular + '회' + (+p.service ? ' + 서비스 ' + p.service + '회' : '');
 const pPeriod = p => p.startMode === 'after' && !pStart(p) ? '기존 수강권 소진 후 시작 · 이용기간 ' + p.days + '일' : pStart(p) + ' ~ ' + pEnd(p);
+// [12-21] 이용기간 일수 (시작일·만료일 포함, 홀딩 연장 반영된 만료일 그대로)
+const pDays = p => { const a = pStart(p), b = pEnd(p); return a && b && b >= a ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1 : 0; };
+const pPeriodD = p => pPeriod(p) + (pDays(p) ? ' · ' + pDays(p) + '일' : '');
 const pWait = p => p && p.payState === 'wait';   // [12-20] 미결제(결제대기)
 const waitChip = '<span class="chip warn">미결제</span>';
 const pHeld = (p, d) => { d = d || todayISO(); return !!(p.hold && p.hold[0] <= d && d <= p.hold[1]); };
@@ -2107,7 +2110,7 @@ function passRow(c, p, label, liveOrUp) {
   const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
   const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
   return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
-    <td>${esc(pPeriod(p))}<div class="muted small">${p.startMode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
+    <td>${esc(pPeriodD(p))}<div class="muted small">${p.startMode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
     <td class="num"><b>${u.left}</b>회<div class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService}</div></td><td class="num">${u.used} / ${total}회</td>
     <td>${pWait(p) ? `${waitChip}<div class="muted small">예정 ${won(p.cost)} · ${esc(p.reg || '')} 등록 · 매출 제외</div>` : `${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div>`}</td><td>${esc(staffName(p.coach))}</td>
     <td>${chip(tone, esc(state))}${holdTxt}${stopTxt}</td><td><div class="bar" style="margin:0;gap:4px;flex-wrap:wrap">${acts.join('')}</div></td></tr>`;
@@ -2483,7 +2486,7 @@ function phPassCard(c, p, label, liveOrUp) {
   const u = pUse(p), total = (+p.regular) + (+p.service), st = p.stop, s = pState(p) || '-', sel = passSel && passSel.id === p._id;
   const tone = s === '이용 중' ? 'ok' : s === '예정' || s === '홀딩 중' ? 'gray' : 'red';
   return `<div class="phpc${sel ? ' on' : ''}${liveOrUp ? '' : ' old'}" data-pid="${esc(p._id)}"><div class="phpch"><b>${esc(pName(p))}</b>${pWait(p) ? ' ' + waitChip : ''}<span class="sp"></span><span class="muted small">${esc(label)}</span><span class="phb ${tone}">${esc(s === '예정' ? '이용 예정' : s === '홀딩 중' ? '홀딩' : s)}</span></div>
-    <dl class="phdl"><dt>이용기간</dt><dd>${esc(pPeriod(p))}<span class="muted small"> · ${p.startMode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터'}</span></dd>
+    <dl class="phdl"><dt>이용기간</dt><dd>${esc(pPeriodD(p))}<span class="muted small"> · ${p.startMode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터'}</span></dd>
     <dt>잔여</dt><dd><b>${u.left}회</b> <span class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService} · 사용 ${u.used} / ${total}회</span></dd>
     <dt>결제</dt><dd>${pWait(p) ? `미결제 · 예정 ${won(p.cost)} <span class="muted small">${esc(p.reg || '')} 등록 · 매출 제외</span>` : `${won(p.cost)} <span class="muted small">${esc(p.paid || '')} · ${payText(p)}</span>`}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</dd>
     <dt>등록</dt><dd>${esc(staffName(p.coach))}</dd>
@@ -2496,7 +2499,7 @@ function phDetail(c) {
   const lr = act.reduce((a, p) => a + pUse(p).leftRegular, 0), ls = act.reduce((a, p) => a + pUse(p).leftService, 0), cur = live[0] || up[0];
   if (passSel && passSel.what === 'hist' && LITE && !DETAIL.includes(cid)) setTimeout(() => loadDetail(cid), 0);   // 이용내역을 열 때만 그 회원 기록을 받아요
   const head = `<div class="phdh"><div><h3>${esc(c.name)}</h3><span class="muted small">담당 ${esc(staffName(ownerCode(c)))}</span></div><span class="sp"></span><button class="btn small" data-act="passOpen" data-id="${esc(cid)}">회원 상세</button><button class="btn small" data-act="phClose" aria-label="상세 닫기">닫기</button></div>
-    <div class="phsum"><div><span>총 잔여</span><b>${lr + ls}회</b><em>유료 ${lr} · 서비스 ${ls}</em></div><div><span>현재 이용기간</span><b class="sm">${cur ? esc(pPeriod(cur)) : '—'}</b></div>${sNext(cid) ? `<div><span>다음 예약</span><b class="sm">${sNext(cid)}</b></div>` : ''}</div>
+    <div class="phsum"><div><span>총 잔여</span><b>${lr + ls}회</b><em>유료 ${lr} · 서비스 ${ls}</em></div><div><span>현재 이용기간</span><b class="sm">${cur ? esc(pPeriodD(cur)) : '—'}</b></div>${sNext(cid) ? `<div><span>다음 예약</span><b class="sm">${sNext(cid)}</b></div>` : ''}</div>
     ${al ? `<div class="msg" style="margin:10px 0 0">${esc(PASS_ALERT[al.kind] ? PASS_ALERT[al.kind](al) : '')}</div>` : ''}${note ? `<p class="small" style="margin:10px 0 0">${esc(note)}</p>` : ''}
     ${canPass(c, 'new') && !(PF && PF.cid === cid) ? `<button class="btn primary" data-act="passNew" style="margin-top:12px;width:100%"${passBusy ? ' disabled' : ''}>${DSI.plus}새 수강권 등록</button>` : ''}`;
   const form = PF && PF.cid === cid ? pfView(c) : '';

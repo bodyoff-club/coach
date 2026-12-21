@@ -136,6 +136,7 @@ const A = r => api('adminPW1', r);
   const det = await pg.evaluate(() => { const d = document.getElementById('phDetail'), r = d.getBoundingClientRect(), tb = document.getElementById('phTbl').getBoundingClientRect(); return { txt: d.innerText.replace(/\s+/g, ' '), right: r.left > tb.right - 2, cards: d.querySelectorAll('.phpc').length, btns: [...d.querySelectorAll('.phpc button')].map(b => b.dataset.act) }; });
   t('줄 누르면 오른쪽 상세 패널', det.right && det.txt.includes('가상 회원 05'), det.txt.slice(0, 100));
   t('상세: 전체 수강권·이용기간·총 잔여', det.cards === 2 && /총 잔여 23회/.test(det.txt) && det.txt.includes('유료 22 · 서비스 1') && det.txt.includes('이용기간'), det.txt.slice(0, 300));
+  t('상세: 이용기간 일수(시작·만료일 포함) 표시', /~ \d{4}-\d{2}-\d{2} · 61일/.test(det.txt) && /현재 이용기간 \S+ ~ \S+ · 61일/.test(det.txt), det.txt.slice(0, 400));
   t('상세: 관리 버튼(이용내역·변경 이력·홀딩·중단·수정·삭제)', ['passHist', 'passLog', 'passHold', 'passStop', 'passEdit', 'passDel'].every(a => det.btns.includes(a)), det.btns);
   if (SHOT) await pg.screenshot({ path: SHOT + '/3-상세-패널.png' });
   await pg.click('#phDetail .phpc >> nth=0 >> [data-act=passLog]'); await pg.waitForSelector('#phDetail h3:has-text("변경 이력")');
