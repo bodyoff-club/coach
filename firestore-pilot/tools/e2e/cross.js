@@ -62,7 +62,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await c.waitForSelector('#loginScreen', { state: 'hidden', timeout: 20000 });
   await c.waitForTimeout(1500);
   const btn = c.locator('[data-lesson-ack="' + lessonId + '"]:visible');
-  const pop = c.locator('button', { hasText: '확인할 수업일지' });
+  const pop = c.locator('#lessonPopGo', { hasText: /수업일지 \d+건 보기/ });
   ok(await pop.count() > 0, '회원앱 수업일지 도착 팝업');
   await pop.first().click(); await c.waitForTimeout(1500);
   await c.click('#lessonWaitList [data-lesson-go="' + lessonId + '"]'); await c.waitForTimeout(1000);

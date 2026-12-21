@@ -52,7 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await c.goto(CLUB + '/index.html'); await c.waitForSelector('#member-number', { state: 'visible', timeout: 30000 });
   await c.fill('#member-number', String(cr.memberNo)); await c.fill('#member-password', String(cr.pin)); await c.click('#loginSubmit');
   await c.waitForSelector('#loginScreen', { state: 'hidden', timeout: 30000 }); await c.waitForTimeout(2000);
-  const pop = c.locator('button', { hasText: '확인할 수업일지' });
+  const pop = c.locator('#lessonPopGo', { hasText: /수업일지 \d+건 보기/ });
   ok(await pop.count() > 0, '회원앱 수업일지 도착 표시');
   if (await pop.count()) { await pop.first().click(); await c.waitForTimeout(1500); }
   const go = c.locator('#lessonWaitList [data-lesson-go="' + lessonId + '"]'); if (await go.count()) { await go.first().click(); await c.waitForTimeout(1000); }
