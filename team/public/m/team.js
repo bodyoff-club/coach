@@ -140,7 +140,7 @@
     Object.keys(T.pay || {}).forEach(k => { if (!T.pay[k].loading) delete T.pay[k]; });   // 기록이 바뀌었을 수 있어서 정산 집계는 다시 받아요
     T.lastAll = all; T.lastTm = tm;
     T.raw = all.data; T.notices = tm.notices || []; T.lessonState = tm.lessonState || {}; T.drafts = tm.lessonDrafts || []; T.methods = tm.methods || ['현금', '카드', '계좌이체'];
-    T.role = tm.me.role; T.slot = tm.me.slot; T.gen = tm.me.gen;
+    T.role = tm.me.role; T.slot = tm.me.slot; T.gen = tm.me.gen; T.lsSeen = tm.me.lsSeen || '';
     // 강사 목록
     T.staff = tm.staff.slice(); T.codes = T.staff.map(s => s.code);
     const cI = c => { const k = T.codes.indexOf(c); return k < 0 ? T.codes.indexOf('admin') : k; };
@@ -787,7 +787,13 @@
       logs.sort((p, q) => q.d.localeCompare(p.d));
       return stats(logs, missing);
     };
-    const payNote = () => { const v = PAY[month] || {}; return (v.trial ? box('<b>검증 기간</b><p class=muted>' + Number(month.slice(5)) + '월은 새 시스템 검증 기간이에요. 실제 급여는 기존 방식대로 지급하고, 여기서는 횟수·내역 확인과 시험 마감·해제만 해요. 공식 정산은 2027년 1월 수업부터예요.</p>') : '') + (v.error ? box('<p class=muted>정산 집계를 받지 못했어요. (' + esc(ERR[v.error] || v.error) + ')</p>') : v.loading ? box('<p class=muted>정산 집계를 받는 중이에요…</p>') : ''); };
+    const payAsOf = v => {   // [12-21] 수업일 다음 날 0시 집계 · 확인 뒤 바뀌면 재확인
+      if (!v || !v.coaches) return '';
+      const pend = v.coaches.filter(a => admin || a.slot === T.codes[me()]).reduce((n, a) => n + (a.pending || 0), 0), mine = coachPay(me());
+      return (v.asOf ? '<p class=muted>' + md(v.asOf) + '까지 수업 집계 · 수업일 다음 날 0시에 반영돼요' + (pend ? ' · 오늘 수업 ' + pend + '건은 내일 0시에 들어가요' : '') + '. 회원 확인 여부와는 상관없어요.</p>' : '')
+        + (!admin && mine && mine.ack && !mine.ack.valid ? '<p class=warn>확인한 뒤 정산 ' + esc(mine.ack.why || '내용') + '이 바뀌었어요' + (mine.ack.amount != null ? ' (확인 때 ' + mine.ack.count + '회 · ' + won(mine.ack.amount) + ' → 지금 ' + mine.total + '회 · ' + won((mine.pay.snap || mine.pay).total) + ')' : '') + '. 다시 확인해 주세요.</p>' : '');
+    };
+    const payNote = () => { const v = PAY[month] || {}; return payAsOf(v) + (v.trial ? box('<b>검증 기간</b><p class=muted>' + Number(month.slice(5)) + '월은 새 시스템 검증 기간이에요. 실제 급여는 기존 방식대로 지급하고, 여기서는 횟수·내역 확인과 시험 마감·해제만 해요. 공식 정산은 2027년 1월 수업부터예요.</p>') : '') + (v.error ? box('<p class=muted>정산 집계를 받지 못했어요. (' + esc(ERR[v.error] || v.error) + ')</p>') : v.loading ? box('<p class=muted>정산 집계를 받는 중이에요…</p>') : ''); };
     W.monthlyPage = c => payNote() + mp0(c);
     W.payPage = () => { if (!admin) return ''; const v = PAY[month] || {}; return payNote() + pp0() + (v.closed && detail < 0 ? bt('마감 해제', 'TEAM.payReopen()', 'btn') : ''); };
     /* 금액 (12-17 진우님 Q5~Q13): 서버 계산 결과 그대로 표시 (PC·모바일·CSV 같은 숫자). 확정된 달은 확정 때 금액(snap). */
@@ -810,7 +816,7 @@
       const p = a.pay, out = [];
       if (p.issues.length && !p.snap) out.push('<p class=warn>정산 기준 확인 필요 ' + p.issues.length + '건 · ' + esc([...new Set(p.issues.map(x => x.issue))].join(', ')) + (admin ? ' ' + bt('강사 설정', 'payrollSettings(' + T.cI(a.slot) + ')', 'mini') : '') + '</p>');
       if (p.changed) out.push('<p class=warn>확정 뒤 수업 기록이나 기준이 바뀌었어요. 확정 금액은 그대로이고, 반영하려면 확정 취소 후 다시 확정해 주세요. (현재 계산 ' + won(p.total) + ')</p>');
-      if (p.review && p.review.need) out.push('<p class=warn><span class="pill review">확인필요</span> 정산 예외·수강권 예외 단가/비율·결제금액 0원·수강권 미연결 수업 ' + p.review.need + '건이 있어요. 항목별 상세에서 확인해 주세요.' + (admin && a.slot !== '?' && p.state === 'draft' ? ' ' + bt('확인됨', 'TEAM.payReview(' + payReg(a) + ')', 'mini') : '') + '</p>');
+      if (p.review && p.review.need) out.push('<p class=warn><span class="pill review">확인필요</span> 정산 예외·수강권 예외 단가/비율·결제금액 0원·수강권 미연결·수강권 연결 오류 수업 ' + p.review.need + '건이 있어요. 항목별 상세에서 확인해 주세요.' + (admin && a.slot !== '?' && p.state === 'draft' ? ' ' + bt('확인됨', 'TEAM.payReview(' + payReg(a) + ')', 'mini') : '') + '</p>');
       if (admin && p.costChanged && !p.snap) out.push('<p class=warn>결제금액이 바뀐 수강권 수업 ' + p.costChanged + '건 ' + bt('변경 예상 보기', 'TEAM.payRebase(' + payReg(a) + ')', 'mini') + '</p>');
       return out.join('');
     };
@@ -1273,7 +1279,7 @@
       const peer = cmp ? '<details class="box pad cardio-peer"><summary><span>' + (r.kind === 'youth' ? '일반 청소년과 비교' : '같은 성별·연령과 비교') + '</span> <span class=cardio-caption>참고</span></summary><p class=cardio-peer-value>' + esc(r.pctTxt + (r.lvTxt ? ' · ' + r.lvTxt + ' 등급' : '')) + '</p><p class=cardio-caption>' + esc([r.group, r.fitAge ? (r.kind === 'youth' ? '심폐 나이 (참고) ' : '심폐 나이 ') + r.fitAge + (r.fitAgeSub ? ' (' + r.fitAgeSub + ')' : '') : '', r.kind === 'youth' ? '일반 청소년 자료와 견준 참고값' : ''].filter(Boolean).join(' · ')) + '</p><div class=cardio-peer-track style="--peer-position:' + Math.max(2, Math.min(98, r.pos || 0)) + '%" aria-hidden=true></div><div class=cardio-peer-axis aria-hidden=true><span>낮은 쪽</span><span>높은 쪽</span></div></details>' : '';
       return hero + compare + zones + goal + peer;
     }
-    W.alerts = () => (T.waitingLessons().length ? bt('회원 확인·문의가 필요한 수업 ' + T.waitingLessons().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
+    W.alerts = () => (T.lessonQs().length ? bt('<b>수업 문의 ' + T.lessonQs().length + '건</b> 〉', 'lessonInbox()', 'row hotRow') : '') + (T.lessonNewConf().length ? bt('회원 수업 확인 ' + T.lessonNewConf().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
  
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
@@ -1784,6 +1790,7 @@
         (st.firstAt ? '<small>최초 확인 ' + lsDay(st.firstAt) + ' ' + lsTime(st.firstAt) + '</small>' : '<small>발행 ' + lsDay(st.pubAt) + ' · 요청 ' + lsDay(st.reqAt) + '</small>') +
         (st.confirm === '재확인 필요' ? '<p>바뀐 내용: ' + lsChanges(st.changes) + '</p>' : '') +
         (st.confirms || []).map((c, k) => '<small>' + (k ? '재확인' : '확인') + ' ' + lsDay(c.at) + ' ' + lsTime(c.at) + (c.changes && c.changes.length ? ' · ' + lsChanges(c.changes) : '') + '</small>').join('<br>') +
+        ((st.edits || []).length ? '<details><summary>수정 이력 ' + st.edits.length + '건</summary>' + st.edits.slice().reverse().map(e => '<small>' + lsDay(e.at) + ' ' + lsTime(e.at) + ' · ' + esc(e.by || '') + (e.why ? ' · ' + esc(e.why) : '') + ': ' + (e.ch || []).map(c => esc(c.label) + ' ' + esc(c.b || '없음') + ' → ' + esc(c.a || '없음')).join(' · ') + '</small>').join('<br>') + '</details>' : '') +
         (mine && st.confirm !== '확인 완료' ? '<div class=line>' + bt('다시 알림', "lessonPub(['" + id + "']).then(()=>lessonView('" + id + "'))", 'mini') + '</div>' : '')) +
       box(row('문의', '<span class="' + (LS_CLS[st.inquiry] || 'stage') + '">' + st.inquiry + '</span>') +
         ((st.inquiries || []).map(q => '<hr><small>' + lsDay(q.at) + ' · ' + (q.cat === '차감' ? '<b>차감 문의</b>' : '수업 문의') + '</small><p>' + esc(q.text) + '</p>' +
@@ -1797,13 +1804,27 @@
   };
   // 할 일: 확인이 끝나지 않은 수업 + 답변 안 한 문의. 대표는 모든 회원(차감 문의 포함), 강사는 담당 회원
   T.waitingLessons = () => Object.keys(T.lessonState).map(id => Object.assign({ id }, T.lessonState[id])).filter(x => (x.confirm !== '확인 완료' || x.inquiry === '문의 접수') && (admin || own(T.cIdx[x.clientId]) === me()));
+  /* [12-21 진우님] 수업 문의(답변 전)만 관리 항목으로 강조 · 회원 미확인은 참고 정보(자동으로 다시 알리지 않음) · 회원이 확인하면 담당 강사에게 알림
+     읽음 시각은 서버에 강사별로 하나(tlesson act 'seen') → PC·모바일 같은 값. 처음엔 최근 7일만 */
+  if (!document.getElementById('teamLsq')) document.head.insertAdjacentHTML('beforeend', '<style id=teamLsq>.row.hotRow{background:#fdeceb;color:#a1261b}</style>');
+  T.lessonQs = () => T.waitingLessons().filter(x => x.inquiry === '문의 접수').sort((a, b) => (b.debitQ - a.debitQ) || String(a.date).localeCompare(String(b.date)));
+  T.lessonUnconf = () => T.waitingLessons().filter(x => x.confirm !== '확인 완료').sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  T.lessonNewConf = () => { const since = T.lsSeen || new Date(Date.now() - 7 * 864e5).toISOString(); return Object.keys(T.lessonState).map(id => Object.assign({ id }, T.lessonState[id])).filter(x => x.confirmAt && x.confirmAt > since && own(T.cIdx[x.clientId]) === me()).sort((a, b) => String(b.confirmAt).localeCompare(String(a.confirmAt))); };
+  window.lessonSeen = async () => { try { const r = await rpc({ op: 'tlesson', act: 'seen' }); T.lsSeen = r.lsSeen || new Date().toISOString(); toast('읽음으로 표시했어요'); } catch (e) { alert(errMsg(e)); } draw(); };
+  const lsQBox = x => { const i = T.cIdx[x.clientId], q = (x.inquiries || []).filter(q => !q.answer).pop(); return box(row(esc(names[i] || '') + ' · ' + md(x.date) + ' 수업', '<span class=warn>' + (x.debitQ ? '차감 ' : '') + '문의 접수</span>') + (q ? '<p>' + esc(q.text) + '</p><small>' + lsDay(q.at) + ' ' + lsTime(q.at) + '</small>' : '') + '<div class=line>' + bt('답변하기', "lessonView('" + x.id + "')", 'mini hot') + bt('수업일지 보기', 'sheet.close();go(1);openMember(' + i + ');tab(1)', 'mini') + '</div>'); };
+  const lsCBox = x => { const i = T.cIdx[x.clientId]; return '<div class=line><span class=done>확인</span><small class=grow>' + esc(names[i] || '') + ' · ' + md(x.date) + ' 수업 · ' + lsDay(x.confirmAt) + ' ' + lsTime(x.confirmAt) + (x.confirms && x.confirms.length > 1 ? ' 재확인' : '') + '</small></div>'; };
+  T.memoLessons = () => {   // 메모 탭 맨 위: 수업 문의(수업일지와 연결) + 회원 수업 확인 알림
+    const qs = T.lessonQs().filter(x => own(T.cIdx[x.clientId]) === me()), nc = T.lessonNewConf();
+    return (qs.length ? '<h2>수업 문의 ' + qs.length + '건</h2>' + qs.map(lsQBox).join('') : '') +
+      (nc.length ? '<h2>회원 수업 확인 ' + nc.length + '건</h2>' + box(nc.map(lsCBox).join('') + bt('모두 읽음', 'lessonSeen()', 'mini')) : '');
+  };
   window.lessonInbox = () => {
-    const list = T.waitingLessons().sort((a, b) => (b.debitQ - a.debitQ) || String(a.date).localeCompare(String(b.date)));
-    const resend = list.filter(x => x.confirm !== '확인 완료').map(x => x.id);
-    panel('회원 확인·문의가 필요한 수업', (resend.length ? bt('확인 안 된 ' + resend.length + '건 모두 다시 알림', 'lessonPub(' + JSON.stringify(resend).replaceAll('"', "'") + ').then(lessonInbox)', 'btn') : '') +
-      (list.map(x => { const i = T.cIdx[x.clientId], q = (x.inquiries || []).filter(q => !q.answer).pop(); return box(row(esc(names[i] || '') + ' · ' + md(x.date), '<span class="' + (LS_CLS[x.confirm] || 'stage') + '">' + x.confirm + '</span>' + (x.inquiry === '문의 접수' ? ' <span class=warn>' + (x.debitQ ? '차감 ' : '') + '문의 접수</span>' : '')) +
-        (q ? '<p>' + esc(q.text) + '</p>' : x.confirm === '재확인 필요' ? '<small>' + lsChanges(x.changes) + '</small>' : '<small>요청 ' + lsDay(x.reqAt) + '</small>') +
-        '<div class=line>' + bt(q ? '답변하기' : '확인 기록', "lessonView('" + x.id + "')", 'mini') + (x.confirm !== '확인 완료' ? bt('다시 알림', "lessonPub(['" + x.id + "']).then(lessonInbox)", 'mini') : '') + '</div>'); }).join('') || '<p class=muted>확인·답변을 기다리는 수업이 없어요.</p>'));
+    const qs = T.lessonQs(), nc = T.lessonNewConf(), un = T.lessonUnconf();
+    panel('수업 문의·회원 확인',
+      '<h2>수업 문의 ' + qs.length + '건</h2>' + (qs.map(lsQBox).join('') || '<p class=muted>답변을 기다리는 문의가 없어요.</p>') +
+      (nc.length ? '<h2>회원 수업 확인 ' + nc.length + '건</h2>' + box(nc.map(lsCBox).join('') + bt('모두 읽음', 'lessonSeen().then(lessonInbox)', 'mini')) : '') +
+      '<details><summary>회원 미확인 수업 ' + un.length + '건 (참고)</summary><p class=muted>참고용이에요. 회원 확인은 수강권 차감·급여 정산에 영향을 주지 않고, 자동으로 다시 알리지 않아요.</p>' +
+      (un.map(x => { const i = T.cIdx[x.clientId]; return box(row(esc(names[i] || '') + ' · ' + md(x.date), '<span class="' + (LS_CLS[x.confirm] || 'stage') + '">' + x.confirm + '</span>') + (x.confirm === '재확인 필요' ? '<small>' + lsChanges(x.changes) + '</small>' : '<small>요청 ' + lsDay(x.reqAt) + '</small>') + '<div class=line>' + bt('확인 기록', "lessonView('" + x.id + "')", 'mini') + bt('다시 알림', "lessonPub(['" + x.id + "']).then(lessonInbox)", 'mini') + '</div>'); }).join('') || '<p class=muted>없어요.</p>') + '</details>');
   };
   T.newSelfPain = () => ids.filter(i => own(i) === me() && data[i].p.some(x => x.state === '대기'));
   window.newSelfPain = T.newSelfPain;

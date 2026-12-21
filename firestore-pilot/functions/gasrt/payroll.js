@@ -94,6 +94,7 @@ function payReviewOf_(l) {
   if (l.ov && reg) out.push({ k: 'O:' + l.passId + ':' + l.ov.kind + ':' + l.ov.value + ':' + l.ov.from, t: '수강권 예외 ' + (l.ov.kind === 'pct' ? l.ov.value + '%' : '회당 기준 ' + l.ov.value + '원') });
   if (l.zero && reg) out.push({ k: 'Z:' + l.passId + (l.zero === true ? '' : ':' + l.zero), t: '결제금액 0원' });
   if (l.unlinked) out.push({ k: 'U:' + l.id, t: '수강권 미연결' });
+  if (l.nopass) out.push({ k: 'N:' + l.id, t: '수강권 연결 오류 (차감 수업에 쓸 수강권 없음)' });   // [12-21] 차감 수업인데 배정된 수강권이 없음 (잔여 없음·만료·홀딩·환불 대기 등)
   return out;
 }
 function payReviewSeen_() {
@@ -109,9 +110,14 @@ function payMonth_(ym) {
   const books = schedLive_('bookings');
   books.forEach(function (b) { if (b.clientId && b.type !== '개인일정') bk[b.clientId + '|' + b.date] = b; });
   const get = function (slot, gen) { const k = payKey_(slot, gen); return by[k] || (by[k] = { slot: slot, gen: gen, logs: [], missing: [] }); };
+  /* [12-21 진우님] 정산 자동 집계 = 수업일 다음 날 00시(KST): 오늘 수업은 내일 0시부터 들어가요(그 전엔 '집계 예정'으로만 셈).
+     다음 달 1일 0시가 되면 전월 마지막 날 수업까지 들어가요. 회원 확인 여부와는 상관없어요. 늦게 쓰거나 고친 일지도 실제 수업일 기준.
+     따로 돌리는 집계 작업이 없어서(볼 때 계산) 같은 수업이 두 번 들어가는 일이 없어요 — 수업 1건 = 일지 1건(회원·날짜당 1개). */
+  const pend = {};
   trainingNow_().forEach(function (r) {
     if (!r.kind || String(r.date || '').slice(0, 7) !== ym) return;   // 일반 운동기록(수업 유형 없음)·임시저장은 정산에 넣지 않아요
     const b = bk[r.clientId + '|' + r.date];
+    if (String(r.date) >= today) { const ps = String(r.teacher || r.payTo || (b && b.coach) || r.coach || '?'); pend[ps] = (pend[ps] || 0) + 1; return; }
     // 지급 대상 = 대표 지정 → 일지 저장 때 고정한 강사(예약 강사, 예약 없으면 작성 강사) → (예전 기록) 예약 강사 → 담당 강사
     var slot = String(r.teacher || r.payTo || (b && b.coach) || r.coach || ''), gen = Number(r.teacher ? r.teacherGen : r.payTo ? r.payToGen : b && b.coach ? b.gen : r.gen) || 0;
     const src = r.teacher ? '대표 지정' : r.payTo ? (r.paySrc || '예약 강사') : b && b.coach ? '예약 강사' : '담당 강사';
@@ -119,7 +125,7 @@ function payMonth_(ym) {
     const p = r.passId ? passes[r.passId] : null, bs = r.passId && r.basis ? r.basis : null;
     const l = { id: r._id, date: r.date, clientId: r.clientId, name: names[r.clientId] || String(r.name || ''), kind: r.kind, status: r.status || '진행', use: r.use || '', salary: r.salary || '',
       passId: r.passId || '', passType: bs ? (bs.passType === 'migrate' ? '이관' : '신규') : '', regular: bs && bs.regular != null ? Number(bs.regular) : null, unit: bs && bs.unit != null ? Number(bs.unit) : null,
-      unlinked: !!r.unlinked, slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
+      unlinked: !!r.unlinked, nopass: lessonDebit_(r) && !r.passId && !r.unlinked, slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
     l.cat = !payPaid_(r) ? 'none' : !payAttended_(r) ? 'noshow' : payType_(r.kind);
     if (p) {   // [12-18] 정산 예외·오버라이드·0원 (확인필요 배지용, 오버라이드 회당 기준은 계산에 씀)
       const ov = payOvOf_(p, ym); if (ov) { l.ov = ov; if (ov.kind === 'unit' && bs) { l.unitBase = l.unit; l.unit = ov.value; } }
@@ -135,7 +141,7 @@ function payMonth_(ym) {
   });
   const offs = schedLive_('agenda');
   books.forEach(function (b) {
-    if (!b.clientId || !b.coach || String(b.date || '').slice(0, 7) !== ym || b.date > today) return;   // 상담 회원 체험·개인일정·센터 회의는 수업일지 대상이 아니에요
+    if (!b.clientId || !b.coach || String(b.date || '').slice(0, 7) !== ym || b.date >= today) return;   // 오늘 예약은 내일 0시부터 '미작성'으로 봐요   // 상담 회원 체험·개인일정·센터 회의는 수업일지 대상이 아니에요
     if (b.type === '개인일정' || schedDone_(b) || schedOff_(b.coach, b.date, offs)) return;
     get(String(b.coach), Number(b.gen) || staffRow_(String(b.coach)).gen).missing.push({ id: b._id, date: b.date, time: b.time || '', clientId: b.clientId, name: names[b.clientId] || String(b.name || '') });
   });
@@ -147,9 +153,12 @@ function payMonth_(ym) {
     a.sig = paySig_(a.logs, a.missing);
     if (a.slot === '?') { a.alias = '강사 불분명'; a.past = false; a.setting = { pay: null, from: '' }; }
     else { const s = staffRow_(a.slot); a.alias = s.gen === a.gen ? s.alias : s.defName + ' (이전 계정 ' + a.gen + ')'; a.past = s.gen !== a.gen; a.setting = paySettingOf_(a.slot, a.gen, ym); }
-    const ack = payRow_('ack~' + ym + '~' + k);
-    a.ack = ack ? { at: ack.at, by: ack.by, count: ack.count, valid: ack.sig === a.sig } : null;   // 확인 뒤 기록이 바뀌면 다시 확인해야 해요
     payAmounts_(a, ym);
+    a.pending = pend[a.slot] || 0;
+    // 확인 뒤 횟수(기록)나 세전 금액이 바뀌면 다시 확인해야 해요 (예전 확인은 금액 없이 횟수만 비교)
+    const ack = payRow_('ack~' + ym + '~' + k);
+    if (ack) { const cntOk = ack.sig === a.sig, amtOk = ack.amount == null || Number(ack.amount) === Number(a.pay.total); a.ack = { at: ack.at, by: ack.by, count: ack.count, amount: ack.amount == null ? null : Number(ack.amount), valid: cntOk && amtOk, why: !cntOk ? '횟수' : !amtOk ? '금액' : '' }; }
+    else a.ack = null;
     return a;
   });
 }
@@ -196,7 +205,8 @@ function payView_(ym, who, rows) {
   const close = payRow_('close~' + ym), cur = today_().slice(0, 7), lg = payRow_('log~' + ym);
   const live = all.filter(function (a) { return a.logs.length; });
   const ready = live.every(function (a) { return a.slot !== '?' && a.ack && a.ack.valid && !a.pay.issues.length; }) && all.every(function (a) { return !a.missing.length; }) && live.length > 0 && ym < cur;
-  return { ok: true, ym: ym, trial: payTrial_(ym), officialFrom: PAY_OFFICIAL_FROM_, from: payFrom_(), closed: !!(close && close.closed), close: close ? { at: close.at, by: close.by, trial: !!close.trial, log: isAdmin ? (close.log || []) : [] } : null,
+  const td = today_(), asOf = ym < cur ? '' : addDays_(td, -1);   // [12-21] 이번 달은 어제 수업까지 집계 (지난달은 끝까지)
+  return { ok: true, ym: ym, asOf: asOf, today: td, trial: payTrial_(ym), officialFrom: PAY_OFFICIAL_FROM_, from: payFrom_(), closed: !!(close && close.closed), close: close ? { at: close.at, by: close.by, trial: !!close.trial, log: isAdmin ? (close.log || []) : [] } : null,
     ready: isAdmin ? ready : undefined, coaches: list.map(function (a) { const o = Object.assign({}, a, { pay: Object.assign({}, a.pay) }); if (!isAdmin) delete o.pay.recLog; return o; }),
     total: isAdmin ? all.reduce(function (s, a) { return s + (a.pay.snap ? a.pay.snap.total : a.pay.total); }, 0) : undefined, log: isAdmin && lg ? lg.log || [] : [] };
 }
@@ -250,7 +260,11 @@ function teamPay_(req, who) {
       const me = staffRow_(who.slot), a = payMonth_(ym).filter(function (x) { return x.slot === who.slot && x.gen === me.gen; })[0];
       if (!a || !a.logs.length) throw new Error('NO_LOGS');
       if (a.missing.length) throw new Error('MISSING_LOGS');
-      teamSave_('payroll', 'ack~' + ym + '~' + payKey_(a.slot, a.gen), { kind: 'ack', ym: ym, slot: a.slot, gen: a.gen, count: a.total, sig: a.sig, at: now, by: who.slot });
+      const was = payRow_('ack~' + ym + '~' + payKey_(a.slot, a.gen));
+      if (was && was.sig === a.sig && Number(was.amount) === Number(a.pay.total)) return payView_(ym, who);   // 이미 같은 내용으로 확인함 (두 번 눌러도 한 번)
+      teamSave_('payroll', 'ack~' + ym + '~' + payKey_(a.slot, a.gen), { kind: 'ack', ym: ym, slot: a.slot, gen: a.gen, count: a.total, amount: a.pay.total, sig: a.sig, at: now, by: who.slot });
+      // [12-21] 대표에게 '확인 완료' 전달 (대표 알림)
+      if (typeof notice_ === 'function') notice_('급여 확인 완료', { slot: a.slot, coach: a.alias, ym: ym, by: who.slot, detail: ym + ' · 인정 ' + a.total + '회 · 세전 ' + String(a.pay.total).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + (was ? ' (재확인)' : '') });
       return payView_(ym, who);
     }
     adminOnly_(who);

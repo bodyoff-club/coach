@@ -89,7 +89,8 @@ function teamAll_(who, chg) {
   const isAdmin = who.role === 'admin', mine = staffRow_(who.slot);
   const staff = teamCodes_().map(function (c) { return publicStaff_(staffRow_(c), isAdmin); });   // 강사는 다른 강사의 급여 설정을 받지 않아요
   const mineIds = {}; if (!isAdmin) crow_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
-  const r = { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color }, staff: staff, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
+  const r = { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color, lsSeen: String(rawStaff_(who.slot).lsSeen || '') },   // lsSeen = [12-21] 회원 수업 확인 알림을 마지막으로 본 시각 (PC·모바일 같은 값)
+    staff: staff, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
   if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot); });   // 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   if (want('notices')) r.notices = isAdmin ? crow_('notices').slice(-200) : [];
   if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
@@ -936,11 +937,15 @@ function lessonStates_(visible) {
     const r = tr[p._id]; if (!r || !visible(r.clientId)) return;
     const d = lessonDetail_(r);
     out[p._id] = Object.assign({ clientId: r.clientId, date: r.date, kind: d.kind, debit: d.debit, coach: d.coach }, lessonStatus_(d, p, acks[p._id] || []));
+    if (Array.isArray(r.editLog) && r.editLog.length) out[p._id].edits = r.editLog.slice(-10).map(function (e) { return { at: e.at, by: e.byName || e.by, ch: (e.ch || []).map(function (c) { return { label: c.label, b: String(c.b).slice(0, 80), a: String(c.a).slice(0, 80) }; }), why: e.why || '' }; });
   });
   return out;
 }
-function lessonPublish_(req, who) {   // act: 'publish' (발행·다시 알림) | 'unpublish' | 'answer' (문의 답변) | 'draft' · 'undraft' (임시저장) | 'complete' (수업 완료 및 전송)
+function lessonPublish_(req, who) {   // act: 'publish' (발행·다시 알림) | 'unpublish' | 'answer' (문의 답변) | 'draft' · 'undraft' (임시저장) | 'complete' (수업 완료 및 전송) | 'seen' (회원 확인 알림 읽음)
   if (req.act === 'answer') return lessonAnswer_(req, who);
+  if (req.act === 'seen') {   // [12-21] 담당 강사가 '회원 수업 확인' 알림을 읽음 — 강사(자리)마다 시각 하나만 남겨요 (PC·모바일 같은 값)
+    const at = new Date().toISOString(); writeStaff_(who.slot, { lsSeen: at }); return { ok: true, lsSeen: at };
+  }
   if (req.act === 'draft' || req.act === 'undraft') return lessonDraft_(req, who);
   if (req.act === 'complete') return lessonComplete_(req, who);
   const ids = (Array.isArray(req.ids) ? req.ids : []).map(String).slice(0, 200); if (!ids.length) throw new Error('BAD_REQ');
@@ -958,7 +963,13 @@ function lessonPublish_(req, who) {   // act: 'publish' (발행·다시 알림) 
     ops.push({ op: 'put', id: id, data: { clientId: r.clientId, at: cur ? cur.at : now, by: cur ? cur.by : who.slot, reqAt: now, log: log } });
   });
   if (ops.length) { applyOps_('lessonpub', ops); bumpCols_(['lessonpub']); }
-  return { ok: true, n: ops.length };
+  /* [12-21 진우님] 미확인 수업의 반복 알림은 자동으로 보내지 않아요. 강사가 직접 '다시 알림'을 누른 경우만 회원 알림함에 한 번 더 (같은 수업은 하루 1번까지) */
+  var sent = 0;
+  if (req.act !== 'unpublish' && typeof inboxAdd_ === 'function') ids.forEach(function (id) {
+    if (!pubs[id]) return;   // 처음 발행은 알림 기능이 '수업일지 도착'으로 보내요
+    if (inboxAdd_(tr[id].clientId, 'lesson', 'lesson~' + id + '~re~' + today_(), '📒 수업 내용을 확인해 주세요', nDate_(tr[id].date) + ' 수업일지를 확인해 주세요.', { v: 'lesson', id: id })) sent++;
+  });
+  return { ok: true, n: ops.length, sent: sent };
 }
 function lessonAnswer_(req, who) {   // 담당 강사·대표가 문의에 답변 (확인 기록은 그대로)
   const id = String(req.id || ''), qid = String(req.qid || ''), text = String(req.text || '').trim().slice(0, 500);
@@ -1014,6 +1025,11 @@ function lessonDraft_(req, who) {
   teamSave_('lessondrafts', id, { clientId: cid, name: c.name, date: rec.date, rec: rec, by: who.slot, byName: staffRow_(who.slot).alias, at: new Date().toISOString() });
   return { ok: true, id: id };
 }
+const LESSON_EDIT_KEYS_ = [['date', '수업 날짜'], ['kind', '수업 유형'], ['status', '진행 여부'], ['use', '차감'], ['salary', '급여 인정'], ['reason', '사유'], ['ex', '운동 내용'], ['sets', '세트'], ['rpe', '운동 강도'], ['mins', '수업 시간'], ['painNote', '통증 메모'], ['vas', '통증'], ['coachMemo', '강사 메모']];
+function lessonEditDiff_(a, b) {
+  const v = function (x) { return x == null ? '' : String(x); };
+  return LESSON_EDIT_KEYS_.filter(function (k) { return v(a[k[0]]) !== v(b[k[0]]); }).map(function (k) { return { k: k[0], label: k[1], b: v(a[k[0]]).slice(0, 300), a: v(b[k[0]]).slice(0, 300) }; });
+}
 function lessonComplete_(req, who) {
   const rec0 = req.rec || {}, cid = String(req.clientId || rec0.clientId || ''), c = lessonOwned_(cid, who);
   const rec = lessonClean_(rec0, true), all = crow_('training'), now = new Date().toISOString();
@@ -1027,6 +1043,11 @@ function lessonComplete_(req, who) {
   const coach = (old && old.coach) || ownerOf_(c) || who.slot;
   const doc = Object.assign({ clientId: cid, name: c.name }, rec, { coach: coach, gen: (old && old.gen) || staffRow_(coach).gen, by: 'coach', doneBy: who.slot, reqId: reqId || (old && old.reqId) || '', updatedAt: now, doneAt: (old && old.doneAt) || now });
   if (old) LESSON_KEEP_.forEach(function (k) { if (old[k] != null && old[k] !== '') doc[k] = old[k]; });
+  if (old) {   // [12-21 진우님] 수정 이력 보존: 바뀐 항목의 전후 값을 일지에 쌓아요 (지우지 않음, 최근 50개). 같은 내용 재전송은 남기지 않아요
+    const ch = lessonEditDiff_(old, doc), hist = Array.isArray(old.editLog) ? old.editLog.slice() : [];
+    if (ch.length) hist.push({ at: now, by: who.slot, byName: staffRow_(who.slot).alias, ch: ch, why: String(req.why || '').trim().slice(0, 200), qid: String(req.qid || '').slice(0, 40) });
+    if (hist.length) doc.editLog = hist.slice(-50);
+  }
   const mkey = function (r) { return [r.date, r.kind, r.status, r.use].join('|'); };
   if (old && old.passId && mkey(old) === mkey(doc)) { doc.passId = old.passId; if (old.basis) doc.basis = old.basis; }   // 차감에 관계없는 수정은 배정·정산 기준 그대로
   crow_('passes');
