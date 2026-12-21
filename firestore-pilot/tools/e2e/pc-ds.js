@@ -13,8 +13,8 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
   await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', 'adminPW1'); await pg.click('[data-act=login]');
   await pg.waitForSelector('#listTbl table.grid tbody tr.click', { timeout: 20000 }); await pg.waitForTimeout(1500);
   T('머리글 BODY OFF GYM + ADMIN', (await pg.textContent('.brand h1')) === 'BODY OFF GYM' && (await pg.textContent('#roleBadge')) === 'ADMIN' && await pg.isVisible('#roleBadge'));
-  T('메뉴 첫 탭 = 회원 관리(선택)', (await pg.textContent('#tabs [data-v=list]')) === '회원 관리' && (await pg.getAttribute('#tabs [data-v=list]', 'aria-selected')) === 'true');
-  T('회원 관리 = main.ds · 넓은 화면', await pg.evaluate(() => $('main').classList.contains('ds') && document.body.classList.contains('wide')));
+  T('메뉴 첫 탭 = 회원 관리(선택)', (await pg.textContent('#tabs [data-v=list]')).trim() === '회원관리' && (await pg.getAttribute('#tabs [data-v=list]', 'aria-selected')) === 'true');
+  T('회원 관리 = main.ds · 사이드바', await pg.evaluate(() => $('main').classList.contains('ds') && document.body.classList.contains('hasnav')));
   // 메모리에서만 상태 만들기: 주의(피로 9)·새 통증 신고·과제 곧 종료·시합
   await pg.evaluate(() => {
     const vis = visClients(), td = todayISO();
@@ -27,7 +27,7 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
   const L = await rect(pg, '#listSum .dcard'), R = await rect(pg, '.ckcard');
   T('1440: 오늘의 컨디션 왼쪽 · 확인할 사항 오른쪽 같은 줄', L.r < R.l && Math.abs(L.t - R.t) <= 1 && Math.abs(L.b - R.b) <= 1, [L, R]);
   const tblTop = (await rect(pg, '#listTbl')).t;
-  T('1440: 회원 표가 첫 화면 위쪽 절반 안에서 시작', tblTop < 560, tblTop);
+  T('1440: 회원 표가 첫 화면 위쪽에서 시작', tblTop < 600, tblTop);
   const rows = await pg.$$eval('.ckrow', b => b.map(x => ({ k: x.dataset.v, n: x.querySelector('.ckn').textContent })));
   console.log('확인할 사항', JSON.stringify(rows));
   T('확인할 사항 = 통증·과제 + 있을 때만 주의·시합', ['pain', 'task', 'danger', 'match'].every(k => rows.some(r => r.k === k)) && rows[0].k === 'pain' && rows[1].k === 'task');
@@ -74,12 +74,12 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
   await pg.click('.modetabs [data-v=lead]'); await pg.waitForTimeout(150);
   T('상담 회원: 제목 줄 유지·회원 추가 없음·표', !(await pg.$('.dsh [data-act=toggleAdd]')) && !!(await pg.$('#listSum')) && (await pg.textContent('.dsh h2')) === '회원 관리');
   await pg.click('.modetabs [data-v=member]'); await pg.waitForTimeout(150);
-  // 회원 상세·다른 탭은 예전 디자인
+  // 회원 상세·다른 탭도 공통 디자인(12-21 2차)
   await pg.click('#listTbl tbody tr.click td.cname'); await pg.waitForTimeout(300);
-  T('회원 상세 = 예전 디자인(ds 없음, 넓은 화면 아님)', await pg.evaluate(() => view === 'detail' && !$('main').classList.contains('ds') && !document.body.classList.contains('wide')));
+  T('회원 상세 = 공통 디자인(ds)', await pg.evaluate(() => view === 'detail' && $('main').classList.contains('ds')));
   for (const v of ['pass', 'sched', 'pay', 'app', 'lib', 'set']) {
     await pg.click(`#tabs [data-v=${v}]`); await pg.waitForTimeout(250);
-    T(`  ${v} 탭 = 예전 디자인`, await pg.evaluate(() => !$('main').classList.contains('ds')));
+    T(`  ${v} 탭 = 공통 디자인(ds)`, await pg.evaluate(() => $('main').classList.contains('ds')));
   }
   await pg.click('#tabs [data-v=list]'); await pg.waitForTimeout(200);
   T('다시 회원 관리 = ds', await pg.evaluate(() => $('main').classList.contains('ds')));

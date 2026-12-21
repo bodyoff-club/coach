@@ -261,20 +261,64 @@ html.embed, .embed body { background: #eae9e5; }
              · .dsh(제목 줄) · .dcard(어두운 요약 카드) · .ckcard(확인할 사항 목록) · .ltool(검색·필터·날짜 툴바) · .vsep(세로 구분선) */
 :root { --ds-ink: #212124; --ds-ink2: #313135; --ds-butter: #ffdb62; --ds-butter2: #ffec9e; --ds-butter-soft: #fff6d5; --ds-soft: #f6f5f1; --ds-soft2: #efede8;
   --ds-line: #e8e6e0; --ds-line2: #dcd9d2; --ds-muted: #77736b; --ds-red: #ff7366; --ds-orange: #ffaf46; --ds-green: #42bc83; --ds-gray: #bbbcc3; --wrapW: 1100px; }
-body.wide { --wrapW: 1640px; }
-.wrap, .brand, nav.tabs { max-width: var(--wrapW); }
-/* 머리글 (모든 탭 공통) */
-header.top { padding-top: 8px; }
-.brand { align-items: center; gap: 10px; }
-.brand h1 { font-size: 23px; font-weight: 900; letter-spacing: -.01em; color: var(--ds-ink); line-height: 1.3; }
+.wrap, .brand { max-width: var(--wrapW); }
+/* ── 내비게이션 (12-21 · TEAM 모바일 하단 내비와 같은 컨셉) ──
+   1280 이상 = 왼쪽 플로팅 사이드바 96px · 1024~1279 = 84px · 1024 미만 = 아래쪽 플로팅 내비(회원관리·수강권·스케줄·정산·더보기)
+   CSS 만으로 바뀌어요(새로고침·다시 그리기 없음, 지금 메뉴·입력 상태 그대로). 메뉴 버튼은 늘 #tabs 안 [data-act=nav][data-v=…] */
+:root { --wrapW: 1600px; --sideW: 96px; --sideGap: 16px; --navGap: 28px; }
+.side { display: none; }
+body.hasnav .side { display: flex; }
+.side { position: fixed; z-index: 30; top: var(--sideGap); bottom: var(--sideGap); left: max(var(--sideGap), env(safe-area-inset-left, 0px)); width: var(--sideW); flex-direction: column; align-items: center; gap: 14px;
+  background: linear-gradient(170deg, #313135, #1e1e21); border-radius: 26px; padding: 14px 0 12px; box-shadow: 0 10px 28px rgba(28, 24, 20, .18), 0 2px 6px rgba(28, 24, 20, .08); }
+.slogo { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.slogo img { height: 27px; width: auto; display: block; margin-left: 2px; }
+#tabs { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 0 9px; overflow-y: auto; scrollbar-width: none; flex: 1; min-height: 0; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs .navx { display: contents; }
+#tabs button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 2px 10px; border-radius: 18px; cursor: pointer;
+  color: #cfccc6; font-family: var(--font); font-size: 13.5px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; white-space: nowrap; text-align: center; transition: background .15s, color .15s, transform .15s; }
+#tabs button svg { width: 26px; height: 26px; flex: none; }
+#tabs button:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+#tabs button:active { transform: scale(.96); }
+#tabs button:focus-visible { outline: 2px solid var(--ds-butter); outline-offset: 1px; }
+#tabs button[aria-selected="true"], #tabs .navmore[aria-current="true"] { background: linear-gradient(125deg, var(--ds-butter2), #ffdb5e); color: var(--ds-ink); font-weight: 800; }
+#tabs .navmore { display: none; }
+body.hasnav { padding-left: calc(max(var(--sideGap), env(safe-area-inset-left, 0px)) + var(--sideW) + var(--navGap)); padding-right: var(--navGap); }
+@media (min-width: 1024px) and (max-width: 1279px) { :root { --sideW: 84px; --navGap: 24px; } #tabs { padding: 0 7px; } #tabs button { font-size: 12.5px; } }
+@media (max-width: 1023px) {
+  body.hasnav { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+  body.hasnav .side { top: auto; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto;
+    flex-direction: row; padding: 8px; border-radius: 26px; }
+  .slogo { display: none; }
+  #tabs { flex-direction: row; padding: 0; gap: 4px; overflow: visible; }
+  #tabs button { flex: 1 1 0; min-width: 0; padding: 9px 2px 8px; font-size: 12.5px; }
+  #tabs .navmore { display: flex; }
+  #tabs .navx { display: none; position: absolute; right: 8px; bottom: calc(100% + 10px); width: 220px; flex-direction: column; gap: 4px; padding: 8px; background: #2a2a2e; border-radius: 22px; box-shadow: 0 10px 28px rgba(28, 24, 20, .25); }
+  body.navmore #tabs .navx { display: flex; }
+  #tabs .navx button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: 14.5px; }
+  #tabs .navx button svg { width: 22px; height: 22px; }
+  .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+}
+/* 머리글 (모든 탭 공통): BODY OFF GYM + 배지 · 오른쪽 관리 인원 · 알림 · 잠그기. 낮게 */
+header.top { margin: 0 0 18px; padding: 12px 0 10px; border-bottom: 1px solid var(--ds-line); box-shadow: none; }
+body:not(.hasnav) header.top { margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px))); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { align-items: center; gap: 10px; flex-wrap: nowrap; }
+.brand h1 { font-size: 23px; font-weight: 900; letter-spacing: -.01em; color: var(--ds-ink); line-height: 1.3; white-space: nowrap; }
 .brand .rolebadge { background: var(--ds-butter); color: var(--ds-ink); font-size: 11px; font-weight: 900; letter-spacing: .05em; padding: 3px 8px; border-radius: 7px; }
-.brand #syncState { color: #4a4740; font-size: 14px; font-weight: 500; }
-.brand #logoutBtn { display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; border-color: var(--ds-line2); padding: 7px 14px; font-size: 14px; font-weight: 700; color: var(--ds-ink); }
-.brand #logoutBtn[hidden] { display: none; }
-nav.tabs { gap: 4px; margin-top: 4px; }
-nav.tabs button { font-size: 15.5px; font-weight: 700; color: #5d5a55; padding: 9px 18px 10px; border-bottom-width: 4px; }
-nav.tabs button:hover { color: var(--ds-ink); }
-nav.tabs button[aria-selected="true"] { color: var(--ds-ink); border-bottom-color: var(--ds-butter); font-weight: 900; }
+.brand #syncState { color: #4a4740; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.brand .hbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; border: 1px solid var(--ds-line2); background: #fff; padding: 0 14px; height: 40px; font: inherit; font-size: 14px; font-weight: 700; color: var(--ds-ink); cursor: pointer; flex: none; }
+.brand .hbtn:hover { background: var(--ds-soft); }
+.brand .hbtn[hidden] { display: none; }
+.brand .hbtn svg { width: 18px; height: 18px; }
+.brand #bellBtn { position: relative; width: 44px; padding: 0; }
+.brand #bellBtn .bdot { position: absolute; top: 8px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: #ff6a5a; box-shadow: 0 0 0 2px #fff; }
+.brand { position: relative; }
+.bellpop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 25; width: min(360px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--ds-line); border-radius: 20px; box-shadow: 0 14px 34px rgba(28, 24, 20, .16); padding: 6px 16px; }
+.bellpop h4 { margin: 10px 2px 4px; font-size: 13px; color: var(--ds-muted); font-weight: 700; }
+.bellpop .ckrow { min-height: 50px; }
+.bellpop .ckrow .ckl { font-size: 15px; } .bellpop .ckrow .ckn { font-size: 16px; } .bellpop .ckic { width: 34px; height: 34px; } .bellpop .ckic svg { width: 18px; height: 18px; }
+.bellpop .bempty { padding: 16px 4px; color: var(--ds-muted); text-align: center; }
+@media (max-width: 600px) { .brand h1 { font-size: 18px; } .brand .rolebadge { font-size: 10px; } #syncState { display: none; } .brand .hbtn { height: 36px; padding: 0 10px; } .brand #bellBtn { width: 38px; } .brand #logoutBtn .lbl { display: none; } }
 /* 본문 색 변수: 기존 부품(버튼·칩·패널·표)이 이 값을 그대로 써요 */
 main.ds { --accent: #212124; --accent-ink: #ffffff; --accent-soft: #fff6d5; --line: #e8e6e0; --soft: #f6f5f1; --muted: #77736b; --ink: #212124; --input-bg: #ffffff;
   --danger: #d8463a; --danger-soft: #ffe9e5; --warn: #b4600c; --warn-soft: #fff0dc; --ok: #1f8a57; --ok-soft: #e2f5ea; --none-soft: #f0efeb; --blue: #3b6fe0; --blue-soft: #edf2ff; color: var(--ink); }
@@ -399,27 +443,52 @@ main.ds { --accent: #212124; --accent-ink: #ffffff; --accent-soft: #fff6d5; --li
 .ds .ltbl tr.click:hover td:first-child { background: #fffbea; }
 .ds .ltbl td:first-child { box-shadow: inset -1px 0 0 transparent; }
 .ds .lfoot { margin: 8px 2px 0; font-size: 12.5px; color: var(--ds-muted); }
+/* 회원 표 칸 우선순위 (12-21): 표 너비가 좁아지면 c0(7일 피로) → c1(최근 입력) → c2(구분·수면·피로·스트레스·통증) → c3(특이사항·과제) 순서로 숨기고, ▾ 로 펼쳐 보기 */
+#listTbl { container: ltbl / inline-size; }
+.ds .ltbl .xbtn, .ds .ltbl tr.xrow { display: none; }
+.ds .ltbl .xbtn { all: unset; display: none; box-sizing: border-box; width: 26px; height: 26px; margin: -4px 6px -4px -4px; border-radius: 8px; text-align: center; line-height: 26px; color: #55524c; cursor: pointer; font-size: 13px; transition: transform .15s; }
+.ds .ltbl .xbtn:hover { background: var(--ds-soft2); } .ds .ltbl .xbtn:focus-visible { outline: 2px solid var(--ds-ink); }
+.ds .ltbl .xbtn[aria-expanded="true"] { transform: rotate(180deg); }
+.ds .ltbl tr.xrow td { background: var(--ds-soft); padding: 10px 14px 12px; white-space: normal; }
+.ds .ltbl .xgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; }
+.ds .ltbl .xgrid > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ds .ltbl .xgrid > div > span:first-child { color: var(--ds-muted); font-size: 12.5px; flex: none; min-width: 52px; }
+.ds .ltbl .xgrid .cellbtn { margin: 0; }
+@container ltbl (max-width: 1199px) { .ds .ltbl .c0 { display: none; } .ds .ltbl .xbtn { display: inline-block; } .ds .ltbl tr.xrow { display: table-row; } .ds .ltbl table.grid td, .ds .ltbl table.grid th:not(.sortth), .ds .ltbl table.grid th.sortth button { padding-left: 9px; padding-right: 9px; } }
+@container ltbl (max-width: 1059px) { .ds .ltbl .c1 { display: none; } }
+@container ltbl (max-width: 819px) { .ds .ltbl .c2 { display: none; } }
+@container ltbl (max-width: 559px) { .ds .ltbl .c3 { display: none; } .ds .ltbl td.cname b { font-size: 15px; } }
+/* 공통 부품 보강 (모든 PC 탭): 모달·시트·날짜/시간·탭 알약·좁은 화면 표 */
+.ds .modal { background: rgba(24, 22, 20, .45); }
+.ds .sheet { border-radius: 22px; box-shadow: 0 18px 40px rgba(20, 18, 16, .2); }
+.ds input[type=date], .ds input[type=time], .ds input[type=datetime-local], .ds input[type=month] { min-height: 40px; }
+.ds .dtabs button { border-radius: 999px; border-color: var(--ds-line2); padding: 6px 15px; font-weight: 600; }
+.ds .dtabs button[aria-selected="true"] { background: var(--ds-ink); color: #fff; box-shadow: none; }
+.ds .lead { color: var(--ds-muted); }
+@media (max-width: 600px) { .ds :not(.scroll) > table.grid { display: block; overflow-x: auto; } }
 /* 상담 회원 요약 (.sum) */
 .ds .sum div { border-radius: 16px; border-color: var(--ds-line); }
 /* 화면 너비 */
-@media (min-width: 1280px) { body.wide { padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px)); } body.wide header.top { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; } }
-@media (max-width: 1279px) { .ds .listq #listQ { width: 220px; } .vsep { display: none; } }
-@media (max-width: 1023px) { .ltop { grid-template-columns: minmax(0, 1fr); } .ckcard { padding: 2px 16px; } }
+@container dsmain (max-width: 1239px) { .ds .listq #listQ { width: 220px; } .vsep { display: none; } }
+main.ds { container: dsmain / inline-size; }
+@container dsmain (max-width: 899px) { .ltop { grid-template-columns: minmax(0, 1fr); } .ckcard { padding: 2px 16px; } }
 @media (max-width: 760px) {
-  .brand h1 { font-size: 19px; } nav.tabs button { padding: 8px 12px 9px; font-size: 14.5px; }
   .dsh h2 { font-size: 24px; } .dsh { gap: 10px 12px; }
   .dcard { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 12px; } .dcard .dh { border-right: 0; padding-right: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .dcard .dg button b { font-size: 26px; }
-  #syncState { display: none; } .ds .listq { flex: 1 1 100%; } .ds .listq #listQ { width: 100%; }
+  .ds .listq { flex: 1 1 100%; } .ds .listq #listQ { width: 100%; }
   .ds .ltool .lsel { flex: 1 1 40%; } .ds .ltool .lsel select { flex: 1; min-width: 0; width: 100%; } .vsep { display: none; }
 }
 </style>
 </head>
 <body>
+<nav class="side" id="side" aria-label="메뉴">
+  <div class="slogo"><img alt="바디오프짐" width="22" height="27" src="data:image/png;base64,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"></div>
+  <div id="tabs" role="tablist" aria-label="메뉴"></div>
+</nav>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>BODY OFF GYM</h1><span class="rolebadge" id="roleBadge" hidden></span><span class="sp"></span><span id="syncState"></span><button class="btn small" data-act="logout" id="logoutBtn" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.7" r="1.2"/></svg>잠그기</button></div>
-    <nav class="tabs" id="tabs" role="tablist"></nav>
+    <div class="brand"><h1>BODY OFF GYM</h1><span class="rolebadge" id="roleBadge" hidden></span><span class="sp"></span><span id="syncState"></span><button class="hbtn" data-act="bell" id="bellBtn" aria-label="알림" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span class="bdot" hidden></span></button><button class="hbtn" data-act="logout" id="logoutBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.7" r="1.2"/></svg><span class="lbl">잠그기</span></button><div id="bellPop"></div></div>
   </header>
   <main id="main"></main>
 </div>
@@ -2182,7 +2251,7 @@ const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-<
 /* ───────── 화면 상태 ───────── */
 let view = 'list', selId = null, dtab = 'train', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
 const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
-let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null, listStat = '', listChk = '';   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
+let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null, listStat = '', listChk = '', listExp = new Set();   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, showSend = false;
 const WEBAPP = true; let SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
@@ -2553,16 +2622,35 @@ function schedAction(a, t) {
   return false;
 }
 /* ───────── 렌더 ───────── */
-const VIEWS = [['list', '회원 관리'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '급여 정산'], ['app', '회원앱'], ['lib', '운동 라이브러리'], ['set', '설정']];
-const DS_VIEWS = ['list'];   // 디자인 v2(main.ds)를 쓰는 탭
+const VIEWS = [['list', '회원관리'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '정산'], ['app', '회원앱'], ['lib', '운동사전'], ['set', '설정']];   // [12-21] 메뉴 이름만 바꿈(급여 정산→정산, 운동 라이브러리→운동사전). 내부 값(list·pay·lib…)은 그대로
+const NAV_MAIN = ['list', 'pass', 'sched', 'pay'];   // 1024 미만 아래쪽 내비에 바로 보이는 4개, 나머지(회원앱·운동사전·설정)는 '더보기'
+const NAVI = {
+  list: '<path d="M16 19.5v-1.2a3.8 3.8 0 0 0-3.8-3.8H6.8A3.8 3.8 0 0 0 3 18.3v1.2"/><circle cx="9.5" cy="7.8" r="3.6"/><path d="M21 19.5v-1.2a3.8 3.8 0 0 0-2.8-3.6M15.6 4.4a3.6 3.6 0 0 1 0 6.9"/>',
+  pass: '<path d="M3.5 8.5V6.8A1.8 1.8 0 0 1 5.3 5h13.4a1.8 1.8 0 0 1 1.8 1.8v1.7a2.6 2.6 0 0 0 0 5.2v1.7a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8v-1.7a2.6 2.6 0 0 0 0-5.2z"/><path d="M14.5 5.5v2M14.5 11v2M14.5 16.5v1"/>',
+  sched: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.6"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.3h2M11 17.3h2"/>',
+  pay: '<path d="M4 7.5h14.5A1.5 1.5 0 0 1 20 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 7.5 15.5 4.2a1 1 0 0 1 1.3 1V7.5"/><path d="M15 13.8h2.5"/>',
+  app: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M10.6 17.8h2.8"/>',
+  lib: '<rect x="5" y="6.5" width="3" height="11" rx="1.2"/><rect x="16" y="6.5" width="3" height="11" rx="1.2"/><path d="M2.8 9.8v4.4M21.2 9.8v4.4M8 12h8"/>',
+  set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>'
+};
+const navIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[k]}</svg>`;
+let navMore = false, bellOpen = false;
+const DS_VIEWS = ['list'], DS_ALL = true;   // 디자인 v2(main.ds) 공통 스타일: 모든 PC 탭(회원 상세 포함). 모바일 띄움(EMBED)·로그인 화면 제외
 function renderAll() {
   const lo = $('logoutBtn'); if (lo) lo.hidden = !(store && authState === 'ok');
   const rb = $('roleBadge'); if (rb) { rb.hidden = !(authState === 'ok' && ME); rb.textContent = isAdminView() ? 'ADMIN' : 'COACH'; }
   if (EMBED && authState === 'login') { $('main').innerHTML = '<div class="empty"><strong>로그인이 필요해요</strong>이 창을 닫고 모바일 화면에서 다시 로그인해 주세요.</div>'; return; }
-  if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
+  document.body.classList.toggle('hasnav', !EMBED && authState === 'ok' && !MUSTPASS);   // [12-21] 사이드바·아래쪽 내비는 로그인 뒤에만
+  if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; bellOpen = false; bellRender(); $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
   if (MUSTPASS && !EMBED) { $('tabs').innerHTML = ''; $('main').innerHTML = vForcePass(); return; }   // [12-18] 대표가 정한 임시 비밀번호 → 새 비밀번호부터
   if ((view === 'pass' || view === 'sched' || view === 'app' || view === 'pay') && TEAMX.off) view = 'list';
-  $('tabs').innerHTML = VIEWS.filter(v => ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay') || (!TEAMX.off && ME))).map(v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${(view === 'detail' ? 'list' : view) === v[0]}">${v[1]}</button>`).join('');
+  { const vs = VIEWS.filter(v => ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay') || (!TEAMX.off && ME))), on = view === 'detail' ? 'list' : view;
+    const b = v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${on === v[0]}" title="${v[1]}">${navIco(v[0])}<span>${v[1]}</span></button>`;
+    const xs = vs.filter(v => !NAV_MAIN.includes(v[0]));   // 사이드바에선 그냥 이어서, 아래쪽 내비에선 '더보기' 안
+    $('tabs').innerHTML = vs.filter(v => NAV_MAIN.includes(v[0])).map(b).join('') + `<div class="navx" id="navx">${xs.map(b).join('')}</div>` + (xs.length ? `<button type="button" class="navmore" data-act="navMore" aria-expanded="${navMore}" aria-controls="navx" aria-current="${xs.some(v => v[0] === on)}">${navIco('more')}<span>더보기</span></button>` : '');
+    document.body.classList.toggle('navmore', navMore); }
+  bellRender();
   const s = $('syncState');
   s.textContent = !store && COLS.every(c => loaded[c]) ? '저장 기능 없음 · 이 창을 닫으면 사라져요' : timedOut ? '서버 연결 중…' : !COLS.every(c => loaded[c]) ? '불러오는 중…' : (ME && !isAdminView() ? esc(ME.name) + ' · ' : '') + D.clients.length + '명 관리 중' + (store && !online ? ' · 연결 확인 중…' : '');
   let html;
@@ -2571,8 +2659,8 @@ function renderAll() {
   else if (view === 'detail' && cur()) html = vDetail();
   else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
   const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
-  const ds = !EMBED && authState === 'ok' && DS_VIEWS.includes(view);   // [12-21] 디자인 v2: 지금은 회원 관리 목록만. 다른 탭은 DS_VIEWS 에 넣어 넓혀요
-  $('main').classList.toggle('ds', ds); document.body.classList.toggle('wide', ds);
+  const ds = !EMBED && authState === 'ok' && (DS_VIEWS.includes(view) || DS_ALL);   // [12-21] 디자인 v2 공통 스타일: 모든 PC 탭(DS_ALL). 페이지별 배치 개선은 DS_VIEWS 로 따로
+  $('main').classList.toggle('ds', ds);
   $('main').innerHTML = html + (painSheet ? vPainSheet() : '') + (noteSheet ? vNoteSheet() : '');
   if (qf) { const q = $(qid); if (q) { q.focus(); try { q.setSelectionRange(qf[0], qf[1]); } catch (_) {} } }
 }
@@ -2654,6 +2742,20 @@ const DSI = {
 };
 const LIST_STATS = [['danger', '주의'], ['warn', '관찰'], ['ok', '양호'], ['none', '미입력']];
 // 오늘의 컨디션 카드: 주의·관찰·양호·미입력 인원 (검색·구분 결과 기준). 숫자를 누르면 그 상태 회원만 표에 남아요(한 번 더 누르면 해제)
+// [12-21] 머리글 알림: 확인할 사항(회원 관리 카드와 같은 값) + 대표 알림 확인 전(대표만). 누르면 그 화면으로. 이미 받은 데이터만
+function bellItems() {
+  if (authState !== 'ok' || !ME || !COLS.every(c => loaded[c])) return [];
+  const vis = visClients(), out = listChecks(vis.map(c => ({ c, s: stat(c._id) })), vis).filter(x => x.n).map(x => Object.assign({ go: 'chk' }, x));
+  if (isAdminView() && !TEAMX.off && PX.notices && PX.notices.length) { const td = todayISO(), n = PX.notices.filter(x => noticeInfo(x, td).show).length; if (n) out.unshift({ k: 'notice', go: 'notice', ic: 'bell', tone: '', label: '대표 알림 확인 전', n, u: '건' }); }
+  return out;
+}
+function bellRender() {
+  const btn = $('bellBtn'), pop = $('bellPop'); if (!btn || !pop) return;
+  const on = authState === 'ok' && !!ME && !EMBED && !MUSTPASS; btn.hidden = !on;
+  const it = on ? bellItems() : [];
+  btn.querySelector('.bdot').hidden = !it.length; btn.setAttribute('aria-expanded', String(on && bellOpen)); btn.setAttribute('aria-label', it.length ? `알림 ${it.length}종류` : '알림');
+  pop.innerHTML = on && bellOpen ? `<div class="bellpop" role="dialog" aria-label="알림"><h4>확인할 사항</h4>${it.length ? it.map(x => `<button type="button" class="ckrow" data-act="bellGo" data-v="${x.k}"><span class="ckic ${x.tone}">${DSI[x.ic]}</span><span class="ckl">${x.label}</span><span class="ckn">${x.n}${x.u}</span><span class="ckgo" aria-hidden="true">›</span></button>`).join('') : '<div class="bempty">지금 확인할 사항이 없어요</div>'}</div>` : '';
+}
 function listSumHtml(rows) {
   const cnt = k => rows.filter(r => r.s.k === k).length;
   return `<div class="dcard"><div class="dh"><h3>오늘의 컨디션</h3><span>${rows.length - cnt('none')}명 입력 완료</span></div><div class="dg" role="group" aria-label="상태별 회원 보기">${LIST_STATS.map(([k, l]) => `<button type="button" data-act="listStat" data-v="${k}" aria-pressed="${listStat === k}" title="${l} 회원만 보기"><span><i class="dot ${k}"></i>${l}</span><b>${cnt(k)}</b></button>`).join('')}</div></div>`;
@@ -2667,21 +2769,19 @@ function listRefresh() {
   const so = $('listSort'); if (so && so.value !== listSortDef()[0]) so.value = listSortDef()[0];   // 머리글로 바꿔도 드롭다운이 같은 값
 }
 
-function vList() {
-  const warn = !store ? '<div class="msg">저장 기능을 쓸 수 없는 화면이에요. 입력한 내용은 이 창을 닫으면 사라져요.</div>' : '';
-  const td = todayISO(), dn = doneSet();
-  const vis = visClients(), visIds = new Set(vis.map(c => c._id));
-  if (TEAMX.off && (listType === '진행중' || listType === '종료')) listType = '';   // 수강권 정보를 못 받으면 상태 필터는 쓰지 않아요
-  const P = vListParts(), danger = P.filtered.filter(r => r.s.k === 'danger');   // 주의·통증 확인은 검색어와 상관없이 구분 필터 기준
+// [12-21] 확인할 사항 목록 (회원 관리 오른쪽 카드 · 머리글 알림 공통). 이미 받은 데이터만 써요 (서버 요청 없음)
+// filtered = [{c, s: stat()}] (주의·통증 기준), vis = 담당 탭 기준 회원
+function listChecks(filtered, vis) {
+  const td = todayISO(), visIds = new Set(vis.map(c => c._id)), danger = filtered.filter(r => r.s.k === 'danger');
   const up = D.notes.filter(n => visIds.has(n.clientId) && n.match && n.date >= td && n.date <= addDays(td, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const dues = vis.map(c => ({ c, d: taskDue(c._id) })).filter(x => x.d).sort((a, b) => (a.d.kind === 'over' ? -1 : 0) - (b.d.kind === 'over' ? -1 : 0) || (a.d.days || 0) - (b.d.days || 0));
   const lw = TEAMX.off ? [] : lsWaiting().filter(x => visIds.has(x.clientId));
   // [12-21] 통증 확인 필요 = 확인 안 한 새 통증 신고가 있거나, 지금 통증이 주의 기준(설정 탭) 이상인 회원
-  const pains = P.filtered.map(r => Object.assign({ n: spNew(r.c._id).length }, r)).filter(x => x.n || x.s.maxPain >= TH.vasHigh)
+  const pains = filtered.map(r => Object.assign({ n: spNew(r.c._id).length }, r)).filter(x => x.n || x.s.maxPain >= TH.vasHigh)
     .sort((a, b) => b.s.maxPain - a.s.maxPain || koCmp(a.c.name, b.c.name));
   const ckb = (act, id, html, tone) => `<button type="button" class="ckb${tone ? ' ' + tone : ''}" data-act="${act}" data-id="${esc(id)}">${html}</button>`;
   // 확인할 사항: 통증·과제는 늘, 나머지(컨디션 주의·수업 확인·시합)는 있을 때만. 줄을 누르면 아래에 회원 버튼이 펼쳐져요 (예전 알림 띠와 같은 버튼)
-  const CK = [
+  return [
     { k: 'pain', ic: 'pulse', tone: 'red', label: '통증 확인 필요', n: pains.length, u: '명', on: 1,
       body: () => pains.map(x => ckb('painGo', x.c._id, `<b>${esc(x.c.name)}</b> ${x.n ? '새 통증 ' + x.n + (x.s.maxPain ? ' · ' : '') : ''}${x.s.maxPain ? esc(RLABEL(x.s.top.regionId)) + ' ' + x.s.maxPain : ''}`, spHigh(x.c._id) || x.s.maxPain >= TH.vasHigh ? 'danger' : 'warn')).join('') },
     { k: 'task', ic: 'task', tone: '', label: '과제 업데이트 필요', n: dues.length, u: '명', on: 1,
@@ -2693,6 +2793,13 @@ function vList() {
     { k: 'match', ic: 'trophy', tone: '', label: '7일 안에 시합', n: up.length, u: '건',
       body: () => up.map(n => { const cl = D.clients.find(x => x._id === n.clientId); return cl ? ckb('open', cl._id, `🏆 <b>${esc(cl.name)}</b> ${md(n.date)}${n.matchTitle ? ' ' + esc(n.matchTitle) : ''}`) : ''; }).join('') }
   ].filter(x => x.on || x.n);
+}
+function vList() {
+  const warn = !store ? '<div class="msg">저장 기능을 쓸 수 없는 화면이에요. 입력한 내용은 이 창을 닫으면 사라져요.</div>' : '';
+  const td = todayISO(), dn = doneSet();
+  const vis = visClients(), visIds = new Set(vis.map(c => c._id));
+  if (TEAMX.off && (listType === '진행중' || listType === '종료')) listType = '';   // 수강권 정보를 못 받으면 상태 필터는 쓰지 않아요
+  const P = vListParts(), CK = listChecks(P.filtered, vis);
   if (listChk && !CK.some(x => x.k === listChk && x.n)) listChk = '';
   const ckCard = `<div class="ckcard${CK.length > 3 ? ' many' : ''}" role="group" aria-label="확인할 사항">${CK.map(x => `<button type="button" class="ckrow" data-act="listChk" data-v="${x.k}" aria-expanded="${listChk === x.k}"${x.n ? '' : ' disabled'}><span class="ckic ${x.tone}">${DSI[x.ic]}</span><span class="ckl">${x.label}</span><span class="ckn${x.n ? '' : ' zero'}">${x.n}${x.u}</span><span class="ckgo" aria-hidden="true">›</span></button>`).join('')}</div>`;
   const ckOpen = CK.find(x => x.k === listChk);
@@ -2759,16 +2866,22 @@ function vListParts() {
     const ntHtml = nt ? ((nt.match ? '<span class="chip match">🏆 시합</span> ' : '') + (ntTxt ? `<span class="nt">${esc(ntTxt)}</span>` : '') + (nt.shareText ? ' <span class="chip ok">공유</span>' : '')) : '<span class="add">+ 기록</span>';
     const ts = tasksOf(c._id).filter(t => sched(t, listDate)), k = ts.filter(t => dn.has(t._id + '_' + listDate)).length;
     const tk = !ts.length ? '<span class="muted">-</span>' : chip(k === ts.length ? 'ok' : listDate > td ? 'none' : listDate === td ? (k === 0 ? 'none' : 'warn') : (k === 0 ? 'danger' : 'warn'), k + '/' + ts.length);
-    return `<tr class="click" data-act="open" data-id="${esc(c._id)}"><td class="cname"><b>${esc(c.name)}</b>${dueChip(taskDue(c._id)).replace(' 종료', '')}${msgUnread(c._id) ? ` <span class="chip warn">새 메모 ${msgUnread(c._id)}</span>` : ''}${spNew(c._id).length ? ` <span class="chip ${spHigh(c._id) ? 'danger' : 'warn'}">새 통증 ${spNew(c._id).length}</span>` : ''}</td><td><span class="chip none">${typeLabel(c)}</span>${c.sport ? `<span class="sport">${esc(c.sport)}</span>` : ''}</td>${TEAMX.off ? '' : `<td class="cpass">${passTag(c._id)}</td>`}
-    <td><button class="cellbtn" data-act="noteEdit" data-id="${esc(c._id)}" data-date="${listDate}" aria-label="${esc(c.name)} 특이사항 기록">${ntHtml}</button></td><td class="v tk">${tk}</td><td class="v">${s.latest ? md(s.latest.date) : '-'}</td>
-    <td class="v">${s.latest ? val(s.latest.sleep, toneSleep(s.latest.sleep)) : '-'}</td><td class="v">${s.latest ? val(s.latest.fatigue, toneBad(s.latest.fatigue)) : '-'}</td><td class="v">${s.latest ? val(s.latest.stress, toneBad(s.latest.stress)) : '-'}</td>
-    <td>${s.top ? chip(tonePain(s.maxPain), s.maxPain) + `<span class="rg">${esc(RLABEL(s.top.regionId))}</span>` + (s.ps.length > 1 ? ` <span class="muted small">+${s.ps.length - 1}</span>` : '') : '<span class="muted small">없음</span>'}</td>
-    <td class="v">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td><span class="chip st ${s.k}"><i class="dot ${s.k}"></i>${esc(s.label.replace(/^\S+\s/, ''))}</span></td></tr>`;
+    const xo = listExp.has(c._id), gu = `<span class="chip none">${typeLabel(c)}</span>${c.sport ? `<span class="sport">${esc(c.sport)}</span>` : ''}`;
+    const pain = s.top ? chip(tonePain(s.maxPain), s.maxPain) + `<span class="rg">${esc(RLABEL(s.top.regionId))}</span>` + (s.ps.length > 1 ? ` <span class="muted small">+${s.ps.length - 1}</span>` : '') : '<span class="muted small">없음</span>';
+    const noteBtn = `<button class="cellbtn" data-act="noteEdit" data-id="${esc(c._id)}" data-date="${listDate}" aria-label="${esc(c.name)} 특이사항 기록">${ntHtml}</button>`;
+    const vS = s.latest ? val(s.latest.sleep, toneSleep(s.latest.sleep)) : '-', vF = s.latest ? val(s.latest.fatigue, toneBad(s.latest.fatigue)) : '-', vT = s.latest ? val(s.latest.stress, toneBad(s.latest.stress)) : '-', vD = s.latest ? md(s.latest.date) : '-', vA = s.avg7 === null ? '-' : s.avg7.toFixed(1);
+    // [12-21] 좁은 화면에서 숨는 칸은 ▾ 펼쳐보기 줄(xrow)에 같은 값으로 보여요 (넓으면 버튼·줄 모두 안 보임)
+    const xrow = xo ? `<tr class="xrow"><td colspan="${TEAMX.off ? 11 : 12}"><div class="xgrid"><div><span>구분</span>${gu}</div><div><span>특이사항</span>${noteBtn}</div><div><span>과제</span>${tk}</div><div><span>최근 입력</span>${vD}</div><div><span>수면</span>${vS}</div><div><span>피로</span>${vF}</div><div><span>스트레스</span>${vT}</div><div><span>통증</span>${pain}</div><div><span>7일 피로</span>${vA}</div></div></td></tr>` : '';
+    return `<tr class="click${xo ? ' xopen' : ''}" data-act="open" data-id="${esc(c._id)}"><td class="cname"><button type="button" class="xbtn" data-act="listExp" data-id="${esc(c._id)}" aria-expanded="${xo}" aria-label="${esc(c.name)} 자세히 펼치기">▾</button><b>${esc(c.name)}</b>${dueChip(taskDue(c._id)).replace(' 종료', '')}${msgUnread(c._id) ? ` <span class="chip warn">새 메모 ${msgUnread(c._id)}</span>` : ''}${spNew(c._id).length ? ` <span class="chip ${spHigh(c._id) ? 'danger' : 'warn'}">새 통증 ${spNew(c._id).length}</span>` : ''}</td><td class="c2">${gu}</td>${TEAMX.off ? '' : `<td class="cpass">${passTag(c._id)}</td>`}
+    <td class="c3">${noteBtn}</td><td class="v tk c3">${tk}</td><td class="v c1">${vD}</td>
+    <td class="v c2">${vS}</td><td class="v c2">${vF}</td><td class="v c2">${vT}</td>
+    <td class="c2">${pain}</td>
+    <td class="v c0">${vA}</td><td><span class="chip st ${s.k}"><i class="dot ${s.k}"></i>${esc(s.label.replace(/^\S+\s/, ''))}</span></td></tr>${xrow}`;
   }).join('');
   const statName = (LIST_STATS.find(x => x[0] === listStat) || [])[1];
   const cap = rows.length !== total ? `<span>표시 <b>${rows.length}</b>명 / ${total}명</span>${statName ? `<button type="button" class="btn small" data-act="listStat" data-v="">${statName}만 보는 중 · 전체 보기 ✕</button>` : ''}` : '';
   const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 회원이 없어요. ` : ''}검색어나 구분${statName ? '·상태' : ''}를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>아직 회원이 없어요</strong>"+ 회원 추가"로 첫 회원을 등록하세요.</div>') :
-      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '회원명')}${listTh('type', '구분')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th title="${md(listDate)} 특이사항 · 칸을 누르면 시합·메모 기록" aria-label="특이사항 (${md(listDate)})">특이사항</th><th class="v" title="${md(listDate)} 과제 완료" aria-label="과제 (${md(listDate)})">과제</th>${listTh('date', '최근 입력', 'v')}${listTh('sleep', '수면', 'v')}${listTh('fat', '피로', 'v')}${listTh('str', '스트레스', 'v')}${listTh('pain', '통증')}${listTh('avg', '7일 피로', 'v')}${listTh('status', '상태')}</tr></thead><tbody>${trs}</tbody></table></div>
+      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '회원명')}${listTh('type', '구분', 'c2')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th class="c3" title="${md(listDate)} 특이사항 · 칸을 누르면 시합·메모 기록" aria-label="특이사항 (${md(listDate)})">특이사항</th><th class="v c3" title="${md(listDate)} 과제 완료" aria-label="과제 (${md(listDate)})">과제</th>${listTh('date', '최근 입력', 'v c1')}${listTh('sleep', '수면', 'v c2')}${listTh('fat', '피로', 'v c2')}${listTh('str', '스트레스', 'v c2')}${listTh('pain', '통증', 'c2')}${listTh('avg', '7일 피로', 'v c0')}${listTh('status', '상태')}</tr></thead><tbody>${trs}</tbody></table></div>
       <p class="lfoot">머리글을 누르면 정렬(한 번 더 누르면 반대) · 값 없는 회원은 맨 아래 · 수면은 높을수록, 피로·스트레스·통증은 낮을수록 좋아요</p>`;
   return { filtered, rows, total, cap, sum: listSumHtml(base), tbl };
 
@@ -3661,7 +3774,7 @@ function tTasks(c) {
     return `<div class="lib-i"><div class="t"><b>${i + 1}. ${esc(t.name)}</b> ${ended ? '<span class="chip none">종료</span>' : left !== null && left <= TASK_SOON ? `<span class="chip warn">${left === 0 ? '오늘 종료' : 'D-' + left}</span>` : '<span class="chip ok">진행 중</span>'}${!String(t.how || '').trim() && !t.video ? ' <span class="chip none">하는 방법 없음</span>' : ''}<div class="muted small">${fmtDays(t.days)} · ${taskAmt(t) ? taskAmt(t) + ' · ' : ''}${md(t.start || td)} ~ ${t.end ? md(t.end) : '계속'}</div>${t.how ? `<div class="small">${esc(String(t.how).split(' / ').join(' → '))}</div>` : ''}${t.video ? `<div class="small"><a href="${esc(t.video)}" target="_blank" rel="noopener">시연 영상 보기</a></div>` : ''}</div>
       ${confirmTask === t._id ? `<span class="small muted">기록도 함께 지워져요</span><button class="btn small danger" data-act="taskDelYes" data-id="${esc(t._id)}">삭제</button><button class="btn small" data-act="taskDelNo">취소</button>` : `<button class="btn small" data-act="taskEdit" data-id="${esc(t._id)}">수정</button>${t.end ? `<button class="btn small" data-act="taskExt" data-id="${esc(t._id)}">2주 연장</button>` : ''}${ended ? '' : `<button class="btn small" data-act="taskEnd" data-id="${esc(t._id)}">오늘부터 종료</button>`}<button class="btn small danger" data-act="taskDelAsk" data-id="${esc(t._id)}">삭제</button>`}</div>`; }).join('')}</div>` : '';
   const form = `<div class="panel"><h3>${taskEditId ? '과제 수정' : '과제 추가'}</h3>
-    <div class="in" style="margin-bottom:10px"><label class="small muted">라이브러리에서 불러오기 (선택)<select id="taskLib"><option value="">직접 입력</option>${ex.map(e => `<option value="${esc(e._id)}">${esc(e.muscle)} · ${esc(e.name)}</option>`).join('')}</select></label></div>
+    <div class="in" style="margin-bottom:10px"><label class="small muted">운동사전에서 불러오기 (선택)<select id="taskLib"><option value="">직접 입력</option>${ex.map(e => `<option value="${esc(e._id)}">${esc(e.muscle)} · ${esc(e.name)}</option>`).join('')}</select></label></div>
     <div class="fgrid in"><label style="grid-column:1/-1">과제 이름 *<input data-d="task.name" value="${esc(d.name)}" placeholder="예: 양발 브릿지 버티기"></label><label>시작일<input type="date" data-d="task.start" value="${esc(d.start || '')}"></label><label>종료일 (선택)<input type="date" data-d="task.end" value="${esc(d.end || '')}"></label><label>하루 세트 수<select data-d="task.sets">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}"${taskSets({ sets: d.sets }) === n ? ' selected' : ''}>${n === 1 ? '1 (한 번 체크)' : n + '세트'}</option>`).join('')}</select></label><label style="grid-column:1/-1">세트당 횟수·시간 (선택, 고객 화면에 보여요)<input data-d="task.dose" value="${esc(d.dose || '')}" placeholder="예: 좌우 각 10회 / 30~40초 버티기" maxlength="60"></label></div>
     <div class="small muted" style="margin-top:10px">하는 요일</div><div class="tchips">${[1, 2, 3, 4, 5, 6, 0].map(x => `<button type="button" data-act="tday" data-day="${x}" aria-pressed="${d.days.includes(x)}">${DOWN[x]}</button>`).join('')}<button type="button" class="wide" data-act="tdayAll">매일</button></div>
     <div class="in"><label class="small muted">하는 방법 (" / " 로 구분해 단계별로, 선택)<textarea rows="2" data-d="task.how" placeholder="예: 누워서 무릎 세우기 / 엉덩이 들어 5초 버티기 / 천천히 내리기">${esc(d.how || '')}</textarea></label></div>
@@ -4625,7 +4738,7 @@ function vLib() {
     const mus = ms.filter(m => inPt.some(e => e.muscle === m));
     return `<h2 class="sec">${esc(pt)} <span class="muted small">${inPt.length}개</span></h2>${mus.map(m => `<div class="lib-g"><h3>${esc(m)}</h3>${inPt.filter(e => e.muscle === m).map(item).join('')}</div>`).join('')}`;
   }).join('') || '<div class="empty"><strong>조건에 맞는 운동이 없어요</strong>파트나 유형을 바꿔 보세요.</div>';
-  return `<h2>운동 라이브러리</h2><p class="lead" style="margin-bottom:6px">시연 영상 연결 ${all.filter(e => e.video).length} / ${all.length}개. 운동마다 영상 링크를 붙여 두면 고객 과제 화면과 운동 안내에 "시연 영상 보기"가 나와요.</p><details style="margin:0 0 10px"><summary class="muted small" style="cursor:pointer">권장 최소량은 어떤 기준인가요?</summary><div class="small" style="padding:6px 0;line-height:1.7"><p style="margin:0 0 6px">운동마다 "효과를 보려면 세트당 이만큼은 해요"라는 최소 기준을 붙였어요. 일반 운동처방 지침(근력은 8~12회, 청소년은 6~15회, 정적 스트레칭은 30초 유지)과 임상에서 흔히 쓰는 범위를 따른 <b>실용 기준</b>이에요. 운동마다 "이 횟수가 최소"라고 검증한 연구는 대부분 없어서, 사람에 따라 코치가 조절해 주세요.</p><p style="margin:0 0 6px"><b>버티기</b>(플랭크·사이드 플랭크·한 발 서기)는 <b>30~40초</b>로 통일했어요. 처음에 어려우면 자세가 무너지기 직전까지만 하고 조금씩 늘려요. 눈 감고 한 발 서기는 30초가 높은 목표라서 10초부터 시작해요.</p><p style="margin:0">드로인·턱 당기기·맥길 컬업·버드독처럼 <b>짧게 끊어 반복</b>하는 방식은 5~10초씩 여러 번 해요(오래 버티면 목·허리에 힘이 들어가 목적이 달라져요).</p></div></details>
+  return `<h2>운동사전</h2><p class="lead" style="margin-bottom:6px">시연 영상 연결 ${all.filter(e => e.video).length} / ${all.length}개. 운동마다 영상 링크를 붙여 두면 고객 과제 화면과 운동 안내에 "시연 영상 보기"가 나와요.</p><details style="margin:0 0 10px"><summary class="muted small" style="cursor:pointer">권장 최소량은 어떤 기준인가요?</summary><div class="small" style="padding:6px 0;line-height:1.7"><p style="margin:0 0 6px">운동마다 "효과를 보려면 세트당 이만큼은 해요"라는 최소 기준을 붙였어요. 일반 운동처방 지침(근력은 8~12회, 청소년은 6~15회, 정적 스트레칭은 30초 유지)과 임상에서 흔히 쓰는 범위를 따른 <b>실용 기준</b>이에요. 운동마다 "이 횟수가 최소"라고 검증한 연구는 대부분 없어서, 사람에 따라 코치가 조절해 주세요.</p><p style="margin:0 0 6px"><b>버티기</b>(플랭크·사이드 플랭크·한 발 서기)는 <b>30~40초</b>로 통일했어요. 처음에 어려우면 자세가 무너지기 직전까지만 하고 조금씩 늘려요. 눈 감고 한 발 서기는 30초가 높은 목표라서 10초부터 시작해요.</p><p style="margin:0">드로인·턱 당기기·맥길 컬업·버드독처럼 <b>짧게 끊어 반복</b>하는 방식은 5~10초씩 여러 번 해요(오래 버티면 목·허리에 힘이 들어가 목적이 달라져요).</p></div></details>
     <p class="lead">운동은 몸 부위(파트)별로 나뉘고, 운동마다 주 근육(필수)과 주 운동법을 짝지어 둬요. 처방은 여기 있는 운동에서만 고를 수 있어요. "예시"는 제가 임의로 넣은 샘플이니 진우님 기준으로 새로 추가해서 쓰세요.</p>
     ${filters}
     ${groups}
@@ -4779,6 +4892,7 @@ if (/Firefox/.test(navigator.userAgent)) document.addEventListener('click', e =>
 });
 function openClient(id, tab) { selId = id; view = 'detail'; dtab = tab || 'train'; PF = null; passSel = null; histRegion = null; painDelKey = null; drafts.cond = null; drafts.tr = null; trDelId = null; drafts.snap = null; rxDirty = false; confirmDel = false; editName = false; asMode = 'list'; asEditId = null; drafts.as = {}; repSel = null; editInfo = false; weekStart = mondayOf(todayISO()); taskEditId = null; drafts.task = null; confirmTask = null; noteSheet = null; renderAll(); window.scrollTo(0, 0); }
 document.addEventListener('click', async e => {
+  if ((bellOpen || navMore) && !e.target.closest('#bellPop,#bellBtn,#tabs')) { bellOpen = false; navMore = false; bellRender(); document.body.classList.remove('navmore'); const nm = document.querySelector('#tabs .navmore'); if (nm) nm.setAttribute('aria-expanded', 'false'); }   // [12-21] 알림·더보기 바깥을 누르면 닫혀요
   const t = e.target.closest('[data-act]'); if (!t) return;
   if ((t.dataset.act === 'closeSheet' || t.dataset.act === 'noteClose') && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
   const a = t.dataset.act, id = t.dataset.id, c = cur();
@@ -4806,7 +4920,10 @@ document.addEventListener('click', async e => {
       case 'noticeAll': NX.all = !NX.all; NX.more = 100; if (NX.all) { NX.list = null; await noticeListLoad(); } renderAll(); break;
       case 'salesOpen': { const pin = ($('salesPin') || {}).value || ''; if (!pin) { toast('대표 비밀번호를 입력해 주세요'); break; } try { await salesLoad(pin); } catch (e2) { toast(e2.message === 'BAD_PASS' || e2.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요' : werr(e2)); } renderAll(); break; }
       case 'salesLock': salesKey = ''; SALES = null; renderAll(); break;
-      case 'nav': view = t.dataset.v; selId = null; confirmDel = false; renderAll(); break;
+      case 'nav': view = t.dataset.v; selId = null; confirmDel = false; navMore = false; bellOpen = false; renderAll(); window.scrollTo(0, 0); break;
+      case 'navMore': navMore = !navMore; bellOpen = false; renderAll(); break;   // [12-21] 아래쪽 내비 '더보기'
+      case 'bell': bellOpen = !bellOpen; navMore = false; bellRender(); break;
+      case 'bellGo': { const k = t.dataset.v; bellOpen = false; if (k === 'notice') { view = 'pass'; NX.open = true; } else { view = 'list'; listMode = 'member'; listChk = k; } selId = null; renderAll(); window.scrollTo(0, 0); break; }
       case 'open': openClient(id, 'train'); break;
       case 'back': view = 'list'; selId = null; renderAll(); break;
       case 'slotTab': slotTab = t.dataset.v; renderAll(); break;
@@ -4997,6 +5114,7 @@ document.addEventListener('click', async e => {
       case 'openHtml': openDoc(shareHTML(c)); break;
       case 'login': { const pw = ($('pw') || {}).value || ''; if (!pw) { toast('비밀번호를 입력해 주세요'); break; } authState = 'checking'; renderAll(); await enter(pw, false); break; }
       case 'logout': doLogout(''); break;
+      case 'listExp': { if (listExp.has(id)) listExp.delete(id); else listExp.add(id); listRefresh(); break; }   // [12-21] 좁은 화면 펼쳐보기
       case 'listStat': { const v = t.dataset.v || ''; listStat = listStat === v ? '' : v; listRefresh(); break; }   // [12-21] 오늘의 컨디션 숫자 → 그 상태 회원만
       case 'listChk': { const v = t.dataset.v || ''; listChk = listChk === v ? '' : v; renderAll(); break; }   // [12-21] 확인할 사항 펼치기
       case 'painGo': openClient(id, 'pain'); window.scrollTo(0, 0); break;
