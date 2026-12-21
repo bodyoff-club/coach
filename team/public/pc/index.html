@@ -909,7 +909,7 @@ html.sdragging .sghost { display: none !important; }
 .lform .bar .sp { flex: 1; }
 .lhist { margin-top: 16px; border-top: 1px solid var(--ds-line, var(--line)); padding-top: 10px; } .lhist h4 { margin: 0 0 6px; font-size: 14px; }
 .lent { padding: 8px 0; border-bottom: 1px solid var(--ds-soft2, #f0f0f0); } .lent p { margin: 4px 0 0; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; } .lent:last-child { border-bottom: 0; }
-.lopc { text-align: right; white-space: nowrap; width: 1%; } .lops { display: inline-flex; gap: 6px; }
+select.lstsel { width: auto; min-width: 124px; height: 30px; padding: 2px 26px 2px 8px; font-size: 13px; display: inline-block; vertical-align: middle; } .lopc { text-align: right; white-space: nowrap; width: 1%; } .lops { display: inline-flex; gap: 6px; }
 /* ── PC 글자 굵기 기준 (12-21 진우님) ─────────────────────────────
    페이지 대제목·주요 통계 숫자 700 / 사이드바 메뉴 500·선택 600 / 카드 제목·회원명·버튼·선택 탭 600
    표 머리글·상태 칩 500~600 / 일반 본문 400 / BODY OFF GYM 로고(.brand h1)는 그대로.
@@ -2629,12 +2629,12 @@ function phBase() {   // 담당 강사 필터까지 (카드 숫자 기준)
 }
 const PH_CARD_F = { use: x => x.st === 'use', soon: x => x.soon, low: x => x.low, re: x => x.re, hold: x => x.st === 'hold', up: x => x.st === 'up' };
 function phRows(td) {
-  const base = phBase().map(c => phInfo(c, td)), q = nameKey(PH.q);
-  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && (!q || nameKey(x.c.name).includes(q)));
+  const base = phBase().map(c => phInfo(c, td)), q = PH.q;
+  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && KO.hit(q, x.c.name, memberExtra(x.c)));
   const d = phSortDef(), col = d[2], dir = d[3] === 'd' ? -1 : 1, nm = (a, b) => koCmp(a.c.name, b.c.name);
   const val = (p, q) => typeof p === 'number' ? p - q : koCmp(String(p), String(q));
   const cmp = (a, b) => { const ka = phKey(col, a), kb = phKey(col, b); return ka[0] - kb[0] || dir * val(ka[1], kb[1]) || (col === 'name' ? 0 : nm(a, b)); };   // 만료일: 소진 후 시작(만료일 아직 없음) 다음 종료·미등록이 끝
-  return { base, rows: rows.sort(cmp) };
+  return { base, rows: KO.order(rows.sort(cmp), q, x => x.c.name, x => memberExtra(x.c)) };
 }
 const PH_BADGE = { use: ['ok', '이용 중'], hold: ['gray', '홀딩'], up: ['gray', '이용 예정'], none: ['gray', '미등록'] };
 function phRowHtml(x) {
@@ -2675,8 +2675,8 @@ function phCards(base) {
   return `<div class="phcards" role="group" aria-label="수강권 현황 (누르면 그 회원만)">${PH_CARDS.map(([k, l]) => `${(n => `<button type="button" data-act="phCard" data-v="${k}" aria-pressed="${PH.card === k}"${n ? '' : ' class="zero"'}><span>${l}</span><b>${n}명</b></button>`)(base.filter(PH_CARD_F[k]).length)}`).join('')}</div>`;
 }
 function phPicker() {   // ＋ 수강권 등록: 회원 고르기 → 기존 등록 화면
-  const q = nameKey(PH.pickQ), td = todayISO();
-  const L = phBase().filter(c => canPass(c, 'new') && (!q || nameKey(c.name).includes(q))).sort((a, b) => koCmp(a.name, b.name)).slice(0, 60);
+  const q = PH.pickQ, td = todayISO();
+  const L = KO.order(phBase().filter(c => canPass(c, 'new') && KO.hit(q, c.name, memberExtra(c))).sort((a, b) => koCmp(a.name, b.name)), q, c => c.name, memberExtra).slice(0, 60);
   return L.length ? L.map(c => { const x = phInfo(c, td); return `<button type="button" class="phpk" data-act="phPick" data-id="${esc(c._id)}"><b>${esc(c.name)}</b><span class="muted small">${esc(staffName(ownerCode(c)))}</span><span class="sp"></span><span class="small">${x.cur ? esc(pName(x.cur)) + ' · 잔여 ' + x.u.left + '회' : x.st === 'end' ? '종료' : '수강권 없음'}</span></button>`; }).join('') : '<p class="muted small" style="margin:6px 2px">해당하는 회원이 없어요</p>';
 }
 function passExtra(c) {   // 차감 대기·미연결 수업 (회원 상세 '수강권' 탭과 같은 내용)
@@ -3660,12 +3660,12 @@ function sPassLine(cid) {   // 회원 바로 아래 한 줄
 const sLinked = () => !!S_LINK[SF.type || '정규'] && !!SF.cid && !String(SF.cid).startsWith('L:');
 const sCntMode = () => sLinked() ? (SF.cntMode || 'all') : 'num';
 function sMemberOpts(type, cid, q) {
-  const adm = isAdminView(), qq = String(q || '').replace(/\s/g, '');
+  const adm = isAdminView();
   const hint = adm && SF && SF.coach ? SF.coach : '', hf = c => hint && ownerCode(c) === hint ? 0 : 1;   // [12-21] 강사 칸에서 열면 그 강사 담당 회원 먼저
   const pool = (adm ? D.clients.filter(c => !c.heldAsLead) : D.clients.filter(c => ME && ownerCode(c) === ME.slot && !c.heldAsLead)).slice().sort((x, y) => hf(x) - hf(y) || x.name.localeCompare(y.name));
   const leads = type === '체험' ? PX.leads.filter(l => !l.clientId && (adm || (ME && l.owner === ME.slot))) : [];
-  const hit = n => !qq || String(n).replace(/\s/g, '').includes(qq);
-  return '<option value="">' + (leads.length ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + pool.filter(c => hit(c.name) || c._id === cid).map(c => `<option value="${esc(c._id)}"${c._id === cid ? ' selected' : ''}>${esc(c.name)}${adm && ownerCode(c) !== (ME && ME.slot) ? ' · ' + esc(staffName(ownerCode(c))) : ''}</option>`).join('') + leads.filter(l => hit(l.name) || 'L:' + l._id === cid).map(l => `<option value="L:${esc(l._id)}"${'L:' + l._id === cid ? ' selected' : ''}>${esc(l.name)} · 상담 회원${adm ? ' · ' + esc(staffName(l.owner)) : ''}</option>`).join('');
+  const hit = (n, c) => KO.hit(q, n, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
+  return '<option value="">' + (leads.length ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + KO.order(pool.filter(c => hit(c.name, c) || c._id === cid), q, c => c.name, memberExtra).map(c => `<option value="${esc(c._id)}"${c._id === cid ? ' selected' : ''}>${esc(c.name)}${adm && ownerCode(c) !== (ME && ME.slot) ? ' · ' + esc(staffName(ownerCode(c))) : ''}</option>`).join('') + KO.order(leads.filter(l => hit(l.name, null) || 'L:' + l._id === cid), q, l => l.name).map(l => `<option value="L:${esc(l._id)}"${'L:' + l._id === cid ? ' selected' : ''}>${esc(l.name)} · 상담 회원${adm ? ' · ' + esc(staffName(l.owner)) : ''}</option>`).join('');
 }
 function sCoachNote() {   // [12-21] 강사 칸에서 연 새 일정: 수업은 회원 담당 강사 일정으로 들어가요 (서버 규칙 그대로)
   if (!SF || !SF.coach || !isAdminView() || (SF.type || '정규') === '개인일정') return '';
@@ -3933,6 +3933,41 @@ const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종�
 const LIST_RISK = { danger: 0, warn: 1, ok: 2, none: 3 };   // 주의 > 관찰 > 양호 > 미입력
 const koCmp = (() => { try { return new Intl.Collator('ko', { numeric: true }).compare; } catch (_) { return (a, b) => String(a).localeCompare(String(b)); } })();
 const nameKey = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+/* KOSEARCH BEGIN — [12-21] 회원 검색 공통 (PC·모바일 같은 코드. 원본 team/shared/kosearch.js, 시험 tools/e2e/ko-search.js 가 세 곳이 같은지 확인해요)
+   · 초성만 입력(ㄱㅅㅎ·ㄲㄷ 등, 쌍자음 포함) → 이름 초성과 비교
+   · 그 밖의 입력 → 이름 부분 문자열 (띄어쓰기·대소문자 무시). 한글 섞인 초성('강ㅅ') 같은 입력도 이 방식으로
+   · 겹자음(ㄳ·ㄺ…): 부분 문자열로 찾고, 풀어 쓴 초성(ㄳ → ㄱㅅ)으로도 찾아요 (윈도우 한글 입력기는 ㄱ·ㅅ 을 이어 치면 ㄳ 으로 합쳐요)
+   · 숫자(-·공백 무시) → 연락처·회원번호 숫자에서도 찾기 (3자리 이상은 부분 일치, 1~2자리는 회원번호 정확 일치만)
+   · 순위: 정확 일치 0 > 앞부분 일치 1 > 가운데 포함 2, 없으면 -1. KO.order 는 순위로만 다시 세우고 같은 순위끼리는 기존 정렬 그대로(안정 정렬) */
+const KO = (() => {
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', CHO_SET = new Set(CHO);
+  const JONG = 'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';   // 받침 자모(U+11A8~) → 호환 자모
+  const jamo = s => s.replace(/[\u1100-\u1112]/g, ch => CHO[ch.charCodeAt(0) - 0x1100]).replace(/[\u11A8-\u11C2]/g, ch => JONG[ch.charCodeAt(0) - 0x11A8]);   // 맥·아이폰 입력기가 조합 중 글자를 첫소리 자모(ᄀ)로 줄 때도 ㄱ 으로
+  const norm = s => jamo(String(s == null ? '' : s).normalize('NFC')).toLowerCase().replace(/\s+/g, '');
+  const cho = s => Array.from(norm(s), ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[(c / 588) | 0] : ch; }).join('');
+  const isCho = q => q.length > 0 && Array.from(q).every(ch => CHO_SET.has(ch));
+  const PAIR = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+  const at = (hay, q) => !hay ? -1 : hay === q ? 0 : hay.startsWith(q) ? 1 : hay.includes(q) ? 2 : -1;
+  const best = (a, b) => a < 0 ? b : b < 0 ? a : Math.min(a, b);
+  const rank = (query, name, extra) => {
+    const q = norm(query);
+    if (!q) return 0;
+    let r = isCho(q) ? at(cho(name), q) : at(norm(name), q);
+    if (r < 0 && /[ㄳㄵㄶㄺ-ㅀㅄ]/.test(q)) { const x = Array.from(q, ch => PAIR[ch] || ch).join(''); if (isCho(x)) r = at(cho(name), x); }
+    const dq = q.replace(/[-.()+]/g, '');
+    if (/^\d+$/.test(dq)) (Array.isArray(extra) ? extra : [extra]).forEach(x => { const d = String(x == null ? '' : x).replace(/\D/g, ''); r = best(r, dq.length >= 3 ? at(d, dq) : d === dq ? 0 : -1); });   // 1~2자리는 회원번호 정확 일치만
+    return r;
+  };
+  const hit = (query, name, extra) => rank(query, name, extra) >= 0;
+  const order = (list, query, nameOf, extraOf) => {
+    if (!norm(query)) return list;
+    return list.map((x, k) => [x, rank(query, nameOf(x), extraOf ? extraOf(x) : null), k]).map(a => (a[1] < 0 && (a[1] = 9), a)).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(a => a[0]);   // 거르지는 않아요(안 맞는 건 맨 끝): 거르기는 KO.hit
+  };
+  return { norm, cho, isCho, rank, hit, order };
+})();
+/* KOSEARCH END */
+// 회원 검색에서 숫자로도 찾는 값: 연락처(있으면)·회원앱 회원번호 (이미 받은 데이터만)
+const memberExtra = c => !c ? [] : [c.phone, c.tel, c.contact, ((D.creds || []).find(x => x._id === c._id) || {}).memberNo];
 /* 회원 상태 (PC·모바일 같은 규칙, 12-18): 진행중 = 이용 중·홀딩 중 수강권 / 예정 = 예정 수강권만 / 종료 = 수강권이 모두 끝남, 또는 수강권 없이 수동 종료(clients.closed {date, by})
    / 미등록 = 수강권 없음 + 수동 종료 아님. 이용 중·예정 수강권이 생기면 수동 종료보다 수강권이 우선해요 (closed 는 지우지 않아요) */
 const memberState = c => { const id = c._id; return liveOf(id).length ? '진행중' : upOf(id).length ? '예정' : passesOf(id).length ? '종료' : c.closed ? '종료' : '미등록'; };
@@ -3944,7 +3979,7 @@ const listFilterOk = c => {
   if (f[2] === 'type') return typeLabel(c) === f[0];
   return !TEAMX.off && memberState(c) === f[0];
 };
-const listSearchOk = c => { const q = nameKey(listQ); return !q || nameKey(c.name).includes(q); };
+const listSearchOk = c => KO.hit(listQ, c.name, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
 /* [12-20] 정렬: 상단 '정렬' 드롭다운 = 표 머리글 클릭 (같은 값 listSort 하나). 머리글을 누를 때마다 방향이 바뀌고, 다른 칸을 누르면 그 칸의 첫 방향부터.
    값이 없는 회원(수면 미입력·이용 중/예정 수강권 없음)은 방향과 상관없이 맨 끝, 같은 값끼리는 가나다순 */
 const LIST_SORTS = [   // [값, 드롭다운 이름, 머리글 칸, 방향 'a'·'d']
@@ -4103,12 +4138,21 @@ function vList() {
    - 상담 기록: 같은 양식에 새 기록을 더해요(진행 단계 바꾸기). 지난 상담은 아래에. 서버는 기록을 고쳐 쓰지 않고 쌓아요(모바일과 같음)
    - 수강 회원 전환: 담당 강사 고르기 → tconvert (같은 이름 회원이 있으면 한 번 더 확인 · 기존 체험PT 회원은 같은 회원 ID 를 이어요)
    권한은 서버가 확인해요(강사 = 본인 담당 상담 회원만). 화면은 담당 강사 탭·검색 그대로 */
-const LEAD_STAGES = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
-const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·상담 내용을 확인해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.' };
+// [12-21 진우님] 새로 고르는 진행 단계는 2가지만. 예전에 저장된 '상담 중'·'체험 PT 완료' 기록은 그대로 보여 주고(서버 데이터 안 바꿈),
+//   다시 기록할 때 기본 선택만 가까운 단계로: 상담 중 → 체험 PT 예정, 체험 PT 완료 → 보류
+const LEAD_STAGES = ['체험 PT 예정', '보류'];
+const leadStageNow = s => ({ '상담 중': '체험 PT 예정', '체험 PT 완료': '보류' })[s] || s;
+const leadMaxDate = () => addDays(todayISO(), 365);   // 체험 예약일은 1년 안 (서버와 같음)
+const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·진행 단계·상담 내용을 확인해 주세요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.' };
 let LF = null, leadBusy = false;   // LF = { id: 상담 기록 id('' = 새 상담 회원), conv: 전환 화면, v: 입력값, reqId }
 const leadRec = id => PX.leads.find(l => l._id === id && !l.clientId) || null;
-// 최근 순: 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위 (서버는 날짜로만 정렬해서 같은 날 새 기록이 뒤에 있어요)
-const leadHist = l => (l && Array.isArray(l.history) ? l.history.map((x, k) => [x, k]) : []).sort((a, b) => String(b[0].date).localeCompare(String(a[0].date)) || b[1] - a[1]).map(x => x[0]);
+// 최근 순 = 저장한 순서 (서버 leadHistSort_ 와 같음): 저장 시각(at)이 있는 새 기록이 위, 그다음 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위.
+//   상담일이 앞으로의 체험 예약일일 수 있어서(12-21) 날짜만으로 정하면 그 뒤에 적은 '보류'가 밑으로 가요
+const leadHist = l => (l && Array.isArray(l.history) ? l.history.map((x, k) => [x, k]) : []).sort((a, b) => {
+  const A = a[0], B = b[0]; if (!!A.at !== !!B.at) return A.at ? -1 : 1;
+  if (A.at && B.at && A.at !== B.at) return String(B.at).localeCompare(String(A.at));
+  return String(B.date).localeCompare(String(A.date)) || b[1] - a[1];
+}).map(x => x[0]);
 const leadOwnerOpts = cur0 => {   // 전환 때 담당 강사: 모바일처럼 사용 중인 강사 전체(강사도 다른 강사에게 넘길 수 있어요). 목록을 못 받으면 SLOT_LIST
   const L = (PX.staff || []).filter(s => s && s.code && !s.stopped && s.active !== false).map(s => ({ code: s.code, name: staffName(s.code) || s.code }));
   const o = L.length ? L : ownerOpts(''); if (cur0 && !o.some(x => x.code === cur0)) o.unshift({ code: '', name: '담당 강사 선택' }); return o;
@@ -4116,7 +4160,7 @@ const leadOwnerOpts = cur0 => {   // 전환 때 담당 강사: 모바일처럼 �
 function leadStart(id, conv) {
   const l = id ? leadRec(id) : null; if (id && !l) { toast('상담 기록을 찾지 못했어요'); return; }
   const last = leadHist(l)[0], adm = isAdminView();
-  LF = { id: id || '', conv: !!conv, reqId: newId(), v: { full: '', date: todayISO(), stage: (last && LEAD_STAGES.includes(last.stage)) ? last.stage : LEAD_STAGES[0], body: '',
+  LF = { id: id || '', conv: !!conv, reqId: newId(), v: { full: '', date: todayISO(), stage: (last && LEAD_STAGES.includes(leadStageNow(last.stage))) ? leadStageNow(last.stage) : LEAD_STAGES[0], body: '',
     owner: l ? (l.owner || 'admin') : adm ? (slotTab && slotTab !== 'all' && slotTab !== '_none' ? slotTab : (ME && ME.slot) || 'admin') : '' } };
   if (conv && l && !leadOwnerOpts('').some(x => x.code === LF.v.owner)) LF.v.owner = '';
   if (id) leadOpenId = id;
@@ -4133,11 +4177,12 @@ function vLeadForm() {
   }
   const h = leadHist(l);
   const own = !l && adm ? `<label>담당 코치<select data-lf="owner">${ownerOpts('').map(x => `<option value="${esc(x.code)}"${x.code === v.owner ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '';
-  return `<div class="panel lform" role="region" aria-label="${l ? '상담 기록' : '상담 회원 추가'}"><h3>${l ? esc(l.name) + ' · 상담 기록' : '상담 회원 추가'}</h3><div class="fgrid in">
+  return `<div class="panel lform" role="region" aria-label="${l ? '상담 기록' : '상담 회원 추가'}"><h3>${l ? esc(l.name) + ' · 상담 기록' : '상담 회원 추가'}</h3>${l && canWrite && !TEAMX.off ? `<div class="small" style="display:flex;align-items:center;gap:8px;margin:0 0 10px"><span>지금 진행 단계</span>${leadStageSel(l, h[0])}<span class="muted">바꾸면 상담 내용 없이 바로 저장돼요</span></div>` : ''}<div class="fgrid in">
       ${l ? '' : `<label>이름 *<input data-lf="full" maxlength="30" value="${esc(v.full)}" autocomplete="off"></label>`}${own}
-      <label>상담일<input type="date" data-lf="date" max="${td}" value="${esc(v.date)}"></label>
+      <label>상담일<input type="date" data-lf="date" max="${v.stage === '체험 PT 예정' ? leadMaxDate() : td}" value="${esc(v.date)}"></label>
       <label>진행 단계<select data-lf="stage">${LEAD_STAGES.map(x => `<option${x === v.stage ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="lbody">상담 내용 *<textarea data-lf="body" rows="3" maxlength="1000" placeholder="운동 목표, 희망 시간, 체험 내용">${esc(v.body)}</textarea></label></div>
+      <p class="muted small" style="margin:8px 0 0">체험 PT 예정이면 상담일에 체험 예약일(앞으로의 날짜)을 고를 수 있어요. 수업 뒤 등록하지 않으면 '보류'로 기록하고, 등록하면 '수강 회원 전환'을 눌러 주세요.</p>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span><button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
       ${l ? `<div class="lhist"><h4>지난 상담 ${h.length}건</h4>${h.length ? h.map(x => `<div class="lent"><small class="muted">${esc(x.date || '')} · ${esc(x.stage || '')}</small><p class="keep">${esc(x.body || '')}</p></div>`).join('') : '<p class="muted small">상담 기록이 없어요.</p>'}</div>` : ''}</div>`;
 }
@@ -4145,11 +4190,14 @@ async function leadAction(a, t) {
   if (a === 'leadAdd') { leadStart('', false); renderAll(); setTimeout(() => { const el = document.querySelector('[data-lf="full"]'); if (el) el.focus(); }, 0); return true; }
   if (a === 'leadEdit' || a === 'leadConv') { leadStart(t.dataset.id, a === 'leadConv'); renderAll(); const el = document.querySelector('.lform'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return true; }
   if (a === 'leadCancel') { LF = null; renderAll(); return true; }
+  if (a === 'leadStageSel') return true;   // 드롭다운을 눌러도 행이 펼쳐지지 않게 (바꾸면 change 에서 저장)
+  if (a === 'leadBulkHold') { const ids = String(t.dataset.ids || '').split(',').filter(Boolean); if (ids.length && confirm(`'체험 PT 완료'로 남아 있는 상담 회원 ${ids.length}명을 '보류'로 바꿀까요?\n지금까지의 상담 기록·날짜는 그대로 두고, '진행 단계 변경' 기록이 하나씩 더해져요.`)) await leadStageSet(ids, '보류', '체험 PT 완료'); return true; }
   if (!LF || leadBusy) return a === 'leadSave' || a === 'leadConvGo';
   if (a === 'leadSave') {
     const v = LF.v, l = LF.id ? leadRec(LF.id) : null, body = String(v.body || '').trim(), name = String(v.full || '').trim();
     if (!body || (!l && !name)) { toast('이름과 상담 내용을 확인해 주세요.'); return true; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '') || v.date > todayISO()) { toast('상담일은 오늘이나 지난 날짜로 골라 주세요.'); return true; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '')) { toast('상담일을 골라 주세요.'); return true; }
+    if (v.date > (v.stage === '체험 PT 예정' ? leadMaxDate() : todayISO())) { toast(LEAD_ERR.BAD_LEAD_DATE); return true; }
     const req = { op: 'tlead', id: l ? l._id : undefined, name: l ? undefined : name, entry: { date: v.date, stage: v.stage, body }, reqId: LF.reqId };
     if (!l && isAdminView() && v.owner) req.owner = v.owner;
     leadBusy = true; renderAll();
@@ -4179,11 +4227,23 @@ async function leadAction(a, t) {
 const sexPick = (dn, cur) => `<div class="flab-w"><span class="flab">성별</span><div class="segpick" role="radiogroup" aria-label="성별">${['남', '여'].map(x => `<button type="button" role="radio" data-act="sexPick" data-k="${dn}" data-v="${x}" aria-checked="${cur === x}">${x}</button>`).join('')}</div></div>`;
 
 // 상담 회원 요약·표 (담당 코치 + 이름 검색, 가나다순). 이미 받은 데이터만 써요
+// [12-21 진우님] 진행 단계만 바로 바꾸기 (상담 내용 없이, 서버 tleadstage): 기존 기록은 그대로 두고 '진행 단계 변경 (전 → 후)' 기록이 하나 더해져요.
+//   예전 단계('상담 중'·'체험 PT 완료')는 지금 값으로만 보이고(고를 수 없음), 바꾸면 체험 PT 예정·보류 중 하나로
+const leadStageSel = (l, last) => { const now = last ? String(last.stage || '') : '';
+  return `<select class="lstsel" data-act="leadStageSel" data-id="${esc(l._id)}" aria-label="${esc(l.name || '')} 진행 단계"${leadBusy ? ' disabled' : ''}>${now && !LEAD_STAGES.includes(now) ? `<option selected disabled>${esc(now)}</option>` : ''}${!now ? '<option selected disabled>-</option>' : ''}${LEAD_STAGES.map(x => `<option${x === now ? ' selected' : ''}>${x}</option>`).join('')}</select>`; };
+async function leadStageSet(ids, stage, from) {
+  if (leadBusy) return; leadBusy = true; renderAll();
+  try { const r = await rpc({ op: 'tleadstage', ids, stage, from: from || undefined }); if (!takeSync()) await teamLoad(); toast(r && r.n > 1 ? r.n + '명을 ' + stage + '(으)로 바꿨어요' : r && r.n === 0 ? '이미 바뀌어 있어요' : '진행 단계를 ' + stage + '(으)로 바꿨어요'); }
+  catch (e) { toast(LEAD_ERR[e.message] || werr(e)); }
+  finally { leadBusy = false; if (LF && ids.includes(LF.id) && !LF.conv) LF.v.stage = stage; renderAll(); }
+}
 function vLeadParts() {
   const td = todayISO(), all = visLeads(), total = all.length, adm = isAdminView();
-  const rows = all.filter(r => { const q = nameKey(listQ); return !q || nameKey(r.name).includes(q); }).sort((a, b) => koCmp(a.name, b.name));
+  const leadExtra = r => [r.l && r.l.phone].concat(r.c ? memberExtra(r.c) : []);
+  const rows = KO.order(all.filter(r => KO.hit(listQ, r.name, leadExtra(r))).sort((a, b) => koCmp(a.name, b.name)), listQ, r => r.name, leadExtra);
   const nextTrial = r => r.l ? sAll().filter(b => b.leadId === r.l._id && !b.clientId && b.date >= td).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] : null;
   const withTrial = rows.filter(r => nextTrial(r)).length;
+  const oldDone = adm && canWrite && !TEAMX.off ? all.filter(r => r.l && (leadHist(r.l)[0] || {}).stage === '체험 PT 완료') : [];   // 예전 단계 '체험 PT 완료' (보이는 담당 탭 기준)
   const sum = `<div class="sum"><div><span class="muted small">상담 회원</span><b>${total}명</b></div><div><span class="muted small">체험 예약 있음</span><b>${withTrial}</b></div><div><span class="muted small">표시 인원</span><b>${rows.length}${rows.length !== total ? `<span class="muted small" style="font-weight:400"> / ${total}명</span>` : '명'}</b></div></div>`;
   const trs = rows.map(r => {
     const h = r.l ? leadHist(r.l) : [], last = h[0], nb = nextTrial(r);
@@ -4191,13 +4251,14 @@ function vLeadParts() {
     const act = r.c ? `data-act="open" data-id="${esc(r.c._id)}"` : `data-act="leadOpen" data-id="${esc(key)}"`;
     // [12-21] 상담 기록 추가(진행 단계 변경)·수강 회원 전환 = 모바일과 같은 서버 요청(tlead·tconvert). 기존 체험PT 행은 눌러서 회원 상세를 열어요(그대로)
     const ops = r.l && canWrite && !TEAMX.off ? `<span class="lops"><button type="button" class="btn small" data-act="leadEdit" data-id="${esc(r.l._id)}">상담 기록</button><button type="button" class="btn small primary" data-act="leadConv" data-id="${esc(r.l._id)}">수강 회원 전환</button></span>` : '';
-    const row = `<tr class="click" ${act}><td><b>${esc(r.name)}</b>${r.c ? ' <span class="chip none">기존 체험PT</span>' : ''}</td><td><span class="chip none">${kind}</span></td>${adm ? `<td>${esc(staffName(r.owner))}</td>` : ''}<td>${last ? `<span class="lstage">${esc(last.stage || '')}</span> <span class="muted small">${md(last.date)}</span>` : '<span class="muted">-</span>'}</td><td>${nb ? `<span class="chip ok">${md(nb.date)} ${esc(nb.time || '')}</span>` : '<span class="muted">-</span>'}</td><td class="num">${h.length}건</td><td class="lopc">${ops}</td></tr>`;
+    const row = `<tr class="click" ${act}><td><b>${esc(r.name)}</b></td><td><span class="chip none">${kind}</span></td>${adm ? `<td>${esc(staffName(r.owner))}</td>` : ''}<td>${r.l && canWrite && !TEAMX.off ? leadStageSel(r.l, last) : last ? `<span class="lstage">${esc(last.stage || '')}</span>` : ''}${last ? ` <span class="muted small">${md(last.date)}</span>` : r.l ? '' : '<span class="muted">-</span>'}</td><td>${nb ? `<span class="chip ok">${md(nb.date)} ${esc(nb.time || '')}</span>` : '<span class="muted">-</span>'}</td><td class="num">${h.length}건</td><td class="lopc">${ops}</td></tr>`;
     const more = open && !r.c ? `<tr><td colspan="${adm ? 7 : 6}" style="background:var(--surface)">${h.length ? h.map(x => `<div class="small" style="margin:4px 0"><b>${md(x.date)}</b> · ${esc(x.stage || '')}${x.body ? ` <span class="muted">${esc(x.body)}</span>` : ''}</div>`).join('') : '<span class="muted small">상담 기록이 없어요.</span>'}</td></tr>` : '';
     return row + more;
   }).join('');
   const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 상담 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 상담 회원이 없어요. ` : ''}검색어를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>상담 회원이 없어요</strong>"+ 상담 추가"로 상담 기록을 남기면 여기에 보여요. 모바일에서 등록한 상담 회원도 같이 보여요.</div>') :
     `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${adm ? '<th>담당</th>' : ''}<th>최근 상담</th><th>다음 체험 예약</th><th class="num">상담 기록</th><th><span class="sr">관리</span></th></tr></thead><tbody>${trs}</tbody></table></div>`;
-  return { filtered: [], rows, total, sum, tbl };
+  const bulk = oldDone.length ? `<div class="panel lbulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px"><span class="small">예전 단계 <b>'체험 PT 완료'</b>로 남아 있는 상담 회원 <b>${oldDone.length}명</b> (${oldDone.slice(0, 5).map(r => esc(r.name)).join(', ')}${oldDone.length > 5 ? ' 외' : ''})</span><span class="sp" style="flex:1"></span><button type="button" class="btn small primary" data-act="leadBulkHold" data-ids="${esc(oldDone.map(r => r.l._id).join(','))}"${leadBusy ? ' disabled' : ''}>모두 보류로 바꾸기</button></div>` : '';
+  return { filtered: [], rows, total, sum, tbl: bulk + tbl };
 }
 
 // 고객 목록의 요약·표 (검색·필터·정렬 결과). 이미 받은 데이터만 써요
@@ -4207,7 +4268,7 @@ function vListParts() {
   const nmap = {}; D.notes.filter(n => n.date === listDate).forEach(n => { nmap[n.clientId] = n; });
   const vis = visClients(), total = vis.length;
   const filtered = vis.filter(listFilterOk).map(c => ({ c, s: stat(c._id) }));
-  const base = filtered.filter(r => listSearchOk(r.c)), rows = base.filter(r => !listStat || r.s.k === listStat).sort(listSortFn);   // [12-21] listStat = 오늘의 컨디션 숫자를 눌러 고른 상태
+  const base = filtered.filter(r => listSearchOk(r.c)), rows = KO.order(base.filter(r => !listStat || r.s.k === listStat).sort(listSortFn), listQ, r => r.c.name, r => memberExtra(r.c));   // [12-21] listStat = 오늘의 컨디션 숫자를 눌러 고른 상태
   const trs = rows.map(({ c, s }) => {
     const nt = nmap[c._id];
     const ntTxt = nt ? [nt.match ? nt.matchTitle : '', nt.text].filter(Boolean).join(' · ') : '';
@@ -4822,12 +4883,13 @@ function vApp() {
   if (APPL.off) return head + '<div class="panel empty"><strong>지금 연결된 서버에는 회원앱 이용 관리가 없어요</strong>새 Firebase 서버에서 쓸 수 있어요.</div>';
   const G = { all: () => true, grace: x => x.st === 'grace', stop: x => x.blocked && x.st !== 'lead', hold: x => x.st === 'hold', nono: x => !x.memberNo && x.st !== 'lead', off: x => !x.notify && x.st !== 'lead' };
   const N = [['all', '전체'], ['grace', '유예 중'], ['stop', '정지'], ['hold', '홀딩'], ['nono', '미발급'], ['off', '알림 꺼짐']];
-  const q = appQ.trim().toLowerCase();
+  const q = appQ;
   const L = appSorted(APPL.list);
   const sel = appSel ? D.clients.find(x => x._id === appSel) : null;
   if (appSel && !sel) appSel = null;
   const graceEndTd = x => x.st === 'grace' ? (x.refundWait ? '<span class="muted">환불 처리 후</span>' : esc(x.graceEnd)) : x.st === 'expired' && x.graceEnd ? '<span class="muted">' + esc(x.graceEnd) + ' (지남)</span>' : '<span class="muted">—</span>';
-  const rows = L.filter(G[appFilter] || G.all).filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td class="appst">${appChip(appStView(x))}</td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td class="appd">${x.end ? esc(x.end) : '<span class="muted">—</span>'}</td><td class="appd">${graceEndTd(x)}</td><td class="c-dev">${x.memberNo ? (x.pushDevices ? x.pushDevices + '대' : '<span class="muted">없음</span>') : '<span class="muted">—</span>'}</td><td class="appst">${appChip(appNotiView(x))}</td><td class="phgo" aria-hidden="true">›</td></tr>`).join('');
+  const appExtra = x => [x.memberNo].concat(memberExtra(D.clients.find(c => c._id === x.clientId)));
+  const rows = KO.order(L.filter(G[appFilter] || G.all).filter(x => KO.hit(q, x.name, appExtra(x))), q, x => x.name, appExtra).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td class="appst">${appChip(appStView(x))}</td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td class="appd">${x.end ? esc(x.end) : '<span class="muted">—</span>'}</td><td class="appd">${graceEndTd(x)}</td><td class="c-dev">${x.memberNo ? (x.pushDevices ? x.pushDevices + '대' : '<span class="muted">없음</span>') : '<span class="muted">—</span>'}</td><td class="appst">${appChip(appNotiView(x))}</td><td class="phgo" aria-hidden="true">›</td></tr>`).join('');
   const qUi = `<span class="listq">${DSI.search}<input type="search" id="appQ" value="${esc(appQ)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"></span>`;
   const list = `<div class="panel scroll" style="padding:0">${rows ? `<table class="grid phgrid appgrid"><thead><tr>${APP_COLS.map(([c, l]) => appTh(c, l)).join('')}<th class="c-dev">알림 기기</th><th>정기 알림</th><th class="phgo"><span class="sr">상세</span></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
   const tool = `<div class="bar ltool apptool"><div class="appf" role="group" aria-label="회원앱 상태 필터">${N.map(([k, l]) => `<button type="button" class="btn small${appFilter === k ? ' primary' : ''}" data-act="appFilter" data-v="${k}" aria-pressed="${appFilter === k}">${l} <span class="n">${L.filter(G[k]).length}</span></button>`).join('')}</div><span class="sp"></span>${qUi}<button class="btn small" data-act="appRefresh">새로고침</button></div>`;
@@ -6419,7 +6481,7 @@ document.addEventListener('input', e => {
   if (t.id === 'libQ') { libQ = t.value; libListRefresh(); return; }   // [12-21] 운동사전 검색: 목록만 다시 (서버 요청 없음)
   if (t.id === 'tlQ') { TL.q = t.value; tlRefresh(); return; }
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
-  if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; return; }   // [12-21] 상담 추가·기록·전환 양식
+  if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; if (t.dataset.lf === 'stage') { const d = document.querySelector('.lform [data-lf=date]'); if (d) d.max = t.value === '체험 PT 예정' ? leadMaxDate() : todayISO(); } return; }   // [12-21] 상담 추가·기록·전환 양식
   if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
   if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
   if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (t.type === 'radio') renderAll(); else pfLive(); return; }
@@ -6460,6 +6522,7 @@ document.addEventListener('change', e => {
   if (t.id === 'libPart' || t.id === 'libKind' || t.id === 'libLv') { if (t.id === 'libLv') libLv = t.value; else drafts[t.id] = t.value; libListRefresh(); return; }
   if (t.id === 'tlPart') { TL.part = t.value; tlRefresh(); return; }
   if (t.id === 'tlLv') { TL.lv = t.value; tlRefresh(); return; }
+  if (t.dataset && t.dataset.act === 'leadStageSel') { if (LEAD_STAGES.includes(t.value)) leadStageSet([t.dataset.id], t.value); return; }   // [12-21] 상담 회원 진행 단계 바로 바꾸기
   if (t.id === 'listType') { listType = t.value; renderAll(); return; }
   if (t.id === 'listSort') { listSort = listSortOk(t.value); listRefresh(); return; }
   if (t.id === 'listDateIn') { if (t.value) { listDate = t.value; renderAll(); } return; }

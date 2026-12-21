@@ -4,13 +4,24 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
 const TEAM_PALETTE_ = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];   // v37 강사 색 10가지 (라벤더·민트·피치·스카이블루·버터 옐로·로즈·세이지·샌드·더스티 블루·살구) — 순서 그대로
 const TEAM_RESERVED_ = ['나', '전체', '관리자'];
-const LEAD_STAGES_ = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
+// [12-21 진우님] 새 상담 기록의 진행 단계는 2가지만. 예전에 저장된 '상담 중'·'체험 PT 완료' 기록은 그대로 두고 보여 주기만 해요
+const LEAD_STAGES_ = ['체험 PT 예정', '보류'];
+// 상담 기록 최근 순 = 저장한 순서(at 이 있는 새 기록이 예전 기록보다 최근). 상담일은 미래(체험 예약일)일 수 있어서 날짜로만 정렬하지 않아요
+function leadHistSort_(h) {
+  return h.map(function (x, k) { return [x, k]; }).sort(function (a, b) {
+    const A = a[0], B = b[0];
+    if (!!A.at !== !!B.at) return A.at ? -1 : 1;
+    if (A.at && B.at && A.at !== B.at) return String(B.at).localeCompare(String(A.at));
+    return String(B.date).localeCompare(String(A.date)) || a[1] - b[1];   // 예전 기록끼리는 예전처럼(같은 날이면 들어온 순서 그대로 → 다시 저장해도 순서 안 바뀜)
+  }).map(function (x) { return x[0]; });
+}
+function leadMaxDate_() { const d = new Date(today_() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 365); return d.toISOString().slice(0, 10); }
 
 function teamOp_(req, who) {
   switch (req.op) {
@@ -31,6 +42,7 @@ function teamOp_(req, who) {
       case 'ttransfer': adminOnly_(who); return teamTransfer_(req, who);
       case 'tlead': return leadSave_(req, who);
       case 'tconvert': return leadConvert_(req, who);
+      case 'tleadstage': return leadStage_(req, who);
       case 'tpass': return passOp_(req, who);
       case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
@@ -312,18 +324,41 @@ function leadSave_(req, who) {
   if (cur && !isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
   if (cur && cur.clientId) throw new Error('CONVERTED');
   const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || '');
-  if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today_() || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
+  if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
+  if (date > (e.stage === '체험 PT 예정' ? leadMaxDate_() : today_())) throw new Error('BAD_LEAD_DATE');   // 미래 상담일은 '체험 PT 예정'(체험 예약)만, 1년 안
   var owner = cur ? cur.owner : who.slot;
   if (isAdmin && req.owner != null) { owner = String(req.owner); if (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped) throw new Error('BAD_OWNER'); }
   const name = cur ? cur.name : String(req.name || '').trim().slice(0, 30);
   if (!name) throw new Error('BAD_REQ');
-  const hist = (cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen }])
-    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  const hist = leadHistSort_((cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen, at: new Date().toISOString() }]));
   const nid = id || ('L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36));
-  const o = { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() };
+  const o = {}; if (cur) Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });   // [12-21] 기존 체험PT 이관 표시(fromClient 등)를 지우지 않게 그대로 두고 바뀐 값만 덮어요
+  Object.assign(o, { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() });
   if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);
   teamSave_('leads', nid, o);
   return { ok: true, id: nid };
+}
+/* [12-21 진우님] 진행 단계만 바꾸기 (상담 내용 없이): 목록·상담 기록에서 바로 '보류' ↔ '체험 PT 예정', 대표는 여러 명 한 번에.
+   기존 기록은 그대로 두고 맨 위에 '진행 단계 변경 (전 → 후)' 기록을 하나 더해요(오늘 날짜). from 을 주면 지금 단계가 그것인 사람만 바꿔요 */
+function leadStage_(req, who) {
+  const isAdmin = who.role === 'admin', stage = String(req.stage || ''), from = req.from == null ? '' : String(req.from);
+  if (LEAD_STAGES_.indexOf(stage) < 0) throw new Error('BAD_REQ');
+  const ids = (Array.isArray(req.ids) ? req.ids : [req.id]).map(String).filter(Boolean);
+  if (!ids.length || ids.length > 200 || (ids.length > 1 && !isAdmin)) throw new Error('BAD_REQ');
+  const all = crow_('leads'), ops = [], at = new Date().toISOString(), skip = [];
+  ids.forEach(function (id) {
+    const cur = all.filter(function (l) { return l._id === id; })[0];
+    if (!cur) throw new Error('NOT_FOUND');
+    if (!isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
+    if (cur.clientId) throw new Error('CONVERTED');
+    const h = leadHistSort_(Array.isArray(cur.history) ? cur.history : []), now = h[0] ? String(h[0].stage || '') : '';
+    if ((from && now !== from) || now === stage) { skip.push(id); return; }
+    const o = {}; Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });
+    o.history = leadHistSort_(h.concat([{ date: today_(), stage: stage, body: '진행 단계 변경' + (now ? ' (' + now + ' → ' + stage + ')' : ''), by: who.slot, gen: staffRow_(who.slot).gen, at: at, auto: 'stage' }]));
+    ops.push({ op: 'put', id: id, data: o });
+  });
+  if (ops.length) { applyOps_('leads', ops); bumpCols_(['leads']); }
+  return { ok: true, n: ops.length, skipped: skip.length };
 }
 function normName_(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
 function leadConvert_(req, who) {
@@ -335,7 +370,7 @@ function leadConvert_(req, who) {
   const owner = String(req.owner || l.owner);   // 전환할 때 담당 강사 선택 (강사가 다른 강사에게 넘길 수도 있어요)
   if (owner !== 'admin' && (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped || !slotActive_(owner))) throw new Error('BAD_OWNER');
   // 기존 체험PT 회원에서 옮겨 온 상담 회원(fromClient): 같은 회원 ID 를 되살려서 예전 측정·메모·기록을 그대로 이어요
-  const held = l.fromClient ? rows_('clients').filter(function (c) { return c._id === l.fromClient; })[0] : null;
+  const held = rows_('clients').filter(function (c) { return l.fromClient ? c._id === l.fromClient : c.heldAsLead === id; })[0] || null;   // 이관 표시가 빠진 예전 기록도 연결된 회원(heldAsLead)으로 찾아요
   const same = rows_('clients').filter(function (c) { return !c.heldAsLead && normName_(c.name) === normName_(l.name); });
   if (same.length && req.force !== true) return { ok: false, error: 'DUP_NAME', count: same.length };   // 같은 이름 회원이 있으면 한 번 더 확인받아요
   const cid = held ? held._id : 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // PC 화면과 같은 회원 ID 형식

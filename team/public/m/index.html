@@ -292,11 +292,11 @@ function home(){let ids=staffIds(),todo=ids.filter(i=>tasks[i]);return '<h1 clas
 function results(){
  if(page===1&&consulting)return leadList();
  const base=page===2?staffIds():allIds().filter(i=>!admin||ownerFilter<0||ownerFilter===own(i));
- const searched=q?base.filter(i=>names[i].includes(q)):base;
+ const searched=q?KO.order(base.filter(i=>KO.hit(q,names[i],[people[i].number])),q,i=>names[i],i=>[people[i].number]):base;
  if(page===1){
    const visible=passRosterFilter?searched.filter(i=>memberPassState(i)===passRosterFilter):searched;
    const label=q?'검색 결과 '+searched.length+'명':(admin?'회원 ':'내 회원 ')+base.length+'명';
-   return '<div class=memberPassTotals>'+title(label)+passMemberTabs(searched,false)+'</div>'+list(orderedMembers(visible));
+   return '<div class=memberPassTotals>'+title(label)+passMemberTabs(searched,false)+'</div>'+list(KO.order(orderedMembers(visible),q,i=>names[i],i=>[people[i].number]));
  }
  const recentMembers=q?searched:[...new Set([
    ...ids.filter(i=>draft[i]),...recent,...staffIds().sort((a,b)=>(data[b].l[0]?.d||'').localeCompare(data[a].l[0]?.d||''))
@@ -726,7 +726,7 @@ let top='<h1 class=schedhead>스케줄'+(monthly||pay?'':bt('오늘','pickDay(D)
 if(pay&&admin)return top+payPage()
 if(monthly)return top+monthlyPage(me())
 return top+'<div class=tools>'+bt('빈 시간 찾기','openings()','mini hot')+bt('휴무 설정','offPanel()')+(shared?bt('공통 빈 시간 · 회의','commonMeetingTimes()'):'')+(admin?bt('＋ 센터 회의','meetingForm()'):'')+'</div>'+offNotice()+meetingCards(chosen)+box('<div class=cal><div class=line>'+bt('‹','shiftDay(-7)')+'<div class=grow><input type=date aria-label="날짜 선택" value="'+chosen+'" onchange="pickDay(this.value)"></div>'+bt('›','shiftDay(7)')+'</div><div class=strip>'+seq(7).map(j=>{let d=add(chosen,j-off);return bt('<small>'+'월화수목금토일'[j]+'</small><b>'+Number(d.slice(-2))+'</b><i class="'+((shared?[...selected]:[me()]).some(c=>dayOff(c,d))?'offdot':((shared?overlayRows(d):bookings(d)).length||meetingRows(d).length)?'booked':'')+'"></i>','shiftDay('+(j-off)+')',d===chosen?'on':d===D?'now':'')}).join('')+'</div></div>')+(shared?sharedBoard():agenda(chosen,true)+'<p class=foot>오늘과 지난 수업은 이름을 누르면 일지가 열려요.</p>')}
-function optionsFor(v='',selected=-1){return '<option value="">회원 선택</option>'+staffIds().filter(i=>names[i].includes(v.trim())).map(i=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+esc(names[i])+' · '+people[i].kind+' '+(people[i].number||'#'+(i+1))+'</option>').join('')}
+function optionsFor(v='',selected=-1){return '<option value="">회원 선택</option>'+KO.order(staffIds().filter(i=>KO.hit(v,names[i],[people[i].number])),v,i=>names[i]).map(i=>'<option value="'+i+'" '+(selected===i?'selected':'')+'>'+esc(names[i])+' · '+people[i].kind+' '+(people[i].number||'#'+(i+1))+'</option>').join('')}
 let weekdays = ['월','화','수','목','금','토','일'];
 function booking(id=0) {
   const b = findSlot(id) || {d:chosen,i:-1,time:'10:00',len:50,note:''};
@@ -1436,20 +1436,20 @@ function recordPayrollPayment(event,c) {
 }
 
 let consulting=0
-let stages=['상담 중','체험 PT 예정','체험 PT 완료','보류']
+let stages=['체험 PT 예정','보류'],stageNow=s=>({'상담 중':'체험 PT 예정','체험 PT 완료':'보류'})[s]||s
 function prospect(name,coach){
  let i=names.length;names.push(name);people.push({name,coach,kind:'웰니스러버',goal:'',sex:'',age:'',note:'',number:'',history:[],prospect:true})
  data[i]={c:[],l:[],p:[],f:[],h:[],a:[],r:[]};return i
 }
 ;['정여름','윤하늘','문예진','이해원','최하람'].forEach((name,j)=>{
  let p=people[prospect(name,Math.min(3,j))]
- p.history.push({date:add(D,-4),stage:stages[0],body:'평일 저녁 주 2회 희망 · 움직임 개선'})
- if(j!==4)p.history.unshift({date:D,stage:stages[j%2?2:1],body:j%2?'체험 완료 · 목요일 저녁 시간 문의':'다음 주 체험 예정'})
+ p.history.push({date:add(D,-4),stage:'상담 중',body:'평일 저녁 주 2회 희망 · 움직임 개선'})
+ if(j!==4)p.history.unshift({date:D,stage:j%2?'체험 PT 완료':'체험 PT 예정',body:j%2?'체험 완료 · 목요일 저녁 시간 문의':'다음 주 체험 예정'})
 })
 let prospects=()=>people.flatMap((p,i)=>p.prospect?[i]:[])
 function setConsult(n){passRosterFilter='';consulting=n;q='';draw()}
 function leadList(){
- let ls=prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&names[i].includes(q))
+ let ls=KO.order(prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&KO.hit(q,names[i])),q,i=>names[i])
  return title('상담 · 체험 PT '+ls.length+'명')+ (ls.map(i=>{
  let x=people[i].history[0]
  return box(row(esc(names[i])+' <span class=stage>'+x.stage+'</span>',bt('기록 보기','leadForm('+i+')'))+'<p class=keep>'+esc(x.body)+'</p>'+row('<small>'+md(x.date)+' · '+esc(crew[own(i)])+'</small>',bt('수강 회원 전환','passForm('+i+')','mini hot')))
@@ -1458,7 +1458,7 @@ function leadList(){
 function timeline(i){return (people[i]?.history||[]).map(x=>'<div class=entry><small>'+x.date+' · '+x.stage+'</small><p class=keep>'+esc(x.body)+'</p></div>').join('')}
 function leadForm(i=-1){
  let p=people[i]
- panel(p?esc(p.name)+' · 상담 기록':'상담 회원 추가','<form onsubmit="event.preventDefault();saveLead(this,'+i+')">'+(p?'':'<label>이름<input name=full required maxlength=30></label>'+(admin?coachSelect(-1):''))+'<div class=pair><label>상담일<input type=date required name=date max="'+D+'" value="'+D+'"></label><label>진행 단계<select name=stage>'+stages.map(x=>'<option '+(x===p?.history[0]?.stage?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div><label>상담 내용<textarea required name=body rows=3 placeholder="운동 목표, 희망 시간, 체험 내용"></textarea></label><button class=btn>상담 기록 저장</button></form>'+(p?title('지난 상담')+timeline(i)+bt('수강권 등록 후 전환','passForm('+i+')','btn'):''))
+ panel(p?esc(p.name)+' · 상담 기록':'상담 회원 추가','<form onsubmit="event.preventDefault();saveLead(this,'+i+')">'+(p?'':'<label>이름<input name=full required maxlength=30></label>'+(admin?coachSelect(-1):''))+'<div class=pair><label>상담일<input type=date required name=date max="'+add(D,365)+'" value="'+D+'"></label><label>진행 단계<select name=stage>'+stages.map(x=>'<option '+(x===stageNow(p?.history[0]?.stage)?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div><label>상담 내용<textarea required name=body rows=3 placeholder="운동 목표, 희망 시간, 체험 내용"></textarea></label><small class=muted style="display:block;margin:-4px 0 10px">체험 PT 예정이면 체험 예약일(앞으로의 날짜)로 저장할 수 있어요. 수업 뒤 등록하지 않으면 보류로 기록하고, 등록하면 수강 회원 전환을 눌러 주세요.</small><button class=btn>상담 기록 저장</button></form>'+(p?title('지난 상담')+timeline(i)+bt('수강권 등록 후 전환','passForm('+i+')','btn'):''))
 }
 function saveLead(form,i){
  let f=Object.fromEntries(new FormData(form))
