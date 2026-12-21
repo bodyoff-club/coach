@@ -59,7 +59,7 @@ const until = async f => { for (let i = 0; i < 30; i++) { const A = await api('a
   ok(/회원 로그인/.test(det) && /회원앱 이용/.test(det) && /회원앱 주소 안내/.test(det), '회원앱 탭: 로그인·이용 상태·주소 안내 한곳');
   const no = seed.logins[0].memberNo;
   ok(det.includes(String(no)), '로그인 정보: 회원번호 ' + no);
-  const L = await pc.evaluate(() => [document.querySelectorAll('.appsplit > .panel')[0].getBoundingClientRect().left, document.getElementById('appDetail').getBoundingClientRect().left]);
+  const L = await pc.evaluate(() => [document.querySelector('.appsplit > .apptbl').getBoundingClientRect().left, document.getElementById('appDetail').getBoundingClientRect().left]);
   ok(L[1] > L[0] + 300, 'PC 1440: 목록 옆에 상세 (나란히)');
   await pc.screenshot({ path: '/tmp/e2e/appacct-pc.png' });
   await pc.evaluate(() => window.scrollTo(0, 300)); await sleep(300);
@@ -117,7 +117,7 @@ const until = async f => { for (let i = 0; i < 30; i++) { const A = await api('a
   for (const [w, h, name, side] of [[1366, 1024, '12.9" 패드 가로', true], [1024, 1366, '12.9" 패드 세로', false], [390, 844, '폰', false]]) {
     await pc.setViewportSize({ width: w, height: h }); await sleep(200);
     await pc.click(`[data-act=appOpen][data-id="${withCred}"]`); await pc.waitForSelector('#appDetail [data-act=appNotify]', { timeout: 10000 }); await sleep(300);
-    const g = await pc.evaluate(() => { const hb = document.querySelector('header.top').getBoundingClientRect().bottom, d0 = document.getElementById('appDetail').getBoundingClientRect(), d = { top: d0.top - hb, left: d0.left }, l = document.querySelector('.appsplit > .panel').getBoundingClientRect(); return { top: d.top, left: d.left, lleft: l.left, over: document.documentElement.scrollWidth - window.innerWidth, h: window.innerHeight }; });
+    const g = await pc.evaluate(() => { const hb = document.querySelector('header.top').getBoundingClientRect().bottom, d0 = document.getElementById('appDetail').getBoundingClientRect(), d = { top: d0.top - hb, left: d0.left }, l = document.querySelector('.appsplit > .apptbl').getBoundingClientRect(); return { top: d.top, left: d.left, lleft: l.left, over: document.documentElement.scrollWidth - window.innerWidth, h: window.innerHeight }; });
     ok(g.top >= -2 && g.top < g.h - 100, name + ': 선택한 회원 상세가 머리글 아래 화면 안 (머리글과 간격 ' + Math.round(g.top) + ')');
     ok(g.over <= 1, name + ': 가로 밀림 없음 (' + g.over + ')');
     ok(side ? g.left > g.lleft + 300 : Math.abs(g.left - g.lleft) < 4, name + (side ? ': 나란히' : ': 위아래 (상세가 위)'));

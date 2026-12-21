@@ -53,7 +53,7 @@ const STOP_MSG = '현재 회원앱 이용이 종료되었습니다. 이용 관�
   await pc.waitForSelector('table.grid tbody tr.click', { timeout: 20000 });
   await pc.click('#tabs [data-v=app]'); await pc.waitForSelector('h2:has-text("회원앱")'); await pc.waitForSelector('[data-act=appOpen]', { timeout: 10000 });
   const rowTxt = await pc.locator('[data-act=appOpen][data-id="' + target + '"]').innerText();
-  ok(/종료 유예/.test(rowTxt) && rowTxt.includes(a0.graceEnd), 'PC 회원앱 현황: 유예·유예 종료일 표시');
+  ok(/유예 중/.test(rowTxt) && !/종료 유예/.test(rowTxt) && rowTxt.includes(a0.graceEnd), 'PC 회원앱 현황: 유예 중·유예 종료일 표시 (12-21 PC 표기 \'유예 중\', 모바일은 서버 표기 그대로)');
   await pc.click('[data-act=appFilter][data-v=grace]'); await pc.waitForTimeout(300);
   ok(await pc.locator('[data-act=appOpen]').count() >= 1, 'PC 현황: 유예 필터');
   await pc.screenshot({ path: '/tmp/e2e/access-pc-list.png' });
