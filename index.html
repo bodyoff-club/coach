@@ -4326,7 +4326,7 @@ function loginPanel(c) {
     <p class="muted small" style="margin:10px 0 0">비밀번호는 암호화해서 저장해서 나중에 다시 볼 수 없어요. 회원이 잊으면 "새 비밀번호 발급"으로 새로 만들어 알려주세요. 비밀번호를 5번 틀리면 10분간 막히고, 위 "잠금 풀기"로 바로 풀 수 있어요.</p>${box}</div>`;
 }
 /* ── 회원앱 이용 상태 (새 서버 전용, 12-17 정책). 판단은 서버가 해요 (tapp). 예전 서버는 BAD_OP → 숨겨요 ── */
-const APP_ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', FORBIDDEN: '대표만 할 수 있어요.', BAD_REQ: '정지 사유를 적어 주세요.', BAD_DATE: '연장일은 오늘 이후 날짜로 골라 주세요.', NOT_FOUND: '회원을 찾지 못했어요.' };
+const APP_ERR = { LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', FORBIDDEN: '대표만 할 수 있어요.', BAD_REQ: '정지 사유를 적어 주세요.', BAD_DATE: '유예 종료일은 오늘 이후 날짜로 골라 주세요.', NOT_FOUND: '회원을 찾지 못했어요.', NOT_GRACE: '유예 중이거나 유예가 끝나 정지된 회원만 유예 종료일을 정할 수 있어요. 환불 완료·대표 정지는 따로 처리해 주세요.', NO_CHANGE: '바뀐 내용이 없어요.' };
 const appTbl = (hd, rows) => `<table class="grid"><thead><tr>${hd.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const APPST = {};   // 회원 → tapp get 결과 (null = 불러오는 중, {off} = 이 서버엔 없음)
 let APPL = null, appFilter = 'all', appAsk = null;   // APPL: 현황 목록
@@ -4354,23 +4354,34 @@ function appPanel(c) {
   if (r.off) return '';
   if (r.err) return `<div class="panel"><h3>회원앱 이용</h3><p class="muted small">불러오지 못했어요 (${esc(r.err)})</p><button class="btn small" data-act="appReload" data-id="${esc(c._id)}">다시 불러오기</button></div>`;
   const id = esc(c._id), cell = (k, v) => `<div><span class="small muted" style="display:block">${k}</span><b>${v}</b></div>`;
-  const sum = `<div class="sum">${cell('상태', `<span class="chip ${APP_TONE[r.st] || 'none'}">${esc(r.label)}</span>`)}${cell('회원번호', r.memberNo ? esc(r.memberNo) : '미발급')}${cell('수강 종료일', r.end ? esc(r.end) : '-')}${cell('유예 종료', r.st === 'grace' ? (r.refundWait ? '환불 처리 후' : esc(r.graceEnd) + ' 23:59') : '-')}${cell('알림 기기', r.pushDevices ? r.pushDevices + '대' : '없음')}${cell('정기 알림', r.notify ? '켬' : '끔')}</div>`;
-  const note = r.st === 'grace' ? '<p class="muted small">유예 중: 기존 기록·결과·리포트 조회와 마지막 수업 확인·문의만 돼요. 새 컨디션·과제 기록·일반 메시지와 정기 알림은 멈춰요.</p>'
-    : r.blocked ? '<p class="muted small">회원앱 로그인·데이터 조회·모든 알림이 멈춘 상태예요. 회원번호와 기록은 그대로 있어요.' + (r.stop ? ' 정지 사유: ' + esc(r.stop.why) : '') + '</p>'
-    : r.st === 'hold' ? '<p class="muted small">홀딩 중에는 정기 알림 중 과제 알림만 가요.</p>' : '';
+  const sum = `<div class="sum">${cell('상태', `<span class="chip ${APP_TONE[r.st] || 'none'}">${esc(r.label)}</span>`)}${cell('회원번호', r.memberNo ? esc(r.memberNo) : '미발급')}${cell('수강 종료일', r.end ? esc(r.end) : '-')}${cell('유예 종료', r.st === 'grace' ? (r.refundWait ? '환불 처리 후' : esc(r.graceEnd) + ' 23:59') : r.st === 'expired' && r.graceEnd ? esc(r.graceEnd) + ' (지남)' : '-')}${cell('알림 기기', r.pushDevices ? r.pushDevices + '대' : '없음')}${cell('정기 알림', r.notify ? '켬' : '끔')}</div>`;
+  const gAuto = r.graceAuto ? `기본 유예 종료일 ${esc(r.graceAuto)} (수강 종료 + ${r.grace}일)` : '';
+  const gInfo = r.graceAuto && (r.st === 'grace' || r.st === 'expired') && !r.refundWait ? `<p class="muted small" style="margin:6px 0 0">${gAuto}${r.graceSet ? ` · <b>대표가 ${esc(r.graceEnd)}로 정함</b>` : ''}</p>` : '';
+  const note = (r.st === 'grace' ? '<p class="muted small">유예 중: 기존 기록·결과·리포트 조회와 마지막 수업 확인·문의만 돼요. 새 컨디션·과제 기록·일반 메시지와 정기 알림은 멈춰요.</p>'
+    : r.st === 'expired' ? '<p class="muted small">유예기간이 끝나 자동으로 정지됐어요. 회원번호와 기록은 그대로 있어요.' + (r.admin ? ' 대표는 아래 \'유예 재설정\'으로 다시 열 수 있어요.' : '') + '</p>'
+    : r.st === 'refunded' ? '<p class="muted small">환불 완료로 정지됐어요. 회원번호와 기록은 그대로 있어요. 재등록하면 자동으로 다시 열려요. (유예 재설정 대상이 아니에요)</p>'
+    : r.blocked ? '<p class="muted small">회원앱 로그인·데이터 조회·모든 알림이 멈춘 상태예요. 회원번호와 기록은 그대로 있어요.' + (r.stop ? ' 정지 사유: ' + esc(r.stop.why) + ' · 대표 정지는 \'정지 해제\'로만 풀려요.' : '') + '</p>'
+    : r.st === 'hold' ? '<p class="muted small">홀딩 중에는 정기 알림 중 과제 알림만 가요.</p>' : '') + gInfo;
   const ask = appAsk && appAsk.cid === c._id ? appAsk.k : '';
-  let acts = `<button class="btn small" data-act="appNotify" data-id="${id}" data-v="${r.notify ? '0' : '1'}">정기 알림 ${r.notify ? '끄기' : '켜기'}</button>`;
+  let acts = '', gForm = '';
+  acts += `<button class="btn small" data-act="appNotify" data-id="${id}" data-v="${r.notify ? '0' : '1'}">정기 알림 ${r.notify ? '끄기' : '켜기'}</button>`;
   if (r.admin) {
     acts += r.stop ? `<button class="btn small primary" data-act="appUnstop" data-id="${id}">정지 해제</button>`
       : ask === 'stop' ? `<input id="appWhy" maxlength="100" placeholder="정지 사유 (필수)" style="max-width:260px"><button class="btn small danger" data-act="appStop" data-id="${id}">정지</button><button class="btn small" data-act="appCancel">취소</button>`
       : `<button class="btn small" data-act="appAsk" data-v="stop" data-id="${id}">회원앱 이용 정지</button>`;
-    if (r.st === 'grace' && !r.refundWait) acts += ask === 'grace' ? `<input type="date" id="appUntil" min="${todayISO()}" value="${esc(r.graceUntil || r.graceEnd)}" style="max-width:170px"><button class="btn small primary" data-act="appGrace" data-id="${id}">연장</button><button class="btn small" data-act="appCancel">취소</button>`
-      : `<button class="btn small" data-act="appAsk" data-v="grace" data-id="${id}">유예 연장</button>`;
-    if (r.graceUntil) acts += `<button class="btn small" data-act="appGraceOff" data-id="${id}">연장 취소 (~${esc(r.graceUntil)})</button>`;
+    // 유예 종료일 (12-21): 유예 중 = 앞당기기·늦추기, 유예가 끝나 자동 정지 = 다시 유예로. 환불 완료·대표 정지·환불 요청 중엔 없음
+    const gEdit = r.graceEditable != null ? r.graceEditable : (r.st === 'grace' && !r.refundWait);
+    if (gEdit && !r.stop) {
+      const lbl = r.st === 'expired' ? '유예 재설정' : '유예 종료일 변경';
+      const dv = r.st === 'expired' ? addDays(todayISO(), r.grace != null ? r.grace : 7) : r.graceEnd;
+      if (ask === 'grace') gForm = `<div class="bar" style="margin:10px 0 0;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--line,#e5e5e5);border-radius:12px"><b class="small">${lbl}</b><label class="small muted" for="appUntil">유예 마지막 날</label><input type="date" id="appUntil" min="${todayISO()}" value="${esc(dv)}" style="max-width:170px"><input id="appGraceWhy" maxlength="60" placeholder="사유 (선택)" style="max-width:220px"><button class="btn small primary" data-act="appGrace" data-id="${id}" data-v="${r.st}">저장</button><button class="btn small" data-act="appCancel">취소</button></div>`;
+      else acts += `<button class="btn small${r.st === 'expired' ? ' primary' : ''}" data-act="appAsk" data-v="grace" data-id="${id}">${lbl}</button>`;
+      if (r.graceSet && r.st === 'grace' && ask !== 'grace') acts += `<button class="btn small" data-act="appGraceOff" data-id="${id}" data-v="${esc(r.graceAuto)}">기본으로 되돌리기 (~${esc(r.graceAuto)})</button>`;
+    }
     if (['grace', 'expired', 'allowed'].includes(r.st) || r.allow) acts += `<button class="btn small" data-act="appAllow" data-id="${id}" data-v="${r.allow ? '0' : '1'}">${r.allow ? '수강권 없이 이용 허용 해제' : '수강권 없이 이용 허용'}</button>`;
   }
   const log = (r.log || []).length ? `<details style="margin-top:10px"><summary class="small">변경 이력 ${r.log.length}건</summary>${appTbl(['일시', '변경', '내용', '처리'], r.log.slice(0, 50).map(x => [esc(String(x.at || '').slice(0, 16).replace('T', ' ')), x.from !== x.to ? esc(APP_NAME[x.from] || '처음') + ' → ' + esc(APP_NAME[x.to] || x.to) : '-', esc(x.why || ''), esc(x.by === 'auto' ? '자동' : staffName(x.by))]))}</details>` : '';
-  return `<div class="panel"><h3>회원앱 이용</h3>${sum}${note}<div class="bar" style="margin:10px 0 0;flex-wrap:wrap">${acts}</div>${log}</div>`;
+  return `<div class="panel"><h3>회원앱 이용</h3>${sum}${note}<div class="bar" style="margin:10px 0 0;flex-wrap:wrap">${acts}</div>${gForm}${log}</div>`;
 }
 /* ── 회원앱 탭: 회원 1명 선택 → 로그인 정보 · 이용 상태 · 앱 주소 안내를 한곳에 (12-19 진우님: 과제 탭에서 옮겨 옴).
    읽기·쓰기는 예전과 같아요: 로그인 = op 'cred'(D.creds), 이용 상태 = op 'tapp'(APPST), 주소 = 서버 siteUrl(SITE_URL) ── */
@@ -4400,10 +4411,10 @@ function vApp() {
   const L = APPL.list.slice().sort((a, b) => (a.blocked - b.blocked) || ((b.st === 'grace') - (a.st === 'grace')) || a.name.localeCompare(b.name));
   const sel = appSel ? D.clients.find(x => x._id === appSel) : null;
   if (appSel && !sel) appSel = null;
-  const rows = L.filter(G[appFilter] || G.all).filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td><span class="chip ${APP_TONE[x.st] || 'none'}">${esc(x.label)}</span></td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td>${esc(x.end || '-')}</td><td>${x.st === 'grace' ? (x.refundWait ? '환불 처리 후' : esc(x.graceEnd)) : '-'}</td><td>${x.pushDevices || '-'}</td><td>${x.notify ? '켬' : '<span class="chip warn">끔</span>'}</td><td class="small">${x.stop ? esc(x.stop.why) : ''}</td></tr>`).join('');
+  const rows = L.filter(G[appFilter] || G.all).filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td><span class="chip ${APP_TONE[x.st] || 'none'}">${esc(x.label)}</span></td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td>${esc(x.end || '-')}</td><td>${x.st === 'grace' ? (x.refundWait ? '환불 처리 후' : esc(x.graceEnd)) : x.st === 'expired' && x.graceEnd ? '<span class="muted">' + esc(x.graceEnd) + ' (지남)</span>' : '-'}</td><td>${x.pushDevices || '-'}</td><td>${x.notify ? '켬' : '<span class="chip warn">끔</span>'}</td><td class="small">${x.stop ? esc(x.stop.why) : ''}</td></tr>`).join('');
   const qUi = `<span class="listq"><input type="search" id="appQ" value="${esc(appQ)}" placeholder="이름 검색" aria-label="회원 이름 검색" autocomplete="off"></span>`;
   const list = `<div class="panel scroll" style="padding:0">${rows ? `<table class="grid"><thead><tr><th>이름</th><th>상태</th><th>회원번호</th><th>수강 종료</th><th>유예 종료</th><th>알림 기기</th><th>정기 알림</th><th>정지 사유</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
-  return `<h2>회원앱</h2><p class="lead">회원을 누르면 그 회원의 로그인 정보(회원번호·발급·새 비밀번호), 회원앱 이용 상태(${isAdminView() ? '정지·해제·유예 연장·정기 알림' : '정기 알림 켜기·끄기'}), 회원앱 주소 안내가 한곳에 떠요. 이용 상태는 수강권에 맞춰 서버가 정해요. 센터 유예기간: ${APPL.grace ? APPL.grace + '일' : '없음'}</p>
+  return `<h2>회원앱</h2><p class="lead">회원을 누르면 그 회원의 로그인 정보(회원번호·발급·새 비밀번호), 회원앱 이용 상태(${isAdminView() ? '정지·해제·유예 종료일 변경·유예 재설정·정기 알림' : '정기 알림 켜기·끄기'}), 회원앱 주소 안내가 한곳에 떠요. 이용 상태는 수강권에 맞춰 서버가 정해요. 센터 유예기간: ${APPL.grace ? APPL.grace + '일' : '없음'}</p>
     <div class="bar">${N.map(([k, l]) => `<button class="btn small${appFilter === k ? ' primary' : ''}" data-act="appFilter" data-v="${k}">${l} ${L.filter(G[k]).length}</button>`).join('')}<span class="grow"></span>${qUi}<button class="btn small" data-act="appRefresh">새로고침</button></div>
     ${sel ? (setTimeout(appHdr, 0), '') : ''}<div class="appsplit${sel ? ' on' : ''}">${list}${sel ? `<div class="appdet" id="appDetail">${appDetail(sel)}</div>` : ''}</div>`;
 }
@@ -4427,8 +4438,12 @@ function appAction(a, t) {
     case 'appNotify': appSet(id, { notify: v === '1' }, v === '1' ? '정기 알림을 켰어요' : '정기 알림을 껐어요'); return true;
     case 'appStop': { const why = String(($('appWhy') || {}).value || '').trim(); if (!why) { toast('정지 사유를 적어 주세요'); return true; } appSet(id, { stop: { on: true, why } }, '회원앱 이용을 정지했어요'); return true; }
     case 'appUnstop': if (confirm('대표 정지를 해제할까요? 수강권 상태에 맞춰 바로 다시 열려요.')) appSet(id, { stop: { on: false } }, '정지를 해제했어요'); return true;
-    case 'appGrace': appSet(id, { graceUntil: String(($('appUntil') || {}).value || '') }, '유예기간을 연장했어요'); return true;
-    case 'appGraceOff': appSet(id, { graceUntil: '' }, '연장을 취소했어요'); return true;
+    case 'appGrace': { const d = String(($('appUntil') || {}).value || ''), why = String(($('appGraceWhy') || {}).value || '').trim();
+      if (!d) { toast('유예 마지막 날을 골라 주세요'); return true; }
+      if (v === 'expired' && !confirm(d + '까지 유예로 다시 열까요? 저장하면 회원이 바로 로그인해 기존 기록을 볼 수 있어요.')) return true;
+      appSet(id, { graceUntil: d, graceWhy: why }, v === 'expired' ? '유예를 다시 설정했어요 (~' + d + ')' : '유예 종료일을 ' + d + '로 바꿨어요'); return true; }
+    case 'appGraceOff': if (!confirm('대표가 정한 날짜를 지우고 기본 유예 종료일(' + v + ')로 되돌릴까요?' + (v < todayISO() ? ' 이미 지난 날이라 바로 정지돼요.' : ''))) return true;
+      appSet(id, { graceUntil: '' }, '유예 종료일을 기본으로 되돌렸어요'); return true;
     case 'appAllow': appSet(id, { allow: v === '1' }, '저장했어요'); return true;
   }
   return false;

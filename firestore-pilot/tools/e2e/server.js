@@ -45,6 +45,11 @@ http.createServer(async (req, res) => {
     catch (e) { res.writeHead(200); res.end(JSON.stringify({ ok: false, error: String(e.message) })); }
     return;
   }
+  if (req.url === '/run' && req.method === 'POST') {   // 시험 전용: 서버 함수 직접 실행 (지난 날짜 수강권 준비 등). 이 시험 서버에만 있어요
+    let b = ''; for await (const ch of req) b += ch;
+    try { const q = JSON.parse(b), r = await E.handle(null, 'RUN', { fn: q.fn, args: q.args || [] }); res.end(JSON.stringify({ ok: true, result: r && r.result })); } catch (e) { res.end(JSON.stringify({ ok: false, error: String(e.message) })); }
+    return;
+  }
   if (req.url === '/seed') { res.end(JSON.stringify(SEED)); return; }
   if (req.url === '/log') { res.end(JSON.stringify(LOG.splice(0))); return; }
   let f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';

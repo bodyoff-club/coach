@@ -187,3 +187,45 @@ test('유예 중 즉시 알림은 수업일지·답장만 · 상담 회원 정�
   assert.ok(cr.ok && cr.memberNo === L.m_lead.memberNo, '같은 회원번호');
   assert.ok((await call({ op: 'login', memberNo: cr.memberNo, pw: cr.pin })).ok);
 });
+
+test('유예 종료일 직접 변경(앞당김·늦춤)·자동 정지 회원 재설정·환불/대표 정지는 따로·재등록 뒤 기본 유예·이력 (12-21)', async () => {
+  const N = ['g_mid', 'g_exp', 'g_ref', 'g_man'];
+  await coach(A, { op: 'batch', ops: N.map(id => ({ col: 'clients', op: 'put', id, data: { name: '유예 ' + id, owner: 'admin', type: '웰니스러버', createdAt: T } })) });
+  await pass('g_mid', 'PG_mid', { start: D(-60), from: D(-60), paid: D(-60), end: D(-2) });   // 기본 유예 ~D(5)
+  await pass('g_exp', 'PG_exp', { start: D(-60), from: D(-60), paid: D(-60), end: D(-10) });  // 기본 유예 ~D(-3) → 자동 정지
+  await pass('g_ref', 'PG_ref', { stop: { date: D(-1), status: '완료', actual: 1, amount: 1, reason: '환불' } });
+  await pass('g_man', 'PG_man', { start: D(-60), from: D(-60), paid: D(-60), end: D(-2) });
+  await coach(A, { op: 'tapp', act: 'set', clientId: 'g_man', stop: { on: true, why: '대표 정지 시험' } });
+  let a = await app('g_mid');
+  assert.strictEqual(a.st, 'grace'); assert.strictEqual(a.graceEnd, D(5)); assert.strictEqual(a.graceAuto, D(5)); assert.strictEqual(a.graceEditable, true); assert.strictEqual(a.graceSet, false);
+  // 강사는 못 바꿔요
+  assert.strictEqual((await coach(S1, { op: 'tapp', act: 'set', clientId: 'g_mid', graceUntil: D(9) })).error, 'FORBIDDEN');
+  // 앞당기기 (기본보다 이른 날)
+  a = await coach(A, { op: 'tapp', act: 'set', clientId: 'g_mid', graceUntil: D(1), graceWhy: '회원 요청' });
+  assert.ok(a.ok, a.error); assert.strictEqual(a.st, 'grace'); assert.strictEqual(a.graceEnd, D(1)); assert.strictEqual(a.graceSet, true);
+  assert.ok(a.log[0].why.includes(D(5) + ' → ' + D(1)) && a.log[0].why.includes('회원 요청'), a.log[0].why);
+  assert.strictEqual((await coach(A, { op: 'tapp', act: 'set', clientId: 'g_mid', graceUntil: D(1) })).error, 'NO_CHANGE');
+  // 오늘로 → 오늘까지 유예, 오늘 전 날짜는 거부
+  assert.strictEqual((await coach(A, { op: 'tapp', act: 'set', clientId: 'g_mid', graceUntil: D(-1) })).error, 'BAD_DATE');
+  // 늦추기
+  a = await coach(A, { op: 'tapp', act: 'set', clientId: 'g_mid', graceUntil: D(20) }); assert.strictEqual(a.graceEnd, D(20));
+  // 기본으로 되돌리기
+  a = await coach(A, { op: 'tapp', act: 'set', clientId: 'g_mid', graceUntil: '' }); assert.strictEqual(a.graceEnd, D(5)); assert.strictEqual(a.graceSet, false);
+  assert.ok(a.log[0].why.startsWith('유예 종료일 기본으로'));
+  // 자동 정지(유예 종료) 회원 → 대표가 유예 재설정 → 바로 유예(조회 가능)
+  a = await app('g_exp'); assert.strictEqual(a.st, 'expired'); assert.strictEqual(a.graceEditable, true);
+  a = await coach(A, { op: 'tapp', act: 'set', clientId: 'g_exp', graceUntil: D(7), graceWhy: '기록 확인 요청' });
+  assert.ok(a.ok, a.error); assert.strictEqual(a.st, 'grace'); assert.strictEqual(a.graceEnd, D(7));
+  assert.strictEqual(a.log[0].from, 'expired'); assert.strictEqual(a.log[0].to, 'grace'); assert.ok(a.log[0].why.includes('유예 재설정'));
+  // 환불 완료·대표 정지는 유예 지정으로 풀지 않아요
+  a = await app('g_ref'); assert.strictEqual(a.st, 'refunded'); assert.strictEqual(a.graceEditable, false);
+  assert.strictEqual((await coach(A, { op: 'tapp', act: 'set', clientId: 'g_ref', graceUntil: D(7) })).error, 'NOT_GRACE');
+  assert.strictEqual((await coach(A, { op: 'tapp', act: 'set', clientId: 'g_man', graceUntil: D(7) })).error, 'NOT_GRACE');
+  assert.strictEqual((await app('g_man')).st, 'manual');
+  a = await coach(A, { op: 'tapp', act: 'set', clientId: 'g_man', stop: { on: false } }); assert.strictEqual(a.st, 'grace', '정지 해제 → 수강권 상태대로');
+  // 재등록 → 이용 중, 다시 끝나면 예전 지정(D(7))은 안 쓰고 새 종료일 + 7일
+  await pass('g_exp', 'PG_exp2', { start: D(-30), from: D(-30), paid: D(-30), end: D(-1) });
+  a = await app('g_exp'); assert.strictEqual(a.st, 'grace'); assert.strictEqual(a.end, D(-1)); assert.strictEqual(a.graceEnd, D(6)); assert.strictEqual(a.graceSet, false);
+  // 기존 기록은 그대로 (이력·회원번호)
+  assert.ok(a.log.length >= 2);
+});
