@@ -17,11 +17,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const slot = me.me.slot, today = me.today, D = me.all.data;
   const hasToday = new Set(D.training.filter(t => t.date === today).map(t => t.clientId));
   const live = (me.passes || []).filter(p => p.usage && /이용 중/.test(p.usage.state || '') && Number(p.usage.leftRegular) > 0).map(p => p.clientId);
-  const cl = D.clients.find(c => (c.owner || 'admin') === slot && !c.heldAsLead && !hasToday.has(c._id) && live.includes(c._id));
+  // 대상 = 담당·이용 중 수강권·오늘 일지 없음·회원앱 로그인 되는 가상 회원 (정지된 회원은 건너뛰어요)
+  const cands = D.clients.filter(c => (c.owner || 'admin') === slot && !c.heldAsLead && !hasToday.has(c._id) && live.includes(c._id));
+  let cl = null, cr = null, lg = null;
+  for (const x of cands) {
+    let r = await coach(E.ADMIN_PW, { op: 'cred', clientId: x._id, act: 'issue' }); if (r.error === 'EXISTS') r = await coach(E.ADMIN_PW, { op: 'cred', clientId: x._id, act: 'reset' });
+    if (!r.ok) continue;
+    const g = await api({ op: 'login', memberNo: r.memberNo, pw: r.pin }); if (!g.ok) continue;
+    const t = await api({ op: 'tpasses', token: g.session }); if (!t.ok) continue;
+    cl = x; cr = r; lg = g; break;
+  }
   ok(!!cl, '대상 가상 회원 ' + (cl ? cl.name + ' (' + cl._id + ')' : '없음'));
   if (!cl) process.exit(1);
-  let cr = await coach(E.ADMIN_PW, { op: 'cred', clientId: cl._id, act: 'issue' }); if (cr.error === 'EXISTS') cr = await coach(E.ADMIN_PW, { op: 'cred', clientId: cl._id, act: 'reset' }); ok(cr.ok, '회원앱 로그인 발급 ' + (cr.error || ''));
-  const lg = await api({ op: 'login', memberNo: cr.memberNo, pw: cr.pin }); ok(lg.ok, '회원 로그인(API)');
   const leftOf = async () => { const r = await api({ op: 'tpasses', token: lg.session }); const p = r.passes.find(x => x.id === r.current); return p ? p.left : null; };
   const left0 = await leftOf();
 
