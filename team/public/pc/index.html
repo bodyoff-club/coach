@@ -824,6 +824,16 @@ main.ds { container: dsmain / inline-size; }
 .tli:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
 .tli .exn b { font-size: 15px; } .tli .exn span { font-size: 12.5px; }
 .tli .exv svg { width: 22px; height: 22px; }
+/* ── 입력 라벨 한 줄·입력칸 높이 통일 (12-21 진우님) ──
+   라벨 글자는 .flab 한 덩어리(flex 세로 배치에서 '(선택)'이 따로 줄 잡던 문제), (선택)은 작은 회색, 라벨은 한 줄 유지.
+   입력칸·드롭다운·날짜 칸 높이 40px 로 같게 → 같은 줄 입력칸 윗변이 맞아요. 좁아지면 칸 단위로 줄바꿈(fgrid 그대로). */
+.fgrid label > .flab { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fgrid .opt { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+.ds .fgrid input:not([type=checkbox]):not([type=radio]):not([type=range]), .ds .fgrid select { height: 40px; min-height: 40px; }
+.ds .fgrid input[type=date] { padding-top: 0; padding-bottom: 0; }
+.fgrid label.fchk { grid-column: span 2; flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 40px; }
+.fgrid label.fchk input { width: auto; flex: none; margin: 0; }
+.fgrid label.fchk .flab { white-space: normal; color: var(--ink); font-size: 13px; }
 /* ── PC 글자 굵기 기준 (12-21 진우님) ─────────────────────────────
    페이지 대제목·주요 통계 숫자 700 / 사이드바 메뉴 500·선택 600 / 카드 제목·회원명·버튼·선택 탭 600
    표 머리글·상태 칩 500~600 / 일반 본문 400 / BODY OFF GYM 로고(.brand h1)는 그대로.
@@ -1993,7 +2003,7 @@ const ageFromDob = (dob, ref) => { const b = String(dob || ''), r = ref || today
 // 고객 나이 표시: 생년월일이 있으면 오늘 기준으로 계산(해가 바뀌어도 맞게), 없으면 예전 '나이' 칸 그대로 (나이만 있는 기존 고객 호환)
 const clientAge = c => { const a = ageFromDob(c && c.dob); return a !== null ? a : num(c && c.age); };
 // 고객 추가·수정 화면의 생년월일 + 나이 칸. 생년월일을 넣으면 나이는 자동 계산(읽기 전용), 비우면 나이를 직접 입력해요
-const dobAgeFields = (dn, d) => { const a = ageFromDob(d.dob), v = a !== null ? a : (d.age === null || d.age === undefined ? '' : d.age); return `<label>생년월일 <span class="muted small">(선택)</span><input type="date" data-d="${dn}.dob" max="${todayISO()}" value="${esc(d.dob || '')}"></label><label>나이<input type="number" min="0" data-d="${dn}.age" data-agefor="${dn}" value="${esc(v)}"${a !== null ? ' readonly title="생년월일로 자동 계산돼요"' : ''}></label>`; };
+const dobAgeFields = (dn, d) => { const a = ageFromDob(d.dob), v = a !== null ? a : (d.age === null || d.age === undefined ? '' : d.age); return `<label><span class="flab">생년월일<span class="opt">(선택)</span></span><input type="date" data-d="${dn}.dob" max="${todayISO()}" value="${esc(d.dob || '')}"></label><label>나이<input type="number" min="0" data-d="${dn}.age" data-agefor="${dn}" value="${esc(v)}"${a !== null ? ' readonly title="생년월일로 자동 계산돼요"' : ''}></label>`; };
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600); }
 
 /* ───────── 저장소 (구글 시트 · Apps Script 서버) ───────── */
@@ -3956,7 +3966,7 @@ function vDetail() {
   const wait = LITE && !DETAIL.includes(c._id) ? '<p class="muted small" style="margin:0 0 8px">이 회원의 전체 기록을 불러오는 중이에요…</p>' : '';
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
   const body = wait + (dtab === 'pass' ? tPass(c) : dtab === 'cond' ? tCond(c, s) : dtab === 'train' ? tTrain(c, s) : dtab === 'pain' ? tPain(c, s) : dtab === 'assess' ? tAssess(c) : dtab === 'report' ? tReport(c) : dtab === 'task' ? tTasks(c) : dtab === 'notes' ? tNotes(c) : tRx(c, s));
-  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label>${dobAgeFields('edit', drafts.edit)}<label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label style="grid-column:span 2;flex-direction:row;align-items:center;gap:8px;display:flex"><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''} style="width:auto"> 수강 종료로 표시 <span class="muted small">(수강권 없이 '종료'로 분류. 이용 중·예정 수강권이 생기면 진행중이 우선해요)</span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
+  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label>${dobAgeFields('edit', drafts.edit)}<label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label class="fchk"><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''}><span class="flab">수강 종료로 표시 <span class="opt">(수강권 없이 '종료'로 분류. 이용 중·예정 수강권이 생기면 진행중이 우선해요)</span></span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
   return head + info + nav + body;
 }
 
