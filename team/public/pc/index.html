@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script>window.BOG_API = 'https://script.google.com/macros/s/AKfycbzuQECN1JVvw7aMY9fReqdgWkcRH0jmTljFcTsWYVOuq2FRAk7fAe8QMtggqS0wfAUr/exec';   // 앱스크립트 웹앱 주소(…/exec). Code.gs 의 FIXED_APP_URL 과 같아요</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" media="print" onload="this.media='all'">
+<script>/* PC 굵기 600(세미볼드) 글꼴 — 모바일 안 embed 화면은 예전 그대로 */ if (!/[?&]embed=(assess|cardio)/.test(location.search)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@600&display=swap'; document.head.appendChild(l); }</script>
 <style>
 :root {
   --bg: #ffffff; --surface: #ffffff; --soft: #f6f8f9; --ink: #16212a; --muted: #66757f; --line: #e5eaed;
@@ -823,6 +824,122 @@ main.ds { container: dsmain / inline-size; }
 .tli:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
 .tli .exn b { font-size: 15px; } .tli .exn span { font-size: 12.5px; }
 .tli .exv svg { width: 22px; height: 22px; }
+/* ── PC 글자 굵기 기준 (12-21 진우님) ─────────────────────────────
+   페이지 대제목·주요 통계 숫자 700 / 사이드바 메뉴 500·선택 600 / 카드 제목·회원명·버튼·선택 탭 600
+   표 머리글·상태 칩 500~600 / 일반 본문 400 / BODY OFF GYM 로고(.brand h1)는 그대로.
+   모바일 앱 안에 띄우는 화면(html.embed)은 예전 굵기 그대로 — :where() 라 원래 규칙과 같은 우선순위, 순서로만 덮음.
+   예전 규칙의 굵기 값은 남겨 두었고(되돌리기 = 이 묶음 삭제), 새 굵기는 여기만 고치면 돼요. */
+html:not(.embed) { --pfw6: 600; --pfw7: 700; }
+:where(html:not(.embed)) :where(h2) { font-weight: 700; }
+:where(html:not(.embed)) :where(h3, h4, b, strong, th) { font-weight: 600; }
+:where(html:not(.embed) .paper) :where(h2, h3, h4, th) { font-weight: 700; }
+:where(html:not(.embed) .paper) :where(b, strong) { font-weight: bolder; }
+:where(html:not(.embed)) nav.tabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .btn { font-weight: 600; }
+:where(html:not(.embed)) table.grid th { font-weight: 600; }
+:where(html:not(.embed)) tr.sel td { font-weight: 500; }
+:where(html:not(.embed)) .chip { font-weight: 600; }
+:where(html:not(.embed)) .tchip { font-weight: 600; }
+:where(html:not(.embed)) .dtabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .vastxt { font-weight: 700; }
+:where(html:not(.embed)) .modetabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .chk { font-weight: 500; }
+:where(html:not(.embed)) .wk th.today, :where(html:not(.embed)) .wk th.today b { font-weight: 600; }
+:where(html:not(.embed)) .wk tr.all td { font-weight: 600; }
+:where(html:not(.embed)) .g { font-weight: 700; }
+:where(html:not(.embed)) .tchips button[aria-pressed="true"] { font-weight: 600; }
+:where(html:not(.embed)) .spick button[aria-pressed="true"] { font-weight: 600; }
+:where(html:not(.embed)) .sseg button[aria-pressed="true"] { font-weight: 600; }
+:where(html:not(.embed)) .sday .lh { font-weight: 600; }
+:where(html:not(.embed)) #tabs button { font-weight: 500; }
+:where(html:not(.embed)) #tabs button[aria-selected="true"], :where(html:not(.embed)) #tabs .navmore[aria-current="true"] { font-weight: 600; }
+:where(html:not(.embed)) .brand .rolebadge { font-weight: 700; }
+:where(html:not(.embed)) .brand #syncState { font-weight: 500; }
+:where(html:not(.embed)) .brand .hbtn { font-weight: 600; }
+:where(html:not(.embed)) .bellpop h4 { font-weight: 600; }
+:where(html:not(.embed)) .ds .btn { font-weight: 600; }
+:where(html:not(.embed)) .ds .btn.primary { font-weight: 600; }
+:where(html:not(.embed)) .ds .chip { font-weight: 600; }
+:where(html:not(.embed)) .ds .chip.none { font-weight: 500; }
+:where(html:not(.embed)) .ds table.grid th { font-weight: 600; }
+:where(html:not(.embed)) .dsh h2 { font-weight: 700; }
+:where(html:not(.embed)) .ds .modetabs button { font-weight: 500; }
+:where(html:not(.embed)) .ds .modetabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .lsub > .lt { font-weight: 600; }
+:where(html:not(.embed)) .ds .slottabs button { font-weight: 500; }
+:where(html:not(.embed)) .ds .slottabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .dcard .dh h3 { font-weight: 600; }
+:where(html:not(.embed)) .dcard .dg button { font-weight: 500; }
+:where(html:not(.embed)) .dcard .dg button b { font-weight: 700; }
+:where(html:not(.embed)) .ckl { font-weight: 600; }
+:where(html:not(.embed)) .ckn { font-weight: 700; }
+:where(html:not(.embed)) .ckmore .ckt { font-weight: 600; }
+:where(html:not(.embed)) .ds .ltool .lsel { font-weight: 500; }
+:where(html:not(.embed)) .phq { font-weight: 600; }
+:where(html:not(.embed)) .phcards button span { font-weight: 500; }
+:where(html:not(.embed)) .phcards button b { font-weight: 700; }
+:where(html:not(.embed)) .phnbar > b { font-weight: 600; }
+:where(html:not(.embed)) .phmore { font-weight: 600; }
+:where(html:not(.embed)) .phb { font-weight: 600; }
+:where(html:not(.embed)) .phdd { font-weight: 600; }
+:where(html:not(.embed)) .phl { font-weight: 700; }
+:where(html:not(.embed)) .phre { font-weight: 600; }
+:where(html:not(.embed)) .phgrid td b { font-weight: 600; }
+:where(html:not(.embed)) .phdh h3 { font-weight: 600; }
+:where(html:not(.embed)) .phsum b { font-weight: 700; }
+:where(html:not(.embed)) .phsum b.sm { font-weight: 600; }
+:where(html:not(.embed)) .ds .daynav .dnow[aria-pressed="true"] { font-weight: 600; }
+:where(html:not(.embed)) .dpick b { font-weight: 600; }
+:where(html:not(.embed)) .ds .ltbl td.cname b { font-weight: 600; }
+:where(html:not(.embed)) .ds .ltbl td.cpass .chip.ok, :where(html:not(.embed)) .ds .ltbl td.cpass .chip.warn { font-weight: 600; }
+:where(html:not(.embed)) .ds .ltbl td .chip.st { font-weight: 500; }
+:where(html:not(.embed)) .ds .dtabs button { font-weight: 500; }
+:where(html:not(.embed)) .ds .dtabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .sfx .fl { font-weight: 500; }
+:where(html:not(.embed)) .sfx .seg button { font-weight: 500; }
+:where(html:not(.embed)) .sfx .seg button.on { font-weight: 600; }
+:where(html:not(.embed)) .sfx .sfw { font-weight: 600; }
+:where(html:not(.embed)) .sfx details > summary { font-weight: 600; }
+:where(html:not(.embed)) .sfsum .big { font-weight: 700; }
+:where(html:not(.embed)) .sfsum .big small { font-weight: 500; }
+:where(html:not(.embed)) .sfsum dd { font-weight: 500; }
+:where(html:not(.embed)) .sfsum .w button { font-weight: 600; }
+:where(html:not(.embed)) .sfsum details > summary { font-weight: 600; }
+:where(html:not(.embed)) .sfsum .dl .late { font-weight: 600; }
+:where(html:not(.embed)) .sfsum .go { font-weight: 600; }
+:where(html:not(.embed)) .smenu-pop button { font-weight: 500; }
+:where(html:not(.embed)) .snav .dpick b { font-weight: 600; }
+:where(html:not(.embed)) .ssum b { font-weight: 600; }
+:where(html:not(.embed)) .sg-h { font-weight: 600; }
+:where(html:not(.embed)) .sg-h.today .dn { font-weight: 600; }
+:where(html:not(.embed)) .sg-h small { font-weight: 500; }
+:where(html:not(.embed)) .sg-h .snm { font-weight: 600; }
+:where(html:not(.embed)) .sg-g time { font-weight: 500; }
+:where(html:not(.embed)) .slane .soff b { font-weight: 600; }
+:where(html:not(.embed)) .sghost span { font-weight: 600; }
+:where(html:not(.embed)) .sfree span { font-weight: 600; }
+:where(html:not(.embed)) .sc .r1 b { font-weight: 600; }
+:where(html:not(.embed)) .sc .tb { font-weight: 600; }
+:where(html:not(.embed)) .sc .r2 em .rsn { font-weight: 500; }
+:where(html:not(.embed)) .sc .r2 em { font-weight: 600; }
+:where(html:not(.embed)) .sc.t-meet .r1 b { font-weight: 600; }
+:where(html:not(.embed)) .tb2 { font-weight: 600; }
+:where(html:not(.embed)) .slogbar { font-weight: 500; }
+:where(html:not(.embed)) .extabs button { font-weight: 500; }
+:where(html:not(.embed)) .extabs button[aria-selected="true"] { font-weight: 600; }
+:where(html:not(.embed)) .exn b { font-weight: 600; }
+:where(html:not(.embed)) .exdt h3 { font-weight: 700; }
+:where(html:not(.embed)) .extags span { font-weight: 500; }
+:where(html:not(.embed)) .exmus b { font-weight: 600; }
+:where(html:not(.embed)) .exdose b { font-weight: 700; }
+:where(html:not(.embed)) .exsec h4 { font-weight: 600; }
+:where(html:not(.embed)) .exsteps li b { font-weight: 600; }
+:where(html:not(.embed)) .expg dt { font-weight: 500; }
+:where(html:not(.embed)) .exchk b { font-weight: 600; }
+:where(html:not(.embed)) .exwarn b { font-weight: 600; }
+:where(html:not(.embed)) .exform label { font-weight: 500; }
+:where(html:not(.embed)) .lvb { font-weight: 600; }
+:where(html:not(.embed)) .extags .lvb { font-weight: 500; }
 </style>
 </head>
 <body>
@@ -3961,7 +4078,7 @@ function trLessonFields(d) {
 function trButtons(d, editRow) {
   const dis = canWrite ? '' : ' disabled', done = !!(editRow && editRow.kind);
   if (!d.kind || TEAMX.off) return `<div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="trSave"${dis}>${editRow ? '수정 저장' : '저장'}</button>${drafts.tr && (editRow || d.draftId) ? '<button class="btn" data-act="trNew">새 기록으로 비우기</button>' : ''}</div>`;
-  return `<div class="bar" style="margin:12px 0 0;gap:8px">${done ? '' : `<button class="btn" data-act="trDraftSave" style="background:#fff;border:1px solid #d9d5c8"${dis}>임시저장</button>`}<button class="btn" data-act="trDone" style="flex:1;background:#ffe17a;color:#232326;border-color:#ffe17a;font-weight:800"${dis}>${done ? '수정 완료 및 전송' : '수업 완료 및 전송'}</button>${drafts.tr && (editRow || d.draftId) ? '<button class="btn" data-act="trNew">새 기록으로 비우기</button>' : ''}</div>${d.draftId ? '<p class="small" style="margin:6px 0 0"><span class="chip warn">임시저장</span> 이어서 작성 중이에요. 회원앱에는 아직 보이지 않아요.</p>' : ''}`;
+  return `<div class="bar" style="margin:12px 0 0;gap:8px">${done ? '' : `<button class="btn" data-act="trDraftSave" style="background:#fff;border:1px solid #d9d5c8"${dis}>임시저장</button>`}<button class="btn" data-act="trDone" style="flex:1;background:#ffe17a;color:#232326;border-color:#ffe17a;font-weight:var(--pfw6,800)"${dis}>${done ? '수정 완료 및 전송' : '수업 완료 및 전송'}</button>${drafts.tr && (editRow || d.draftId) ? '<button class="btn" data-act="trNew">새 기록으로 비우기</button>' : ''}</div>${d.draftId ? '<p class="small" style="margin:6px 0 0"><span class="chip warn">임시저장</span> 이어서 작성 중이에요. 회원앱에는 아직 보이지 않아요.</p>' : ''}`;
 }
 const trCaption0 = r => !r.kind ? '일반 운동기록' : `${r.status === '당일 취소·노쇼' ? '당일 취소 (노쇼)' : r.kind} · ${r.status || '진행'} · ${r.use || (r.kind === '체험 PT' ? '미차감' : '차감')} · 정산 ${r.salary || '인정'}`;
 const trCaption = r => trCaption0(r) + (r.unlinked ? ' · 수강권 미연결' : '');   // [12-18] 수강권 삭제로 연결이 풀린 수업
@@ -4186,7 +4303,7 @@ function loginPanel(c) {
     : ask === 'revoke' ? `<span class="small muted">이 회원은 회원번호로 로그인할 수 없게 돼요.</span><button class="btn small danger" data-act="credRevoke" data-id="${id}">로그인 끄기</button><button class="btn small" data-act="credCancel">취소</button>`
     : `<button class="btn small" data-act="credAsk" data-v="reset" data-id="${id}">새 비밀번호 발급</button>${cr.locked ? `<button class="btn small primary" data-act="credUnlock" data-id="${id}">잠금 풀기</button>` : ''}<button class="btn small" data-act="credAsk" data-v="revoke" data-id="${id}">로그인 끄기</button>`;
   const box = show ? `<div style="margin-top:12px;border:2px solid var(--accent);border-radius:12px;padding:14px;background:var(--bg,#fff)"><b class="small">방금 발급한 로그인 정보 <span class="chip warn">이 화면을 벗어나면 비밀번호를 다시 볼 수 없어요</span></b>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0"><div><span class="small muted">회원번호</span><div style="font-size:26px;font-weight:800;letter-spacing:.04em">${esc(show.no)}</div></div><div><span class="small muted">비밀번호</span><div style="font-size:26px;font-weight:800;letter-spacing:.12em">${esc(show.pin)}</div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0"><div><span class="small muted">회원번호</span><div style="font-size:26px;font-weight:var(--pfw7,800);letter-spacing:.04em">${esc(show.no)}</div></div><div><span class="small muted">비밀번호</span><div style="font-size:26px;font-weight:800;letter-spacing:.12em">${esc(show.pin)}</div></div></div>
       <textarea class="share" style="min-height:230px" readonly onclick="this.select()" aria-label="회원 안내 글">${esc(credMsg(c, show.no, show.pin))}</textarea>
       <div class="bar" style="margin:6px 0 0"><button class="btn primary small" data-act="credCopy" data-id="${id}">안내 글 복사</button><button class="btn small" data-act="credHide">닫기</button></div></div>` : '';
   return `<div class="panel"><h3>회원 로그인 (회원번호·비밀번호)</h3>
@@ -4704,7 +4821,7 @@ function keyRadar(first, last, groups) {
   const good = PAR.repgood * 100;
   const halo = 'paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round';
   const labels = K.map((k, i) => { const cs = Math.cos(ang(i)), sn = Math.sin(ang(i)), x = cx + cs * (R + 18), y = cy + sn * (R + 20), anc = Math.abs(cs) < 0.25 ? 'middle' : cs > 0 ? 'start' : 'end', dy = sn < -0.5 ? -14 : sn > 0.5 ? 6 : -3;
-    return `<text x="${r1(x)}" y="${r1(y + dy)}" text-anchor="${anc}" style="fill:var(--ink);font-weight:700;font-size:14px;${halo}">${k.n}</text><text x="${r1(x)}" y="${r1(y + dy + 17)}" text-anchor="${anc}" style="fill:${keyCol(k.v)};font-weight:800;font-size:14px;${halo}">${k.v === null ? '<tspan style="font-weight:500;font-size:12px;fill:var(--muted)">미측정</tspan>' : k.v + '%'}${F0 && F0[i].v !== null && k.v !== null ? `<tspan style="fill:var(--muted);font-weight:500;font-size:11px"> (${F0[i].v}→)</tspan>` : ''}</text>`; }).join('');
+    return `<text x="${r1(x)}" y="${r1(y + dy)}" text-anchor="${anc}" style="fill:var(--ink);font-weight:var(--pfw6,700);font-size:14px;${halo}">${k.n}</text><text x="${r1(x)}" y="${r1(y + dy + 17)}" text-anchor="${anc}" style="fill:${keyCol(k.v)};font-weight:var(--pfw7,800);font-size:14px;${halo}">${k.v === null ? '<tspan style="font-weight:500;font-size:12px;fill:var(--muted)">미측정</tspan>' : k.v + '%'}${F0 && F0[i].v !== null && k.v !== null ? `<tspan style="fill:var(--muted);font-weight:500;font-size:11px"> (${F0[i].v}→)</tspan>` : ''}</text>`; }).join('');
   const dots = K.map((k, i) => { if (k.v === null) return ''; const [x, y] = pt(i, k.v).map(r1), col = keyCol(k.v); return `<circle cx="${x}" cy="${y}" r="10" fill="${col}" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="5.5" fill="${col}" stroke="#fff" stroke-width="2.2"/>`; }).join('');
   const bands = [100, 75, 50, 25].map((v, j) => `<polygon points="${ring(v)}" fill="var(--soft)" fill-opacity="${[.55, .0, .55, .0][j]}" stroke="var(--line)" stroke-width="${v === 100 ? 1.4 : 1}"${v === 100 ? '' : ' stroke-dasharray="2 3"'} stroke-linejoin="round"/>`).join('');
   return `<svg viewBox="-60 0 480 340" style="width:100%;max-width:540px;display:block;margin:0 auto" role="img" aria-label="핵심 요소 레이더">
@@ -4741,7 +4858,7 @@ function radar(a, b, axes, big) {
   const ring = v => ang.map((_, i) => P(i, v)).join(' ');
   const halo = 'paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round';
   // 영역이 많으면(14개 이상) 글자를 줄이고, 위·아래쪽 라벨은 한 칸씩 번갈아 바깥으로 밀어 겹치지 않게 해요
-  const many = N > 14, lab = AXS.map((k, i) => { const cs = Math.cos(ang[i]), sn = Math.sin(ang[i]), push = many && Math.abs(cs) < 0.6 && i % 2 ? 11 : 0; return `<text x="${r1(cx + cs * (R + 10))}" y="${r1(cy + sn * (R + 16 + push) + (push && sn > 0 ? 4 : 0))}" text-anchor="${Math.abs(cs) < 0.2 ? 'middle' : cs > 0 ? 'start' : 'end'}" style="fill:var(--ink);font-weight:700;font-size:${many ? 10.5 : 12}px;${halo}">${k}${big ? `<tspan x="${r1(cx + cs * (R + 10))}" dy="${many ? 12 : 14}" style="fill:${keyCol(b && b[k] !== undefined ? b[k] : null)};font-weight:800">${b && b[k] !== undefined && b[k] !== null ? b[k] + '%' : '미측정'}${a && a[k] !== undefined && a[k] !== null && b && b[k] !== undefined && b[k] !== null ? `<tspan style="fill:var(--muted);font-weight:500;font-size:${many ? 9 : 10}px"> (${a[k]}→)</tspan>` : ''}</tspan>` : ''}</text>`; }).join('');
+  const many = N > 14, lab = AXS.map((k, i) => { const cs = Math.cos(ang[i]), sn = Math.sin(ang[i]), push = many && Math.abs(cs) < 0.6 && i % 2 ? 11 : 0; return `<text x="${r1(cx + cs * (R + 10))}" y="${r1(cy + sn * (R + 16 + push) + (push && sn > 0 ? 4 : 0))}" text-anchor="${Math.abs(cs) < 0.2 ? 'middle' : cs > 0 ? 'start' : 'end'}" style="fill:var(--ink);font-weight:var(--pfw6,700);font-size:${many ? 10.5 : 12}px;${halo}">${k}${big ? `<tspan x="${r1(cx + cs * (R + 10))}" dy="${many ? 12 : 14}" style="fill:${keyCol(b && b[k] !== undefined ? b[k] : null)};font-weight:var(--pfw7,800)">${b && b[k] !== undefined && b[k] !== null ? b[k] + '%' : '미측정'}${a && a[k] !== undefined && a[k] !== null && b && b[k] !== undefined && b[k] !== null ? `<tspan style="fill:var(--muted);font-weight:500;font-size:${many ? 9 : 10}px"> (${a[k]}→)</tspan>` : ''}</tspan>` : ''}</text>`; }).join('');
   const bands = [100, 75, 50, 25].map((v, j) => `<polygon points="${ring(v)}" fill="var(--soft)" fill-opacity="${[.55, 0, .55, 0][j]}" stroke="var(--line)" stroke-width="${v === 100 ? 1.3 : 1}"${v === 100 ? '' : ' stroke-dasharray="2 3"'} stroke-linejoin="round"/>`).join('');
   const dots = b ? AXS.map((k, i) => { if (b[k] === undefined || b[k] === null) return ''; const [x, y] = pt(i, b[k]).map(r1), col = big ? keyCol(b[k]) : 'var(--accent)'; return `<circle cx="${x}" cy="${y}" r="7" fill="${col}" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="3.8" fill="${col}" stroke="#fff" stroke-width="1.8"/>`; }).join('') : '';
   const goodRing = big ? `<polygon points="${ring(PAR.repgood * 100)}" fill="var(--ok-soft)" fill-opacity=".5" stroke="var(--ok)" stroke-width="1.4" stroke-dasharray="5 3" stroke-linejoin="round"/>` : '';
@@ -4985,18 +5102,18 @@ function runPanel(c, rs) {
   if (adult && k.runPct !== null) {
     const row = RUN_FRIEND[sx][runGroup(k.age)], idx = RUN_LV.map(x => x[2]).reduce((a, lo, i) => k.runPct >= lo ? i : a, 0), hi = (RUN_LV[idx + 1] || [0, 0, 1])[2], pos = Math.max(2, Math.min(98, (idx + (Math.min(k.runPct, hi) - RUN_LV[idx][2]) / (hi - RUN_LV[idx][2])) / 6 * 100)), med = row[3];
     cards.push(kpi('심폐 나이', esc(k.runFageTxt || '-'), esc(k.runFageSub || '')), kpi('같은 성별·연령', k.runPctTxt, '등급 ' + k.runRateT));
-    lvl = `<div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap">${esc(k.runPctTxt)}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);height:12px;border-radius:6px;overflow:hidden">${RUN_LVC.map(x => `<i style="background:${x}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${RUN_LV.map((x, i) => `<span${i === idx ? ' style="color:var(--ink);font-weight:700"' : ''}>${x[1]}</span>`).join('')}</div></div>
+    lvl = `<div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:var(--pfw6,700);white-space:nowrap">${esc(k.runPctTxt)}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);height:12px;border-radius:6px;overflow:hidden">${RUN_LVC.map(x => `<i style="background:${x}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${RUN_LV.map((x, i) => `<span${i === idx ? ' style="color:var(--ink);font-weight:700"' : ''}>${x[1]}</span>`).join('')}</div></div>
       <p class="small" style="margin:8px 0 0">내 VO₂max <b>${fx(k.runVo2, 1)}</b> · 심폐 나이 <b>${esc(k.runFageTxt || '-')}</b>${k.runFageSub ? ' (' + esc(k.runFageSub) + ')' : ''}</p>`;
   } else if (k.runHfz) {
     const h = k.runHfz, seg = h.zone === 'NIHR' ? 0 : h.zone === 'NI' ? 1 : 2, fr = seg === 0 ? Math.max(0, (k.runVo2 - (h.ni - 8)) / 8) : seg === 1 ? (k.runVo2 - h.ni) / (h.hfz - h.ni) : Math.min(1, (k.runVo2 - h.hfz) / 10), pos = Math.max(3, Math.min(97, (seg + fr) / 3 * 100));
     cards.push(kpi('건강 체력 기준', fx(h.hfz, 1), `만 ${h.age}세 ${sx === 'M' ? '남' : '여'} (FITNESSGRAM)`), kpi('참고 판정', h.zone === 'HFZ' ? '기준 충족' : '기준 미달', '판정에는 쓰지 않아요'));
-    lvl = `<div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700">${fx(k.runVo2, 1)}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);height:12px;border-radius:6px;overflow:hidden"><i style="background:${RUN_LVC[0]}"></i><i style="background:${RUN_LVC[2]}"></i><i style="background:${RUN_LVC[4]}"></i></div><div style="display:grid;grid-template-columns:repeat(3,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px"><span>건강 위험</span><span>개선 필요</span><span>기준 충족</span></div></div>
+    lvl = `<div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:var(--pfw6,700)">${fx(k.runVo2, 1)}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);height:12px;border-radius:6px;overflow:hidden"><i style="background:${RUN_LVC[0]}"></i><i style="background:${RUN_LVC[2]}"></i><i style="background:${RUN_LVC[4]}"></i></div><div style="display:grid;grid-template-columns:repeat(3,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px"><span>건강 위험</span><span>개선 필요</span><span>기준 충족</span></div></div>
       <p class="small" style="margin:8px 0 0"><b>청소년은 참고로만 봐요.</b> 달리기 기록에서 VO₂max를 구하는 공식이 성인 자료로 만든 것이라 오차가 커요. 건강 체력 기준(${fx(h.hfz, 1)})과의 차이 ${h.margin >= 0 ? '+' : '−'}${fx(Math.abs(h.margin), 1)} 는 관찰 표시나 우선 향상 순서에 쓰지 않아요. 같은 방법으로 다시 쟀을 때의 변화를 보세요.</p>`;
   } else lvl = `<p class="small muted" style="margin:6px 0 0">${esc(k.runWhyNull || '비교할 수 없어요')}${k.runWhyNull === '생년월일 필요' || k.runWhyNull === '성별 필요' ? ' — 검사 정보에서 입력하면 같은 성별·연령 기준과 비교해요' : ''}</p>`;
   if (!adult && k.runYPct !== null && k.runYPct !== undefined) {
     const idx = RUN_LV.map(x => x[2]).reduce((a, lo, i) => k.runYPct >= lo ? i : a, 0), hi = (RUN_LV[idx + 1] || [0, 0, 1])[2], pos = Math.max(2, Math.min(98, (idx + (Math.min(k.runYPct, hi) - RUN_LV[idx][2]) / (hi - RUN_LV[idx][2])) / 6 * 100));
     cards.push(kpi('심폐 나이 (참고)', esc(k.runFageTxt || '-'), esc(k.runFageSub || '')), kpi('일반 청소년 대비 (참고)', k.runYPctTxt, '등급 ' + k.runYRateT));
-    lvl += `<h4 style="margin:14px 0 4px">일반 청소년과 비교 <span class="muted small">참고용 · 판정에는 쓰지 않아요</span></h4><div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap">${esc(k.runYPctTxt)}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);height:12px;border-radius:6px;overflow:hidden">${RUN_LVC.map(x => `<i style="background:${x}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${RUN_LV.map((x, i) => `<span${i === idx ? ' style="color:var(--ink);font-weight:700"' : ''}>${x[1]}</span>`).join('')}</div></div>
+    lvl += `<h4 style="margin:14px 0 4px">일반 청소년과 비교 <span class="muted small">참고용 · 판정에는 쓰지 않아요</span></h4><div style="position:relative;padding-top:26px;margin:6px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:var(--pfw6,700);white-space:nowrap">${esc(k.runYPctTxt)}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);height:12px;border-radius:6px;overflow:hidden">${RUN_LVC.map(x => `<i style="background:${x}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);font-size:11px;color:var(--muted);text-align:center;margin-top:4px">${RUN_LV.map((x, i) => `<span${i === idx ? ' style="color:var(--ink);font-weight:700"' : ''}>${x[1]}</span>`).join('')}</div></div>
       <p class="small" style="margin:8px 0 0">내 VO₂max <b>${fx(k.runVo2, 1)}</b> · 심폐 나이 <b>${esc(k.runFageTxt || '-')}</b>${k.runFageSub ? ' (' + esc(k.runFageSub) + ')' : ''}</p>
       <p class="muted small" style="margin:4px 0 0">일반 청소년에는 운동을 하지 않는 아이도 포함돼 있어서, 테니스 선수는 높게 나오는 것이 자연스러워요. VO₂max도 달리기 기록으로 계산한 추정값이라 오차가 커요. 선수 기준이 아니므로 우선순위나 관찰 표시에는 쓰지 않고, 같은 방법으로 다시 쟀을 때의 변화를 봐요.</p>`;
   }
@@ -5057,7 +5174,7 @@ function runSnap(c, r, k, cmp) {
   if (adult) s.zones = k.runZones.slice(0, 3).map(z => ({ name: z.name, pace: rPace(z.speed[0], z.speed[1]), hr: z.hr ? z.hr[0] + '–' + z.hr[1] : '', rpe: String(z.rpe) }));
   return s;
 }
-const runBarHtml = (pos, idx, label) => `<div style="position:relative;padding-top:24px;margin:8px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:#1d2b33;color:#fff;border-radius:3px;padding:1px 7px;font-size:11.5px;font-weight:700;white-space:nowrap">${esc(label)}</div><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact">${RUN_LVC.map(x => `<i style="flex:1;background:${x}"></i>`).join('')}</div><div style="display:flex;font-size:11px;color:#5a6b73;text-align:center;margin-top:3px">${RUN_LV.map((x, i) => `<span style="flex:1;${i === idx ? 'color:#1d2b33;font-weight:700' : ''}">${x[1]}</span>`).join('')}</div></div>`;
+const runBarHtml = (pos, idx, label) => `<div style="position:relative;padding-top:24px;margin:8px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:#1d2b33;color:#fff;border-radius:3px;padding:1px 7px;font-size:11.5px;font-weight:var(--pfw6,700);white-space:nowrap">${esc(label)}</div><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact">${RUN_LVC.map(x => `<i style="flex:1;background:${x}"></i>`).join('')}</div><div style="display:flex;font-size:11px;color:#5a6b73;text-align:center;margin-top:3px">${RUN_LV.map((x, i) => `<span style="flex:1;${i === idx ? 'color:#1d2b33;font-weight:700' : ''}">${x[1]}</span>`).join('')}</div></div>`;
 // 보호자·고객 리포트에 들어가는 심폐지구력 구간 (측정한 기록이 있을 때만)
 function runReportSection(c, r, k) {
   const s = runSnap(c, r, k, true); if (!s) return '';
@@ -5099,7 +5216,7 @@ function hexPrev(c, r) {
 // 평균과의 거리(표준편차 단위)를 색 구간 위에 표시하는 막대
 function hexBar(z) {
   const col = ['#2c9a58', '#8bb94f', '#c9ced3', '#e5b93c', '#e8803a'], lab = ['매우 빠름', '빠른 편', '평균 범위', '느린 편', '많이 느림'], zc = Math.max(-2, Math.min(2, z)), pos = (zc + 2) / 4 * 100, fl = [1, 0.5, 1, 0.5, 1], idx = HEX_TIER(z).i;
-  return `<div style="position:relative;padding-top:26px;margin:8px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:#1d2b33;color:#fff;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap">내 위치</div><div style="display:flex;height:12px;border-radius:6px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact">${col.map((x, i) => `<i style="flex:${fl[i]};background:${x}"></i>`).join('')}</div><div style="display:flex;font-size:11px;color:#66757f;text-align:center;margin-top:4px">${lab.map((x, i) => `<span style="flex:${fl[i]};${i === idx ? 'color:#16212a;font-weight:700' : ''}">${x}</span>`).join('')}</div></div>`;
+  return `<div style="position:relative;padding-top:26px;margin:8px 0 2px"><div style="position:absolute;top:0;left:${pos.toFixed(1)}%;transform:translateX(-50%);background:#1d2b33;color:#fff;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:var(--pfw6,700);white-space:nowrap">내 위치</div><div style="display:flex;height:12px;border-radius:6px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact">${col.map((x, i) => `<i style="flex:${fl[i]};background:${x}"></i>`).join('')}</div><div style="display:flex;font-size:11px;color:#66757f;text-align:center;margin-top:4px">${lab.map((x, i) => `<span style="flex:${fl[i]};${i === idx ? 'color:#16212a;font-weight:700' : ''}">${x}</span>`).join('')}</div></div>`;
 }
 function hexPanel(c, rs) {
   const xs = hexRecs(rs).filter(hexHas); if (!xs.length) return '';
@@ -5293,7 +5410,7 @@ function trDiverge(rows) {
   if (!ds.length) return '';
   const S = Math.max(20, Math.ceil(Math.max.apply(null, ds.map(r => Math.abs(r.s.d1))) / 10) * 10);
   const body = ds.map(r => { const d = r.s.d1, m = trMark(d), w = Math.min(50, Math.abs(d) / S * 50), col = m[0] === 'ok' ? 'var(--ok)' : m[0] === 'warn' ? 'var(--warn)' : 'var(--muted)';
-    return `<div style="display:grid;grid-template-columns:92px 1fr 110px;gap:8px;align-items:center;margin:5px 0"><span class="small" style="font-weight:700">${esc(r.n)}</span><div style="position:relative;height:18px;background:var(--soft);border-radius:4px"><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)"></i><i style="position:absolute;top:2px;bottom:2px;${d >= 0 ? 'left:50%' : 'right:50%'};width:${w.toFixed(1)}%;background:${col};border-radius:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact"></i></div><span class="small"><b style="color:${col}">${trSign(d)}</b> <span class="muted">${m[1]}</span></span></div>`; }).join('');
+    return `<div style="display:grid;grid-template-columns:92px 1fr 110px;gap:8px;align-items:center;margin:5px 0"><span class="small" style="font-weight:var(--pfw6,700)">${esc(r.n)}</span><div style="position:relative;height:18px;background:var(--soft);border-radius:4px"><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)"></i><i style="position:absolute;top:2px;bottom:2px;${d >= 0 ? 'left:50%' : 'right:50%'};width:${w.toFixed(1)}%;background:${col};border-radius:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact"></i></div><span class="small"><b style="color:${col}">${trSign(d)}</b> <span class="muted">${m[1]}</span></span></div>`; }).join('');
   const up = ds.filter(r => r.s.d1 >= TR_BAND).length, dn = ds.filter(r => r.s.d1 <= -TR_BAND).length, same = ds.length - up - dn;
   return `<div class="msg" style="margin:0 0 8px"><b>바로 앞 검사보다 ${ds.length}개 중 ${up}개 좋아졌어요</b> · 비슷 ${same}개 · 낮아짐 ${dn}개 <span class="muted small">(±${TR_BAND}점 안쪽은 비슷해요)</span></div>${body}`;
 }
@@ -5306,7 +5423,7 @@ function trMini(tl, name, s) {
     return `<rect x="${(cx(j) - bw / 2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, T + ph - y(v)).toFixed(1)}" rx="3" fill="${col}" fill-opacity="${last ? 0.95 : 0.32}"/>`; }).join('');
   const pts = ix.map((i, j) => s.v[i] === null ? null : [cx(j), y(s.v[i]), s.v[i]]).filter(Boolean);
   const line = pts.length > 1 ? `<polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".75"/>` : '';
-  const dots = pts.map((p, k) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"/>${(n <= 6 || k === pts.length - 1 || k === 0) ? `<text x="${p[0].toFixed(1)}" y="${(p[1] - 7).toFixed(1)}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px">${p[2]}</text>` : ''}`).join('');
+  const dots = pts.map((p, k) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"/>${(n <= 6 || k === pts.length - 1 || k === 0) ? `<text x="${p[0].toFixed(1)}" y="${(p[1] - 7).toFixed(1)}" text-anchor="middle" style="font-size:10px;font-weight:var(--pfw6,700);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px">${p[2]}</text>` : ''}`).join('');
   const xl = ix.map((i, j) => (n <= 5 || j === 0 || j === n - 1 || j % 2 === 0) ? `<text x="${cx(j).toFixed(1)}" y="${H - 8}" text-anchor="middle" style="font-size:9.5px;fill:var(--muted)">${md(tl[i].date)}</text>` : '').join('');
   const m = trMark(s.d1);
   return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px"><b>${esc(name)}</b><span class="small">${s.cur === null ? '<span class="muted">미측정</span>' : '<b>' + s.cur + '점</b>'}</span></div>
@@ -5350,7 +5467,7 @@ function tAssess(c) {
     ${runPanel(c, rs)}
     ${hexPanel(c, rs)}${shpPanel(c, rs)}
     ${rs.length ? euroPanel(c, rs[0], rs[1]) : ''}${rs.length ? wlNormPanel(c, rs[0], rs[1]) : ''}
-    ${sn.length ? `<details class="panel"><summary style="cursor:pointer;font-weight:700">예전 요약 점수 기록 (보존 · ${sn.length}건)</summary><p class="muted small">예전에 직접 입력한 영역별 점수예요. 새로 입력하지 않고, 기능평가 비교·추이·회원앱 발행 결과에는 넣지 않아요. 기능평가 점수는 실제 검사값으로 자동 계산해요.</p><div class="scroll"><table class="grid"><thead><tr><th>평가일</th>${axesFor(c).map(k => `<th class="num">${k}</th>`).join('')}</tr></thead><tbody>${snapRows}</tbody></table></div></details>` : ''}`;
+    ${sn.length ? `<details class="panel"><summary style="cursor:pointer;font-weight:var(--pfw6,700)">예전 요약 점수 기록 (보존 · ${sn.length}건)</summary><p class="muted small">예전에 직접 입력한 영역별 점수예요. 새로 입력하지 않고, 기능평가 비교·추이·회원앱 발행 결과에는 넣지 않아요. 기능평가 점수는 실제 검사값으로 자동 계산해요.</p><div class="scroll"><table class="grid"><thead><tr><th>평가일</th>${axesFor(c).map(k => `<th class="num">${k}</th>`).join('')}</tr></thead><tbody>${snapRows}</tbody></table></div></details>` : ''}`;
 }
 
 const PT = [
