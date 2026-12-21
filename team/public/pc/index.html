@@ -253,12 +253,172 @@ html.embed, .embed body { background: #eae9e5; }
 .embed .mpill { border-radius: 12px; padding: 5px 9px; font-size: 12px; background: #f3f2ef; white-space: nowrap; }
 .okc { color: #28704b; font-weight: 600; } .warnc { color: #aa530c; font-weight: 600; }
 .embed .mmini { padding: 8px 10px; border-radius: 12px; border: 1px solid #e4e1da; background: #fff; font-size: 13px; white-space: nowrap; }
+
+/* ══════════ 디자인 시스템 v2 (12-21 · TEAM 모바일과 같은 디자인 언어) ══════════
+   색 = 차콜(--ds-ink) · 버터옐로우(--ds-butter) · 화이트. 머리글(상단 메뉴)은 모든 탭 공통.
+   본문은 main.ds 안에서만 적용돼요: renderAll 의 DS_VIEWS 에 탭을 넣으면 그 탭도 같은 규칙(색 변수 + 부품)을 받아요.
+   공통 부품: .btn(.primary = 버터, .dark = 차콜) · input/select/textarea · .panel · table.grid · .chip · .modetabs(구분 전환) · .slottabs(알약 필터)
+             · .dsh(제목 줄) · .dcard(어두운 요약 카드) · .ckcard(확인할 사항 목록) · .ltool(검색·필터·날짜 툴바) · .vsep(세로 구분선) */
+:root { --ds-ink: #212124; --ds-ink2: #313135; --ds-butter: #ffdb62; --ds-butter2: #ffec9e; --ds-butter-soft: #fff6d5; --ds-soft: #f6f5f1; --ds-soft2: #efede8;
+  --ds-line: #e8e6e0; --ds-line2: #dcd9d2; --ds-muted: #77736b; --ds-red: #ff7366; --ds-orange: #ffaf46; --ds-green: #42bc83; --ds-gray: #bbbcc3; --wrapW: 1100px; }
+body.wide { --wrapW: 1640px; }
+.wrap, .brand, nav.tabs { max-width: var(--wrapW); }
+/* 머리글 (모든 탭 공통) */
+header.top { padding-top: 8px; }
+.brand { align-items: center; gap: 10px; }
+.brand h1 { font-size: 23px; font-weight: 900; letter-spacing: -.01em; color: var(--ds-ink); line-height: 1.3; }
+.brand .rolebadge { background: var(--ds-butter); color: var(--ds-ink); font-size: 11px; font-weight: 900; letter-spacing: .05em; padding: 3px 8px; border-radius: 7px; }
+.brand #syncState { color: #4a4740; font-size: 14px; font-weight: 500; }
+.brand #logoutBtn { display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; border-color: var(--ds-line2); padding: 7px 14px; font-size: 14px; font-weight: 700; color: var(--ds-ink); }
+.brand #logoutBtn[hidden] { display: none; }
+nav.tabs { gap: 4px; margin-top: 4px; }
+nav.tabs button { font-size: 15.5px; font-weight: 700; color: #5d5a55; padding: 9px 18px 10px; border-bottom-width: 4px; }
+nav.tabs button:hover { color: var(--ds-ink); }
+nav.tabs button[aria-selected="true"] { color: var(--ds-ink); border-bottom-color: var(--ds-butter); font-weight: 900; }
+/* 본문 색 변수: 기존 부품(버튼·칩·패널·표)이 이 값을 그대로 써요 */
+main.ds { --accent: #212124; --accent-ink: #ffffff; --accent-soft: #fff6d5; --line: #e8e6e0; --soft: #f6f5f1; --muted: #77736b; --ink: #212124; --input-bg: #ffffff;
+  --danger: #d8463a; --danger-soft: #ffe9e5; --warn: #b4600c; --warn-soft: #fff0dc; --ok: #1f8a57; --ok-soft: #e2f5ea; --none-soft: #f0efeb; --blue: #3b6fe0; --blue-soft: #edf2ff; color: var(--ink); }
+.ds button:focus-visible, .ds select:focus-visible, .ds input:focus-visible, .ds [tabindex]:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
+.ds .btn { border-radius: 12px; border-color: var(--ds-line2); padding: 9px 16px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .12s; }
+.ds .btn:hover:not(:disabled) { background: var(--ds-soft); }
+.ds .btn.primary { background: var(--ds-butter); color: var(--ds-ink); border-color: var(--ds-butter); font-weight: 800; }
+.ds .btn.primary:hover:not(:disabled) { background: #ffd43f; }
+.ds .btn.dark { background: var(--ds-ink); color: var(--ds-butter); border-color: var(--ds-ink); }
+.ds .btn.danger { color: var(--danger); border-color: #f2b9b2; }
+.ds .btn.small { padding: 5px 11px; border-radius: 10px; font-size: 13px; }
+.ds .btn.big { padding: 11px 22px; font-size: 16px; border-radius: 14px; }
+.ds .btn svg { width: 18px; height: 18px; flex: none; }
+.ds input:not([type=checkbox]):not([type=radio]):not([type=range]), .ds select, .ds textarea { border-radius: 12px; border-color: var(--ds-line2); padding: 8px 12px; background-color: #fff; }
+.ds select { -webkit-appearance: none; appearance: none; padding-right: 34px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23212124' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.ds .panel { border-radius: 20px; border-color: var(--ds-line); box-shadow: 0 3px 12px rgba(25, 25, 33, .04); }
+.ds h2 { letter-spacing: -.02em; }
+.ds .chip { border-radius: 999px; padding: 2px 10px; font-size: 12.5px; font-weight: 700; }
+.ds .chip.none { background: var(--none-soft); color: #4f4c46; font-weight: 600; }
+.ds .msg { border-radius: 14px; }
+.ds table.grid { font-size: 14px; }
+.ds table.grid th { background: var(--ds-soft); color: #55524c; font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--ds-line); }
+.ds table.grid td { padding: 11px 12px; border-bottom-color: var(--ds-soft2); }
+.ds table.grid th.sortth button { padding: 11px 12px; }
+.ds table.grid th:not(.sortth) { padding: 11px 12px; }
+.ds table.grid tbody tr:last-child td { border-bottom: 0; }
+.ds tr.click:hover td { background: #fffbea; }
+.ds .sorti { color: #b3afa6; font-size: 10px; }
+.ds th.sortth.on .sorti { color: var(--ds-ink); }
+/* 제목 줄: 제목 · 구분 전환 · (오른쪽) 주요 버튼 */
+.dsh { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; margin: 6px 0 14px; }
+.dsh h2 { font-size: 30px; font-weight: 900; margin: 0; line-height: 1.2; }
+.dsh .sp { flex: 1; }
+.ds .modetabs { margin: 0; border: 0; background: var(--ds-soft2); border-radius: 14px; padding: 4px; gap: 4px; }
+.ds .modetabs button { padding: 8px 18px; border-radius: 11px; font-size: 15.5px; font-weight: 700; color: #4f4c46; }
+.ds .modetabs button b { margin-left: 6px; }
+.ds .modetabs button[aria-selected="true"] { background: var(--ds-ink); color: var(--ds-butter); }
+/* 담당 강사 알약 필터 */
+.lsub { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 16px; }
+.lsub > .lt { font-weight: 800; font-size: 15px; color: var(--ds-ink); margin-right: 6px; }
+.ds .slottabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.ds .slottabs button { background: none; border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 15px; font-weight: 600; color: #4f4c46; cursor: pointer; white-space: nowrap; }
+.ds .slottabs button:hover { background: var(--ds-soft); }
+.ds .slottabs button span { color: inherit; margin-left: 4px; font-size: 14px; }
+.ds .slottabs button[aria-selected="true"] { background: var(--ds-butter); color: var(--ds-ink); font-weight: 800; }
+/* 오늘의 컨디션 + 확인할 사항 (좌우) */
+.ltop { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(320px, 1fr); gap: 16px; margin: 0 0 16px; align-items: stretch; }
+.ltop > #listSum { display: flex; min-width: 0; }
+.dcard { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; background: linear-gradient(125deg, var(--ds-ink2), #1e1e21); color: #fff; border-radius: 20px; padding: 18px 18px 18px 26px; box-shadow: 0 9px 20px rgba(36, 32, 28, .08); }
+.dcard .dh { padding-right: 22px; border-right: 1px solid rgba(255, 255, 255, .16); min-width: 150px; }
+.dcard .dh h3 { color: #fff; font-size: 22px; font-weight: 900; margin: 0 0 4px; letter-spacing: -.02em; }
+.dcard .dh span { color: #cccac6; font-size: 14px; }
+.dcard .dg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; background: rgba(255, 255, 255, .06); border-radius: 16px; padding: 6px; }
+.dcard .dg button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; border-radius: 12px; padding: 8px 4px 6px; color: #fff; font-size: 14px; font-weight: 600; }
+.dcard .dg button:hover { background: rgba(255, 255, 255, .07); }
+.dcard .dg button:focus-visible { outline: 2px solid var(--ds-butter); outline-offset: 1px; }
+.dcard .dg button b { display: block; font-size: 32px; font-weight: 900; line-height: 1.25; }
+.dcard .dg button[aria-pressed="true"] { background: linear-gradient(125deg, var(--ds-butter2), #ffdb5e); color: var(--ds-ink); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--ds-gray); }
+.dot.danger { background: var(--ds-red); } .dot.warn { background: var(--ds-orange); } .dot.ok { background: var(--ds-green); }
+.ckcard { background: #fff; border: 1px solid var(--ds-line); border-radius: 20px; padding: 2px 18px; box-shadow: 0 3px 12px rgba(25, 25, 33, .04); display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.ckrow { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 8px 2px; cursor: pointer; border-top: 1px solid var(--ds-soft2); }
+.ckrow:first-child { border-top: 0; }
+.ckcard.many .ckrow { min-height: 46px; padding: 4px 2px; } .ckcard.many .ckic { width: 32px; height: 32px; } .ckcard.many .ckic svg { width: 17px; height: 17px; } .ckcard.many .ckl { font-size: 15px; } .ckcard.many .ckn { font-size: 17px; }
+.ckrow:hover .ckl { text-decoration: underline; text-underline-offset: 3px; }
+.ckrow:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; border-radius: 10px; }
+.ckic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ds-butter-soft); color: #8a6a00; }
+.ckic.red { background: #ffeae7; color: #e0463a; } .ckic.gray { background: var(--ds-soft2); color: #4f4c46; }
+.ckic svg { width: 20px; height: 20px; }
+.ckl { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; color: var(--ds-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ckn { font-size: 19px; font-weight: 900; color: #e0463a; white-space: nowrap; }
+.ckn.zero { color: #a29e96; }
+.ckgo { color: #4f4c46; font-size: 20px; line-height: 1; width: 14px; text-align: center; transition: transform .15s; }
+.ckrow[aria-expanded="true"] .ckgo { transform: rotate(90deg); }
+.ckmore { background: var(--ds-soft); border-radius: 16px; padding: 12px 14px; margin: -4px 0 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ckmore .ckt { font-weight: 800; margin-right: 6px; }
+.ckmore .ckb { font: inherit; font-size: 13.5px; background: #fff; border: 1px solid var(--ds-line2); border-radius: 999px; padding: 5px 12px; cursor: pointer; color: var(--ds-ink); }
+.ckmore .ckb:hover { background: var(--ds-butter-soft); }
+.ckmore .ckb.danger { border-color: #f6c2bb; color: #b8352a; } .ckmore .ckb.warn { border-color: #f3d3a6; }
+.ckmore .ckx { margin-left: auto; }
+/* 툴바: 검색 · 구분 · 정렬 | 날짜 | (오른쪽) 알림 */
+.ds .ltool { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.ds .ltool .bar-l { display: contents; }   /* 툴바 묶음은 DOM 으로만(시험·접근성), 배치는 한 줄 흐름으로 */
+.ds .listq { position: relative; display: inline-flex; align-items: center; }
+.ds .listq > svg { position: absolute; left: 13px; width: 18px; height: 18px; color: #4f4c46; pointer-events: none; }
+.ds .listq #listQ { width: 300px; padding: 9px 36px 9px 40px; min-height: 44px; }
+.ds [hidden] { display: none !important; }
+.ds .listq #listQx { position: absolute; right: 5px; padding: 3px 8px; border: 0; }
+.ds .ltool .lsel { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--ds-ink); }
+.ds .ltool select { min-height: 44px; min-width: 132px; font-size: 14.5px; }
+.vsep { width: 1px; height: 26px; background: var(--ds-line2); margin: 0 4px; flex: none; }
+.ds .daynav { margin: 0; gap: 8px; flex-wrap: nowrap; }
+.ds .daynav .btn.small { width: 36px; height: 36px; padding: 0; font-size: 17px; }
+.ds .daynav .btn.small.dnow { width: auto; padding: 0 16px; border-radius: 12px; font-size: 14.5px; }
+.ds .daynav .dnow[aria-pressed="true"] { background: var(--ds-butter); border-color: var(--ds-butter); color: var(--ds-ink); font-weight: 800; }
+.dpick { position: relative; display: inline-block; padding: 4px 6px; border-radius: 10px; cursor: pointer; }
+.dpick b { font-size: 16.5px; font-weight: 800; white-space: nowrap; min-width: 0; }
+.dpick:hover { background: var(--ds-soft); }
+.dpick:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
+.ds .dpick input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0; opacity: 0; cursor: pointer; background: none; }
+.ds .ltool .bar-r { margin-left: auto; }
+.lcap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14px; color: var(--ds-muted); }
+.lcap b { color: var(--ds-ink); }
+/* 회원 표 */
+.ds .ltbl table.grid td { vertical-align: middle; }
+.ds .ltbl td.cname b { font-size: 16px; font-weight: 800; margin-right: 6px; }
+.ds .ltbl td.cname .chip { margin-left: 2px; }
+.ds .ltbl td.cname .chip.warn { background: #fff0dc; color: #c25e00; }
+.ds .ltbl td .sport { color: var(--ds-muted); font-size: 12.5px; margin-left: 6px; }
+.ds .ltbl td.cpass .chip.ok, .ds .ltbl td.cpass .chip.warn { background: var(--ds-butter-soft); color: var(--ds-ink); font-weight: 800; }
+.ds .ltbl td.cpass .chip.warn { background: #ffe6c4; }
+.ds .ltbl td.cpass .muted.small { font-size: 13px; color: #55524c; margin-left: 4px; }
+.ds .ltbl td.v { text-align: center; } .ds .ltbl th.v button { justify-content: center; } .ds .ltbl th.v:not(.sortth) { text-align: center; }
+.ds .ltbl td.v .chip { min-width: 36px; text-align: center; font-size: 13.5px; padding: 2px 9px; }
+.ds .ltbl td .rg { color: #55524c; font-size: 12.5px; margin-left: 5px; }
+.ds .ltbl td .chip.st { background: none; padding: 0; font-weight: 700; color: var(--ds-ink); }
+.ds .ltbl td .chip.st.none { color: var(--ds-muted); font-weight: 500; }
+.ds .ltbl .cellbtn .add { color: #55524c; font-size: 13.5px; }
+.ds .ltbl .tk .chip.none { background: var(--ds-soft2); }
+.ds .ltbl th:first-child, .ds .ltbl td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
+.ds .ltbl th:first-child { background: var(--ds-soft); z-index: 2; }
+.ds .ltbl tr.click:hover td:first-child { background: #fffbea; }
+.ds .ltbl td:first-child { box-shadow: inset -1px 0 0 transparent; }
+.ds .lfoot { margin: 8px 2px 0; font-size: 12.5px; color: var(--ds-muted); }
+/* 상담 회원 요약 (.sum) */
+.ds .sum div { border-radius: 16px; border-color: var(--ds-line); }
+/* 화면 너비 */
+@media (min-width: 1280px) { body.wide { padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px)); } body.wide header.top { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; } }
+@media (max-width: 1279px) { .ds .listq #listQ { width: 220px; } .vsep { display: none; } }
+@media (max-width: 1023px) { .ltop { grid-template-columns: minmax(0, 1fr); } .ckcard { padding: 2px 16px; } }
+@media (max-width: 760px) {
+  .brand h1 { font-size: 19px; } nav.tabs button { padding: 8px 12px 9px; font-size: 14.5px; }
+  .dsh h2 { font-size: 24px; } .dsh { gap: 10px 12px; }
+  .dcard { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 12px; } .dcard .dh { border-right: 0; padding-right: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .dcard .dg button b { font-size: 26px; }
+  #syncState { display: none; } .ds .listq { flex: 1 1 100%; } .ds .listq #listQ { width: 100%; }
+  .ds .ltool .lsel { flex: 1 1 40%; } .ds .ltool .lsel select { flex: 1; min-width: 0; width: 100%; } .vsep { display: none; }
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>코치 관리 대시보드</h1><span>바디오프짐 · 고객 통합관리: 컨디션 · 통증 · 기능평가 · 처방 · 리포트</span><span class="sp"></span><span id="syncState"></span><button class="btn small" data-act="logout" id="logoutBtn" hidden>잠그기</button></div>
+    <div class="brand"><h1>BODY OFF GYM</h1><span class="rolebadge" id="roleBadge" hidden></span><span class="sp"></span><span id="syncState"></span><button class="btn small" data-act="logout" id="logoutBtn" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.7" r="1.2"/></svg>잠그기</button></div>
     <nav class="tabs" id="tabs" role="tablist"></nav>
   </header>
   <main id="main"></main>
@@ -2022,7 +2182,7 @@ const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-<
 /* ───────── 화면 상태 ───────── */
 let view = 'list', selId = null, dtab = 'train', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
 const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
-let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null;   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
+let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null, listStat = '', listChk = '';   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, showSend = false;
 const WEBAPP = true; let SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
@@ -2393,9 +2553,11 @@ function schedAction(a, t) {
   return false;
 }
 /* ───────── 렌더 ───────── */
-const VIEWS = [['list', '고객 목록'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '급여 정산'], ['app', '회원앱'], ['lib', '운동 라이브러리'], ['set', '설정']];
+const VIEWS = [['list', '회원 관리'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '급여 정산'], ['app', '회원앱'], ['lib', '운동 라이브러리'], ['set', '설정']];
+const DS_VIEWS = ['list'];   // 디자인 v2(main.ds)를 쓰는 탭
 function renderAll() {
   const lo = $('logoutBtn'); if (lo) lo.hidden = !(store && authState === 'ok');
+  const rb = $('roleBadge'); if (rb) { rb.hidden = !(authState === 'ok' && ME); rb.textContent = isAdminView() ? 'ADMIN' : 'COACH'; }
   if (EMBED && authState === 'login') { $('main').innerHTML = '<div class="empty"><strong>로그인이 필요해요</strong>이 창을 닫고 모바일 화면에서 다시 로그인해 주세요.</div>'; return; }
   if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
   if (MUSTPASS && !EMBED) { $('tabs').innerHTML = ''; $('main').innerHTML = vForcePass(); return; }   // [12-18] 대표가 정한 임시 비밀번호 → 새 비밀번호부터
@@ -2409,6 +2571,8 @@ function renderAll() {
   else if (view === 'detail' && cur()) html = vDetail();
   else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
   const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
+  const ds = !EMBED && authState === 'ok' && DS_VIEWS.includes(view);   // [12-21] 디자인 v2: 지금은 회원 관리 목록만. 다른 탭은 DS_VIEWS 에 넣어 넓혀요
+  $('main').classList.toggle('ds', ds); document.body.classList.toggle('wide', ds);
   $('main').innerHTML = html + (painSheet ? vPainSheet() : '') + (noteSheet ? vNoteSheet() : '');
   if (qf) { const q = $(qid); if (q) { q.focus(); try { q.setSelectionRange(qf[0], qf[1]); } catch (_) {} } }
 }
@@ -2477,15 +2641,28 @@ const listTh = (col, label, cls) => {
   const txt = on ? (col === 'name' ? (up ? '가나다순' : '역순') : col === 'status' ? (up ? '주의 먼저' : '양호 먼저') : d[1].replace(/^.*(?= \S+ 순$| \S+ 먼저$)/, '').trim()) : '';
   return `<th class="sortth${on ? ' on' : ''}${cls ? ' ' + cls : ''}" aria-sort="${on ? (up ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="listSortTh" data-v="${col}" title="${on ? esc(txt) + ' · 누르면 반대로' : '눌러서 정렬'}">${label}<span class="sorti" aria-hidden="true">${on ? (up ? '▲' : '▼') : '↕'}</span></button></th>`;
 };
-function listSumHtml(rows, total) {
-  const cnt = k => rows.filter(r => r.s.k === k).length, narrowed = rows.length !== total;
-  return `<div class="sum"><div><span class="muted small">🔴 주의</span><b>${cnt('danger')}</b></div><div><span class="muted small">🟠 관찰</span><b>${cnt('warn')}</b></div><div><span class="muted small">🟢 양호</span><b>${cnt('ok')}</b></div><div><span class="muted small">⚪ 미입력</span><b>${cnt('none')}</b></div><div><span class="muted small">표시 인원</span><b>${rows.length}${narrowed ? `<span class="muted small" style="font-weight:400"> / ${total}명</span>` : '명'}</b></div></div>`;
+/* [12-21] 디자인 v2 아이콘 (선 아이콘, 글자색을 따라가요) */
+const DSI = {
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>',
+  pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h4.2l2.2-5.5 4.2 11 2.4-5.5h6"/></svg>',
+  task: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg>',
+  lesson: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M9 13h6M9 16.5h4"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17.2v.1"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8.5 20.5h7"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+};
+const LIST_STATS = [['danger', '주의'], ['warn', '관찰'], ['ok', '양호'], ['none', '미입력']];
+// 오늘의 컨디션 카드: 주의·관찰·양호·미입력 인원 (검색·구분 결과 기준). 숫자를 누르면 그 상태 회원만 표에 남아요(한 번 더 누르면 해제)
+function listSumHtml(rows) {
+  const cnt = k => rows.filter(r => r.s.k === k).length;
+  return `<div class="dcard"><div class="dh"><h3>오늘의 컨디션</h3><span>${rows.length - cnt('none')}명 입력 완료</span></div><div class="dg" role="group" aria-label="상태별 회원 보기">${LIST_STATS.map(([k, l]) => `<button type="button" data-act="listStat" data-v="${k}" aria-pressed="${listStat === k}" title="${l} 회원만 보기"><span><i class="dot ${k}"></i>${l}</span><b>${cnt(k)}</b></button>`).join('')}</div></div>`;
 }
 // 검색어를 칠 때는 입력칸은 그대로 두고 요약·목록만 다시 그려요 (한글 입력이 끊기지 않게)
 function listRefresh() {
   const sum = $('listSum'), tbl = $('listTbl');
   if (!sum || !tbl || view !== 'list') { renderAll(); return; }
-  const p = vListParts(); sum.innerHTML = p.sum; tbl.innerHTML = p.tbl;
+  const p = vListParts(); sum.innerHTML = p.sum; tbl.innerHTML = p.tbl; const cap = $('listCap'); if (cap) cap.innerHTML = p.cap || '';
   const x = $('listQx'); if (x) x.hidden = !listQ;
   const so = $('listSort'); if (so && so.value !== listSortDef()[0]) so.value = listSortDef()[0];   // 머리글로 바꿔도 드롭다운이 같은 값
 }
@@ -2495,15 +2672,32 @@ function vList() {
   const td = todayISO(), dn = doneSet();
   const vis = visClients(), visIds = new Set(vis.map(c => c._id));
   if (TEAMX.off && (listType === '진행중' || listType === '종료')) listType = '';   // 수강권 정보를 못 받으면 상태 필터는 쓰지 않아요
-  const P = vListParts(), danger = P.filtered.filter(r => r.s.k === 'danger');   // 주의 알림은 검색어와 상관없이 구분 필터 기준
-  const alert = danger.length ? `<div class="alert" role="alert">🔴 확인이 필요한 고객 ${danger.length}명: ${danger.map(r => esc(r.c.name) + (r.s.maxPain >= TH.vasHigh ? ` (${esc(RLABEL(r.s.top.regionId))} 통증 ${r.s.maxPain})` : r.s.latest ? ` (피로 ${r.s.latest.fatigue})` : '')).join(' · ')}</div>` : '';
+  const P = vListParts(), danger = P.filtered.filter(r => r.s.k === 'danger');   // 주의·통증 확인은 검색어와 상관없이 구분 필터 기준
   const up = D.notes.filter(n => visIds.has(n.clientId) && n.match && n.date >= td && n.date <= addDays(td, 7)).sort((a, b) => a.date.localeCompare(b.date));
-  const banner = up.length ? `<div class="banner">🏆 7일 안에 시합 ${up.length}건 · ${up.map(n => { const cl = D.clients.find(x => x._id === n.clientId); return cl ? `<b>${esc(cl.name)}</b> ${md(n.date)}${n.matchTitle ? ' ' + esc(n.matchTitle) : ''}` : ''; }).filter(Boolean).join(' / ')}</div>` : '';
   const dues = vis.map(c => ({ c, d: taskDue(c._id) })).filter(x => x.d).sort((a, b) => (a.d.kind === 'over' ? -1 : 0) - (b.d.kind === 'over' ? -1 : 0) || (a.d.days || 0) - (b.d.days || 0));
   const lw = TEAMX.off ? [] : lsWaiting().filter(x => visIds.has(x.clientId));
-  const lsBanner = lw.length ? `<div class="banner" style="background:#fffbe6;border-color:#f0e08a;color:#5c4b00">회원 확인·문의가 필요한 수업 ${lw.length}건 · ${lw.map(x => { const cl = D.clients.find(y => y._id === x.clientId); return `<button class="btn small" style="margin:2px 4px 2px 0" data-act="lsGo" data-id="${esc(x.id)}">${esc(cl ? cl.name : '')} ${md(x.date)} · ${x.inquiry === '문의 접수' ? (x.debitQ ? '차감 문의' : '문의') : x.confirm}</button>`; }).join('')}${lw.some(x => x.confirm !== '확인 완료') ? '<button class="btn small" data-act="lsPubAll">확인 안 된 수업 모두 다시 알림</button>' : ''}</div>` : '';
-  const dueBanner = dues.length ? `<div class="banner" style="background:#fff7e8;border-color:#f0d19b;color:#7a4a00">과제 업데이트 필요 ${dues.length}명 · ${dues.map(x => `<button class="btn small" style="margin:2px 4px 2px 0" data-act="openTask" data-id="${esc(x.c._id)}">${esc(x.c.name)} ${x.d.kind === 'over' ? '종료' : x.d.days === 0 ? '오늘 종료' : 'D-' + x.d.days}</button>`).join('')}</div>` : '';
-  const add = showAdd ? `<div class="panel"><h3>새 고객</h3><div class="fgrid in">
+  // [12-21] 통증 확인 필요 = 확인 안 한 새 통증 신고가 있거나, 지금 통증이 주의 기준(설정 탭) 이상인 회원
+  const pains = P.filtered.map(r => Object.assign({ n: spNew(r.c._id).length }, r)).filter(x => x.n || x.s.maxPain >= TH.vasHigh)
+    .sort((a, b) => b.s.maxPain - a.s.maxPain || koCmp(a.c.name, b.c.name));
+  const ckb = (act, id, html, tone) => `<button type="button" class="ckb${tone ? ' ' + tone : ''}" data-act="${act}" data-id="${esc(id)}">${html}</button>`;
+  // 확인할 사항: 통증·과제는 늘, 나머지(컨디션 주의·수업 확인·시합)는 있을 때만. 줄을 누르면 아래에 회원 버튼이 펼쳐져요 (예전 알림 띠와 같은 버튼)
+  const CK = [
+    { k: 'pain', ic: 'pulse', tone: 'red', label: '통증 확인 필요', n: pains.length, u: '명', on: 1,
+      body: () => pains.map(x => ckb('painGo', x.c._id, `<b>${esc(x.c.name)}</b> ${x.n ? '새 통증 ' + x.n + (x.s.maxPain ? ' · ' : '') : ''}${x.s.maxPain ? esc(RLABEL(x.s.top.regionId)) + ' ' + x.s.maxPain : ''}`, spHigh(x.c._id) || x.s.maxPain >= TH.vasHigh ? 'danger' : 'warn')).join('') },
+    { k: 'task', ic: 'task', tone: '', label: '과제 업데이트 필요', n: dues.length, u: '명', on: 1,
+      body: () => dues.map(x => ckb('openTask', x.c._id, `<b>${esc(x.c.name)}</b> ${x.d.kind === 'over' ? '종료' : x.d.days === 0 ? '오늘 종료' : 'D-' + x.d.days}`, x.d.kind === 'over' ? 'danger' : '')).join('') },
+    { k: 'danger', ic: 'alert', tone: 'red', label: '컨디션 주의', n: danger.length, u: '명',
+      body: () => danger.map(r => ckb('open', r.c._id, `<b>${esc(r.c.name)}</b> ${r.s.maxPain >= TH.vasHigh ? `${esc(RLABEL(r.s.top.regionId))} 통증 ${r.s.maxPain}` : r.s.latest ? `피로 ${r.s.latest.fatigue}` : ''}`, 'danger')).join('') },
+    { k: 'ls', ic: 'lesson', tone: 'gray', label: '수업 확인·문의 필요', n: lw.length, u: '건',
+      body: () => lw.map(x => { const cl = D.clients.find(y => y._id === x.clientId); return ckb('lsGo', x.id, `<b>${esc(cl ? cl.name : '')}</b> ${md(x.date)} · ${x.inquiry === '문의 접수' ? (x.debitQ ? '차감 문의' : '문의') : x.confirm}`); }).join('') + (lw.some(x => x.confirm !== '확인 완료') ? '<button type="button" class="btn small" data-act="lsPubAll">확인 안 된 수업 모두 다시 알림</button>' : '') },
+    { k: 'match', ic: 'trophy', tone: '', label: '7일 안에 시합', n: up.length, u: '건',
+      body: () => up.map(n => { const cl = D.clients.find(x => x._id === n.clientId); return cl ? ckb('open', cl._id, `🏆 <b>${esc(cl.name)}</b> ${md(n.date)}${n.matchTitle ? ' ' + esc(n.matchTitle) : ''}`) : ''; }).join('') }
+  ].filter(x => x.on || x.n);
+  if (listChk && !CK.some(x => x.k === listChk && x.n)) listChk = '';
+  const ckCard = `<div class="ckcard${CK.length > 3 ? ' many' : ''}" role="group" aria-label="확인할 사항">${CK.map(x => `<button type="button" class="ckrow" data-act="listChk" data-v="${x.k}" aria-expanded="${listChk === x.k}"${x.n ? '' : ' disabled'}><span class="ckic ${x.tone}">${DSI[x.ic]}</span><span class="ckl">${x.label}</span><span class="ckn${x.n ? '' : ' zero'}">${x.n}${x.u}</span><span class="ckgo" aria-hidden="true">›</span></button>`).join('')}</div>`;
+  const ckOpen = CK.find(x => x.k === listChk);
+  const ckMore = ckOpen ? `<div class="ckmore" role="region" aria-label="${ckOpen.label}"><span class="ckt">${ckOpen.label} ${ckOpen.n}${ckOpen.u}</span>${ckOpen.body()}<button type="button" class="btn small ckx" data-act="listChk" data-v="">접기</button></div>` : '';
+  const add = showAdd ? `<div class="panel"><h3>새 회원</h3><div class="fgrid in">
       <label>이름 *<input data-d="newC.name" value="${esc(drafts.newC.name || '')}"></label>
       <label>구분<select data-d="newC.type"><option value="선수"${(drafts.newC.type || '선수') === '선수' ? ' selected' : ''}>선수</option><option value="웰니스러버"${drafts.newC.type === '웰니스러버' ? ' selected' : ''}>웰니스러버</option></select></label>
       <label>종목·목표<input data-d="newC.sport" value="${esc(drafts.newC.sport === undefined ? ((drafts.newC.type || '선수') === '선수' ? '테니스' : '') : drafts.newC.sport)}"></label>
@@ -2513,20 +2707,23 @@ function vList() {
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
   const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
   const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 앱 푸시 · ${fmtMD(td)}</h3><p class="muted small" style="margin:0 0 8px">오늘 과제는 회원앱에 자동으로 떠요. 필요할 때만 알림을 한 번 더 보낼 수 있어요.</p>${pushHead(todays)}${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${pushBtn(c)}</div>${pushNote(c)}`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}${pushFoot()}</div>` : '';
-  const tabsUi = isAdminView() ? `<nav class="tabs slottabs" role="tablist" aria-label="담당자별 회원" style="margin:0 0 14px;border-bottom:1px solid var(--line)">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span class="muted small">${D.clients.filter(c => !c.heldAsLead && (t.code === 'all' || tabOf(c) === t.code)).length}</span></button>`).join('')}</nav>` : '';
   const nLead = visLeads().length, isLead = listMode === 'lead';
+  const tabsUi = isAdminView() ? `<div class="lsub"><span class="lt">담당 강사</span><nav class="slottabs" role="tablist" aria-label="담당 강사별 회원">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span>${D.clients.filter(c => !c.heldAsLead && (t.code === 'all' || tabOf(c) === t.code)).length}</span></button>`).join('')}</nav></div>` : '';
   const modeUi = `<div class="modetabs" role="tablist" aria-label="수강 회원 · 상담 회원"><button role="tab" data-act="listMode" data-v="member" aria-selected="${!isLead}">수강 회원 <b>${vis.length}</b></button><button role="tab" data-act="listMode" data-v="lead" aria-selected="${isLead}">상담 회원 <b>${nLead}</b></button></div>`;
-  const qUi = `<span class="listq"><input type="search" id="listQ" value="${esc(listQ)}" placeholder="이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="listQx" data-act="listQClear" aria-label="검색어 지우기"${listQ ? '' : ' hidden'}>✕</button></span>`;
-  if (isLead) return `${tabsUi}${modeUi}<h2>상담 회원</h2><p class="lead">정식 회원으로 전환하기 전 상담·체험 회원이에요. 상담 기록 추가·체험 예약·정식 전환은 모바일 회원 관리에서 해요. 기존 체험PT 회원은 눌러서 예전 기록을 볼 수 있어요.</p>${warn}
+  const head = `<div class="dsh"><h2>회원 관리</h2>${modeUi}<span class="sp"></span>${isLead ? '' : `<button class="btn primary big" data-act="toggleAdd">${DSI.plus}회원 추가</button>`}</div>`;
+  const qUi = `<span class="listq">${DSI.search}<input type="search" id="listQ" value="${esc(listQ)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="listQx" data-act="listQClear" aria-label="검색어 지우기"${listQ ? '' : ' hidden'}>✕</button></span>`;
+  if (isLead) return `${head}${tabsUi}<p class="muted small" style="margin:-4px 0 12px">상담 기록·체험 예약·정식 전환은 모바일 회원 관리에서 해요.</p>${warn}
     <div id="listSum">${P.sum}</div>
-    <div class="bar listbar"><div class="bar-l">${qUi}</div></div>
-    <div id="listTbl">${P.tbl}</div>`;
-  return `${tabsUi}${modeUi}<h2>고객 목록</h2><p class="lead">주의가 필요한 고객이 맨 위에 와요. 고객을 누르면 컨디션, 통증, 기능평가, 운동 처방, 과제를 관리할 수 있어요.</p>${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 고객을 열면 정확히 보여요.</div>` : ''}${alert}${dueBanner}${lsBanner}${banner}
-    <div id="listSum">${P.sum}</div>
-    <div class="bar listbar"><div class="bar-l">${qUi}<label class="small muted">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="small muted">정렬 <select id="listSort">${listSortOpts()}</select></label></div><div class="bar-r"><button class="btn primary" data-act="toggleAdd">+ 고객 추가</button>${WEBAPP ? `<button class="btn" data-act="toggleSend">📨 오늘 과제 앱 푸시</button>` : ''}</div></div>${add}${sendPanel}
-    <div class="daynav"><span class="muted small">특이사항·과제 날짜</span><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><b>${fmtMD(listDate)}</b><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button>${listDate === td ? '<span class="chip ok">오늘</span>' : '<button class="btn small" data-act="listDay" data-n="0">오늘</button>'}<input type="date" id="listDateIn" value="${listDate}" aria-label="날짜 선택"></div>
-    <div id="listTbl">${P.tbl}</div>`;
+    <div class="bar listbar ltool"><div class="bar-l">${qUi}</div></div>
+    <div id="listCap" class="lcap">${P.cap || ''}</div><div id="listTbl">${P.tbl}</div>`;
+  const dlab = (() => { const d = new Date(listDate + 'T00:00:00'); return isNaN(d) ? fmtMD(listDate) : `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOWN[d.getDay()]})`; })();
+  const dayUi = `<div class="daynav" role="group" aria-label="특이사항·과제 날짜"><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><label class="dpick" title="특이사항·과제 날짜 · 눌러서 날짜 고르기"><b>${dlab}</b><input type="date" id="listDateIn" value="${listDate}" aria-label="특이사항·과제 날짜 선택"></label><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button><button class="btn small dnow" data-act="listDay" data-n="0" aria-pressed="${listDate === td}">오늘</button></div>`;
+  return `${head}${add}${tabsUi}${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 회원을 열면 정확히 보여요.</div>` : ''}
+    <div class="ltop"><div id="listSum">${P.sum}</div>${ckCard}</div>${ckMore}
+    <div class="bar listbar ltool"><div class="bar-l">${qUi}<label class="lsel">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="lsel"><select id="listSort" aria-label="정렬">${listSortOpts()}</select></label><span class="vsep" aria-hidden="true"></span>${dayUi}</div><div class="bar-r">${WEBAPP ? `<button class="btn" data-act="toggleSend">${DSI.bell}과제 알림 보내기</button>` : ''}</div></div>${sendPanel}
+    <div id="listCap" class="lcap">${P.cap || ''}</div><div id="listTbl" class="ltbl">${P.tbl}</div>`;
 }
+
 
 // 상담 회원 요약·표 (담당 코치 + 이름 검색, 가나다순). 이미 받은 데이터만 써요
 function vLeadParts() {
@@ -2555,23 +2752,26 @@ function vListParts() {
   const nmap = {}; D.notes.filter(n => n.date === listDate).forEach(n => { nmap[n.clientId] = n; });
   const vis = visClients(), total = vis.length;
   const filtered = vis.filter(listFilterOk).map(c => ({ c, s: stat(c._id) }));
-  const rows = filtered.filter(r => listSearchOk(r.c)).sort(listSortFn);
+  const base = filtered.filter(r => listSearchOk(r.c)), rows = base.filter(r => !listStat || r.s.k === listStat).sort(listSortFn);   // [12-21] listStat = 오늘의 컨디션 숫자를 눌러 고른 상태
   const trs = rows.map(({ c, s }) => {
     const nt = nmap[c._id];
     const ntTxt = nt ? [nt.match ? nt.matchTitle : '', nt.text].filter(Boolean).join(' · ') : '';
     const ntHtml = nt ? ((nt.match ? '<span class="chip match">🏆 시합</span> ' : '') + (ntTxt ? `<span class="nt">${esc(ntTxt)}</span>` : '') + (nt.shareText ? ' <span class="chip ok">공유</span>' : '')) : '<span class="add">+ 기록</span>';
     const ts = tasksOf(c._id).filter(t => sched(t, listDate)), k = ts.filter(t => dn.has(t._id + '_' + listDate)).length;
     const tk = !ts.length ? '<span class="muted">-</span>' : chip(k === ts.length ? 'ok' : listDate > td ? 'none' : listDate === td ? (k === 0 ? 'none' : 'warn') : (k === 0 ? 'danger' : 'warn'), k + '/' + ts.length);
-    return `<tr class="click" data-act="open" data-id="${esc(c._id)}"><td><b>${esc(c.name)}</b>${msgUnread(c._id) ? ` <span class="chip warn">새 메모 ${msgUnread(c._id)}</span>` : ''}${spNew(c._id).length ? ` <span class="chip ${spHigh(c._id) ? 'danger' : 'warn'}">새 통증 ${spNew(c._id).length}</span>` : ''} ${dueChip(taskDue(c._id))}${c.sport ? `<div class="muted small">${esc(c.sport)}</div>` : ''}</td><td><span class="chip none">${typeLabel(c)}</span></td>${TEAMX.off ? '' : `<td>${passTag(c._id)}</td>`}
-    <td><button class="cellbtn" data-act="noteEdit" data-id="${esc(c._id)}" data-date="${listDate}" aria-label="${esc(c.name)} 특이사항 기록">${ntHtml}</button></td><td>${tk}</td><td>${s.latest ? md(s.latest.date) : '-'}</td>
-    <td>${s.latest ? val(s.latest.sleep, toneSleep(s.latest.sleep)) : '-'}</td><td>${s.latest ? val(s.latest.fatigue, toneBad(s.latest.fatigue)) : '-'}</td><td>${s.latest ? val(s.latest.stress, toneBad(s.latest.stress)) : '-'}</td>
-    <td>${s.top ? chip(tonePain(s.maxPain), esc(RLABEL(s.top.regionId)) + ' ' + s.maxPain) + (s.ps.length > 1 ? ` <span class="muted small">+${s.ps.length - 1}</span>` : '') : '<span class="muted">없음</span>'}</td>
-    <td class="num">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td>${chip(s.k, s.label)}</td></tr>`;
+    return `<tr class="click" data-act="open" data-id="${esc(c._id)}"><td class="cname"><b>${esc(c.name)}</b>${dueChip(taskDue(c._id)).replace(' 종료', '')}${msgUnread(c._id) ? ` <span class="chip warn">새 메모 ${msgUnread(c._id)}</span>` : ''}${spNew(c._id).length ? ` <span class="chip ${spHigh(c._id) ? 'danger' : 'warn'}">새 통증 ${spNew(c._id).length}</span>` : ''}</td><td><span class="chip none">${typeLabel(c)}</span>${c.sport ? `<span class="sport">${esc(c.sport)}</span>` : ''}</td>${TEAMX.off ? '' : `<td class="cpass">${passTag(c._id)}</td>`}
+    <td><button class="cellbtn" data-act="noteEdit" data-id="${esc(c._id)}" data-date="${listDate}" aria-label="${esc(c.name)} 특이사항 기록">${ntHtml}</button></td><td class="v tk">${tk}</td><td class="v">${s.latest ? md(s.latest.date) : '-'}</td>
+    <td class="v">${s.latest ? val(s.latest.sleep, toneSleep(s.latest.sleep)) : '-'}</td><td class="v">${s.latest ? val(s.latest.fatigue, toneBad(s.latest.fatigue)) : '-'}</td><td class="v">${s.latest ? val(s.latest.stress, toneBad(s.latest.stress)) : '-'}</td>
+    <td>${s.top ? chip(tonePain(s.maxPain), s.maxPain) + `<span class="rg">${esc(RLABEL(s.top.regionId))}</span>` + (s.ps.length > 1 ? ` <span class="muted small">+${s.ps.length - 1}</span>` : '') : '<span class="muted small">없음</span>'}</td>
+    <td class="v">${s.avg7 === null ? '-' : s.avg7.toFixed(1)}</td><td><span class="chip st ${s.k}"><i class="dot ${s.k}"></i>${esc(s.label.replace(/^\S+\s/, ''))}</span></td></tr>`;
   }).join('');
-  const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 고객이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 고객이 없어요. ` : ''}검색어나 구분을 바꿔 보세요.</div>` : '<div class="panel empty"><strong>아직 고객이 없어요</strong>"+ 고객 추가"로 첫 고객을 등록하세요.</div>') :
-      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '이름')}${listTh('type', '구분')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th title="${md(listDate)} 특이사항" aria-label="특이사항 (${md(listDate)})">특이사항</th><th title="${md(listDate)} 과제" aria-label="과제 (${md(listDate)})">과제</th>${listTh('date', '최근 입력')}${listTh('sleep', '수면의 질')}${listTh('fat', '피로')}${listTh('str', '스트레스')}${listTh('pain', '통증')}${listTh('avg', '7일 평균 피로', 'num')}${listTh('status', '상태')}</tr></thead><tbody>${trs}</tbody></table></div>
-      <p class="muted small">특이사항·과제를 뺀 머리글을 누르면 정렬되고, 한 번 더 누르면 반대 순서예요. 값이 없는 회원(미입력·수강권 없음)은 늘 맨 아래예요. 특이사항 칸을 누르면 그 날짜의 시합·메모를 적을 수 있어요. 수면의 질은 높을수록 좋고, 피로·스트레스·통증은 높을수록 나빠요. 기준값은 설정 탭에서 바꿀 수 있어요.</p>`;
-  return { filtered, rows, total, sum: listSumHtml(rows, total), tbl };
+  const statName = (LIST_STATS.find(x => x[0] === listStat) || [])[1];
+  const cap = rows.length !== total ? `<span>표시 <b>${rows.length}</b>명 / ${total}명</span>${statName ? `<button type="button" class="btn small" data-act="listStat" data-v="">${statName}만 보는 중 · 전체 보기 ✕</button>` : ''}` : '';
+  const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 회원이 없어요. ` : ''}검색어나 구분${statName ? '·상태' : ''}를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>아직 회원이 없어요</strong>"+ 회원 추가"로 첫 회원을 등록하세요.</div>') :
+      `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${listTh('name', '회원명')}${listTh('type', '구분')}${TEAMX.off ? '' : listTh('pass', '수강권')}<th title="${md(listDate)} 특이사항 · 칸을 누르면 시합·메모 기록" aria-label="특이사항 (${md(listDate)})">특이사항</th><th class="v" title="${md(listDate)} 과제 완료" aria-label="과제 (${md(listDate)})">과제</th>${listTh('date', '최근 입력', 'v')}${listTh('sleep', '수면', 'v')}${listTh('fat', '피로', 'v')}${listTh('str', '스트레스', 'v')}${listTh('pain', '통증')}${listTh('avg', '7일 피로', 'v')}${listTh('status', '상태')}</tr></thead><tbody>${trs}</tbody></table></div>
+      <p class="lfoot">머리글을 누르면 정렬(한 번 더 누르면 반대) · 값 없는 회원은 맨 아래 · 수면은 높을수록, 피로·스트레스·통증은 낮을수록 좋아요</p>`;
+  return { filtered, rows, total, cap, sum: listSumHtml(base), tbl };
+
 }
 
 // 모바일에서 띄운 기능평가·결과 리포트: 머리글·탭 없이 그 탭 내용만 (계산·저장·발행은 PC 와 같은 코드)
@@ -4797,6 +4997,9 @@ document.addEventListener('click', async e => {
       case 'openHtml': openDoc(shareHTML(c)); break;
       case 'login': { const pw = ($('pw') || {}).value || ''; if (!pw) { toast('비밀번호를 입력해 주세요'); break; } authState = 'checking'; renderAll(); await enter(pw, false); break; }
       case 'logout': doLogout(''); break;
+      case 'listStat': { const v = t.dataset.v || ''; listStat = listStat === v ? '' : v; listRefresh(); break; }   // [12-21] 오늘의 컨디션 숫자 → 그 상태 회원만
+      case 'listChk': { const v = t.dataset.v || ''; listChk = listChk === v ? '' : v; renderAll(); break; }   // [12-21] 확인할 사항 펼치기
+      case 'painGo': openClient(id, 'pain'); window.scrollTo(0, 0); break;
       case 'listMode': { listMode = t.dataset.v === 'lead' ? 'lead' : 'member'; leadOpenId = null; renderAll(); break; }
       case 'leadOpen': { leadOpenId = leadOpenId === t.dataset.id ? null : t.dataset.id; listRefresh(); break; }
       case 'listSortTh': { const col = t.dataset.v, d = listSortDef(); listSort = d[2] === col ? (LIST_SORTS.find(x => x[2] === col && x[3] !== d[3]) || d)[0] : listSortOk(LIST_COL_FIRST[col]); listRefresh(); break; }

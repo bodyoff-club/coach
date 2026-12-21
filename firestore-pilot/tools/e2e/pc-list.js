@@ -11,7 +11,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   await pg.fill('#pw', 'adminPW1'); await pg.click('[data-act=login]');
   await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); await pg.waitForTimeout(1500);
   const names = () => pg.$$eval('#listTbl table.grid tbody tr', t => t.map(r => r.querySelector('td b').textContent));
-  const sum = () => pg.$$eval('#listSum .sum b', b => b.map(x => x.textContent));
+  // 12-21 디자인 v2: 오늘의 컨디션 카드(#listSum .dg b 4개) + 표시 인원(#listCap, 걸러졌을 때만 '표시 N명 / 전체명')
+  const sum = () => pg.evaluate(() => { const b = [...document.querySelectorAll('#listSum .dg b')].map(x => x.textContent); const t = (document.querySelector('#listCap') || {}).textContent; b.push(t && t.trim() ? t.trim().replace(/^표시\s*/, '').replace(/명\s*\/\s*/, ' / ') : document.querySelectorAll('#listTbl table.grid tbody tr').length + '명'); return b; });
   // 화면 메모리만 바꿔 다양한 상태 만들기: 한글 이름·종료/예정/미등록 수강권·주의/관찰/미입력
   await pg.evaluate(() => {
     const KO = ['홍길동', '김민지', '이서준', '박하늘', '최가온', '정다은', '강보람', '윤도윤'];
@@ -71,7 +72,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   T('다시 그려도 검색어·포커스 유지', await pg.evaluate(() => document.activeElement.id === 'listQ' && document.getElementById('listQ').value.trim().length > 0));
   // 없는 이름
   await pg.fill('#listQ', '없는이름zz'); await pg.waitForTimeout(150);
-  T('결과 없음 안내', (await pg.textContent('#listTbl')).includes('조건에 맞는 고객이 없어요'));
+  T('결과 없음 안내', (await pg.textContent('#listTbl')).includes('조건에 맞는 회원이 없어요'));
   await pg.click('#listQx'); await pg.waitForTimeout(150);
   T('지우기 → 전체', (await names()).length === truth.length && (await pg.inputValue('#listQ')) === '' && !(await pg.isVisible('#listQx')));
   T('검색·필터·정렬 중 서버 요청 없음', api === api0, [api0, api]);
