@@ -89,7 +89,7 @@ function teamAll_(who, chg) {
   const isAdmin = who.role === 'admin', mine = staffRow_(who.slot);
   const staff = teamCodes_().map(function (c) { return publicStaff_(staffRow_(c), isAdmin); });   // 강사는 다른 강사의 급여 설정을 받지 않아요
   const mineIds = {}; if (!isAdmin) crow_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
-  const r = { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color, lsSeen: String(rawStaff_(who.slot).lsSeen || '') },   // lsSeen = [12-21] 회원 수업 확인 알림을 마지막으로 본 시각 (PC·모바일 같은 값)
+  const r = { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color, lsSeen: String(rawStaff_(who.slot).lsSeen || LS_INTRO_) },   // lsSeen = [12-21] 회원 수업 확인 알림을 마지막으로 본 시각 (PC·모바일 같은 값)
     staff: staff, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
   if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot); });   // 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   if (want('notices')) r.notices = isAdmin ? crow_('notices').slice(-200) : [];
@@ -932,11 +932,15 @@ function lessonAcks_(filter) {
 }
 function lessonStates_(visible) {
   const tr = {}; crow_('training').forEach(function (r) { tr[r._id] = r; });
-  const acks = lessonAcks_(), out = {};
+  const acks = lessonAcks_(), out = {}, owners = {};
+  crow_('clients').forEach(function (c) { owners[c._id] = ownerOf_(c); });
   crow_('lessonpub').forEach(function (p) {
     const r = tr[p._id]; if (!r || !visible(r.clientId)) return;
     const d = lessonDetail_(r);
     out[p._id] = Object.assign({ clientId: r.clientId, date: r.date, kind: d.kind, debit: d.debit, coach: d.coach }, lessonStatus_(d, p, acks[p._id] || []));
+    // [12-21 진우님 검토] 대체 수업: 알림·문의는 회원 담당 강사(강사 권한 = 담당 회원만)에게 가고, 실제 진행 강사를 같이 보여 줘요
+    const own = owners[r.clientId] || '', tch = String(r.teacher || r.payTo || r.coach || '');
+    if (tch && own && tch !== own) { out[p._id].sub = true; out[p._id].teach = staffRow_(tch).alias; }
     if (Array.isArray(r.editLog) && r.editLog.length) out[p._id].edits = r.editLog.slice(-10).map(function (e) { return { at: e.at, by: e.byName || e.by, ch: (e.ch || []).map(function (c) { return { label: c.label, b: String(c.b).slice(0, 80), a: String(c.a).slice(0, 80) }; }), why: e.why || '' }; });
   });
   return out;
@@ -1025,6 +1029,9 @@ function lessonDraft_(req, who) {
   teamSave_('lessondrafts', id, { clientId: cid, name: c.name, date: rec.date, rec: rec, by: who.slot, byName: staffRow_(who.slot).alias, at: new Date().toISOString() });
   return { ok: true, id: id };
 }
+/* [12-21 진우님] 회원 확인 알림은 처음 도입할 때만 최근 7일(운영 반영일 기준 고정 시각)부터 보여 주고, 그 뒤로는 마지막으로 읽은 시각부터 모두.
+   답변하지 않은 수업 문의는 기간 제한 없이 남아요. */
+var LS_INTRO_ = '2026-12-14T15:00:00.000Z';   // = 2026-12-15 00:00 KST
 const LESSON_EDIT_KEYS_ = [['date', '수업 날짜'], ['kind', '수업 유형'], ['status', '진행 여부'], ['use', '차감'], ['salary', '급여 인정'], ['reason', '사유'], ['ex', '운동 내용'], ['sets', '세트'], ['rpe', '운동 강도'], ['mins', '수업 시간'], ['painNote', '통증 메모'], ['vas', '통증'], ['coachMemo', '강사 메모']];
 function lessonEditDiff_(a, b) {
   const v = function (x) { return x == null ? '' : String(x); };

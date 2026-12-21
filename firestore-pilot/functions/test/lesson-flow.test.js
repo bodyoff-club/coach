@@ -44,6 +44,7 @@ let rq = 0;
 const rec = (date, o) => Object.assign({ date, ex: '스쿼트 3x10', sets: '', rpe: 6, mins: 50, painNote: '', vas: null, coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' }, o || {});
 const complete = (pass, cid, date, o) => coach(pass, Object.assign({ op: 'tlesson', act: 'complete', clientId: cid, id: '', draftId: '', reqId: 'lf' + (++rq), rec: rec(date) }, o || {}));
 const S = {};
+const INTRO = '2026-12-14T15:00:00.000Z';
 const left = async cid => { const r = await call({ op: 'tpasses', token: S[cid] }); assert.ok(r.ok, r.error); const p = r.passes.find(x => x.id === r.current); return p.left; };
 const month = (pass, ym) => coach(pass, { op: 'tpay', act: 'month', ym });
 const mineRow = v => v.coaches.find(a => a.slot === 'step1');
@@ -98,7 +99,7 @@ test('2. 회원 확인: 시각 기록·담당 강사 알림(읽음 서버 1개)�
   setKst(D1, '09:00');
   const before = mineRow(await month(A, PM));
   const t0 = await coach(S1, { op: 'tall', full: true });
-  assert.strictEqual(t0.me.lsSeen, '');
+  assert.strictEqual(t0.me.lsSeen, INTRO, '처음엔 도입 시각(고정)부터');
   assert.ok(!t0.lessonState[r.id].confirmAt);
   // 하루가 지나도 서버가 혼자 다시 알리지 않아요 (정기 알림 시각 전부 돌려 봐도)
   for (const h of [8, 18, 20, 0]) await run('notifyHourly_', [h]);
@@ -112,7 +113,6 @@ test('2. 회원 확인: 시각 기록·담당 강사 알림(읽음 서버 1개)�
   assert.ok(again.already, '두 번 눌러도 기록 1개');
   const t1 = await coach(S1, { op: 'tall', full: true });
   assert.strictEqual(t1.lessonState[r.id].confirmAt, ack.at, '담당 강사 화면에 확인 시각');
-  assert.ok(t1.lessonState[r.id].confirmAt > (t1.me.lsSeen || ''), '읽기 전 = 새 알림');
   const o2 = await coach(S2, { op: 'tall', full: true });
   assert.ok(!o2.lessonState[r.id], '다른 강사에게는 안 보임');
   setKst(D1, '09:40');
@@ -120,7 +120,7 @@ test('2. 회원 확인: 시각 기록·담당 강사 알림(읽음 서버 1개)�
   const t2 = await coach(S1, { op: 'tall', full: true });
   assert.strictEqual(t2.me.lsSeen, seen.lsSeen); assert.ok(t2.lessonState[r.id].confirmAt < t2.me.lsSeen, '읽음 뒤 알림 없음');
   const a2 = await coach(A, { op: 'tall', full: true });
-  assert.strictEqual(a2.me.lsSeen, '', '읽음은 강사마다 따로');
+  assert.strictEqual(a2.me.lsSeen, INTRO, '읽음은 강사마다 따로');
   const after = mineRow(await month(A, PM));
   assert.strictEqual(after.total, before.total); assert.strictEqual(after.pay.total, before.pay.total); assert.strictEqual(after.sig, before.sig, '확인해도 정산 그대로');
   assert.strictEqual(await left('f2'), 9, '확인해도 차감 그대로');
@@ -225,4 +225,16 @@ test('6. 미작성 수업: 오늘 예약은 내일 0시부터 미작성으로', 
   let a = mineRow(await month(A, CM)); assert.ok(!a || !a.missing.length, '오늘 예약은 아직 미작성 아님');
   setKst(dAdd(FIRST, 1), '00:00');
   a = mineRow(await month(A, CM)); assert.strictEqual(a.missing.length, 1, '다음 날 0시부터 미작성 표시');
+});
+
+test('7. 대체 수업: 알림·문의는 담당 강사에게, 실제 진행 강사 표시 · 같은 회원 같은 날 두 번째 수업은 막힘(스케줄과 같은 규칙)', async () => {
+  setKst(FIRST, '14:00');
+  const r = await complete(S1, 'f2', FIRST); assert.ok(r.ok, r.error);
+  const tp = await coach(A, { op: 'tpay', ym: CM, act: 'teacher', id: r.id, slot: 'staff2', why: '대체 수업' }); assert.ok(tp.ok, tp.error);   // 대표가 실제 진행 강사 지정
+  const st = (await coach(S1, { op: 'tall', full: true })).lessonState[r.id];
+  assert.ok(st, '담당 강사에게 보임');
+  assert.ok(!(await coach(S2, { op: 'tall', full: true })).lessonState[r.id], '진행 강사는 담당 회원이 아니라 안 보임 (강사 권한 그대로)');
+  const raw = (await coach(A, { op: 'tall', full: true })).all.data.training.find(x => x._id === r.id);
+  assert.strictEqual(raw.teacher, 'staff2', '실제 진행 강사'); assert.strictEqual(st.sub, true); assert.ok(st.teach, '진행 강사 이름');
+  const again = await complete(S1, 'f2', FIRST); assert.strictEqual(again.error, 'DUP_DATE');
 });

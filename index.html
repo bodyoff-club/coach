@@ -2827,7 +2827,7 @@ function trLessonLine(r) {
   return `<div style="margin-top:6px;padding:6px 8px;border:1px solid var(--line,#e5e5e5);border-radius:8px"><div class="bar" style="margin:0">${chip(LS_TONE[st.confirm] || 'none', '회원 ' + st.confirm)}${st.inquiry !== '없음' ? chip(LS_TONE[st.inquiry] || 'none', (st.debitQ ? '차감 ' : '') + st.inquiry) : ''}<span class="grow small muted">${st.confirm === '재확인 필요' ? '바뀐 내용: ' + lsChanges(st.changes) : st.firstAt ? '최초 확인 ' + lsDay(st.firstAt) : '요청 ' + lsDay(st.reqAt)}</span>${st.confirm !== '확인 완료' ? `<button class="btn small" data-act="lsPub" data-id="${esc(r._id)}" title="자동으로 다시 알리지 않아요. 누를 때만 회원에게 한 번 더 알려요 (하루 1번)">다시 알림</button>` : ''}</div>${hist ? `<div class="small muted" style="margin-top:2px">${hist}</div>` : ''}${qs}${(st.edits || []).length ? `<details class="small" style="margin-top:4px"><summary class="muted">수정 이력 ${st.edits.length}건</summary>${st.edits.slice().reverse().map(e => `<div class="muted">${lsDay(e.at)} · ${esc(e.by || '')}${e.why ? ' · ' + esc(e.why) : ''}: ${(e.ch || []).map(c => `${esc(c.label)} ${esc(c.b || '없음')} → ${esc(c.a || '없음')}`).join(' · ')}</div>`).join('')}</details>` : ''}</div>`;
 }
 function lsNewConfirms() {   // [12-21] 담당 회원이 수업 확인을 누른 것 중 아직 안 읽은 것 (읽음 시각은 서버에 강사별로 하나 → PC·모바일 같은 값). 처음엔 최근 7일만
-  const me = ME && ME.slot, since = TEAMX.lsSeen || new Date(Date.now() - 7 * 864e5).toISOString();
+  const me = ME && ME.slot, since = TEAMX.lsSeen || '2026-12-14T15:00:00.000Z';
   return Object.keys(TEAMX.ls).map(id => Object.assign({ id }, TEAMX.ls[id])).filter(x => x.confirmAt && x.confirmAt > since && (() => { const c = D.clients.find(y => y._id === x.clientId); return c && ownerCode(c) === me; })()).sort((a, b) => String(b.confirmAt).localeCompare(String(a.confirmAt)));
 }
 function lsWaiting() {   // 확인이 끝나지 않았거나 답변하지 않은 문의가 있는 수업 (서버가 권한에 맞게 보낸 것만)
@@ -3801,9 +3801,9 @@ function listChecks(filtered, vis) {
     { k: 'danger', ic: 'alert', tone: 'red', label: '컨디션 주의', n: danger.length, u: '명',
       body: () => danger.map(r => ckb('open', r.c._id, `<b>${esc(r.c.name)}</b> ${r.s.maxPain >= TH.vasHigh ? `${esc(RLABEL(r.s.top.regionId))} 통증 ${r.s.maxPain}` : r.s.latest ? `피로 ${r.s.latest.fatigue}` : ''}`, 'danger')).join('') },
     { k: 'lsq', ic: 'lesson', tone: 'red', label: '수업 문의 답변 필요', n: lq.length, u: '건',
-      body: () => lq.map(x => { const q = (x.inquiries || []).filter(y => !y.answer).pop(); return ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} · ${x.debitQ ? '차감 문의' : '수업 문의'}${q ? ' · ' + esc(String(q.text).slice(0, 40)) : ''}`, 'danger'); }).join('') },
+      body: () => lq.map(x => { const q = (x.inquiries || []).filter(y => !y.answer).pop(); return ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} · ${x.debitQ ? '차감 문의' : '수업 문의'}${x.sub ? ' · 대체 수업(진행 ' + esc(x.teach) + ')' : ''}${q ? ' · ' + esc(String(q.text).slice(0, 40)) : ''}`, 'danger'); }).join('') },
     { k: 'lsc', ic: 'lesson', tone: 'gray', label: '회원 수업 확인 알림', n: lc.length, u: '건', soft: 1,
-      body: () => lc.map(x => ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} 수업 · ${lsDay(x.confirmAt)} 확인${x.confirms && x.confirms.length > 1 ? ' (재확인)' : ''}`)).join('') + '<button type="button" class="btn small" data-act="lsSeen">모두 읽음</button>' },
+      body: () => lc.map(x => ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} 수업${x.sub ? '(대체 · 진행 ' + esc(x.teach) + ')' : ''} · ${lsDay(x.confirmAt)} 확인${x.confirms && x.confirms.length > 1 ? ' (재확인)' : ''}`)).join('') + '<button type="button" class="btn small" data-act="lsSeen">모두 읽음</button>' },
     { k: 'lsu', ic: 'lesson', tone: 'gray', label: '회원 미확인 수업 (참고)', n: lu.length, u: '건', ref: 1, soft: 1,
       body: () => '<p class="small muted" style="margin:0 0 6px;width:100%">참고용이에요. 회원 확인은 수강권 차감·급여 정산에 영향을 주지 않고, 자동으로 다시 알리지 않아요.</p>' + lu.map(x => ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} · ${x.confirm}`)).join('') },
     { k: 'match', ic: 'trophy', tone: '', label: '7일 안에 시합', n: up.length, u: '건',
