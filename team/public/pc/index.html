@@ -682,7 +682,11 @@ main.ds { container: dsmain / inline-size; }
 .slane.today ~ .slane.today .snow i { display: none; }
 /* 일정 카드: 유형 색(연한 배경) + 차콜 왼쪽 선. 회원명/일정명 · 시작–종료 · 유형 배지 · 수업일지 상태(✓ 완료 / 주황 점 미작성) */
 .sc { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 9px; border-left: 3px solid var(--ds-ink); padding: 5px 8px 4px 9px; overflow: hidden; color: var(--ds-ink); background: #f3f0ea; font-size: 13px; line-height: 1.35; min-width: 0; }
-.sc.cc:not(.t-cx):not(.t-meet) { border-left-color: var(--c); border-left-width: 4px; }   /* 전체: 왼쪽 선 = 강사 지정 색 (유형 배지는 그대로) */
+/* [12-21] 카드 = 강사 색 (모바일 '전체'와 같은 서버 강사 설정 값): 배경 = 연한 색(--tint), 테두리 = 진한 색(--c) 톤. 유형은 배지로 구분 */
+.sc.cc:not(.t-cx):not(.t-meet) { background: var(--tint); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); border-left: 4px solid var(--c); }
+.sc.cc:not(.t-cx):not(.t-meet) .r2 { color: #3f3d39; }
+.sc.cc .tb { box-shadow: 0 0 0 1px rgba(255, 255, 255, .75); }
+.sc.cc.t-own { background: #f1f1ef; border-color: #e2e1dd; border-left-color: #a9a7a2; }   /* 개인일정 = 모바일처럼 연회색 */
 .sc.click { cursor: pointer; } .sc.click:hover { box-shadow: 0 0 0 1.5px rgba(33, 33, 36, .35) inset; } .sc:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
 .sc { container-type: inline-size; }
 @container (max-width: 118px) { .sc .tb { display: none; } }
@@ -700,14 +704,24 @@ main.ds { container: dsmain / inline-size; }
 .sc.miss { box-shadow: inset 0 0 0 1.5px rgba(255, 154, 31, .55); }
 .sc.tiny { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; gap: 6px; }
 .sc.tiny .r1 { flex: 1; min-width: 0; } .sc.tiny .r2 { margin: 0; flex: none; } .sc.tiny .r2 .tm { display: none; } .sc.tiny .tb { display: none; }
-.sc.t-svc { background: #e7f5ee; } .sc.t-svc .tb { background: #cdeedd; color: #2a7552; }
-.sc.t-try { background: #f2ecfb; } .sc.t-try .tb { background: #e2d6f6; color: #6a4ba0; }
-.sc.t-own { background: #f8f0de; border-left-color: #b39760; } .sc.t-own .tb { background: #efe1bd; color: #76602d; }
+.sc.t-reg .tb { background: #fff1bf; color: #6e5300; }   /* 유형 배지 = 모바일 칩 색 (정규 연노랑·서비스 민트·체험 연보라·개인일정 연회색) */
+.sc.t-svc { background: #e7f5ee; } .sc.t-svc .tb { background: #cdeedd; color: #1f6644; }
+.sc.t-try { background: #f2ecfb; } .sc.t-try .tb { background: #e7dcfa; color: #5b3d92; }
+.sc.t-own { background: #f8f0de; border-left-color: #b39760; } .sc.t-own .tb { background: #ececec; color: #55534e; }
 .sc.t-meet { background: #e9e9ea; border-left-color: #8e8e93; } .sc.t-meet .r1 b { font-weight: 800; }
 .sc.t-cx { background: #f2f2f1; border-left-color: #c8c7c3; color: #8d8b86; } .sc.t-cx .r1 b, .sc.t-cx .r2 .tm { text-decoration: line-through; } .sc.t-cx .tb { background: #e6e5e2; color: #8d8b86; } .sc.t-cx .r2 em { color: #8d8b86; }
 .sc.adj .r2 em { color: #b05a00; }
 /* [12-21] 일정 드래그 이동: 옮길 수 있는 카드(.mv) · 드래그 중 원래 자리(.sdrag-src) · 따라다니는 카드(.sdrag-fly) · 놓을 자리 미리 보기(.sdrop) · 되돌리기 토스트(#sundo) */
 .sghost.past { border-color: #c9a44a !important; background: rgba(250, 236, 196, .55) !important; }
+.scolors { margin: 2px 0 12px; } .scolors .sclab { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.scsw { display: flex; flex-wrap: wrap; gap: 8px; }
+.scsw button { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 12px 5px 7px; border-radius: 19px; border: 1.5px solid #e3e0d9; background: #fff; font: inherit; font-size: 13.5px; color: #3a3834; cursor: pointer; }
+.scsw button i { width: 22px; height: 22px; border-radius: 50%; background: var(--tint); box-shadow: inset 0 0 0 6px var(--c); flex: none; }
+.scsw button small { font-size: 11.5px; color: #8a867d; }
+.scsw button.on { border-color: #232326; background: var(--tint); font-weight: 600; } .scsw button.on small { color: #3a3834; }
+.scsw button.used:not(.on) { opacity: .62; } .scsw button.used:not(.on) i { box-shadow: inset 0 0 0 6px var(--c), 0 0 0 2px #fff, 0 0 0 3px #c8c5bd; }
+.scsw button:hover { border-color: #b9b5ab; }
+.sdot.scdot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--tint); vertical-align: middle; }
 .sc.mv { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .sc.sdrag-src { opacity: .32; }
 .sc.sdrag-hold { transform: scale(1.03); box-shadow: 0 8px 22px rgba(28, 24, 20, .22); transition: transform .12s, box-shadow .12s; z-index: 6; }
@@ -3181,7 +3195,7 @@ function sNext(cid) {
    화면만 바꿔요. 예약 데이터·서버 계산(겹침·반복·차감·급여·알림)·권한은 그대로예요. 새 서버 요청은 없어요.
    - 내 스케줄 = 주간 시간표(월~일 7칸 같은 너비), 전체 = 강사별 일간 시간표(기본) + 주간(보조, 같은 시간표에 강사 점)
    - 세로 = 센터 운영 시간(1시간 줄 + 30분 보조선), 카드 위치·높이 = 시작 시간·수업 시간 비례. 겹치면 나란히
-   - 카드 색 = 일정 유형(정규 웜그레이·서비스 민트·체험 퍼플·개인일정 베이지·센터 회의 그레이·취소 회색 취소선), 휴무·운영 시간 밖 = 회색
+   - 카드 색 = 강사 색(배경 연한 색·왼쪽 진한 색, [12-21] 모바일 '전체'와 같게), 유형 = 배지(정규 연노랑·서비스 민트·체험 연보라·개인일정 연회색), 센터 회의 그레이·취소 회색 취소선, 휴무·운영 시간 밖 = 회색
    - 빈 칸에 마우스(터치는 누르기) → 30분 단위 '＋ 일정 추가' → 날짜·시간·강사 넣은 오른쪽 패널(시간표를 아래로 밀지 않아요)
    - 현재 시간선은 브라우저 시계로 1분마다 옮겨요 (다시 그리기·서버 요청 없음) */
 const S_HH = 64;   // 1시간 높이 (px)
@@ -3232,10 +3246,10 @@ function sCard(b, o) {
   const h = Math.max(22, len * S_HH / 60 - 3), tiny = h < 44;
   const mark = done ? `<i class="slg ok" title="수업일지 작성 완료" aria-label="수업일지 작성 완료">${S_IC.ok}</i>` : miss ? '<i class="slg miss" title="수업일지 미작성" aria-label="수업일지 미작성"></i>' : '';
   const tip = `${b.time}–${sEnd(b)} ${sName(b)} · ${ty}${o.who ? ' · ' + staffName(b.coach) : ''}${b.series ? ' · 반복' : ''}${st ? ' · ' + st : ''}${x && (x.code || x.why) ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : ''}${done ? ' · 수업일지 작성 완료' : miss ? ' · 수업일지 미작성' : ''}${b.note ? ' · ' + b.note : ''}`;
-  const pos = `${o.who || o.cc ? sTone(b.coach) + ';' : ''}top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
+  const pos = `${sTone(b.coach)};top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
-  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'}${o.who || o.cc ? ' cc' : ''}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
+  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
     <div class="r1"><b>${dot}${esc(sName(b))}</b><span class="tb">${esc(ty)}</span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
@@ -6311,23 +6325,33 @@ function vAccount() {
     <p class="muted small" style="margin:4px 0 0">${pwMin()}자 이상. 다른 강사와 같은 비밀번호는 쓸 수 없어요. 바꾸면 다른 기기는 다시 로그인해야 해요.</p><div id="myPwMsg" class="msg" hidden></div>
     <div class="bar" style="margin:10px 0 0"><button class="btn primary" data-act="myPassSave">비밀번호 변경</button></div></div>`;
 }
+/* [12-21] 강사 색 다시 고르기: 서버 강사 설정(staff.color, 모바일과 같은 값) 10색. 다른 강사가 쓰는 색 = '사용 중 · 이름' */
+const S_PAL_NM = ['라벤더', '민트', '피치', '스카이블루', '버터 옐로', '로즈', '세이지', '샌드', '더스티 블루', '살구'];
+function slotColors(code) {
+  const pal = (PX.palette && PX.palette.length === S_PAL.length ? PX.palette : S_PAL.map(p => p[0])), cur = sColor(code);
+  const who = c => PX.staff.filter(s => s.code !== code && s.active !== false && sColor(s.code) === c).map(s => staffName(s.code));
+  return `<div class="scolors"><div class="sclab">스케줄 색 <span class="muted small">스케줄 카드·강사 칩에 쓰여요 (PC·모바일 같은 값)</span></div><div class="scsw">${pal.map((c, i) => {
+    const p = S_PAL[i] || [c, '#fff'], u = who(p[0]), on = p[0] === cur, nm = S_PAL_NM[i] || '';
+    return `<button type="button" class="${on ? 'on' : ''}${u.length ? ' used' : ''}" style="--c:${p[0]};--tint:${p[1]}" data-act="slotColor" data-id="${esc(code)}" data-v="${esc(c)}" title="${esc(nm + (on ? ' · 지금 색' : u.length ? ' · 사용 중 · ' + u.join(', ') : ''))}" aria-pressed="${on}"><i></i><span>${esc(nm)}</span>${on ? '<small>지금 색</small>' : u.length ? `<small>사용 중 · ${esc(u.join(', '))}</small>` : ''}</button>`;
+  }).join('')}</div></div>`;
+}
 const slotState = x => x.stopped ? ['중지', 'muted'] : !x.on || !x.hasPass ? ['비밀번호 미설정', 'warnc'] : x.temp ? ['사용 중 · 임시 비밀번호', 'okc'] : ['사용 중', 'okc'];
 function vStaffSet() {
   if (!SLOTS_UI) { if (!SLOT_LOADING) { SLOT_LOADING = true; rpc({ op: 'tslots' }).then(r => { SLOTS_UI = r.slots; }, () => { SLOTS_UI = []; }).finally(() => { SLOT_LOADING = false; renderAll(); }); } return '<div class="panel"><h3>강사 설정</h3><p class="muted">불러오는 중이에요…</p></div>'; }
   const nos = SLOTS_UI.map(x => Number((/^강사 (\d+)$/.exec(x.label) || [])[1]) || 0), next = Math.max(0, ...nos) + 1;
   const rows = SLOTS_UI.map(x => {
-    const [t, cls] = slotState(x), open = SLOT_OPEN === x.code && x.code !== 'admin';
-    const body = !open ? '' : `<tr><td colspan="4" style="background:#faf9f6"><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end">
+    const [t, cls] = slotState(x), open = SLOT_OPEN === x.code;
+    const body = !open ? '' : x.code === 'admin' ? `<tr><td colspan="5" style="background:#faf9f6">${slotColors('admin')}<p class="muted small" style="margin:8px 0 0">대표 이름·비밀번호는 위 '내 계정'에서 바꿔요.</p></td></tr>` : `<tr><td colspan="5" style="background:#faf9f6">${x.stopped ? '' : slotColors(x.code)}<div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end">
       ${x.stopped ? '' : `<label>이름<input id="slName" maxlength="10" value="${esc(x.name === x.label ? '' : x.name)}" placeholder="예: 김민지"></label><div><button class="btn small" data-act="slotRename" data-id="${esc(x.code)}">이름 저장</button></div>`}
       <label>${x.hasPass ? '비밀번호 초기화 (임시 비밀번호)' : '임시 비밀번호 설정'}<input id="slPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small" data-act="slotReset" data-id="${esc(x.code)}">${x.hasPass ? '임시 비밀번호로 초기화' : '임시 비밀번호 설정'}</button></div></div>
       <p class="muted small">지금 비밀번호는 대표도 볼 수 없어요. 임시 비밀번호를 강사에게 직접 알려 주면, 강사가 첫 로그인 때 새 비밀번호로 바꿔요. 급여 설정은 '급여 정산' 탭에서 해요.</p>
       <div class="bar" style="margin:6px 0 0">${x.stopped ? `<button class="btn small primary" data-act="slotResume" data-id="${esc(x.code)}">다시 사용 (같은 강사)</button>` : `<button class="btn small danger" data-act="slotStop" data-id="${esc(x.code)}">권한 중지</button>`}<span class="muted small">${x.stopped ? '새로 온 강사는 ＋ 강사 추가로 등록해 주세요.' : '중지하면 바로 로그인할 수 없어요. 담당 회원 ' + x.members + '명은 그대로 보류돼요(이관은 모바일 강사 설정에서).'}</span></div></td></tr>`;
-    return `<tr data-act="${x.code === 'admin' ? 'slotMine' : 'slotOpen'}" data-id="${esc(x.code)}" style="cursor:pointer"><td>${esc(x.label)}</td><td><b>${esc(x.name)}</b></td><td><span class="${cls}">${t}</span></td><td class="muted small">회원 ${x.members}명</td></tr>${body}`;
+    return `<tr data-act="slotOpen" data-id="${esc(x.code)}" style="cursor:pointer"><td>${esc(x.label)}</td><td>${x.stopped ? '<span class="muted">—</span>' : `<i class="sdot scdot" style="${sTone(x.code)}" title="스케줄 색"></i>`}</td><td><b>${esc(x.name)}</b></td><td><span class="${cls}">${t}</span></td><td class="muted small">회원 ${x.members}명</td></tr>${body}`;
   }).join('');
-  return `<div class="panel"><h3>강사 설정 <span class="muted small">등록한 강사만 보여요. 줄을 누르면 이름·비밀번호 초기화·상태를 관리해요</span></h3>
-    <table class="grid"><thead><tr><th>강사 구분</th><th>이름</th><th>상태</th><th></th></tr></thead><tbody>${rows}
-    <tr data-act="slotAddOpen" style="cursor:pointer"><td colspan="4"><b>＋ 강사 추가</b></td></tr>
-    ${SLOT_OPEN === '+' ? `<tr><td colspan="4" style="background:#faf9f6"><p class="muted small" style="margin:4px 0">강사 ${next}(으)로 등록돼요. 화면에는 아래 이름이 보여요.</p><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end"><label>이름<input id="addName" maxlength="10" placeholder="예: 김민지"></label><label>임시 비밀번호<input id="addPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small primary" data-act="slotAdd">강사 추가</button></div></div></td></tr>` : ''}
+  return `<div class="panel"><h3>강사 설정 <span class="muted small">등록한 강사만 보여요. 줄을 누르면 스케줄 색·이름·비밀번호 초기화·상태를 관리해요</span></h3>
+    <table class="grid"><thead><tr><th>강사 구분</th><th>색</th><th>이름</th><th>상태</th><th></th></tr></thead><tbody>${rows}
+    <tr data-act="slotAddOpen" style="cursor:pointer"><td colspan="5"><b>＋ 강사 추가</b></td></tr>
+    ${SLOT_OPEN === '+' ? `<tr><td colspan="5" style="background:#faf9f6"><p class="muted small" style="margin:4px 0">강사 ${next}(으)로 등록돼요. 화면에는 아래 이름이 보여요.</p><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end"><label>이름<input id="addName" maxlength="10" placeholder="예: 김민지"></label><label>임시 비밀번호<input id="addPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small primary" data-act="slotAdd">강사 추가</button></div></div></td></tr>` : ''}
     </tbody></table></div>`;
 }
 async function slotAct(a, t) {
@@ -6338,6 +6362,13 @@ async function slotAct(a, t) {
   if (a === 'slotAddOpen') { SLOT_OPEN = SLOT_OPEN === '+' ? '' : '+'; renderAll(); const el = $('addName'); if (el) el.focus(); return true; }
   try {
     if (a === 'slotAdd') { const r = await rpc({ op: 'tslotAdd', name: ($('addName').value || '').trim(), newPass: $('addPass').value || '' }); await done((r.label || '강사') + '를 추가했어요. 임시 비밀번호를 강사에게 알려 주세요.'); }
+    if (a === 'slotColor') {
+      const c = t.dataset.v, k = S_PAL.findIndex(p => p[0] === String(c).toLowerCase()), dot = (S_PAL[k] || [c])[0];
+      if (dot === sColor(code)) return true;
+      const saved = PX.staff.filter(s => s.code !== code && s.active !== false && s.color && (s.color === c || String(s.color).toLowerCase() === dot)).map(s => staffName(s.code));
+      if (saved.length) { toast(saved.join(', ') + ' 강사가 쓰는 색이에요. 다른 색을 골라 주세요 (그 강사 색을 먼저 바꾸면 쓸 수 있어요)'); return true; }
+      await rpc({ op: 'tstaff', code, color: c }); toast((S_PAL_NM[k] || '새 색') + '(으)로 바꿨어요. 스케줄 카드·강사 칩에 바로 반영돼요'); await teamFull().catch(() => {}); renderAll(); return true;
+    }
     if (a === 'slotRename' && x) { await rpc({ op: 'tstaff', code, alias: ($('slName').value || '').trim() }); await done('이름을 바꿨어요'); }
     if (a === 'slotReset' && x) { const pw = $('slPass').value || ''; if (pw.length < 6) { toast('임시 비밀번호는 6자 이상이에요'); return true; } if (!confirm(x.name + ' 강사의 비밀번호를 임시 비밀번호로 바꿀까요? 로그인된 기기는 로그아웃돼요.')) return true; await rpc({ op: 'tslotPass', code, newPass: pw }); await done('임시 비밀번호를 정했어요. 강사에게 직접 알려 주세요.'); }
     if (a === 'slotStop' && x) { if (!confirm(x.name + ' 강사의 권한을 중지할까요? 바로 로그인할 수 없어요.')) return true; await rpc({ op: 'tstop', code }); await done('권한을 중지했어요'); }
