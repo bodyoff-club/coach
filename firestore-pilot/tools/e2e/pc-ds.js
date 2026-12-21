@@ -49,7 +49,7 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
   const all = await pg.$$eval('#listTbl tbody tr', t => t.length);
   const nd = +(await pg.textContent('#listSum [data-v=danger] b'));
   await pg.click('#listSum [data-v=danger]'); await pg.waitForTimeout(150);
-  const shown = await pg.$$eval('#listTbl tbody tr', t => t.map(r => r.querySelector('.chip.st').className));
+  const shown = await pg.$$eval('#listTbl tbody tr', t => t.map(r => r.querySelector('.lsdot .dot').className));   // 12-21 상태 = 회원명 왼쪽 점
   T('주의 누름 → 주의 회원만', shown.length === nd && shown.every(c => c.includes('danger')), [nd, shown.length]);
   T('  눌림 표시·표시 인원', (await pg.getAttribute('#listSum [data-v=danger]', 'aria-pressed')) === 'true' && (await pg.textContent('#listCap')).includes(`표시 ${nd}명 / ${all}명`));
   T('  컨디션 숫자는 그대로(걸러도 전체 기준)', +(await pg.textContent('#listSum [data-v=danger] b')) === nd);
@@ -69,7 +69,7 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
   // 머리글 정렬 그대로
   await pg.click('th.sortth [data-v=name]'); await pg.waitForTimeout(100);
   T('머리글 정렬 그대로(회원명 ▲)', (await pg.textContent('th.sortth.on .sorti')) === '▲' && (await pg.textContent('th.sortth.on')).includes('회원명'));
-  if (SHOT) { await pg.click('th.sortth [data-v=status]'); await pg.waitForTimeout(100); await pg.screenshot({ path: SHOT + '/1-회원관리-1440.png' }); }
+  if (SHOT) { await pg.selectOption('#listSort', 'risk'); await pg.waitForTimeout(100); await pg.screenshot({ path: SHOT + '/1-회원관리-1440.png' }); }
   // 상담 회원
   await pg.click('.modetabs [data-v=lead]'); await pg.waitForTimeout(150);
   T('상담 회원: 제목 줄 유지·회원 추가 없음·표', !(await pg.$('.dsh [data-act=toggleAdd]')) && !!(await pg.$('#listSum')) && (await pg.textContent('.dsh h2')) === '회원 관리');

@@ -1,4 +1,4 @@
-// PC 고객 목록 머리글 클릭 정렬 (12-20·12-21): 특이사항·과제 뺀 모든 머리글(이름·구분·수강권·최근 입력·수면·피로·스트레스·통증·7일 평균·상태) → 누를 때마다 방향 전환, 방향 아이콘·aria-sort,
+// PC 고객 목록 머리글 클릭 정렬 (12-20·12-21): 특이사항·과제 뺀 모든 머리글(이름·구분·수강권·최근 입력·수면·피로·스트레스·통증·7일 평균; 12-21 상태 열 없앰, 상태 정렬은 드롭다운) → 누를 때마다 방향 전환, 방향 아이콘·aria-sort,
 // 상단 '정렬' 드롭다운과 같은 값, 값 없는 회원(수면 미입력·수강권 없음)은 늘 끝, 기본은 위험도+가나다, 서버 요청 0
 // PROJ=demo-sort<새 이름> node tools/e2e/server.js hosting/out/team → node tools/e2e/pc-sort.js   (SHOT=폴더 면 화면 저장)
 const { chromium } = require('playwright');
@@ -47,18 +47,18 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   const api0 = api;
   let s = await st();
   T('처음 = 위험도+가나다 (기본)', s.sel === 'risk' && JSON.stringify(s.names) === JSON.stringify(EXP.risk), s.sel);
-  T('처음엔 상태 머리글 ▲ (위험도 기본)', s.on.join() === 'status' && s.icon === '▲', s.on);
-  T('정렬 머리글 = 특이사항·과제 뺀 전부', (await pg.$$eval('th.sortth button', b => b.map(x => x.dataset.v).join())) === 'name,type,pass,date,sleep,fat,str,pain,avg,status');
+  T('처음엔 켜진 머리글 없음 (상태 열 없앰 12-21, 상태 정렬은 드롭다운)', s.on.length === 0 && s.aria.every(a => a === 'none'), s.on);
+  T('정렬 머리글 = 특이사항·과제 뺀 전부', (await pg.$$eval('th.sortth button', b => b.map(x => x.dataset.v).join())) === 'name,type,pass,date,sleep,fat,str,pain,avg');
   const steps = [['name', 'name', '▲'], ['name', 'name_d', '▼'], ['name', 'name', '▲'], ['type', 'type', '▲'], ['type', 'type_d', '▼'], ['pass', 'pass_d', '▼'], ['pass', 'pass', '▲'], ['sleep', 'sleep', '▲'], ['sleep', 'sleep_d', '▼'],
     ['date', 'date_d', '▼'], ['date', 'date', '▲'], ['fat', 'fat_d', '▼'], ['fat', 'fat', '▲'], ['str', 'str_d', '▼'], ['str', 'str', '▲'],
-    ['pain', 'pain_d', '▼'], ['pain', 'pain', '▲'], ['avg', 'avg_d', '▼'], ['avg', 'avg', '▲'], ['status', 'risk', '▲'], ['status', 'status_d', '▼'], ['status', 'risk', '▲']];
+    ['pain', 'pain_d', '▼'], ['pain', 'pain', '▲'], ['avg', 'avg_d', '▼'], ['avg', 'avg', '▲']];
   const lbl = { name: '이름 가나다순', name_d: '이름 역순', type: '웰니스러버 먼저', type_d: '선수 먼저', pass_d: '잔여 많은 순', pass: '잔여 적은 순', sleep: '수면 낮은 순', sleep_d: '수면 높은 순', date_d: '최근 입력 최신', date: '최근 입력 오래된', fat_d: '피로 높은', fat: '피로 낮은', str_d: '스트레스 높은', str: '스트레스 낮은', pain_d: '통증 높은', pain: '통증 낮은', avg_d: '7일 평균 높은', avg: '7일 평균 낮은', risk: '상태 주의 먼저(기본)', status_d: '상태 양호 먼저' };
   for (const [c, want, ic] of steps) {
     await pg.click(`th.sortth [data-act=listSortTh][data-v=${c}]`); await pg.waitForTimeout(120);
     s = await st();
     T(`${c} 클릭 → ${lbl[want]}`, JSON.stringify(s.names) === JSON.stringify(EXP[want]), JSON.stringify(s.names) === JSON.stringify(EXP[want]) ? undefined : [s.names, EXP[want]]);
     T(`  드롭다운 ${want} · 아이콘 ${ic} · aria`, s.sel === want && s.on.join() === c && s.icon === ic && s.aria.filter(a => a !== 'none').length === 1 && s.aria.includes(ic === '▲' ? 'ascending' : 'descending'), s);
-    if (process.env.SHOT && ['pass_d', 'sleep', 'fat_d', 'risk'].includes(want)) await pg.screenshot({ path: `${process.env.SHOT}/머리글-${want}.png`, clip: { x: 0, y: (await pg.locator('#listTbl').boundingBox()).y - 70, width: 1440, height: 560 } });
+    if (process.env.SHOT && ['pass_d', 'sleep', 'fat_d'].includes(want)) await pg.screenshot({ path: `${process.env.SHOT}/머리글-${want}.png`, clip: { x: 0, y: (await pg.locator('#listTbl').boundingBox()).y - 70, width: 1440, height: 560 } });
   }
   // 값 없는 회원은 방향과 상관없이 끝
   const tail = (k, names) => { const miss = truth.filter(x => x[k] === null).map(x => x.name); return names.slice(names.length - miss.length).every(n => miss.includes(n)); };
@@ -67,8 +67,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   // 드롭다운 → 머리글
   await pg.selectOption('#listSort', 'pass'); await pg.waitForTimeout(120); s = await st();
   T('드롭다운 수강권 적은 순 → 수강권 머리글 ▲', s.on.join() === 'pass' && s.icon === '▲' && JSON.stringify(s.names) === JSON.stringify(EXP.pass), s.on);
+  await pg.selectOption('#listSort', 'status_d'); await pg.waitForTimeout(120); s = await st();
+  T('드롭다운 상태 양호 먼저 → 순서·켜진 머리글 없음', s.sel === 'status_d' && s.on.length === 0 && JSON.stringify(s.names) === JSON.stringify(EXP.status_d), s.on);
   await pg.selectOption('#listSort', 'risk'); await pg.waitForTimeout(120); s = await st();
-  T('드롭다운 기본 → 상태 머리글·기본 순서', s.on.join() === 'status' && JSON.stringify(s.names) === JSON.stringify(EXP.risk));
+  T('드롭다운 기본(상태 주의 먼저) → 기본 순서·켜진 머리글 없음', s.on.length === 0 && JSON.stringify(s.names) === JSON.stringify(EXP.risk));
+  T('상태 머리글 없음', (await pg.locator('#listTbl th', { hasText: /^상태/ }).count()) === 0);
   T('미입력 = 피로·스트레스·7일 평균·최근 입력·상태 모두 끝', ['fat', 'str', 'avg', 'date', 'status'].every(k => tail(k, EXP[k + '_d']) && (k === 'status' || tail(k, EXP[k]))));
   // 필터·검색·다시 그리기에도 정렬 유지
   await pg.click('th.sortth [data-act=listSortTh][data-v=sleep]'); await pg.selectOption('#listType', '선수'); await pg.waitForTimeout(120); s = await st();
