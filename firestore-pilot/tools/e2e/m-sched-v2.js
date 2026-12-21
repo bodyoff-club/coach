@@ -67,19 +67,23 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await a.locator('.svc.priv:has-text("사이클연맹 취임식") .sv-priv').count() === 1, '개인일정 회색 카드 + 그레이 칩');
   ok(await a.locator('.svc.cx:has-text("업무·학업")').count() === 1, '사전 취소 흐리게 + 사유');
   const chip = await a.evaluate(() => Object.fromEntries(['reg', 'svc', 'trial', 'priv'].map(k => { const e = document.querySelector('.svList .sv-' + k); return [k, e && getComputedStyle(e).backgroundColor]; })));
-  ok(chip.reg === 'rgb(247, 239, 217)' && chip.svc === 'rgb(221, 244, 231)' && chip.trial === 'rgb(238, 229, 250)' && chip.priv === 'rgb(236, 236, 236)', '유형 칩 색 = PC 기준 ' + JSON.stringify(chip));
+  ok(chip.reg === 'rgb(255, 241, 191)' && chip.svc === 'rgb(221, 244, 231)' && chip.trial === 'rgb(238, 229, 250)' && chip.priv === 'rgb(236, 236, 236)', '유형 칩 색 (정규 연노랑·서비스 민트·체험 연보라·개인일정 연회색) ' + JSON.stringify(chip));
   ok(await a.locator('.svList .session').count() === 0 && await a.locator('.svList button.mini:has-text("수정")').count() === 0, '카드 옆 별도 수정 버튼 없음');
-  const fr = await a.locator('.svFree').allInnerTexts();
-  ok(fr.length >= 1 && fr.every(t => /^＋ \d\d:\d\d–\d\d:\d\d 예약 가능$/.test(t)) && !fr.some(t => /^＋ 0[78]:/.test(t)), '빈 시간 구간 (지난 시간 숨김) ' + fr.join(', '));
+  ok(await a.locator('.svList .svFree').count() === 0, '[2차] 예약 가능 시간은 목록에 기본 숨김');
+  ok(await a.locator('.svc:has-text("13:00")').evaluate(e => getComputedStyle(e).borderLeftWidth) === '4px' && await a.locator('.svc:has-text("13:00")').evaluate(e => getComputedStyle(e).borderLeftColor) === await a.evaluate(() => { const x = document.createElement('i'); x.style.color = paint[me()] || '#000'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; }), '[2차] 카드 왼쪽 강사 색 세로선');
+  ok(await a.locator('.svc.cx .l1 strong').evaluate(e => getComputedStyle(e).textDecorationLine) === 'line-through', '[2차] 취소 일정 이름 취소선');
+  const selBox = await a.evaluate(() => { const b = document.querySelector('.svD.sel'); return { bg: getComputedStyle(b).backgroundColor, kids: [...b.children].map(x => x.tagName).join() }; });
+  ok(selBox.bg === 'rgb(255, 227, 124)' && selBox.kids === 'SMALL,B,I', '[2차] 선택 날짜 = 요일·날짜·점 한 노란 박스');
   // 카드 → 상세 → 일지·수정·취소
   await a.click('.svc:has-text("07:00")'); await a.waitForTimeout(150);
   ok(await a.locator('#sheet button:has-text("수업일지 작성")').count() === 1 && await a.locator('#sheet button:has-text("일정 수정")').count() === 1 && await a.locator('#sheet button:has-text("취소 · 삭제")').count() === 1, '카드 누르면 상세: 일지 작성 · 일정 수정 · 취소');
   await a.click('#sheet button:has-text("수업일지 작성")'); await a.waitForTimeout(300);
   ok(await a.evaluate(() => page === 'write' || (typeof stack !== 'undefined' && stack.length > 0) || !!document.querySelector('form [name=sets], textarea')), '수업일지 화면 열림');
   await a.evaluate(() => { go(4); }); await a.waitForTimeout(150);
-  // 빈 시간 → 일정 추가 (날짜·시간 자동)
-  const f0 = await a.locator('.svFree').first().innerText(), t0 = f0.match(/(\d\d:\d\d)–/)[1];
-  await a.locator('.svFree').first().click(); await a.waitForTimeout(500);
+  // 빈 시간 찾기 → 시간 고르면 일정 추가 (날짜·시간 자동, 예약 요약도 그 시간)
+  await a.click('.svDayH .svFind'); await a.waitForTimeout(200);
+  const f0 = await a.locator('#sheet .entry').first().locator('button').last().innerText(), t0 = f0.match(/(\d\d:\d\d)–/)[1];
+  await a.locator('#sheet .entry').first().locator('button').last().click(); await a.waitForTimeout(500);
   ok(await a.locator('#nbF').count() === 1 && await a.inputValue('#nbF input[name=time]') === t0 && await a.inputValue('#nbF input[name=d]') === D0, '빈 시간 누르면 일정 추가 · ' + t0);
   const freeM = await a.evaluate(() => [...document.querySelectorAll('#nbF select[name=member] option')].map(o => o.value).find(v => v !== '' && !slots.some(b => b.d === D && b.i === Number(v)))); await a.selectOption('#nbF select[name=member]', freeM); await a.waitForTimeout(900);
   await a.waitForFunction(() => TEAM.nb && !TEAM.nb.loading && TEAM.nb.prev, null, { timeout: 8000 }).catch(() => {});
@@ -97,6 +101,13 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   // 4) 전체: 강사별 일간 시간표
   await a.evaluate(() => { scrollTo(0, 0); scheduleView(2); }); await a.waitForTimeout(200);
   const bd = await a.evaluate(() => { const ln = [...document.querySelectorAll('.svbLane')], ax = document.querySelector('.svbAxis'), sc = document.querySelector('.svbScroll'); return { lanes: ln.length, names: [...document.querySelectorAll('.svbName')].map(x => x.textContent), ev: document.querySelectorAll('.svbEv').length, cx: document.querySelectorAll('.svbEv.cx').length, sticky: getComputedStyle(ax).position, over: sc.scrollWidth > sc.clientWidth }; });
+  ok(await a.locator('.svbFree').count() === 0, '[2차] 공통 빈 시간은 기본 접힘');
+  await a.click('.svDayH .svFind:has-text("공통 빈 시간")'); await a.waitForTimeout(150);
+  ok(await a.locator('.svbFree button, .svbNoFree').count() >= 1, '[2차] 공통 빈 시간 펼치기');
+  await a.click('.svDayH .svFind'); await a.waitForTimeout(150);
+  const hd = await a.evaluate(() => { const sc = document.querySelector('.svbScroll'), h = document.querySelector('.svbHead'); sc.scrollTop = 300; return new Promise(r => requestAnimationFrame(() => r({ d: h.getBoundingClientRect().top - sc.getBoundingClientRect().top, ev: getComputedStyle([...document.querySelectorAll('.svbEv:not(.cx):not(.sv-priv)')][0]).backgroundColor }))); });
+  ok(Math.abs(hd.d) < 2, '[2차] 시간표를 내려도 강사명 머리글 고정');
+  ok(hd.ev !== 'rgb(255, 255, 255)', '[2차] 카드 배경 = 강사 색 ' + hd.ev);
   ok(bd.lanes >= 3 && bd.ev >= 9, '강사별 열 ' + bd.lanes + '개 (' + bd.names.join(',') + ') · 일정 ' + bd.ev + '건');
   ok(bd.sticky === 'sticky' && bd.over, '시간축 고정 · 좌우 스크롤');
   const ax0 = await a.evaluate(() => { const sc = document.querySelector('.svbScroll'); sc.scrollLeft = 200; return new Promise(r => requestAnimationFrame(() => r(document.querySelector('.svbAxis').getBoundingClientRect().left - sc.getBoundingClientRect().left))); });
@@ -115,7 +126,13 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(await a.locator('.svbNow').count() === 0, '내 스케줄엔 현재 시간선 없음');
   // 5) 월별 현황·정산관리 그대로
   await a.evaluate(() => scheduleView(1)); await a.waitForTimeout(300);
-  ok(await a.locator('.svTabs .current:has-text("월별 현황")').count() === 1 && await a.locator('.svCal').count() === 0, '월별 현황 탭 그대로 (달력 없음)');
+  ok(await a.locator('.svTabs .current:has-text("월별 현황")').count() === 1 && await a.locator('.svCal').count() === 0, '월별 현황 탭 (주간 달력 없음)');
+  const ord = await a.evaluate(() => { const q = s => { const e = [...document.querySelectorAll('.svMon *')].find(x => x.matches(s)); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : -1; }; return [q('.monthbar'), q('.svHero'), q('.monthgrid'), q('.svExp'), q('.ledger'), q('.svPayH'), q('.monthactions')]; });
+  ok(ord.every((v, k) => v >= 0 && (!k || v > ord[k - 1])), '[2차] 월별 현황 순서: 월 → 요약 → 달력 → 이미지 저장·공유 → 회원별 → 급여 상세 → 정산 확인 ' + ord.join(','));
+  ok(await a.locator('.svMon .payTable .payline').count() >= 8 && await a.locator('.svMon button:has-text("정산액 확정"), .svMon .adjTop').count() === 0, '[2차] 월별 현황 급여 상세(8항목), 조정·확정은 정산관리에만');
+  ok(await a.locator('.svMon details.svVer, .svMon .svLoad').count() <= 1 && await a.locator('.svMon b:has-text("검증 기간")').count() === 0, '[2차] 검증 기간 안내는 접는 배지');
+  await a.evaluate(() => scheduleView(3)); await a.waitForTimeout(800);
+  ok(await a.locator('.svPay .payrollOverview').count() === 1 && await a.locator('.svPay h1').count() === 0, '[2차] 정산관리: 강사별 급여(조정·확정·지급 입구)');
   // 6) 강사 화면: 설정은 휴무만
   const s = await open('step1PW1', '10:15');
   await s.click('.svSet'); await s.waitForTimeout(150);

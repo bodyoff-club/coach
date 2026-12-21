@@ -934,28 +934,21 @@
       else if (b.adjust || dayOff(b.coach, b.d)) sub = '<span class=svWarn>' + (dayOff(b.coach, b.d) ? '휴무 · ' : '') + '일정 조정 필요</span>';
       else if (past && !lead && b.i >= 0) sub = '<span class=svMiss><i></i>일지 미작성</span>';
       else sub = [lead ? '상담 회원' : b.i >= 0 && people[b.i] ? esc(people[b.i].kind || '') : '', svLeft(b), b.series ? '반복' : '', note].filter(Boolean).join(' · ');
-      return '<button type=button class="svc' + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
+      return '<button type=button style="' + tone(b.coach) + '" class="svc' + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
     };
     const svCxCard = c => {
       const x = rsStat(c) || {}, nm = c.type === '개인일정' ? (c.title || '개인일정') : (keepIdx(c.clientId) >= 0 ? names[keepIdx(c.clientId)] : c.name || '');
-      return '<button type=button class="svc cx" onclick="TEAM.rsInfo(\'' + c._id + '\')"><span class=t><b>' + esc(c.time) + '</b><small>' + clock(toMin(c.time) + Number(c.len)) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(nm) + '</strong>' + svChip(c.type || '정규') + '</span><span class=l2>사전 취소' + (rsShort(x, c) ? ' · ' + esc(rsShort(x, c)) : '') + '</span></span><span class=go>' + SV_GO + '</span></button>';
+      return '<button type=button style="' + tone(T.cI(c.coach)) + '" class="svc cx" onclick="TEAM.rsInfo(\'' + c._id + '\')"><span class=t><b>' + esc(c.time) + '</b><small>' + clock(toMin(c.time) + Number(c.len)) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(nm) + '</strong>' + svChip(c.type || '정규') + '</span><span class=l2>사전 취소' + (rsShort(x, c) ? ' · ' + esc(rsShort(x, c)) : '') + '</span></span><span class=go>' + SV_GO + '</span></button>';
     };
     const svMeetCard = m => {
       const j = meetings.indexOf(m);
       return '<' + (admin ? 'button type=button onclick="TEAM.svMeet(' + j + ')"' : 'div') + ' class="svc meet"><span class=t><b>' + m.time + '</b><small>' + endTime(m) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(m.label || '센터 회의') + '</strong>' + svChip('센터 회의') + '</span><span class=l2>전체 코치</span></span>' + (admin ? '<span class=go>' + SV_GO + '</span></button>' : '</div>');
-    };
-    // 빈 시간: 기존 '빈 시간 찾기'와 같은 계산 (내 일정 + 센터 회의, 08:00–22:00, 50분 이상). 오늘은 지금 이후만
-    const svFree = (d, now) => {
-      if (d < D || dayOff(me(), d) || closed.has(d.slice(0, 7))) return [];
-      const from = d === D ? Math.ceil(now / 10) * 10 : 0;
-      return freeTimes(busyTimes(me(), d), 480, 1320).map(([a, b]) => [Math.max(a, from), Math.min(b, 1320)]).filter(([a, b]) => b - a >= 50);
     };
     const svList = d => {
       const rows = bookings(d), now = d === D ? svNowMin() : d < D ? 1e9 : -1, it = [];
       rows.forEach(b => it.push({ a: toMin(b.time), o: 1, h: null, b }));
       (T.cancels || []).filter(c => c.date === d && T.cI(c.coach) === me() && cxShow(c)).forEach(c => it.push({ a: toMin(c.time), o: 2, h: svCxCard(c) }));
       meetingRows(d).forEach(m => it.push({ a: toMin(m.time), o: 0, h: svMeetCard(m) }));
-      svFree(d, now).forEach(([a, b]) => it.push({ a, o: 3, h: '<button type=button class=svFree onclick="TEAM.svFill(\'' + d + '\',' + a + ')">＋ ' + clock(a) + '–' + clock(b) + ' 예약 가능</button>' }));
       it.sort((x, y) => x.a - y.a || x.o - y.o);
       const nx = d === D ? rows.find(b => svIsLesson(b) && toMin(b.time) > now) : null;   // 다음 수업 = 오늘, 아직 시작 전인 첫 수업 (개인일정·노쇼·취소 제외)
       const h = it.map(x => x.b ? svCard(x.b, x.b === nx, now) : x.h).join('');
@@ -965,17 +958,47 @@
       const active = pay ? 3 : monthly ? 1 : shared ? 2 : 0, day = active === 0 || active === 2;
       const top = '<div class=svTop><h1 class=svH>스케줄</h1>' + (day ? '<div class=svAct>' + bt('오늘', 'pickDay(D)', 'svToday') + '<button type=button class=svSet aria-label="일정 설정" onclick="TEAM.svSettings()">' + SV_SET + '</button><button type=button class=svAdd aria-label="일정 추가" onclick="booking()">＋</button></div>' : '') + '</div>' +
         '<div class="scheduleSwitch svTabs">' + ['내 스케줄', '월별 현황', '전체', ...(admin ? ['정산관리'] : [])].map((v, i) => bt(v, 'scheduleView(' + i + ')', active === i ? 'current' : '')).join('') + '</div>';
-      if (pay && admin) return '<div class=sv2>' + top + '</div>' + W.payPage();
+      if (pay && admin) return '<div class=sv2>' + top + '</div>' + W.payPage();   // 정산관리
       if (monthly) return '<div class=sv2>' + top + '</div>' + W.monthlyPage(me());
       const off = (new Date(chosen + 'T00:00:00Z').getUTCDay() + 6) % 7, cs = shared ? [...selected] : [me()];
       const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
-        '<div class=svWd>' + '월화수목금토일'.split('').map(x => '<span>' + x + '</span>').join('') + '</div><div class=svWk>' + seq(7).map(j => {
+        '<div class=svWk>' + seq(7).map(j => {
           const d = add(chosen, j - off), dot = cs.some(c => dayOff(c, d)) ? 'off' : ((shared ? W.overlayRows(d) : bookings(d)).length || meetingRows(d).length) ? 'on' : '';
-          return '<button type=button class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i></button>';
+          return '<button type=button class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i></button>';
         }).join('') + '</div></section>';
       const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
-      const dh = '<div class=svDayH><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2>' + (shared ? '' : '<button type=button class=svFind onclick="openings()">' + SV_FIND + '빈 시간 찾기</button>') + '</div>';
+      const dh = '<div class=svDayH><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
       return '<div class=sv2>' + top + cal + dh + offNotice() + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
+    };
+
+    /* [12-21 2차] 월별 현황 순서: 월 선택 → 요약(정산 인정) → 달력 → 이미지 저장·공유 → 회원별 수업 횟수 → 세전 급여·상세 → 정산 횟수 확인
+       검증 기간 안내는 접는 배지. 급여 조정·확정·지급은 정산관리(대표)에서만. 이미지에는 금액 없음(예전 그대로 횟수만) */
+    const svVer = () => { const v = PAY[month] || {}; return (v.trial ? '<details class=svVer><summary><span class=svVerB>검증 기간</span><span>' + Number(month.slice(5)) + '월 · 실제 급여는 기존 방식대로</span></summary><p>새 시스템 검증 기간이에요. 여기서는 횟수·내역 확인과 시험 마감·해제만 해요. 공식 정산은 2027년 1월 수업부터예요.</p></details>' : '') + (v.error ? box('<p class=muted>정산 집계를 받지 못했어요. (' + esc(ERR[v.error] || v.error) + ')</p>') : v.loading ? '<p class=svLoad>정산 집계를 받는 중이에요…</p>' : ''); };
+    W.headerStats = (t, a) => '<div class="monthhero svHero"><div class=svHeroL><b>' + esc(t === '급여 정산' ? '전체 강사' : String(t).replace(' · ' + labelMonth(), '')) + ' · 정산 인정</b><div class=parts><span>진행 <b>' + a.reg + '회</b></span><span>서비스 <b>' + a.trial + '회</b></span><span>불참 <b>' + (a.abs || 0) + '회</b></span><span>미작성 <b>' + a.missing.length + '건</b></span></div></div><strong>' + a.total + '회</strong></div>';
+    W.personalPayroll = c => {
+      if (!admin && c !== me()) return '';
+      const v = PAY[month]; if (!v || !v.coaches) return '';
+      const a = coachPay(c), inPay = pay && admin;
+      if (!a) return title('급여 상세') + box('<p class=muted>이 달에 정산할 수업이 없어요.</p>');
+      const s2 = a.pay.snap || a.pay, st = admin ? PSTATE[a.pay.state] : a.pay.state === 'draft' ? '예상 급여' : PSTATE[a.pay.state];
+      return title('급여 상세') + '<div class=svPayH><div><small>세전 급여 합계</small><b>' + won(s2.total) + '</b></div><span class="pill ' + (a.pay.state === 'paid' ? 'level2' : 'level1') + '">' + st + '</span></div>' + (inPay ? payAdjTop(a) : '') + payTable(a) + payWarn(a) + (inPay ? payActions(a) : '');
+    };
+    W.monthlyPage = c => {
+      const a = summary(c), ok = approved[key(c)];
+      const acts = (closed.has(month) ? box('🔒 정산 마감') : c !== me() ? box(ok ? '코치 확인 완료' : '코치 확인 대기') : ok ? box('✓ 확인 완료 · 대표 정산표에 반영됨') : a.missing.length ? '<p class=paynote>미작성 일지를 확인한 뒤 횟수를 확정해 주세요.</p>' : a.logs.length ? bt(labelMonth() + ' 정산 ' + a.total + '회 확인 완료', 'confirmMonth()', 'btn') : '<p class=muted>이 달에 확인할 수업이 없어요.</p>');
+      return '<div class=svMon>' + svVer() + monthbar() + monthGrid(c) + '<div class="pair svExp">' + bt('이미지 저장', 'exportMonth(' + c + ',false)') + bt('공유', 'exportMonth(' + c + ',true)', 'mini hot') + '</div>' +
+        ledger(crew.map((_, j) => j === c ? a : null)) + W.personalPayroll(c) +
+        title('정산 횟수 확인') + (a.missing.length ? box(fold('일지 미작성 · ' + a.missing.length + '건', a.missing.map(missingLink).join(''))) : '') + '<div class=monthactions>' + acts + '<p class=subline>급여 정산을 인정한 일지만 집계해요. 확인 뒤 기록이 바뀌면 다시 확인해야 해요.</p></div></div>';
+    };
+    W.payPage = () => {
+      if (!admin) return ''; const v = PAY[month] || {};
+      let h = pp0();
+      if (detail < 0) {
+        h = h.replace('<h1>정산관리</h1>', '');
+        h = h.replace('<section class="box pad payrollOverview">', '<p class=svHint>강사를 누르면 기본급 조정 · 보너스 · 기타 차감 · 금액 확정 · 지급을 관리해요.</p><section class="box pad payrollOverview">');
+        h = h.replace(/<div class=title><h2 class=grow>회원별 수업 횟수<\/h2><\/div>(<section class="box pad">[\s\S]*?<\/section>)/, (m0, b0) => '<section class="box pad svFoldBox">' + fold('회원별 수업 횟수', b0) + '</section>');
+      }
+      return '<div class="svMon svPay">' + svVer() + h + (v.closed && detail < 0 ? bt('마감 해제', 'TEAM.payReopen()', 'btn') : '') + '</div>';
     };
     // 카드 → 상세 (예전 '수정' 버튼 · 일지 열기는 여기로)
     T.svOpen = id => {
@@ -1031,7 +1054,7 @@
       const s = Math.floor(Math.min(T.hs(chosen), ...spans.map(x => x[0])) / 60) * 60, e = Math.ceil(Math.max(T.he(chosen), ...spans.map(x => x[1])) / 60) * 60, H = (e - s) * SV_PX;
       const chips = [-1, ...seq(crew.length).filter(i => live[i])].map(i => '<button type=button style="' + (i < 0 ? '--c:#28282c;--tint:#eae9e5' : tone(i)) + '" aria-pressed="' + (i < 0 ? cols.length === seq(crew.length).filter(k => live[k]).length : selected.has(i)) + '" onclick="toggleCoach(' + i + ')">' + (i < 0 ? '모두' : '<i></i>' + esc(crew[i])) + '</button>').join('');
       const free = cols.some(c => dayOff(c, chosen)) ? [] : freeTimes(rows.concat(ms).map(x => ({ a: x.a, end: x.end })).sort((x, y) => x.a - y.a), Math.max(s, chosen === D ? Math.ceil(svNowMin() / 10) * 10 : 0), e).filter(([a, b]) => b - a >= 50);
-      const freeH = free.length ? '<div class=svbFree>' + free.map(([a, b]) => bt('＋ ' + clock(a) + '–' + clock(b), admin ? 'meetingFromGap(' + a + ',' + b + ')' : selected.has(me()) ? 'newFree(' + a + ',' + b + ')' : '', '')).join('') + '</div>' : '';
+      const freeH = !T.svFreeOn ? '' : !free.length ? '<p class=svbNoFree>50분 이상 공통 빈 시간이 없어요.</p>' : '<div class=svbFree>' + free.map(([a, b]) => bt('＋ ' + clock(a) + '–' + clock(b), admin ? 'meetingFromGap(' + a + ',' + b + ')' : selected.has(me()) ? 'newFree(' + a + ',' + b + ')' : '', '')).join('') + '</div>';
       const grid = seq((e - s) / 30 + 1).map(j => '<div class="svbL' + (j % 2 ? ' h' : '') + '" style="top:' + j * 30 * SV_PX + 'px"></div>').join('');
       const axis = seq((e - s) / 60 + 1).map(j => '<span style="top:' + j * 60 * SV_PX + 'px">' + clock(s + j * 60) + '</span>').join('');
       const lane = c => {
@@ -1041,10 +1064,11 @@
           const pos = 'top:' + (x.a - s) * SV_PX + 'px;height:' + Math.max(18, (x.end - x.a) * SV_PX - 2) + 'px;left:calc(' + x.k + ' * 100% / ' + x.n + ' + 2px);width:calc(100% / ' + x.n + ' - 4px)';
           if (x.c) { const z = rsStat(x.c) || {}, nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svbEv cx" style="' + pos + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')" aria-label="취소 ' + esc(x.c.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + '</b><small>취소' + (rsShort(z, x.c) ? ' · ' + esc(rsShort(z, x.c)) : '') + '</small></button>'; }
           const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인일정') : lbl(r), done = t !== '개인일정' && logged(r);
-          return '<button type=button class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + '" style="' + pos + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' · ' + esc(r.state === '노쇼' ? '노쇼' : t) + '</small></button>';
+          return '<button type=button class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : t !== '정규' && t !== '개인일정' ? ' · ' + esc(t) : '') + '</small></button>';
         }).join('') + '</div>';
       };
       const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
+      clearTimeout(T.svST); T.svST = setTimeout(() => { const sc = document.querySelector('.svbScroll'); if (sc) sc.scrollTop = chosen === D ? Math.max(0, (svNowMin() - s) * SV_PX - 90) : 0; }, 0);   // 열면 지금 시간대부터
       const nowOn = chosen === D, n = svNowMin(), nt = (n - s) * SV_PX, hid = nowOn && n >= s && n <= e ? '' : ' hidden';
       return '<div class=teamPick>' + chips + '</div>' + freeH +
         '<section class=svBoard><div class=svbScroll><div class=svbIn style="--n:' + cols.length + '">' +
@@ -1061,41 +1085,46 @@
       '.svCal{touch-action:pan-y;user-select:none;-webkit-user-select:none}.svYm{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;margin:0 0 16px}' +
       '.svArr{width:38px;height:36px;min-height:36px;border-radius:12px;background:#f2f0ea;font-size:20px;line-height:1;color:#3a3936;display:grid;place-items:center;padding:0}' +
       '.svYmL{position:relative;justify-self:center;margin:0;padding:4px 10px;font-size:19px;font-weight:800;letter-spacing:-.03em;color:#232326}.svYmL input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;min-height:0;cursor:pointer;-webkit-appearance:none;appearance:none}' +
-      '.svWd,.svWk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.svWd span{text-align:center;font-size:13px;color:#8a877f;font-weight:600}.svWk{margin-top:7px}' +
-      '.svD{display:grid;justify-items:center;gap:4px;padding:0;background:none;min-height:0;border-radius:0}.svD b{display:grid;place-items:center;width:min(44px,100%);height:42px;border-radius:13px;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;color:#232326}' +
-      '.svD.today:not(.sel) b{color:#b0860c}.svD.sel b{background:#ffe37c}.svD i{width:5px;height:5px;border-radius:50%;background:transparent}.svD i.on{background:#b9972e}.svD i.off{background:#ec7160}' +
+      '.svWk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}' +
+      '.svD{display:grid;justify-items:center;gap:6px;padding:8px 0 8px;background:none;min-height:0;border-radius:16px}.svD small{font-size:13px;font-weight:600;color:#8a877f;line-height:1}.svD b{font-size:19px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums;color:#232326}' +
+      '.svD.today:not(.sel) b{color:#b0860c}.svD.sel{background:#ffe37c}.svD.sel small{color:#4a4740}.svD.sel i.on{background:#3a3936}.svD i{width:5px;height:5px;border-radius:50%;background:transparent}.svD i.on{background:#b9972e}.svD i.off{background:#ec7160}' +
       '.svDayH{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 12px}.svDayH h2{font-size:21px;font-weight:800;letter-spacing:-.04em;margin:0;white-space:nowrap}' +
       '.svFind{display:flex;align-items:center;gap:6px;height:38px;min-height:38px;padding:0 13px;border-radius:13px;background:#f2f0ea;font-size:14px;font-weight:700;color:#232326;white-space:nowrap}.svFind svg{width:17px;height:17px}' +
       '.sv2 .offnote{margin:0 0 10px}.svList{display:grid;gap:9px;padding-bottom:calc(84px + env(safe-area-inset-bottom))}.svEmpty{margin:4px 2px;color:#8a877f;font-size:14px}' +
-      '.svc{display:flex;align-items:center;width:100%;padding:12px 12px 12px 16px;background:#fff;border:1px solid #e8e5dd;border-radius:18px;text-align:left;font:inherit;color:#232326;min-height:0;gap:0;box-sizing:border-box}' +
+      '.svc{display:flex;align-items:center;width:100%;padding:12px 12px 12px 14px;background:#fff;border:1px solid #e8e5dd;border-left:4px solid var(--c,#d8d4ca);border-radius:18px;text-align:left;font:inherit;color:#232326;min-height:0;gap:0;box-sizing:border-box}' +
       '.svc .t{flex:none;width:56px;display:grid;gap:3px}.svc .t b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.svc .t small{font-size:13px;font-weight:600;color:#9a968c;font-variant-numeric:tabular-nums}' +
       '.svc .bar{flex:none;width:2px;align-self:stretch;margin:2px 14px 2px 6px;border-radius:2px;background:#d8d4ca}.svc .m{flex:1;min-width:0;display:grid;gap:5px}' +
       '.svc .l1{display:flex;align-items:center;gap:7px;min-width:0}.svc .l1 strong{font-size:16.5px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}' +
       '.svc .l2{font-size:13.5px;color:#6d6a62;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svc .go{flex:none;display:grid;width:18px;margin-left:6px}.svc .go svg{width:18px;height:18px;color:#aaa69c}' +
-      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:750;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#F7EFD9;color:#7a5a14}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.sv-priv{background:#ECECEC;color:#4f4d48}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
+      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:750;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#FFF1BF;color:#765700}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.sv-priv{background:#ECECEC;color:#4f4d48}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
       '.svBadge{flex:none;margin-left:auto;font-style:normal;background:#28282c;color:#ffe37c;font-size:12px;font-weight:750;line-height:1;padding:6px 9px;border-radius:9px;white-space:nowrap}' +
       '.svc.svNext{background:#fff4cf;border-color:#f3e2a6}.svc.svNext .bar{background:#dcae1d}.svc.past{background:#fcfbf8}.svc.past .t b,.svc.past .l1 strong{color:#5a5852}.svc.past .t small{color:#aeaaa1}' +
-      '.svc.priv{background:#f3f3f1;border-color:#ebebe8}.svc.meet{background:#f6f9fd;border-color:#e3ebf5}.svc.meet .bar{background:#b9c9de}.svc.cx{opacity:.58;background:#fbfbfa}.svc.cx .t b{text-decoration:line-through}' +
+      '.svc.priv{background:#f3f3f1;border-color:#ebebe8}.svc.meet{background:#f6f9fd;border-color:#e3ebf5;border-left-color:#9fb5d3}.svc.meet .bar{background:#b9c9de}.svc.cx{opacity:.58;background:#fbfbfa}.svc.cx .t b,.svc.cx .l1 strong{text-decoration:line-through}' +
       '.svOk{display:inline-flex;align-items:center;gap:4px;color:#277653;font-weight:650}.svOk svg{width:15px;height:15px}.svMiss{display:inline-flex;align-items:center;gap:6px;color:#c25a10;font-weight:650}.svMiss i{width:7px;height:7px;border-radius:50%;background:#f08a24}.svWarn{color:#b5462d;font-weight:650}.svNs{color:#a23a3a;font-weight:650}' +
       '.svFree{width:100%;min-height:0;padding:11px 12px;border-radius:16px;background:#f8f6ef;border:0;font-size:14.5px;font-weight:700;color:#4f4c43;text-align:center;font-variant-numeric:tabular-nums}' +
       '.svList .rsnLine{margin:-4px 0 0}.svDet{background:#f7f5ef;border-radius:16px;padding:14px 16px;margin:0 0 12px}.svDet p{margin:0}.svDetT{font-size:16px}.svDetC{display:flex;align-items:center;gap:8px;margin-top:8px!important;font-size:14px;font-weight:650}.svDetI{margin-top:6px!important;font-size:13.5px;color:#6d6a62}.btn.svHot{background:#ffe37c;color:#232326}' +
       '.svMenu{display:grid;gap:8px}.svMenuI{display:grid;grid-template-columns:1fr 18px;align-items:center;gap:2px 8px;width:100%;padding:14px 14px 14px 16px;border-radius:16px;background:#f7f5ef;text-align:left;min-height:0}.svMenuI b{font-size:15.5px}.svMenuI small{grid-row:2;font-size:12.5px;color:#8a877f}.svMenuI svg{grid-row:1/3;grid-column:2;width:18px;color:#aaa69c}' +
       '.sv2 .teamPick{margin:0 0 10px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.sv2 .teamPick button{flex:none;white-space:nowrap}.svbFree{display:flex;gap:7px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}.svbFree button{flex:none;min-height:0;padding:9px 12px;border-radius:12px;background:#f7f4ea;font-size:13.5px;font-weight:700;color:#4f4c43;font-variant-numeric:tabular-nums}' +
-      '.svBoard{isolation:isolate;border:1px solid #e8e5dd;border-radius:18px;background:#fff;overflow:hidden;margin-bottom:calc(84px + env(safe-area-inset-bottom))}.svbScroll{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}' +
-      '.svbIn{min-width:calc(46px + var(--n) * 104px)}.svbHead{display:flex;border-bottom:1px solid #eeebe3}.svbCorner{flex:none;width:46px;position:sticky;left:0;background:#fff;z-index:4}' +
+      '.svBoard{isolation:isolate;border:1px solid #e8e5dd;border-radius:18px;background:#fff;overflow:hidden;margin-bottom:calc(84px + env(safe-area-inset-bottom))}.svbScroll{overflow:auto;max-height:max(360px,calc(100vh - 360px));max-height:max(360px,calc(100dvh - 360px));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+      '.svbIn{min-width:calc(46px + var(--n) * 104px)}.svbHead{display:flex;border-bottom:1px solid #eeebe3;position:sticky;top:0;z-index:9;background:#fff}.svbCorner{flex:none;width:46px;position:sticky;left:0;background:#fff;z-index:10}' +
       '.svbName{flex:1 1 0;min-width:104px;padding:10px 4px;text-align:center;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.svbName i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:1px}' +
-      '.svbBody{position:relative;display:flex;margin:10px 0 12px}.svbAxis{flex:none;width:46px;position:sticky;left:0;z-index:5;background:#fff}.svbAxis span{position:absolute;right:7px;transform:translateY(-50%);font-size:11px;color:#8a877f;font-variant-numeric:tabular-nums}' +
+      '.svbBody{position:relative;display:flex;margin:10px 0 12px}.svbAxis{flex:none;width:46px;position:sticky;left:0;z-index:7;background:#fff}.svbAxis span{position:absolute;right:7px;transform:translateY(-50%);font-size:11px;color:#8a877f;font-variant-numeric:tabular-nums}' +
       '.svbLanes{position:relative;flex:1;display:flex}.svbL{position:absolute;left:0;right:0;border-top:1px solid #ecebe6;pointer-events:none}.svbL.h{border-top-style:dashed;border-top-color:#f3f2ee}' +
       '.svbLane{position:relative;flex:1 1 0;min-width:104px;border-left:1px solid #f0efea}.svbOff{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#f4f3f0,#f4f3f0 6px,#fff 6px,#fff 11px);display:grid;place-items:start center;padding-top:8px;font-size:12px;color:#8a877f;font-weight:700}' +
-      '.svbEv{position:absolute;z-index:2;min-height:0;padding:3px 6px;border-radius:9px;border:1px solid #e8e5dd;border-left:3px solid #c9b98a;background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;color:#232326;box-sizing:border-box}' +
+      '.svbEv{position:absolute;z-index:2;min-height:0;padding:4px 7px;border-radius:9px;border:0;border-left:3px solid var(--c,#c9b98a);background:var(--tint,#fff);text-align:left;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;color:#232326;box-sizing:border-box}' +
       '.svbEv b,.svbEv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.svbEv b{font-size:12.5px;font-weight:750}.svbEv small{font-size:11px;color:#6d6a62;margin-top:1px}' +
-      '.svbEv.sv-reg{border-left-color:#d4b25a}.svbEv.sv-svc{border-left-color:#5fbf8c}.svbEv.sv-trial{border-left-color:#9b7fd6}.svbEv.sv-priv{border-left-color:#a9a7a2;background:#f6f6f4}.svbEv.ns{opacity:.6}' +
+      '.svbEv b{font-size:13px}.svbEv small{color:#3f3d39}.svbEv.sv-priv{background:#f1f1ef;border-left-color:#a9a7a2}.svbEv.ns{opacity:.6}.svFind.on{background:#28282c;color:#ffe37c}.svbNoFree{font-size:13px;color:#8a877f;margin:0 2px 10px}' +
       '.svbEv.cx{opacity:.55;background:repeating-linear-gradient(135deg,#f7f7f5,#f7f7f5 6px,#fff 6px,#fff 9px);border-left-color:#bdbab2}.svbEv.cx b{text-decoration:line-through}' +
       '.svbMeet{position:absolute;left:0;right:0;z-index:1;background:#E3EBF5;border-top:2px solid #9fb5d3;pointer-events:none;overflow:hidden}.svbMeet span{position:sticky;left:52px;display:inline-block;padding:3px 8px;font-size:11.5px;font-weight:750;color:#2e4a6e}' +
       '.svbNow{position:absolute;left:0;right:0;height:0;border-top:1.5px solid #e5484d;z-index:6;pointer-events:none}.svbNowT{position:absolute;right:2px;transform:translateY(-50%);z-index:7;background:#e5484d;color:#fff;font-size:10.5px;font-weight:750;line-height:1;padding:3px 4px;border-radius:6px;font-variant-numeric:tabular-nums}' +
       '.svbNowT:after{content:"";position:absolute;right:-6px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#e5484d}' +
       '@media (max-width:360px){.sv2 .svTop{margin:16px 0 12px}.sv2 .svTabs{margin-bottom:14px}.svYm{margin-bottom:12px}.svDayH{margin:18px 0 10px}.svDayH h2{font-size:19px}.svc .t{width:50px}.svc .t b{font-size:16.5px}.svc .bar{margin:2px 10px 2px 4px}.svFind{padding:0 10px}}' +
       '@media (max-height:720px){.sv2 .svTop{margin:12px 0 12px}.svAct button{height:38px;min-height:38px}.sv2 .svH{font-size:24px}.sv2 .svTabs{margin-bottom:14px}.sv2 .svTabs button{padding:9px 2px}.svYm{margin-bottom:10px}.svArr{height:32px;min-height:32px}.svWk{margin-top:5px}.svD b{height:38px}.svDayH{margin:16px 0 10px}.svDayH h2{font-size:19px}.svFind{height:34px;min-height:34px}}' +
+      '.svMon{padding-bottom:calc(84px + env(safe-area-inset-bottom))}.svMon .monthbar{margin:0 0 12px}.svMon .sheetcard{margin:0 0 12px}' +
+      '.svHero{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px}.svHeroL{min-width:0}.svHeroL>b{font-size:15px}.svHero .parts{margin-top:7px;gap:4px 9px;font-size:12px;color:#d9d6cf}.svHero .parts b{color:#fff}.svHero strong{flex:none;font-size:30px;line-height:1}' +
+      '.svMon .svExp{margin:0 0 4px}.svMon .ledger strong{background:#FBF5E3}.svPayH{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#28282c;color:#fff;border-radius:18px;padding:13px 18px;margin:0 0 10px}.svPayH small{display:block;font-size:12px;color:#d9d6cf}.svPayH b{font-size:22px;color:#ffe37c;letter-spacing:-.02em}' +
+      '.svVer{margin:0 0 12px;font-size:13px}.svVer summary{display:flex;align-items:center;gap:8px;list-style:none;color:#6d6a62;font-weight:600}.svVer summary::-webkit-details-marker{display:none}.svVer summary:after{content:"⌄";margin-left:auto;color:#a9a59b}.svVerB{flex:none;background:#fff1bf;color:#765700;font-weight:750;font-size:12px;border-radius:9px;padding:4px 8px}.svVer p{margin:8px 2px 0;color:#6d6a62;line-height:1.5}' +
+      '.svLoad{font-size:13px;color:#8a877f;margin:0 0 10px}.svHint{font-size:12.5px;color:#8a877f;margin:-4px 2px 8px}.svFoldBox summary{padding:2px 0}.svPay .monthbar{margin-top:0}' +
       '[hidden].svbNow,[hidden].svbNowT{display:none}</style>');
   }
 
