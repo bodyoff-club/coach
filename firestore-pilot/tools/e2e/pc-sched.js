@@ -12,27 +12,24 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
     await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]');
     await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); return pg;
   };
+  // [12-21] 새 일정 등록은 간소화 화면(예약 요약 자동 계산 → 'N회 일정 등록')
+  const book = async (pg, o) => { await pg.click('[data-act=schedNew]'); await pg.evaluate(o => { Object.assign(SF, o); renderAll(); sAuto(true); }, o); await pg.waitForFunction(() => SF && SF.prev && !SF.loading, null, { timeout: 8000 }).catch(() => {}); const g = pg.locator('#sfSum .go'); if (!(await g.isDisabled())) { await g.click(); await pg.waitForTimeout(1500); } };
   const pc = await pcLogin('step1PW1');
   await pc.click('#tabs [data-v=sched]'); await pc.waitForSelector('h2:has-text("스케줄")');
   ok(true, 'PC 스케줄 탭');
   const td = await pc.evaluate(() => todayISO()), add = n => new Date(Date.parse(td) + n * 864e5).toISOString().slice(0, 10);
   // 한 번 예약
   await pc.click('[data-act=schedNew]');
-  const mem = await pc.locator('#sfMember option').nth(1).getAttribute('value');
-  await pc.selectOption('#sfMember', mem); await pc.fill('#sfDate', add(1)); await pc.fill('#sfTime', '09:00');
-  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  const mem = await pc.locator('#sfMember option').nth(1).getAttribute('value'); await pc.click('[data-act=schedCancel]');
+  await book(pc, { cid: mem, d: add(1), t: '09:00' });
   ok(await pc.evaluate(m => SX.bookings.filter(b => b.clientId === m).length, mem) === 1, '한 번 예약 저장');
   // 겹침
   const mem2 = await pc.locator('#tabs').evaluate(() => D.clients.filter(c => ownerCode(c) === ME.slot)[1]._id);
-  await pc.click('[data-act=schedNew]'); await pc.selectOption('#sfMember', mem2); await pc.fill('#sfDate', add(1)); await pc.fill('#sfTime', '09:30');
-  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1200);
-  const err = await pc.locator('.panel .msg').first().textContent().catch(() => '');
+  await book(pc, { cid: mem2, d: add(1), t: '09:30' });
+  const err = await pc.locator('#sfSum').innerText().catch(() => ''); await pc.click('[data-act=schedCancel]');
   ok(/겹쳐요/.test(err), '겹침 안내: ' + err.trim());
   // 매주 반복
-  await pc.selectOption('#sfMode', 'weekly'); await pc.waitForTimeout(200);
-  await pc.selectOption('#sfMember', mem2); await pc.fill('#sfDate', add(1)); await pc.fill('#sfTime', '15:00'); await pc.fill('#sfUntil', add(1 + 14));
-  console.log('days', await pc.evaluate(() => [...document.querySelectorAll('.sfDay:checked')].map(x => x.value)), await pc.inputValue('#sfUntil'), await pc.inputValue('#sfDate'));
-  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  await book(pc, { cid: mem2, d: add(1), t: '15:00', rep: true, cntMode: 'num', num: '3' });
   const rep = await pc.evaluate(m => SX.bookings.filter(b => b.clientId === m && b.series).length, mem2);
   ok(rep === 3, '매주 반복 3회 (' + rep + ') ' + await pc.evaluate(m => SX.bookings.filter(b => b.clientId === m).map(b => b.date + ' ' + b.time + ' ' + b.series).join(' | '), mem2));
   await pc.evaluate(d => { schedWeek = mondayOf(d); renderAll(); }, add(1)); await pc.waitForTimeout(200);
@@ -61,7 +58,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   // 모바일에서 예약 → PC 부분 갱신
   await m.evaluate(d => { go(4); chosen = d; draw(); }, add(3));
   await m.click('button:has-text("＋ 일정 추가")'); await m.selectOption('select[name=member]', { index: 1 }); await m.fill('input[name=time]', '11:00');
-  await m.click('#sheet button.btn:has-text("저장")'); await m.waitForTimeout(1500);
+  await m.dispatchEvent('#nbF input[name=time]', 'change'); await m.waitForTimeout(400); await m.waitForFunction(() => TEAM.nb && !TEAM.nb.loading); await m.click('#nbGo'); await m.waitForTimeout(1500);
   await pc.evaluate(() => poll()); await pc.waitForTimeout(1500);
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.time === '11:00'), add(3)), 'PC 에 모바일 예약 반영 (20초 확인 = 바뀐 탭만)');
   // 지난 예약 → 수업일지 열기
@@ -71,24 +68,21 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   // 유형: 개인일정(제목)·상담 회원 체험
   await pc.evaluate(d => { SF = null; schedWeek = mondayOf(d); renderAll(); }, add(5));
   await pc.click('[data-act=schedNew]');
-  ok(await pc.locator('[data-act=schedType][data-v=정규].primary').count() === 1, 'PC 유형 기본 정규');
+  ok(await pc.locator('[data-act=schedType][data-v=정규].on').count() === 1, 'PC 유형 기본 정규');
   await pc.click('[data-act=schedType][data-v=개인일정]');
   ok(await pc.locator('#sfMember').count() === 0 && await pc.locator('#sfTitle').count() === 1, '개인일정: 회원 대신 제목');
-  await pc.fill('#sfTitle', '병원'); await pc.fill('#sfDate', add(5)); await pc.fill('#sfTime', '07:00');
-  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  await pc.click('[data-act=schedCancel]'); await book(pc, { type: '개인일정', title: '병원', d: add(5), t: '07:00' });
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.type === '개인일정' && b.title === '병원'), add(5)), 'PC 개인일정 저장');
   ok(await pc.locator('td div:has-text("병원") .tchip').count() >= 1, '시간표에 작은 유형 칩');
   await pc.evaluate(async () => { await rpc({ op: 'tlead', name: 'PC체험', entry: { date: todayISO(), stage: '상담 중', body: '문의' } }); await teamFull(); renderAll(); });
   await pc.click('[data-act=schedNew]'); await pc.click('[data-act=schedType][data-v=체험]');
   const lv = await pc.locator('#sfMember option:has-text("· 상담 회원")').first().getAttribute('value').catch(() => '');
   ok(!!lv, '체험: 상담 회원 선택 가능');
-  await pc.selectOption('#sfMember', lv); await pc.fill('#sfDate', add(5)); await pc.fill('#sfTime', '12:00');
-  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  await pc.click('[data-act=schedCancel]'); await book(pc, { type: '체험', cid: lv, d: add(5), t: '12:00' });
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.type === '체험' && b.leadId), add(5)), 'PC 상담 회원 체험 예약');
   // 오늘 예약 → 당일 취소·노쇼 (차감·급여 선택)
   const mem3 = await pc.evaluate(() => D.clients.filter(c => ownerCode(c) === ME.slot)[2]._id);
-  await pc.click('[data-act=schedNew]'); await pc.selectOption('#sfMember', mem3); await pc.fill('#sfDate', td); await pc.fill('#sfTime', '06:00');
-  await pc.click('[data-act=schedSave]'); await pc.waitForTimeout(1500);
+  await book(pc, { cid: mem3, d: td, t: '06:00' });
   const tb = await pc.evaluate(m => (SX.bookings.find(b => b.clientId === m && b.date === todayISO()) || {})._id, mem3);
   await pc.evaluate(id => { SF = { kind: 'book', id }; renderAll(); }, tb); await pc.click('[data-act=schedCancelForm]');
   ok(await pc.locator('[data-act=schedPickF][data-v=noshow].primary').count() === 1, '오늘 예약: 당일 취소·노쇼 기본');

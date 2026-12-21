@@ -21,13 +21,19 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   T('내부 값 그대로(list·pass·sched·pay·app·lib·set)', (await pg.$$eval('#tabs [data-act=nav]', b => b.map(x => x.dataset.v))).join() === 'list,pass,sched,pay,app,lib,set');
   let s = await R(pg, '#side'); T('1440: 사이드바 96px·여백 16', s.w === 96 && s.l === 16 && s.t === 16 && s.b === 884, s);
   T('  모서리 24~28 · 차콜 · 그림자', await pg.$eval('#side', e => { const c = getComputedStyle(e); const r = parseFloat(c.borderTopLeftRadius); return r >= 24 && r <= 28 && /gradient/.test(c.backgroundImage) && c.boxShadow !== 'none'; }));
-  const lg = await R(pg, '.slogo'); T('  맨 위 흰 원 로고 48px(심볼 이미지)', lg.w === 48 && lg.h === 48 && lg.t < 40 && await pg.$eval('.slogo img', i => i.naturalWidth > 0 && i.naturalHeight / i.naturalWidth > 1.15));
+  const lg = await R(pg, '.slogo'); T('  맨 위 흰 원 로고 60px(48의 125%, 심볼 이미지)', lg.w === 60 && lg.h === 60 && lg.t < 40 && await pg.$eval('.slogo img', i => i.naturalWidth > 0 && i.naturalHeight / i.naturalWidth > 1.15));
   T('  사이드바에 BODY OFF GYM·ADMIN 글자 없음', !/BODY|ADMIN/.test(await pg.textContent('#side')));
   T('  선택 = 버터 배경 · 검정 글자', await pg.$eval('#tabs [data-v=list]', e => { const c = getComputedStyle(e); return /gradient/.test(c.backgroundImage) && c.color === 'rgb(33, 33, 36)'; }));
   T('  비선택 = 밝은 회색 글자', await pg.$eval('#tabs [data-v=pass]', e => { const m = getComputedStyle(e).color.match(/\d+/g).map(Number); return m[0] > 190 && m[1] > 190; }));
   const m = await R(pg, '#main'); T('  본문은 사이드바 오른쪽 40px', m.l - s.r === 40, m.l - s.r);
   const hb = await R(pg, 'header.top'); T('  위 여백 28~32 · 오른쪽 40 · 머리글과 본문 같은 좌우선', hb.t >= 28 && hb.t <= 32 && 1440 - hb.r === 40 && hb.l === m.l && hb.r === m.r, [hb, m]);
-  const lgb = (await R(pg, '.slogo')).b, first = await R(pg, '#tabs [data-v=list]'); T('  로고 아래 첫 메뉴까지 75px', first.t - lgb === 75, first.t - lgb);
+  const glyph = () => pg.evaluate(() => { const h = document.querySelector('.dsh h2, #main h2'); const r = document.createRange(); r.selectNodeContents(h); const c = document.createElement('canvas').getContext('2d'); const cs = getComputedStyle(h); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = c.measureText(h.textContent.trim()); return r.getBoundingClientRect().top + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent; });
+  const lgb = (await R(pg, '.slogo')).b, first = await R(pg, '#tabs [data-v=list]'), gl = await glyph();
+  T('  첫 메뉴 선택 박스 윗변 = \'회원 관리\' 제목 글자 윗변(±1)', Math.abs(first.t - gl) <= 1, [first.t, gl]);
+  T('  로고와 첫 메뉴 겹치지 않음(≥ 30px)', first.t - lgb >= 30, first.t - lgb);
+  const pos0 = await pg.$$eval('#tabs [data-act=nav]', b => b.map(x => Math.round(x.getBoundingClientRect().top)).join());
+  let same = true; for (const v of ['pass', 'sched', 'pay', 'app', 'lib', 'set', 'list']) { await pg.click('#tabs [data-v=' + v + ']'); await pg.waitForTimeout(250); if ((await pg.$$eval('#tabs [data-act=nav]', b => b.map(x => Math.round(x.getBoundingClientRect().top)).join())) !== pos0 || (await R(pg, '.slogo')).t !== lg.t) same = false; }
+  await pg.waitForSelector('#listTbl table.grid tbody tr.click'); T('  다른 메뉴로 가도 로고·메뉴 위치 그대로', same);
   const gaps = await pg.$$eval('#tabs [data-act=nav]', b => b.slice(0, 6).map((x, i, a) => i ? Math.round(x.getBoundingClientRect().top - a[i - 1].getBoundingClientRect().bottom) : null).filter(x => x !== null));
   T('  메뉴 사이 10~12px', gaps.every(g => g >= 10 && g <= 12), gaps);
   const setb = await R(pg, '#tabs [data-v=set]'), side0 = await R(pg, '#side'), libb = await R(pg, '#tabs [data-v=lib]');
@@ -45,6 +51,7 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   // 1024~1279
   await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(150);
   s = await R(pg, '#side'); T('1180: 사이드바 84px · 여백 줄어듦', s.w === 84 && (await R(pg, '#main')).l - s.r === 28, s.w);
+  { const f = await R(pg, '#tabs [data-v=list]'), g = await glyph(); T('1180: 첫 메뉴 윗변 = 제목 글자 윗변(±1)', Math.abs(f.t - g) <= 1, [f.t, g]); }
   for (const hh of [700, 560]) { await pg.setViewportSize({ width: 1440, height: hh }); await pg.waitForTimeout(150);
     const cut = await pg.evaluate(() => { const t = document.getElementById('tabs'), sd = document.getElementById('side').getBoundingClientRect(); return { sc: t.scrollHeight > t.clientHeight + 1, out: [...t.querySelectorAll('[data-act=nav]')].some(b => b.getBoundingClientRect().bottom > sd.bottom) }; });
     T(`높이 ${hh}: 메뉴 안 잘림`, !cut.sc && !cut.out, cut); if (SHOT && hh === 700) await pg.screenshot({ path: SHOT + '/8-낮은-화면-700.png' }); }

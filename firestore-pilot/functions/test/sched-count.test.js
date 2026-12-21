@@ -46,7 +46,7 @@ test('휴무일: 건너뛰기는 13회 그대로·종료일 늦어짐, 제외는
   const d0 = (await S('step1', Object.assign({ dry: 1 }, base))).dates;
   assert.ok((await S('step1', { act: 'offAdd', start: d0[1], end: d0[1], label: '교육' })).ok);
   const sk = (await S('step1', Object.assign({ dry: 1, fill: 'skip' }, base))).count;
-  assert.strictEqual(sk.dates.length, 13); assert.deepStrictEqual(sk.conflicts, [{ date: d0[1], why: '휴무일이에요' }]); assert.ok(sk.until > d0[12]);
+  assert.strictEqual(sk.dates.length, 13); assert.deepStrictEqual(sk.conflicts, [{ date: d0[1], why: '휴무일이에요', kind: 'off' }]); assert.deepStrictEqual(sk.kinds, { off: 1 }); assert.ok(sk.until > d0[12]);
   const dr = (await S('step1', Object.assign({ dry: 1, fill: 'drop' }, base))).count;
   assert.strictEqual(dr.dates.length, 12); assert.strictEqual(dr.until, d0[12]); assert.strictEqual(dr.conflicts.length, 1);
   OUT.push(`휴무 ${d0[1]}: 건너뛰기 13회 ~ ${sk.until} / 제외 12회 ~ ${dr.until}`);
@@ -63,13 +63,22 @@ test('홀딩 기간·만료일 뒤 날짜 안내', async () => {
   await put('passes', [{ op: 'patch', id: 'PPp08a', data: { end: addD(90) } }]);
 });
 
-test('서비스·체험·개인일정은 COUNT_TYPE, 기존 정규 예약은 빼고 계산', async () => {
-  for (const type of ['서비스', '체험']) assert.strictEqual((await S('step1', Object.assign({ dry: 1, type }, base))).error, 'COUNT_TYPE');
-  assert.strictEqual((await S('step1', Object.assign({ dry: 1, type: '개인일정', title: '운동' }, base))).error, 'COUNT_TYPE');
+test('서비스 = 서비스 잔여 기준, 체험·개인일정은 직접 입력만, 기존 같은 유형 예약은 빼고 계산', async () => {
+  const sv = (await S('step1', Object.assign({ dry: 1, type: '서비스' }, base))).count;
+  assert.strictEqual(sv.left, 1); assert.strictEqual(sv.need, 1); assert.strictEqual(sv.dates.length, 1); assert.strictEqual(sv.passes[0].id, 'PPp08a');
+  assert.strictEqual((await S('step1', Object.assign({ dry: 1, type: '체험' }, base))).error, 'COUNT_TYPE');
+  const tr = (await S('step1', Object.assign({ dry: 1, type: '체험', count: 3 }, base))).count;
+  assert.strictEqual(tr.dates.length, 3); assert.strictEqual(tr.linked, false); assert.deepStrictEqual(tr.passes, []);
+  const pv = (await S('step1', Object.assign({ dry: 1, type: '개인일정', title: '운동', count: 2 }, base))).count;
+  assert.strictEqual(pv.dates.length, 2);
+  assert.strictEqual((await S('step1', Object.assign({ dry: 1, count: 0 }, base))).error, 'BAD_COUNT');
   assert.ok((await S('step1', { act: 'add', clientId: M, date: addD(3), time: '20:00', len: 50 })).ok);
   assert.ok((await S('step1', { act: 'add', type: '서비스', clientId: M, date: addD(4), time: '20:00', len: 50 })).ok);
   const c = (await S('step1', Object.assign({ dry: 1 }, base))).count;
   assert.strictEqual(c.booked, 1); assert.strictEqual(c.need, 12); assert.strictEqual(c.passes[0].booked, 1); assert.strictEqual(c.passes[0].take, 2);
+  assert.strictEqual((await S('step1', Object.assign({ dry: 1, type: '서비스' }, base))).count.need, 0, '서비스 예약 1회가 서비스 잔여 1회를 씀');
+  const ov = (await S('step1', Object.assign({ dry: 1, count: 15 }, base))).count;
+  assert.strictEqual(ov.dates.length, 15); assert.strictEqual(ov.over, 3); assert.strictEqual(ov.unassigned.length, 3, '잔여보다 많이 직접 입력 → 배정 불가 3회');
 });
 
 test('저장: 미리 본 값과 다르면 CHANGED, 같으면 반복 묶음으로 저장 → 남은 횟수 0', async () => {
@@ -84,6 +93,9 @@ test('저장: 미리 본 값과 다르면 CHANGED, 같으면 반복 묶음으로
   const z = await S('step1', Object.assign({ dry: 1 }, base));
   assert.strictEqual(z.count.need, 0); assert.strictEqual(z.dates.length, 0);
   assert.strictEqual((await S('step1', Object.assign({ skipConflicts: 1, expect: 0, until: '' }, base))).error, 'NO_LEFT');
+  const once = Object.assign({}, base, { time: '06:00', count: 2, reqId: 'rq1' }), p2 = (await S('step1', Object.assign({ dry: 1 }, once))).count;
+  const a1 = await S('step1', Object.assign({ skipConflicts: 1, expect: 2, until: p2.until }, once)), a2 = await S('step1', Object.assign({ skipConflicts: 1, expect: 2, until: p2.until }, once));
+  assert.ok(a1.ok && a2.ok && a2.dup); assert.deepStrictEqual(a2.ids.sort(), a1.ids.sort(), '같은 등록 두 번 → 한 번만');
   OUT.push(`저장: ${r.ids.length}회 (기존 정규 예약 1회 제외) → 다시 보면 0회`);
 });
 

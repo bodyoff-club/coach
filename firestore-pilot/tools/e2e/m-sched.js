@@ -16,6 +16,8 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
     await pg.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await pg.waitForTimeout(300);
     return pg;
   };
+  // [12-21] 새 일정 등록 = 간소화 화면: 바꾸면 예약 요약 자동 계산 → 'N회 일정 등록'
+  const nbGo = async pg => { await pg.dispatchEvent('#nbF input[name=time]', 'change'); await pg.waitForTimeout(400); await pg.waitForFunction(() => TEAM.nb && !TEAM.nb.loading, null, { timeout: 8000 }).catch(() => {}); if (!(await pg.locator('#nbGo').isDisabled())) { await pg.click('#nbGo'); await pg.waitForTimeout(1500); } };
   const s = await login('step1PW1');   // 강사 민지
   await s.evaluate(() => go(4)); await s.waitForTimeout(300);
   ok(await s.locator('text=오늘 수업').count() > 0 || await s.locator('.agenda').count() > 0, '스케줄 탭 열림 (내 스케줄)');
@@ -29,7 +31,7 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   const v1 = await s.locator('select[name=member] option').nth(1).getAttribute('value');
   await s.selectOption('select[name=member]', v1);
   await s.fill('input[name=time]', '10:00'); await s.fill('input[name=len]', '50');
-  await s.click('#sheet button.btn:has-text("저장")'); await s.waitForTimeout(1500);
+  await nbGo(s);
   const n1 = await s.evaluate(() => slots.filter(b => b.coach === me()).length);
   ok(n1 >= 1, '한 번 예약 저장 (내 예약 ' + n1 + '건)');
   ok(await s.locator('.agenda .session').count() >= 1, '내 스케줄 목록에 보임');
@@ -38,8 +40,8 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   await s.click('button:has-text("＋ 일정 추가")');
   const v2 = await s.locator('select[name=member] option').nth(2).getAttribute('value');
   await s.selectOption('select[name=member]', v2); await s.fill('input[name=time]', '10:30');
-  await s.click('#sheet button.btn:has-text("저장")'); await s.waitForTimeout(1200);
-  const warn = await s.textContent('#conflict');
+  await nbGo(s);
+  const warn = await s.locator('#nbSum').innerText();
   ok(/겹쳐요/.test(warn), '시간 겹침 안내: ' + warn.trim());
   await s.evaluate(() => sheet.close());
   // 3) 매주 반복 + 휴무 건너뛰기
@@ -49,15 +51,16 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   ok(await s.evaluate(() => breaks.length) >= 1, '내 휴무 등록');
   await s.evaluate(d => { chosen = d; draw(); }, add(2));
   await s.click('button:has-text("＋ 일정 추가")');
-  await s.selectOption('select[name=member]', v2); await s.selectOption('select[name=mode]', 'weekly');
+  await s.selectOption('select[name=member]', v2); await s.click('#nbF label:has(input[name=rep][value="1"])');
   await s.fill('input[name=time]', '18:00');
-  await s.fill('input[name=until]', add(2 + 21));
-  await s.waitForTimeout(200);
-  const sum = await s.textContent('#repeatSummary');
-  await s.click('#sheet button.btn:has-text("저장")'); await s.waitForTimeout(1800);
+  await s.click('#nbF label:has(input[name=cnt][value=num])'); await s.fill('#nbF input[name=num]', '4');
+  await s.click('#nbF [data-adv] summary'); await s.click('#nbF label:has(input[name=fill][value=drop])');
+  await s.dispatchEvent('#nbF input[name=time]', 'change'); await s.waitForTimeout(500); await s.waitForFunction(() => TEAM.nb && !TEAM.nb.loading);
+  const sum = await s.locator('#nbSum').innerText();
+  await nbGo(s);
   const rep = await s.evaluate(v => slots.filter(b => b.i === Number(v) && b.series).map(b => b.d), v2);
-  ok(rep.length === 3 && !rep.includes(add(9)), '매주 반복 ' + sum.trim() + ' → 휴무일 빼고 ' + rep.length + '회');
-  ok((s._dlg || []).some(m => /겹치는 1회는 빼고 3회만/.test(m) && /휴무일/.test(m)), '겹치는 날짜 미리 안내 → 그 날짜만 빼고 등록');
+  ok(rep.length === 3 && !rep.includes(add(9)), '매주 반복 4회 → 휴무일 빼고 ' + rep.length + '회');
+  ok(/휴무 1회 · 제외 적용/.test(sum) && /생성 예정\s*3회/.test(sum), '휴무 미리 안내 → 그 날짜만 빼고 등록');
   // 4) 이후 전체 변경
   const sid = await s.evaluate(v => slots.filter(b => b.i === Number(v) && b.series).sort((a, b) => a.d.localeCompare(b.d))[1].id, v2);
   await s.evaluate(id => booking(id), sid);
@@ -101,7 +104,7 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   await s.click('#sheet label:has(input[name=type][value=개인일정]) span');
   ok(await s.locator('#sheet select[name=member]').isHidden(), '개인일정은 회원 선택 숨김');
   await s.fill('#sheet input[name=title]', '외부 교육'); await s.fill('input[name=time]', '08:00'); await s.fill('input[name=len]', '60');
-  await s.click('#sheet button.btn:has-text("저장")'); await s.waitForTimeout(1500);
+  await nbGo(s);
   ok(await s.evaluate(d => slots.some(b => b.d === d && b.type === '개인일정' && b.title === '외부 교육'), add(4)), '개인일정 저장');
   ok(/외부 교육\s*개인일정/.test(await s.locator('.agenda').innerText()), '내 목록: 제목 + 작은 유형 칩');
   await shot(s, '6-types');
@@ -114,7 +117,7 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   ok(leadOpt >= 1, '체험: 상담 회원 검색 목록 ' + leadOpt + '명');
   if (leadOpt) {
     await s.selectOption('#sheet select[name=member]', await s.locator('#sheet select[name=member] option:has-text("· 상담 회원")').first().getAttribute('value'));
-    await s.fill('input[name=time]', '11:00'); await s.click('#sheet button.btn:has-text("저장")'); await s.waitForTimeout(1500);
+    await s.fill('input[name=time]', '11:00'); await nbGo(s);
     ok(await s.evaluate(d => slots.some(b => b.d === d && b.type === '체험' && b.leadId), add(4)), '상담 회원 체험 예약 저장 ' + await s.textContent('#conflict').catch(() => ''));
     await s.evaluate(() => sheet.open && sheet.close());
   }
@@ -124,7 +127,7 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   await s.click('button:has-text("＋ 일정 추가")');
   const v3 = await s.locator('select[name=member] option').nth(3).getAttribute('value');
   await s.selectOption('select[name=member]', v3); await s.fill('input[name=time]', '06:00'); await s.fill('input[name=len]', '50');
-  await s.click('#sheet button.btn:has-text("저장")'); await s.waitForTimeout(1500);
+  await nbGo(s);
   const tid = await s.evaluate(v => (slots.find(b => b.i === Number(v) && b.d === D) || {}).id, v3);
   await s.evaluate(id => TEAM.cancelPanel(id), tid); await s.waitForTimeout(200);
   ok(await s.locator('#sheet input[name=how][value=noshow]').isChecked(), '오늘 예약은 당일 취소·노쇼 기본 선택');
