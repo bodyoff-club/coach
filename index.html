@@ -272,7 +272,7 @@ body.hasnav .side { display: flex; }
   background: linear-gradient(170deg, #313135, #1e1e21); border-radius: 26px; padding: 14px 0 12px; box-shadow: 0 10px 28px rgba(28, 24, 20, .18), 0 2px 6px rgba(28, 24, 20, .08); }
 .slogo { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
 .slogo img { height: 27px; width: auto; display: block; margin-left: 2px; }
-#tabs { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.4vh, 11px); width: 100%; padding: 0 9px; margin-top: clamp(14px, 4.6vh, 40px); overflow-y: auto; scrollbar-width: none; flex: 1; min-height: 0; }   /* 로고 아래 40 · 메뉴 사이 11 (화면 낮으면 줄어듦) */
+#tabs { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.4vh, 11px); width: 100%; padding: 0 9px; margin-top: clamp(14px, calc(100vh - 705px), 75px); overflow-y: auto; scrollbar-width: none; flex: 1; min-height: 0; }   /* 로고 아래 75(12-21 진우님 +35) · 메뉴 사이 11 · 화면 높이가 모자랄 때만 줄어듦 */
 #tabs [data-v=set] { margin-top: auto; }   /* 설정은 업무 메뉴와 떨어져 맨 아래 */
 #tabs::-webkit-scrollbar { display: none; }
 #tabs .navx { display: contents; }

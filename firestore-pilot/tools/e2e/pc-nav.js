@@ -27,7 +27,7 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   T('  비선택 = 밝은 회색 글자', await pg.$eval('#tabs [data-v=pass]', e => { const m = getComputedStyle(e).color.match(/\d+/g).map(Number); return m[0] > 190 && m[1] > 190; }));
   const m = await R(pg, '#main'); T('  본문은 사이드바 오른쪽 40px', m.l - s.r === 40, m.l - s.r);
   const hb = await R(pg, 'header.top'); T('  위 여백 28~32 · 오른쪽 40 · 머리글과 본문 같은 좌우선', hb.t >= 28 && hb.t <= 32 && 1440 - hb.r === 40 && hb.l === m.l && hb.r === m.r, [hb, m]);
-  const lgb = (await R(pg, '.slogo')).b, first = await R(pg, '#tabs [data-v=list]'); T('  로고 아래 첫 메뉴까지 40px', first.t - lgb === 40, first.t - lgb);
+  const lgb = (await R(pg, '.slogo')).b, first = await R(pg, '#tabs [data-v=list]'); T('  로고 아래 첫 메뉴까지 75px', first.t - lgb === 75, first.t - lgb);
   const gaps = await pg.$$eval('#tabs [data-act=nav]', b => b.slice(0, 6).map((x, i, a) => i ? Math.round(x.getBoundingClientRect().top - a[i - 1].getBoundingClientRect().bottom) : null).filter(x => x !== null));
   T('  메뉴 사이 10~12px', gaps.every(g => g >= 10 && g <= 12), gaps);
   const setb = await R(pg, '#tabs [data-v=set]'), side0 = await R(pg, '#side'), libb = await R(pg, '#tabs [data-v=lib]');
