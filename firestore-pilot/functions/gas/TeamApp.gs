@@ -1205,6 +1205,44 @@ function schedDates_(start, until, days) {   // 매주 반복: days = 0(월)~6(�
   const out = []; for (var d = start; d <= until; d = addDay_(d, 1)) { if (want[(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7]) out.push(d); if (out.length > SCHED_SERIES_MAX_) throw new Error('TOO_MANY'); }
   return out;
 }
+/* [12-21] 수강권 잔여 횟수만큼 자동 생성 (정규 수업만 — 서비스·체험·개인일정은 수강권 정규 횟수와 연동하지 않아요)
+   만들 횟수 = 정규 잔여(이용 중·홀딩 중·예정 수강권, 차감 순서대로) − 이미 잡힌 앞으로의 정규 예약(기록 전)
+   시작일부터 고른 요일을 차례로 세며, 휴무·회의·겹침·정산 마감 달·수강권 홀딩 기간 날짜는
+   fill 'skip' = 건너뛰고 뒤로 이어서 채워요 (횟수 그대로, 종료일이 늦어짐) / 'drop' = 그 회차를 빼요 (종료일 그대로, 횟수 줄어듦)
+   수강권별 배정 미리 보기는 passPlan_ 차감 순서(시작일 순 → 소진 후 자동 시작)와 같아요. 예약은 차감하지 않아요 (차감은 수업일지 기준) */
+function schedCountPlan_(base, req, ctx) {
+  if (base.type !== '정규' || !base.clientId) throw new Error('COUNT_TYPE');
+  const start = String(req.date || ''); if (!isDate_(start)) throw new Error('BAD_DATE');
+  const want = {}; (Array.isArray(req.days) ? req.days : []).forEach(function (d) { const n = Number(d); if (n >= 0 && n <= 6) want[n] = 1; });
+  if (!Object.keys(want).length) throw new Error('BAD_DAYS');
+  const cid = base.clientId, t = today_(), pl = planOf_(cid);
+  const P = passesNow_().filter(function (p) { return p.clientId === cid; }).sort(passOrder_);
+  const live = P.filter(function (p) { const u = pl.by[p._id]; return u && ['이용 중', '홀딩 중', '예정'].indexOf(u.state) >= 0 && Number(u.leftRegular) > 0 && !(p.stop && p.stop.status === '대기'); });
+  const left = live.reduce(function (a, p) { return a + Number(pl.by[p._id].leftRegular); }, 0);
+  const booked = ctx.bookings.filter(function (b) { return b.clientId === cid && schedType_(b) === '정규' && b.date >= t && !schedDone_(b); }).length;
+  const full = Math.max(0, left - booked), need = Math.min(full, SCHED_SERIES_MAX_);
+  const fill = req.fill === 'drop' ? 'drop' : 'skip', ok = [], conflicts = [];
+  const holdAt = function (d) { return P.some(function (p) { return p.hold && p.hold[0] <= d && d <= p.hold[1] && !(p.stop && d > p.stop.date); }); };
+  var d = start, seen = 0;
+  for (var g = 0; g < 731 && ok.length < need; g++, d = addDay_(d, 1)) {   // 최대 2년 안에서 찾아요
+    if (!want[(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7]) continue;
+    if (fill === 'drop' && seen >= need) break;
+    seen++;
+    const why = schedConflict_(Object.assign({ date: d }, base), {}, ctx) || (holdAt(d) ? '수강권 홀딩 기간이에요' : '');
+    if (why) conflicts.push({ date: d, why: why }); else ok.push(d);
+  }
+  // 수강권별 배정 미리 보기: 이미 잡힌 예약이 앞 수강권부터 쓰고, 새 일정이 그다음을 이어 써요
+  var skipN = booked, k = 0;
+  const passes = live.map(function (p) {
+    const u = pl.by[p._id], lr = Number(u.leftRegular), useB = Math.min(lr, skipN); skipN -= useB;
+    const take = Math.min(lr - useB, ok.length - k), got = ok.slice(k, k + take); k += take;
+    const auto = passMode_(p) === 'after' && !u.aStart, s = auto ? (got[0] || '') : String(u.aStart || p.start || '');
+    const e = auto ? (got[0] ? addDay_(got[0], Math.max(1, Number(p.days) || 1) - 1 + (Number(p.ext) || 0)) : '') : String(u.aEnd || '');
+    return { id: p._id, regular: Number(p.regular) || 0, service: Number(p.service) || 0, state: u.state, mode: passMode_(p), leftRegular: lr, booked: useB, take: take, first: got[0] || '', last: got[got.length - 1] || '', start: s, end: e, days: Number(p.days) || 0,
+      late: e ? got.filter(function (x) { return x > e; }).length : 0, early: s && !auto ? got.filter(function (x) { return x < s; }).length : 0 };
+  });
+  return { dates: ok, conflicts: conflicts, total: seen, need: need, full: full, left: left, booked: booked, fill: fill, until: ok[ok.length - 1] || '', passes: passes, short: ok.length < need };
+}
 function schedLead_(id, who) {
   const l = crow_('leads').filter(function (x) { return x._id === id; })[0];
   if (!l) throw new Error('NOT_FOUND');
@@ -1262,14 +1300,21 @@ function schedOp_(req, who) {
   const seriesOf = function (b) { return ctx.bookings.filter(function (x) { return x._id === b._id || (b.series && x.series === b.series && x.date >= b.date && x.coach === b.coach); }); };
   if (act === 'add') {
     const base = schedBase_(req, who, null);
-    const weekly = req.mode === 'weekly';
-    const all = weekly ? schedDates_(String(req.date || ''), String(req.until || ''), req.days) : [String(req.date || '')];
-    if (!all.every(isDate_)) throw new Error('BAD_DATE');
-    const conflicts = [], ok = [];
-    all.forEach(function (d) { const why = schedConflict_(Object.assign({ date: d }, base), {}, ctx); if (why) conflicts.push({ date: d, why: why }); else ok.push(d); });
-    const info = schedPassInfo_(base.clientId, base.type, ok[0] || all[0], ok.length);
-    const res = { ok: true, dates: ok, conflicts: conflicts, total: all.length, warn: info.warn, over: info.over || null };
-    if (req.dry) return Object.assign(res, { dry: true });   // 저장 전 미리 보기: 충돌 날짜·잔여 초과 안내
+    const cnt = req.mode === 'count', weekly = req.mode === 'weekly' || cnt;
+    var conflicts = [], ok = [], all, cp = null;
+    if (cnt) { cp = schedCountPlan_(base, req, ctx); ok = cp.dates; conflicts = cp.conflicts; all = [String(req.date || '')]; }
+    else {
+      all = weekly ? schedDates_(String(req.date || ''), String(req.until || ''), req.days) : [String(req.date || '')];
+      if (!all.every(isDate_)) throw new Error('BAD_DATE');
+      all.forEach(function (d) { const why = schedConflict_(Object.assign({ date: d }, base), {}, ctx); if (why) conflicts.push({ date: d, why: why }); else ok.push(d); });
+    }
+    const info = cnt ? { warn: '' } : schedPassInfo_(base.clientId, base.type, ok[0] || all[0], ok.length);
+    const res = Object.assign({ ok: true, dates: ok, conflicts: conflicts, total: cnt ? cp.total : all.length, warn: info.warn, over: info.over || null }, cnt ? { count: cp } : {});
+    if (req.dry) return Object.assign(res, { dry: true });   // 저장 전 미리 보기: 충돌 날짜·잔여 초과 안내 (잔여 횟수 자동 생성은 횟수·종료일·수강권별 배정까지)
+    if (cnt) {   // 미리 본 뒤 그 사이 예약·수강권이 바뀌었으면 다시 확인하게 해요
+      if (!ok.length) throw new Error(cp.need ? 'ALL_CONFLICT' : 'NO_LEFT');
+      if (Number(req.expect) !== ok.length || String(req.until || '') !== cp.until) return { ok: false, error: 'CHANGED', count: cp };
+    }
     if (conflicts.length && !(weekly && req.skipConflicts)) return { ok: false, error: 'CONFLICT', conflicts: conflicts.map(function (c) { return c.date + ' · ' + c.why; }).slice(0, 20), n: conflicts.length };
     if (!ok.length) throw new Error('ALL_CONFLICT');
     const series = ok.length > 1 ? 'S' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36) : '';
