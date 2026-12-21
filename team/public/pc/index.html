@@ -2824,6 +2824,7 @@ async function boot() {
   const bm = document.getElementById('bootmsg'); if (bm) bm.remove();
   if (!GRUN) { COLS.forEach(c => { loaded[c] = true; }); renderAll(); return; }
   PASS = (EMBED ? lsGet('teamPass') || lsGet('coachPass') : lsGet('coachPass')) || '';
+  try { const m = sessionStorage.getItem('coachLoginMsg'); if (m) { loginMsg = m; sessionStorage.removeItem('coachLoginMsg'); } } catch (e) { /* 무시 */ }
   if (!PASS) { authState = 'login'; renderAll(); return; }
   renderAll();                      // "불러오는 중" 만 보이고, 서버가 확인해 주기 전에는 고객 정보가 보이지 않아요
   await enter(PASS, true);
@@ -2850,6 +2851,9 @@ function doLogout(msg) {
   authState = 'login'; PASS = ''; loginMsg = msg || ''; lastVer = null; MUSTPASS = false; SLOTS_UI = null;
   try { localStorage.removeItem('coachPass'); } catch (e) { /* 무시 */ }
   COLS.forEach(c => { D[c] = []; }); ME = null; SLOT_LIST = []; slotTab = null; selId = null; view = 'list'; renderAll();
+  // [12-21 권한] 계정을 바꿀 때 이전 계정이 받아 둔 화면 기억(회원앱 목록·정산·수강권·스케줄·선택 상태·진행 중 요청)이 남지 않게 페이지를 새로 열어요.
+  //   새로 여는 것은 화면 파일뿐이라 서버(Firestore) 읽기는 늘지 않아요. 안내 문구만 이 탭에 잠시 넘겨요
+  if (!EMBED) { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } try { if (msg) sessionStorage.setItem('coachLoginMsg', msg); } catch (e) { /* 무시 */ } location.reload(); }
 }
 // [12-18 읽기 줄이기] 화면을 쓰는 동안은 예전처럼 20초마다 확인해요. 10분 넘게 마우스·키보드·터치가 없으면 60초마다만,
 //   다시 손을 대면 그 즉시 한 번 확인하고 20초로 돌아와요. 탭을 가리면(다른 탭·최소화) 예전처럼 멈춰요

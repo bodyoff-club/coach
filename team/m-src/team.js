@@ -280,6 +280,9 @@
   function logout(expired) {
     try { localStorage.removeItem(PASS_KEY); } catch (e) { /* 무시 */ }
     T.pass = ''; if (sheet && sheet.open) sheet.close(); loginView(expired ? '다시 로그인해 주세요.' : '');
+    // [12-21 권한] 다른 계정으로 들어갈 때 이전 계정의 회원·수강권·정산·스케줄 기억과 선택 상태가 남지 않게 화면을 새로 열어요 (서버 읽기는 늘지 않아요)
+    try { if (expired) sessionStorage.setItem('teamLoginMsg', '다시 로그인해 주세요.'); } catch (e) { /* 무시 */ }
+    location.reload();
   }
   const cidOf = i => people[i] && people[i]._id;
 
@@ -2251,5 +2254,5 @@
   });
   let saved = ''; try { saved = localStorage.getItem(PASS_KEY) || ''; } catch (e) { /* 무시 */ }
   if (!API) loginView('서버 주소가 설정되지 않았어요 (config.js).');
-  else if (saved) enter(saved, true); else loginView('');
+  else if (saved) enter(saved, true); else { let m = ''; try { m = sessionStorage.getItem('teamLoginMsg') || ''; sessionStorage.removeItem('teamLoginMsg'); } catch (e) { /* 무시 */ } loginView(m); }
 })();
