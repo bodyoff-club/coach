@@ -896,6 +896,9 @@ dialog button, .review button { color: #242323; }
 #lessonPop .lp-sum { margin: 16px 0 4px; padding: 13px 14px; border-radius: 15px; background: #faf7ed; }
 #lessonPop .lp-sum small { display: block; color: #706e64; font-size: 13px; }
 #lessonPop .lp-sum b { display: block; margin-top: 4px; font-size: 17px; font-weight: 780; }
+#lessonPop .lp-btns { display: flex; gap: 8px; margin: 16px 0 0; }
+#lessonPop .lp-btns .lp-go { flex: 1; min-width: 0; margin: 0; padding: 0 8px; white-space: nowrap; }
+#lessonPop .lp-ask { float: none; flex: none; width: 88px; min-height: 54px; margin: 0; padding: 0 6px; border: 1.5px solid #29292c; border-radius: 15px; background: #fff; color: #29292c; font: inherit; font-size: 16px; font-weight: 760; }
 #lessonPop .lp-go { float: none; display: block; width: 100%; min-height: 54px; margin: 16px 0 0; border: 0; border-radius: 15px; background: #29292c; color: #ffe379; font: inherit; font-size: 16px; font-weight: 760; }
 #lessonPop .lp-later { float: none; display: block; min-height: 44px; margin: 6px auto 0; padding: 0 10px; border: 0; background: none; color: #706f6a; font: inherit; font-size: 14px; font-weight: 600; }
 body:has(#lessonPop[open]) { overflow: hidden; }
@@ -2002,7 +2005,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
   <h2 id="lessonPopTitle">오늘도 수고 많으셨어요!</h2>
   <p id="lessonPopText">수업일지가 도착했어요.<br>내용을 확인하고 확인 버튼을 눌러 주세요.</p>
   <div class="lp-sum" id="lessonPopSum"></div>
-  <button type="button" class="lp-go" id="lessonPopGo">수업일지 확인하기</button>
+  <div class="lp-btns"><button type="button" class="lp-go" id="lessonPopGo">수업일지 확인하기</button><button type="button" class="lp-ask" id="lessonPopAsk" aria-label="이 수업 문의하기">문의</button></div>
   <button type="button" class="lp-later" id="lessonPopLater">나중에 확인할게요</button>
 </dialog>
 <dialog id="passDialog" aria-labelledby="passTitle">
@@ -2926,14 +2929,22 @@ function maybeLessonPop() {
   $('lessonPopTitle').textContent = re ? '수업 내용이 바뀌었어요' : l.noShow ? '당일 취소 내역이 도착했어요' : '오늘도 수고 많으셨어요!';
   $('lessonPopText').innerHTML = re ? '코치님이 수업일지를 고쳤어요.<br>바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 내역이에요.<br>내용을 보고 확인 버튼을 눌러 주세요.' : '수업일지가 도착했어요.<br>내용을 확인하고 확인 버튼을 눌러 주세요.';
   $('lessonPopSum').innerHTML = '<small>' + esc(lessonDayTxt(l.date)) + '</small><b>' + [l.coach ? esc(l.coach) + ' 코치' : '', esc(l.kind || '수업'), l.mins && !l.noShow ? l.mins + '분' : ''].filter(Boolean).join(' · ') + '</b>';
-  $('lessonPopGo').textContent = many ? '확인할 수업일지 ' + lw.length + '건 보기' : '수업일지 확인하기';
+  $('lessonPopGo').textContent = many ? '수업일지 ' + lw.length + '건 보기' : '수업일지 확인하기';
   $('lessonPopGo').dataset.go = many ? '' : l.lessonId;
+  $('lessonPopAsk').dataset.ask = l.lessonId;   // 문의는 위에 보이는 이 수업에 대해서예요 (운동기록 수업 카드의 '문의하기'와 같은 흐름·같은 tlask)
   $('lessonPop').showModal(); $('lessonPopGo').focus();
 }
 $('lessonPopGo').addEventListener('click', () => {
   const id = $('lessonPopGo').dataset.go; $('lessonPop').close();
   if (id) goLesson(id);
   else { closeHomePopovers(); showPage('history', true); const w = $('lessonWait'); if (w) w.scrollIntoView({ block: 'start' }); }
+});
+$('lessonPopAsk').addEventListener('click', () => {
+  const id = $('lessonPopAsk').dataset.ask; $('lessonPop').close();
+  if (!id || !lessonsList().some(x => x.lessonId === id)) { closeHomePopovers(); showPage('history', true); return; }
+  lessonAsking.add(id); goLesson(id);   // 수업 카드를 문의 입력 상태로 열어요
+  const t = document.querySelector('[data-lesson-text="' + CSS.escape(id) + '"]');
+  if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
 });
 $('lessonPopLater').addEventListener('click', () => $('lessonPop').close());
 $('lessonPopClose').addEventListener('click', () => $('lessonPop').close());
