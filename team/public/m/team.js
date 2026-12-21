@@ -343,7 +343,7 @@
   const hoursOf = d => { const h = T.hours || { wk: ['08:00', '22:00'], we: ['08:00', '22:00'] }, w = new Date((d || T.today) + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 ? h.we : h.wk; };
   T.hs = d => toMin(hoursOf(d)[0]); T.he = d => toMin(hoursOf(d)[1]);
   T.hoursLabel = () => { const h = T.hours || {}; return h.wk && h.we && h.wk.join() !== h.we.join() ? '평일 ' + h.wk.join('–') + ' · 주말 ' + h.we.join('–') : (h.wk || ['08:00', '22:00']).join('–'); };
-  const SERR = { CONFLICT: '다른 일정과 겹쳐요.', ALL_CONFLICT: '선택한 날짜가 모두 휴무이거나 다른 일정과 겹쳐요.', NO_TITLE: '일정 제목을 적어 주세요.', LEAD_TRIAL: '상담 회원은 체험으로만 예약할 수 있어요.', BAD_TYPE: '개인일정과 수업은 서로 바꿀 수 없어요. 삭제하고 새로 등록해 주세요.', NOT_YET: '당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.', DUP_DATE: '이 날짜에 이미 수업일지가 있어요. 일지에서 수정해 주세요.', DONE_BOOKING: '당일 취소·노쇼로 처리한 예약은 바꿀 수 없어요.', ALL_OFF: '선택한 날짜가 모두 휴무예요.', OFF_OVERLAP: '이미 등록된 휴무와 겹쳐요.', LOGGED_IN_SERIES: '일지를 저장한 수업이 있어서 이후 전체를 함께 바꿀 수 없어요. 하나씩 바꿔 주세요.', CLOSED: '정산 마감된 달이에요.', BAD_TIME: '시간을 확인해 주세요. 하루 안에 끝나야 해요.', BAD_DATE: '날짜를 확인해 주세요. 휴무·회의는 오늘 이후로 잡아요.', BAD_DAYS: '반복할 요일을 선택해 주세요.', TOO_MANY: '한 번에 200회까지 등록할 수 있어요. 종료일을 앞당겨 주세요.', OUT_OF_HOURS: '센터 운영 시간 안에서 골라 주세요.' };
+  const SERR = { CHANGED: '미리 본 뒤 예약·수강권이 바뀌었어요. 새 미리 보기를 확인하고 다시 저장해 주세요.', COUNT_TYPE: '잔여 횟수만큼 자동 생성은 회원의 정규 수업만 쓸 수 있어요.', NO_LEFT: '새로 만들 횟수가 없어요. 정규 잔여를 이미 잡힌 예약이 모두 쓰고 있어요.', CONFLICT: '다른 일정과 겹쳐요.', ALL_CONFLICT: '선택한 날짜가 모두 휴무이거나 다른 일정과 겹쳐요.', NO_TITLE: '일정 제목을 적어 주세요.', LEAD_TRIAL: '상담 회원은 체험으로만 예약할 수 있어요.', BAD_TYPE: '개인일정과 수업은 서로 바꿀 수 없어요. 삭제하고 새로 등록해 주세요.', NOT_YET: '당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.', DUP_DATE: '이 날짜에 이미 수업일지가 있어요. 일지에서 수정해 주세요.', DONE_BOOKING: '당일 취소·노쇼로 처리한 예약은 바꿀 수 없어요.', ALL_OFF: '선택한 날짜가 모두 휴무예요.', OFF_OVERLAP: '이미 등록된 휴무와 겹쳐요.', LOGGED_IN_SERIES: '일지를 저장한 수업이 있어서 이후 전체를 함께 바꿀 수 없어요. 하나씩 바꿔 주세요.', CLOSED: '정산 마감된 달이에요.', BAD_TIME: '시간을 확인해 주세요. 하루 안에 끝나야 해요.', BAD_DATE: '날짜를 확인해 주세요. 휴무·회의는 오늘 이후로 잡아요.', BAD_DAYS: '반복할 요일을 선택해 주세요.', TOO_MANY: '한 번에 200회까지 등록할 수 있어요. 종료일을 앞당겨 주세요.', OUT_OF_HOURS: '센터 운영 시간 안에서 골라 주세요.' };
   const sErr = e => SERR[e && e.message] || errMsg(e);
   async function schedCall(req, okMsg) {   // 저장 → 응답에 함께 온 바뀐 스케줄로 다시 그려요
     const r = await teamOp(Object.assign({ op: 'tsched' }, req));
@@ -464,6 +464,84 @@
         btn.disabled = false;
         const c = err.r && err.r.conflicts;
         warn.textContent = c ? c.slice(0, 4).join(' / ') + (err.r.n > 4 ? ' 외 ' + (err.r.n - 4) + '건' : '') + ' — 날짜나 시간을 조정해 주세요.' : sErr(err);
+      }
+    };
+    /* [12-21] 수강권 잔여 횟수만큼 자동 생성 (PC 와 같은 서버 계산 tsched dry mode 'count', 정규 수업만)
+       미리 보기에서 차감 순서대로 수강권별 배정·휴무/겹침 처리·생성 예정 횟수·최종 종료일을 확인한 뒤 저장해요 */
+    const mdw = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) + '(' + '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()] + ')' : '';
+    const fType = f => (f.querySelector('[name=type]:checked') || {}).value || '정규';
+    const cntPrev = c => {
+      if (!c) return '<p class=muted>\'미리 보기\'를 누르면 수강권 잔여(차감 순서대로)와 생성 예정 횟수·최종 종료일을 보여 드려요.</p>';
+      if (!c.need) return '<p class=warn>새로 만들 횟수가 없어요. 정규 잔여 ' + c.left + '회를 이미 잡힌 예약 ' + c.booked + '회가 모두 쓰고 있어요.</p>';
+      const skip = c.fill !== 'drop', warn = [];
+      if (c.full > c.need) warn.push('한 번에 ' + c.need + '회까지 만들 수 있어요. 나머지 ' + (c.full - c.need) + '회는 다음에 이어서 등록해 주세요.');
+      if (skip && c.short) warn.push('2년 안에서 ' + c.dates.length + '회만 찾았어요.');
+      c.passes.forEach(p => { if (p.late) warn.push('PT ' + p.regular + '회: 만료일(' + p.end + ') 뒤 날짜 ' + p.late + '회 — 만료 전에 못 쓰면 차감되지 않아요.'); if (p.early) warn.push('PT ' + p.regular + '회: 시작일(' + p.start + ') 전 날짜 ' + p.early + '회'); });
+      let no = 0;
+      const all = c.dates.map(d => ({ d, ok: 1 })).concat(c.conflicts.map(x => ({ d: x.date, why: x.why }))).sort((a, b) => a.d.localeCompare(b.d));
+      return '<div class=cpHead><b>생성 예정 ' + c.dates.length + '회</b> · 최종 종료일 <b>' + (c.until ? mdw(c.until) : '-') + '</b></div>' +
+        '<p class=cpLine>정규 잔여 ' + c.left + '회 − 앞으로 잡힌 정규 예약 ' + c.booked + '회 = ' + c.need + '회' + (c.conflicts.length ? ' · 휴무·겹치는 날 ' + c.conflicts.length + '회 ' + (skip ? '건너뛰고 이어서 채움' : '뺌') : '') + '</p>' +
+        (c.passes.length > 1 ? '<p class=cpLine>수강권 ' + c.passes.length + '개 · 수업일지 차감과 같은 순서(시작일 빠른 것부터 → 소진 후 자동 시작)</p>' : '') +
+        c.passes.map((p, k) => '<div class=cpPass><b>' + (k + 1) + '. PT ' + p.regular + '회</b> ' + esc(p.state) + (p.mode === 'after' && !p.start ? ' · 소진 후 자동 시작' : '') + '<small>잔여 ' + p.leftRegular + '회' + (p.booked ? ' · 기존 예약 ' + p.booked + '회' : '') + ' → 이번 <b>' + p.take + '회</b>' + (p.take ? ' (' + mdw(p.first) + (p.take > 1 ? '~' + mdw(p.last) : '') + ')' : '') + (p.end ? ' · 만료 ' + p.end + (p.mode === 'after' && p.start === p.first ? ' 예상' : '') : '') + '</small></div>').join('') +
+        (warn.length ? '<p class=warn>' + warn.map(esc).join('<br>') + '</p>' : '') +
+        '<div class=cpDates>' + all.map(x => x.ok ? '<span>' + (++no) + '회 ' + mdw(x.d) + '</span>' : '<span class=x>' + mdw(x.d) + ' ' + (skip ? '건너뜀' : '제외') + ' · ' + esc(x.why) + '</span>').join('') + '</div><p class=muted>예약은 횟수를 차감하지 않아요. 실제 차감은 수업일지 기준이에요.</p>';
+    };
+    if (!document.getElementById('teamCount')) document.head.insertAdjacentHTML('beforeend', '<style id=teamCount>[data-count]{margin:4px 0 8px}[data-count][hidden],[data-cntoff][hidden]{display:none}.cprev{background:#f7f5ee;border-radius:12px;padding:10px 12px;font-size:13.5px}.cprev .cpHead{font-size:15px;margin-bottom:4px}.cprev .cpLine{margin:2px 0;color:#6d6a62;font-size:12.5px}.cprev .cpPass{margin:6px 0;padding:6px 0;border-top:1px solid #eee9dc}.cprev .cpPass small{display:block;color:#6d6a62}.cprev .warn{color:#9a5b00;margin:6px 0}.cpDates{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.cpDates span{background:#fff;border:1px solid #e3dfd2;border-radius:99px;padding:2px 8px;font-size:12px}.cpDates span.x{background:#fff3e0;border-color:#f0c98a;color:#8a5300}</style>');
+    const cntDraw = f => {
+      const box = f.querySelector('[data-count]'); if (!box) return;
+      box.querySelector('[data-cprev]').innerHTML = cntPrev(T.cprev);
+      const u = f.elements.until; if (u && f.elements.mode.value === 'count') u.value = T.cprev ? T.cprev.until : '';
+      const sb = f.querySelector('button.btn'); if (sb) sb.textContent = f.elements.mode.value === 'count' ? (T.cprev && T.cprev.dates.length ? T.cprev.dates.length + '회 저장' : '미리 보기') : '저장';
+    };
+    const ub0 = W.updateBookingForm;
+    W.updateBookingForm = (form, changed) => {
+      const m = form.elements.mode, box = form.querySelector('[data-count]');
+      if (!m || !box) return ub0(form, changed);
+      const off = form.querySelector('[data-cntoff]'), opt = m.querySelector('option[value=count]'), t = fType(form), reg = t === '정규';
+      opt.disabled = !reg; opt.textContent = '매주 반복 · 수강권 잔여 횟수만큼' + (reg ? '' : ' (정규만)');
+      if (!reg && m.value === 'count') { m.value = 'weekly'; off.textContent = t + ' 일정은 수강권 정규 횟수와 연동하지 않아서 \'잔여 횟수만큼 자동 생성\'을 쓸 수 없어요. 종료일을 직접 정해 주세요.'; off.hidden = false; }
+      else if (reg || m.value !== 'weekly') off.hidden = true;
+      const cnt = m.value === 'count', u = form.elements.until, ul = u && u.closest('label');
+      T.cprev = null; box.hidden = !cnt;
+      if (ul) { ul.firstChild.textContent = cnt ? '종료일 (자동)' : '종료일'; u.readOnly = cnt; u.required = !cnt; }
+      if (!cnt) { cntDraw(form); return ub0(form, changed); }
+      $('#conflict').textContent = '';
+      const rf = form.querySelector('[data-weekly]'); rf.hidden = rf.disabled = false;
+      form.querySelector('[data-date-label]').textContent = '시작일';
+      const rs = $('#repeatSummary'); if (rs) rs.hidden = true;
+      cntDraw(form);
+    };
+    const bk1 = W.booking;
+    W.booking = (id = 0) => {
+      T.cprev = null; bk1(id);
+      const f = sheet.querySelector('form'); if (!f || id || !f.elements.mode) return;
+      const m = f.elements.mode; m.querySelector('option[value=weekly]').textContent = '매주 반복 · 종료일 지정';
+      m.insertAdjacentHTML('beforeend', '<option value=count>매주 반복 · 수강권 잔여 횟수만큼</option>');
+      const rs = f.querySelector('#repeatSummary');
+      (rs || f.querySelector('[data-weekly]')).insertAdjacentHTML('afterend', '<p data-cntoff class=muted hidden></p><div data-count hidden><fieldset class=pick role=radiogroup><legend>휴무·겹치는 날</legend><label><input type=radio name=fill value=skip checked><span>건너뛰고 이어서 채우기</span></label><label><input type=radio name=fill value=drop><span>그 회차 빼기</span></label></fieldset><div data-cprev class=cprev></div></div>');
+      W.updateBookingForm(f);
+    };
+    const sv0 = W.saveBooking;
+    W.saveBooking = async (e, id) => {
+      const form = e.target;
+      if (id || !form.elements.mode || form.elements.mode.value !== 'count') return sv0(e, id);
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(form)), warn = $('#conflict'), btn = form.querySelector('button.btn'), i = f.member === '' || f.member == null ? -1 : Number(f.member);
+      if (fType(form) !== '정규' || !people[i] || people[i].prospect || !cidOf(i)) { warn.textContent = people[i] ? SERR.COUNT_TYPE : '회원을 선택해 주세요.'; return; }
+      const days = selectedWeekdays(form); if (!days.length) { warn.textContent = SERR.BAD_DAYS; return; }
+      if (toMin(f.time) + Number(f.len) > 1440) { warn.textContent = '하루 안에 끝나도록 시간을 조정해 주세요.'; return; }
+      const req = { act: 'add', type: '정규', clientId: cidOf(i), date: f.d, time: f.time, len: Number(f.len), note: f.note || '', mode: 'count', days, fill: f.fill === 'drop' ? 'drop' : 'skip' };
+      btn.disabled = true; warn.textContent = '';
+      try {
+        if (!T.cprev) { const d = await teamOp(Object.assign({ op: 'tsched', dry: 1 }, req)); T.cprev = d.count; cntDraw(form); btn.disabled = false; if (d.count.need && !d.dates.length) warn.textContent = SERR.ALL_CONFLICT; return; }
+        if (!T.cprev.dates.length) { btn.disabled = false; warn.textContent = T.cprev.need ? SERR.ALL_CONFLICT : SERR.NO_LEFT; return; }
+        const r = await schedCall(Object.assign(req, { expect: T.cprev.dates.length, until: T.cprev.until, skipConflicts: 1 }));
+        T.cprev = null; sheet.close(); chosen = r.dates[0]; draw();
+        toast('수업 ' + r.dates.length + '회를 등록했어요.' + (r.skipped && r.skipped.length ? ' (휴무·겹치는 ' + r.skipped.length + '회 제외)' : ''));
+      } catch (err) {
+        btn.disabled = false;
+        if (err.message === 'CHANGED' && err.r && err.r.count) { T.cprev = err.r.count; cntDraw(form); }
+        warn.textContent = sErr(err);
       }
     };
     // 취소 · 삭제: 사전 취소(회원앱 알림) / 당일 취소·노쇼(차감·급여 각각 선택 → 수업일지로 남음) / 잘못 등록 삭제
