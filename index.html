@@ -622,22 +622,25 @@ main.ds { container: dsmain / inline-size; }
 .smain { flex: 1; min-width: 0; }
 .sgrid { position: relative; overflow: auto; height: var(--sgH, 640px); border: 1px solid var(--ds-line); border-radius: 18px; background: #fff; overscroll-behavior: contain; outline: none; }
 .sg { display: grid; grid-template-columns: 64px repeat(var(--n), minmax(var(--cw), 1fr)); grid-template-rows: auto var(--H); min-width: calc(64px + var(--n) * var(--cw)); position: relative; }
-.sg-c { position: sticky; top: 0; left: 0; z-index: 6; background: #fff; border-bottom: 1px solid var(--ds-line); grid-row: 1; grid-column: 1; }
-.sg-h { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--ds-line); border-left: 1px solid var(--ds-line); min-height: 60px; padding: 6px 4px; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 17px; font-weight: 700; color: var(--ds-ink); text-align: center; min-width: 0; }
+.sg-c { position: sticky; top: 0; left: 0; z-index: 6; background: #f5f4f0; border-bottom: 1.5px solid #d6d2c8; border-right: 1px solid #e3e0d9; grid-row: 1; grid-column: 1; }
+.sg-h { position: sticky; top: 0; z-index: 5; background: #f5f4f0; border-bottom: 1.5px solid #d6d2c8; border-left: 1px solid #e3e0d9; min-height: 60px; padding: 6px 4px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 18px; font-weight: 800; color: var(--ds-ink); text-align: center; min-width: 0; }
+.sg-h.today { background: #fff5cf; }
 .sg-h .wd { margin-right: 6px; } .sg-h .dn { display: inline-grid; place-items: center; min-width: 34px; height: 34px; border-radius: 17px; padding: 0 4px; box-sizing: border-box; }
 .sg-h .dh, .sg-h .sopen { display: inline-flex; align-items: center; }
 .sg-h.today .dn { background: var(--ds-butter); font-weight: 800; }
 .sg-h .sopen { all: unset; cursor: pointer; border-radius: 10px; padding: 2px 8px; display: inline-flex; align-items: center; } .sg-h .sopen:hover { background: var(--ds-soft); } .sg-h .sopen:focus-visible { outline: 2px solid var(--ds-ink); }
 .sg-h small { font-size: 12px; font-weight: 600; color: var(--ds-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sg-h small.soffc { color: #8a6a1e; }
-.sg-h .snm { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; }
-.sg-g { position: sticky; left: 0; z-index: 4; background: #fff; grid-row: 2; grid-column: 1; height: var(--H); }
-.sg-g time { position: absolute; right: 12px; transform: translateY(7px); font-size: 13.5px; font-weight: 600; color: #4d4a44; font-variant-numeric: tabular-nums; }
+.sg-h .snm { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15.5px; font-weight: 800; background: var(--tint); border-radius: 15px; padding: 4px 12px 4px 10px; box-sizing: border-box; }
+.sg-h .snm .sdot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; }
+.sg-h small { margin-top: 2px; }
+.sg-g { position: sticky; left: 0; z-index: 4; background: #fafaf8; border-right: 1px solid #e3e0d9; grid-row: 2; grid-column: 1; height: var(--H); }
+.sg-g time { position: absolute; right: 12px; transform: translateY(7px); font-size: 14px; font-weight: 700; color: #34322e; font-variant-numeric: tabular-nums; }
 .sg-l { grid-row: 2; grid-column: 2 / -1; position: relative; height: var(--H); pointer-events: none; z-index: 0; }
-.sg-l .hl { position: absolute; left: 0; right: 0; border-top: 1px solid #e9e7e1; }
-.sg-l .hl.h { border-top: 1px dashed #f0eee9; }
-.slane { grid-row: 2; position: relative; height: var(--H); border-left: 1px solid var(--ds-line); z-index: 1; min-width: 0; }
+.sg-l .hl { position: absolute; left: 0; right: 0; border-top: 1px solid #dfdcd4; }
+.sg-l .hl.h { border-top: 1px dashed #ebe8e1; }
+.slane { grid-row: 2; position: relative; height: var(--H); border-left: 1px solid #e3e0d9; z-index: 1; min-width: 0; }
 .slane[data-ok="1"] { cursor: pointer; }
 .slane.off { background: rgba(236, 235, 232, .78); cursor: default; }
 .slane .sna { position: absolute; left: 0; right: 0; background: rgba(240, 239, 236, .8); pointer-events: none; }
@@ -654,6 +657,7 @@ main.ds { container: dsmain / inline-size; }
 .slane.today ~ .slane.today .snow i { display: none; }
 /* 일정 카드: 유형 색(연한 배경) + 차콜 왼쪽 선. 회원명/일정명 · 시작–종료 · 유형 배지 · 수업일지 상태(✓ 완료 / 주황 점 미작성) */
 .sc { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 9px; border-left: 3px solid var(--ds-ink); padding: 5px 8px 4px 9px; overflow: hidden; color: var(--ds-ink); background: #f3f0ea; font-size: 13px; line-height: 1.35; min-width: 0; }
+.sc.cc:not(.t-cx):not(.t-meet) { border-left-color: var(--c); border-left-width: 4px; }   /* 전체: 왼쪽 선 = 강사 지정 색 (유형 배지는 그대로) */
 .sc.click { cursor: pointer; } .sc.click:hover { box-shadow: 0 0 0 1.5px rgba(33, 33, 36, .35) inset; } .sc:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
 .sc { container-type: inline-size; }
 @container (max-width: 118px) { .sc .tb { display: none; } }
@@ -2882,8 +2886,13 @@ const S_PAL = [['#aa91dd', '#e9dffd'], ['#68bc98', '#cef6e2'], ['#ee9986', '#ffd
 const sPair = code => {
   let k = PX.staff.findIndex(x => x.code === code); if (k < 0) k = PX.staff.findIndex(x => x.code === 'admin');
   if (k < 0) return ['#8a97a0', '#eef0f1'];
-  const c = PX.staff[k].color, pal = PX.palette || [];
-  return (c && (S_PAL.find(p => p[0] === String(c).toLowerCase()) || S_PAL[pal.indexOf(c)])) || S_PAL[k % S_PAL.length];
+  const c = PX.staff[k].color, pal = PX.palette || [], of = x => x && (S_PAL.find(p => p[0] === String(x).toLowerCase()) || S_PAL[pal.indexOf(x)]);
+  if (of(c)) return of(c);
+  // [12-21] 색을 아직 안 정한 강사(대표 등): 예전처럼 강사 순서 색(모바일과 같음)을 쓰되, 그 색을 다른 강사가 지정해 쓰고 있으면(대표·민지 같은 보라) 남는 색으로
+  const used = PX.staff.map(x => of(x.color)).filter(Boolean), auto = {};
+  PX.staff.forEach((x, i) => { if (!of(x.color) && !used.includes(S_PAL[i % S_PAL.length])) { auto[i] = S_PAL[i % S_PAL.length]; used.push(auto[i]); } });
+  PX.staff.forEach((x, i) => { if (!of(x.color) && !auto[i]) { auto[i] = S_PAL.find(p => !used.includes(p)) || S_PAL[i % S_PAL.length]; used.push(auto[i]); } });
+  return auto[k];
 };
 const sColor = code => sPair(code)[0];
 const sTone = code => { const p = sPair(code); return `--c:${p[0]};--tint:${p[1]}`; };
@@ -3006,10 +3015,10 @@ function sCard(b, o) {
   const h = Math.max(22, len * S_HH / 60 - 3), tiny = h < 44;
   const mark = done ? `<i class="slg ok" title="수업일지 작성 완료" aria-label="수업일지 작성 완료">${S_IC.ok}</i>` : miss ? '<i class="slg miss" title="수업일지 미작성" aria-label="수업일지 미작성"></i>' : '';
   const tip = `${b.time}–${sEnd(b)} ${sName(b)} · ${ty}${o.who ? ' · ' + staffName(b.coach) : ''}${b.series ? ' · 반복' : ''}${st ? ' · ' + st : ''}${x && (x.code || x.why) ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : ''}${done ? ' · 수업일지 작성 완료' : miss ? ' · 수업일지 미작성' : ''}${b.note ? ' · ' + b.note : ''}`;
-  const pos = `top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
+  const pos = `${o.who || o.cc ? sTone(b.coach) + ';' : ''}top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
-  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
+  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'}${o.who || o.cc ? ' cc' : ''}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
     <div class="r1"><b>${dot}${esc(sName(b))}</b><span class="tb">${esc(ty)}</span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
@@ -3034,7 +3043,7 @@ function sGrid(cols, V, cw) {
     let free = '';
     if (sFreeOn && !off && d >= V.td) free = sFree(c.codes, d).map(([fa, fe]) => [isT ? Math.max(fa, Math.ceil(V.nm / 30) * 30) : fa, fe]).filter(([fa, fe]) => fe - fa >= 30).map(([fa, fe]) => `<div class="sfree" style="top:${y(fa) + 1}px;height:${y(fe) - y(fa) - 2}px"${c.ok ? ` data-act="schedNew" data-d="${d}" data-t="${sClock(fa)}" data-c="${esc(c.coach || '')}" role="button" tabindex="0"` : ''} title="빈 시간 ${sClock(fa)}–${sClock(fe)}"><span>빈 시간 ${sClock(fa)}–${sClock(fe)}</span></div>`).join('');
     const offL = off ? `<div class="soff"><div>${S_IC.cal}<b>휴무</b>${off.label ? `<small>${esc(off.label)}</small>` : ''}</div></div>` : '';
-    return `<div class="slane${off ? ' off' : ''}${isT ? ' today' : ''}" style="grid-column:${ci + 2}" data-act="schedSlot" data-d="${d}" data-c="${esc(c.coach || '')}" data-o="${oa}-${oe}" data-b="${busy}" data-ok="${c.ok && !off ? 1 : 0}">${offL}${na}${free}${packed.map(x => x._m ? sMeetCard(x, y) : sCard(x, Object.assign({ who: c.who }, o))).join('')}${now}</div>`;
+    return `<div class="slane${off ? ' off' : ''}${isT ? ' today' : ''}" style="grid-column:${ci + 2}" data-act="schedSlot" data-d="${d}" data-c="${esc(c.coach || '')}" data-o="${oa}-${oe}" data-b="${busy}" data-ok="${c.ok && !off ? 1 : 0}">${offL}${na}${free}${packed.map(x => x._m ? sMeetCard(x, y) : sCard(x, Object.assign({ who: c.who, cc: c.cc }, o))).join('')}${now}</div>`;
   };
   return `<div class="sgrid" id="sgrid" data-s="${st}" data-e="${en}" tabindex="-1"><div class="sg" style="--n:${cols.length};--H:${H}px;--cw:${cw}px"><div class="sg-c"></div>${cols.map((c, ci) => `<div class="sg-h${c.d === V.td && !V.dayV ? ' today' : ''}" style="grid-column:${ci + 2}">${c.head}</div>`).join('')}<div class="sg-g">${times}</div><div class="sg-l" aria-hidden="true">${lines}</div>${cols.map(lane).join('')}</div></div>`;
 }
@@ -3059,7 +3068,7 @@ function vSched() {
   let cols, cw;
   if (dayV) {
     const d = schedDay;
-    cols = sStaff().map(s => s.code).filter(c => codes.includes(c)).map(c => { const off = sOff(c, d), n = V.lessons.filter(b => b.coach === c).length; return { d, codes: [c], coach: c, ok: adm || c === me, off, head: `<span class="snm"><i class="sdot" style="${sTone(c)}"></i>${esc(staffName(c))}</span><small>${off ? '휴무' : '수업 ' + n + '건'}</small>` }; });
+    cols = sStaff().map(s => s.code).filter(c => codes.includes(c)).map(c => { const off = sOff(c, d), n = V.lessons.filter(b => b.coach === c).length; return { d, codes: [c], coach: c, ok: adm || c === me, off, cc: 1, head: `<span class="snm" style="${sTone(c)}"><i class="sdot"></i>${esc(staffName(c))}</span><small>${off ? '휴무' : '수업 ' + n + '건'}</small>` }; });
     cw = 168;
   } else {
     const mine = schedMode === 'mine';
