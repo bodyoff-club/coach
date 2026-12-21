@@ -2587,12 +2587,12 @@ function phBase() {   // 담당 강사 필터까지 (카드 숫자 기준)
 }
 const PH_CARD_F = { use: x => x.st === 'use', soon: x => x.soon, low: x => x.low, re: x => x.re, hold: x => x.st === 'hold', up: x => x.st === 'up' };
 function phRows(td) {
-  const base = phBase().map(c => phInfo(c, td)), q = nameKey(PH.q);
-  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && (!q || nameKey(x.c.name).includes(q)));
+  const base = phBase().map(c => phInfo(c, td)), q = PH.q;
+  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && KO.hit(q, x.c.name, memberExtra(x.c)));
   const d = phSortDef(), col = d[2], dir = d[3] === 'd' ? -1 : 1, nm = (a, b) => koCmp(a.c.name, b.c.name);
   const val = (p, q) => typeof p === 'number' ? p - q : koCmp(String(p), String(q));
   const cmp = (a, b) => { const ka = phKey(col, a), kb = phKey(col, b); return ka[0] - kb[0] || dir * val(ka[1], kb[1]) || (col === 'name' ? 0 : nm(a, b)); };   // 만료일: 소진 후 시작(만료일 아직 없음) 다음 종료·미등록이 끝
-  return { base, rows: rows.sort(cmp) };
+  return { base, rows: KO.order(rows.sort(cmp), q, x => x.c.name, x => memberExtra(x.c)) };
 }
 const PH_BADGE = { use: ['ok', '이용 중'], hold: ['gray', '홀딩'], up: ['gray', '이용 예정'], none: ['gray', '미등록'] };
 function phRowHtml(x) {
@@ -2633,8 +2633,8 @@ function phCards(base) {
   return `<div class="phcards" role="group" aria-label="수강권 현황 (누르면 그 회원만)">${PH_CARDS.map(([k, l]) => `${(n => `<button type="button" data-act="phCard" data-v="${k}" aria-pressed="${PH.card === k}"${n ? '' : ' class="zero"'}><span>${l}</span><b>${n}명</b></button>`)(base.filter(PH_CARD_F[k]).length)}`).join('')}</div>`;
 }
 function phPicker() {   // ＋ 수강권 등록: 회원 고르기 → 기존 등록 화면
-  const q = nameKey(PH.pickQ), td = todayISO();
-  const L = phBase().filter(c => canPass(c, 'new') && (!q || nameKey(c.name).includes(q))).sort((a, b) => koCmp(a.name, b.name)).slice(0, 60);
+  const q = PH.pickQ, td = todayISO();
+  const L = KO.order(phBase().filter(c => canPass(c, 'new') && KO.hit(q, c.name, memberExtra(c))).sort((a, b) => koCmp(a.name, b.name)), q, c => c.name, memberExtra).slice(0, 60);
   return L.length ? L.map(c => { const x = phInfo(c, td); return `<button type="button" class="phpk" data-act="phPick" data-id="${esc(c._id)}"><b>${esc(c.name)}</b><span class="muted small">${esc(staffName(ownerCode(c)))}</span><span class="sp"></span><span class="small">${x.cur ? esc(pName(x.cur)) + ' · 잔여 ' + x.u.left + '회' : x.st === 'end' ? '종료' : '수강권 없음'}</span></button>`; }).join('') : '<p class="muted small" style="margin:6px 2px">해당하는 회원이 없어요</p>';
 }
 function passExtra(c) {   // 차감 대기·미연결 수업 (회원 상세 '수강권' 탭과 같은 내용)
@@ -3429,12 +3429,12 @@ function sPassLine(cid) {   // 회원 바로 아래 한 줄
 const sLinked = () => !!S_LINK[SF.type || '정규'] && !!SF.cid && !String(SF.cid).startsWith('L:');
 const sCntMode = () => sLinked() ? (SF.cntMode || 'all') : 'num';
 function sMemberOpts(type, cid, q) {
-  const adm = isAdminView(), qq = String(q || '').replace(/\s/g, '');
+  const adm = isAdminView();
   const hint = adm && SF && SF.coach ? SF.coach : '', hf = c => hint && ownerCode(c) === hint ? 0 : 1;   // [12-21] 강사 칸에서 열면 그 강사 담당 회원 먼저
   const pool = (adm ? D.clients.filter(c => !c.heldAsLead) : D.clients.filter(c => ME && ownerCode(c) === ME.slot && !c.heldAsLead)).slice().sort((x, y) => hf(x) - hf(y) || x.name.localeCompare(y.name));
   const leads = type === '체험' ? PX.leads.filter(l => !l.clientId && (adm || (ME && l.owner === ME.slot))) : [];
-  const hit = n => !qq || String(n).replace(/\s/g, '').includes(qq);
-  return '<option value="">' + (leads.length ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + pool.filter(c => hit(c.name) || c._id === cid).map(c => `<option value="${esc(c._id)}"${c._id === cid ? ' selected' : ''}>${esc(c.name)}${adm && ownerCode(c) !== (ME && ME.slot) ? ' · ' + esc(staffName(ownerCode(c))) : ''}</option>`).join('') + leads.filter(l => hit(l.name) || 'L:' + l._id === cid).map(l => `<option value="L:${esc(l._id)}"${'L:' + l._id === cid ? ' selected' : ''}>${esc(l.name)} · 상담 회원${adm ? ' · ' + esc(staffName(l.owner)) : ''}</option>`).join('');
+  const hit = (n, c) => KO.hit(q, n, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
+  return '<option value="">' + (leads.length ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + KO.order(pool.filter(c => hit(c.name, c) || c._id === cid), q, c => c.name, memberExtra).map(c => `<option value="${esc(c._id)}"${c._id === cid ? ' selected' : ''}>${esc(c.name)}${adm && ownerCode(c) !== (ME && ME.slot) ? ' · ' + esc(staffName(ownerCode(c))) : ''}</option>`).join('') + KO.order(leads.filter(l => hit(l.name, null) || 'L:' + l._id === cid), q, l => l.name).map(l => `<option value="L:${esc(l._id)}"${'L:' + l._id === cid ? ' selected' : ''}>${esc(l.name)} · 상담 회원${adm ? ' · ' + esc(staffName(l.owner)) : ''}</option>`).join('');
 }
 function sCoachNote() {   // [12-21] 강사 칸에서 연 새 일정: 수업은 회원 담당 강사 일정으로 들어가요 (서버 규칙 그대로)
   if (!SF || !SF.coach || !isAdminView() || (SF.type || '정규') === '개인일정') return '';
@@ -3700,6 +3700,39 @@ const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종�
 const LIST_RISK = { danger: 0, warn: 1, ok: 2, none: 3 };   // 주의 > 관찰 > 양호 > 미입력
 const koCmp = (() => { try { return new Intl.Collator('ko', { numeric: true }).compare; } catch (_) { return (a, b) => String(a).localeCompare(String(b)); } })();
 const nameKey = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+/* KOSEARCH BEGIN — [12-21] 회원 검색 공통 (PC·모바일 같은 코드. 원본 team/shared/kosearch.js, 시험 tools/e2e/ko-search.js 가 세 곳이 같은지 확인해요)
+   · 초성만 입력(ㄱㅅㅎ·ㄲㄷ 등, 쌍자음 포함) → 이름 초성과 비교
+   · 그 밖의 입력 → 이름 부분 문자열 (띄어쓰기·대소문자 무시). 한글 섞인 초성('강ㅅ') 같은 입력도 이 방식으로
+   · 겹자음(ㄳ·ㄺ…): 부분 문자열로 찾고, 풀어 쓴 초성(ㄳ → ㄱㅅ)으로도 찾아요 (윈도우 한글 입력기는 ㄱ·ㅅ 을 이어 치면 ㄳ 으로 합쳐요)
+   · 숫자(-·공백 무시) → 연락처·회원번호 숫자에서도 찾기 (3자리 이상은 부분 일치, 1~2자리는 회원번호 정확 일치만)
+   · 순위: 정확 일치 0 > 앞부분 일치 1 > 가운데 포함 2, 없으면 -1. KO.order 는 순위로만 다시 세우고 같은 순위끼리는 기존 정렬 그대로(안정 정렬) */
+const KO = (() => {
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', CHO_SET = new Set(CHO);
+  const norm = s => String(s == null ? '' : s).normalize('NFC').toLowerCase().replace(/\s+/g, '');
+  const cho = s => Array.from(norm(s), ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[(c / 588) | 0] : ch; }).join('');
+  const isCho = q => q.length > 0 && Array.from(q).every(ch => CHO_SET.has(ch));
+  const PAIR = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+  const at = (hay, q) => !hay ? -1 : hay === q ? 0 : hay.startsWith(q) ? 1 : hay.includes(q) ? 2 : -1;
+  const best = (a, b) => a < 0 ? b : b < 0 ? a : Math.min(a, b);
+  const rank = (query, name, extra) => {
+    const q = norm(query);
+    if (!q) return 0;
+    let r = isCho(q) ? at(cho(name), q) : at(norm(name), q);
+    if (r < 0 && /[ㄳㄵㄶㄺ-ㅀㅄ]/.test(q)) { const x = Array.from(q, ch => PAIR[ch] || ch).join(''); if (isCho(x)) r = at(cho(name), x); }
+    const dq = q.replace(/[-.()+]/g, '');
+    if (/^\d+$/.test(dq)) (Array.isArray(extra) ? extra : [extra]).forEach(x => { const d = String(x == null ? '' : x).replace(/\D/g, ''); r = best(r, dq.length >= 3 ? at(d, dq) : d === dq ? 0 : -1); });   // 1~2자리는 회원번호 정확 일치만
+    return r;
+  };
+  const hit = (query, name, extra) => rank(query, name, extra) >= 0;
+  const order = (list, query, nameOf, extraOf) => {
+    if (!norm(query)) return list;
+    return list.map((x, k) => [x, rank(query, nameOf(x), extraOf ? extraOf(x) : null), k]).map(a => (a[1] < 0 && (a[1] = 9), a)).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(a => a[0]);   // 거르지는 않아요(안 맞는 건 맨 끝): 거르기는 KO.hit
+  };
+  return { norm, cho, isCho, rank, hit, order };
+})();
+/* KOSEARCH END */
+// 회원 검색에서 숫자로도 찾는 값: 연락처(있으면)·회원앱 회원번호 (이미 받은 데이터만)
+const memberExtra = c => !c ? [] : [c.phone, c.tel, c.contact, ((D.creds || []).find(x => x._id === c._id) || {}).memberNo];
 /* 회원 상태 (PC·모바일 같은 규칙, 12-18): 진행중 = 이용 중·홀딩 중 수강권 / 예정 = 예정 수강권만 / 종료 = 수강권이 모두 끝남, 또는 수강권 없이 수동 종료(clients.closed {date, by})
    / 미등록 = 수강권 없음 + 수동 종료 아님. 이용 중·예정 수강권이 생기면 수동 종료보다 수강권이 우선해요 (closed 는 지우지 않아요) */
 const memberState = c => { const id = c._id; return liveOf(id).length ? '진행중' : upOf(id).length ? '예정' : passesOf(id).length ? '종료' : c.closed ? '종료' : '미등록'; };
@@ -3711,7 +3744,7 @@ const listFilterOk = c => {
   if (f[2] === 'type') return typeLabel(c) === f[0];
   return !TEAMX.off && memberState(c) === f[0];
 };
-const listSearchOk = c => { const q = nameKey(listQ); return !q || nameKey(c.name).includes(q); };
+const listSearchOk = c => KO.hit(listQ, c.name, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
 /* [12-20] 정렬: 상단 '정렬' 드롭다운 = 표 머리글 클릭 (같은 값 listSort 하나). 머리글을 누를 때마다 방향이 바뀌고, 다른 칸을 누르면 그 칸의 첫 방향부터.
    값이 없는 회원(수면 미입력·이용 중/예정 수강권 없음)은 방향과 상관없이 맨 끝, 같은 값끼리는 가나다순 */
 const LIST_SORTS = [   // [값, 드롭다운 이름, 머리글 칸, 방향 'a'·'d']
@@ -3959,7 +3992,8 @@ const sexPick = (dn, cur) => `<div class="flab-w"><span class="flab">성별</spa
 // 상담 회원 요약·표 (담당 코치 + 이름 검색, 가나다순). 이미 받은 데이터만 써요
 function vLeadParts() {
   const td = todayISO(), all = visLeads(), total = all.length, adm = isAdminView();
-  const rows = all.filter(r => { const q = nameKey(listQ); return !q || nameKey(r.name).includes(q); }).sort((a, b) => koCmp(a.name, b.name));
+  const leadExtra = r => [r.l && r.l.phone].concat(r.c ? memberExtra(r.c) : []);
+  const rows = KO.order(all.filter(r => KO.hit(listQ, r.name, leadExtra(r))).sort((a, b) => koCmp(a.name, b.name)), listQ, r => r.name, leadExtra);
   const nextTrial = r => r.l ? sAll().filter(b => b.leadId === r.l._id && !b.clientId && b.date >= td).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] : null;
   const withTrial = rows.filter(r => nextTrial(r)).length;
   const sum = `<div class="sum"><div><span class="muted small">상담 회원</span><b>${total}명</b></div><div><span class="muted small">체험 예약 있음</span><b>${withTrial}</b></div><div><span class="muted small">표시 인원</span><b>${rows.length}${rows.length !== total ? `<span class="muted small" style="font-weight:400"> / ${total}명</span>` : '명'}</b></div></div>`;
@@ -3985,7 +4019,7 @@ function vListParts() {
   const nmap = {}; D.notes.filter(n => n.date === listDate).forEach(n => { nmap[n.clientId] = n; });
   const vis = visClients(), total = vis.length;
   const filtered = vis.filter(listFilterOk).map(c => ({ c, s: stat(c._id) }));
-  const base = filtered.filter(r => listSearchOk(r.c)), rows = base.filter(r => !listStat || r.s.k === listStat).sort(listSortFn);   // [12-21] listStat = 오늘의 컨디션 숫자를 눌러 고른 상태
+  const base = filtered.filter(r => listSearchOk(r.c)), rows = KO.order(base.filter(r => !listStat || r.s.k === listStat).sort(listSortFn), listQ, r => r.c.name, r => memberExtra(r.c));   // [12-21] listStat = 오늘의 컨디션 숫자를 눌러 고른 상태
   const trs = rows.map(({ c, s }) => {
     const nt = nmap[c._id];
     const ntTxt = nt ? [nt.match ? nt.matchTitle : '', nt.text].filter(Boolean).join(' · ') : '';
@@ -4600,12 +4634,13 @@ function vApp() {
   if (APPL.off) return head + '<div class="panel empty"><strong>지금 연결된 서버에는 회원앱 이용 관리가 없어요</strong>새 Firebase 서버에서 쓸 수 있어요.</div>';
   const G = { all: () => true, grace: x => x.st === 'grace', stop: x => x.blocked && x.st !== 'lead', hold: x => x.st === 'hold', nono: x => !x.memberNo && x.st !== 'lead', off: x => !x.notify && x.st !== 'lead' };
   const N = [['all', '전체'], ['grace', '유예 중'], ['stop', '정지'], ['hold', '홀딩'], ['nono', '미발급'], ['off', '알림 꺼짐']];
-  const q = appQ.trim().toLowerCase();
+  const q = appQ;
   const L = appSorted(APPL.list);
   const sel = appSel ? D.clients.find(x => x._id === appSel) : null;
   if (appSel && !sel) appSel = null;
   const graceEndTd = x => x.st === 'grace' ? (x.refundWait ? '<span class="muted">환불 처리 후</span>' : esc(x.graceEnd)) : x.st === 'expired' && x.graceEnd ? '<span class="muted">' + esc(x.graceEnd) + ' (지남)</span>' : '<span class="muted">—</span>';
-  const rows = L.filter(G[appFilter] || G.all).filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td class="appst">${appChip(appStView(x))}</td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td class="appd">${x.end ? esc(x.end) : '<span class="muted">—</span>'}</td><td class="appd">${graceEndTd(x)}</td><td class="c-dev">${x.memberNo ? (x.pushDevices ? x.pushDevices + '대' : '<span class="muted">없음</span>') : '<span class="muted">—</span>'}</td><td class="appst">${appChip(appNotiView(x))}</td><td class="phgo" aria-hidden="true">›</td></tr>`).join('');
+  const appExtra = x => [x.memberNo].concat(memberExtra(D.clients.find(c => c._id === x.clientId)));
+  const rows = KO.order(L.filter(G[appFilter] || G.all).filter(x => KO.hit(q, x.name, appExtra(x))), q, x => x.name, appExtra).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td class="appst">${appChip(appStView(x))}</td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td class="appd">${x.end ? esc(x.end) : '<span class="muted">—</span>'}</td><td class="appd">${graceEndTd(x)}</td><td class="c-dev">${x.memberNo ? (x.pushDevices ? x.pushDevices + '대' : '<span class="muted">없음</span>') : '<span class="muted">—</span>'}</td><td class="appst">${appChip(appNotiView(x))}</td><td class="phgo" aria-hidden="true">›</td></tr>`).join('');
   const qUi = `<span class="listq">${DSI.search}<input type="search" id="appQ" value="${esc(appQ)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"></span>`;
   const list = `<div class="panel scroll" style="padding:0">${rows ? `<table class="grid phgrid appgrid"><thead><tr>${APP_COLS.map(([c, l]) => appTh(c, l)).join('')}<th class="c-dev">알림 기기</th><th>정기 알림</th><th class="phgo"><span class="sr">상세</span></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
   const tool = `<div class="bar ltool apptool"><div class="appf" role="group" aria-label="회원앱 상태 필터">${N.map(([k, l]) => `<button type="button" class="btn small${appFilter === k ? ' primary' : ''}" data-act="appFilter" data-v="${k}" aria-pressed="${appFilter === k}">${l} <span class="n">${L.filter(G[k]).length}</span></button>`).join('')}</div><span class="sp"></span>${qUi}<button class="btn small" data-act="appRefresh">새로고침</button></div>`;

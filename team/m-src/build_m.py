@@ -82,6 +82,11 @@ js = sub1("(x===p?.history[0]?.stage?'selected':'')", "(x===stageNow(p?.history[
 # 상담일: '체험 PT 예정'이면 체험 예약일(앞으로의 날짜, 1년 안)도 고를 수 있어요. 보류는 오늘까지 (서버도 같은 규칙)
 js = sub1("<label>상담일<input type=date required name=date max=\"'+D+'\" value=\"'+D+'\"></label>", "<label>상담일<input type=date required name=date max=\"'+add(D,365)+'\" value=\"'+D+'\"></label>", js)
 js = sub1("placeholder=\"운동 목표, 희망 시간, 체험 내용\"></textarea></label><button class=btn>상담 기록 저장</button>", "placeholder=\"운동 목표, 희망 시간, 체험 내용\"></textarea></label><small class=muted style=\"display:block;margin:-4px 0 10px\">체험 PT 예정이면 체험 예약일(앞으로의 날짜)로 저장할 수 있어요. 수업 뒤 등록하지 않으면 보류로 기록하고, 등록하면 수강 회원 전환을 눌러 주세요.</small><button class=btn>상담 기록 저장</button>", js)
+# [12-21 진우님] 회원 검색 = 초성(ㄱㅅㅎ·쌍자음)·부분 문자열·연락처/회원번호 숫자, 정확·앞부분 일치 먼저 (team.js 의 공통 KO, PC 와 같은 코드)
+js = sub1("const searched=q?base.filter(i=>names[i].includes(q)):base;", "const searched=q?KO.order(base.filter(i=>KO.hit(q,names[i],[people[i].number])),q,i=>names[i],i=>[people[i].number]):base;", js)
+js = sub1("list(orderedMembers(visible))", "list(KO.order(orderedMembers(visible),q,i=>names[i],i=>[people[i].number]))", js)
+js = sub1("let ls=prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&names[i].includes(q))", "let ls=KO.order(prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&KO.hit(q,names[i])),q,i=>names[i])", js)
+js = sub1("staffIds().filter(i=>names[i].includes(v.trim()))", "KO.order(staffIds().filter(i=>KO.hit(v,names[i],[people[i].number])),v,i=>names[i])", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 

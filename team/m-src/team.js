@@ -4,6 +4,38 @@
    강사 설정·이관·상담은 TeamApp.gs 요청(t…)으로 보내요. */
 (function () {
   'use strict';
+  /* KOSEARCH BEGIN — [12-21] 회원 검색 공통 (PC·모바일 같은 코드. 원본 team/shared/kosearch.js, 시험 tools/e2e/ko-search.js 가 세 곳이 같은지 확인해요)
+     · 초성만 입력(ㄱㅅㅎ·ㄲㄷ 등, 쌍자음 포함) → 이름 초성과 비교
+     · 그 밖의 입력 → 이름 부분 문자열 (띄어쓰기·대소문자 무시). 한글 섞인 초성('강ㅅ') 같은 입력도 이 방식으로
+     · 겹자음(ㄳ·ㄺ…): 부분 문자열로 찾고, 풀어 쓴 초성(ㄳ → ㄱㅅ)으로도 찾아요 (윈도우 한글 입력기는 ㄱ·ㅅ 을 이어 치면 ㄳ 으로 합쳐요)
+     · 숫자(-·공백 무시) → 연락처·회원번호 숫자에서도 찾기 (3자리 이상은 부분 일치, 1~2자리는 회원번호 정확 일치만)
+     · 순위: 정확 일치 0 > 앞부분 일치 1 > 가운데 포함 2, 없으면 -1. KO.order 는 순위로만 다시 세우고 같은 순위끼리는 기존 정렬 그대로(안정 정렬) */
+  const KO = (() => {
+    const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', CHO_SET = new Set(CHO);
+    const norm = s => String(s == null ? '' : s).normalize('NFC').toLowerCase().replace(/\s+/g, '');
+    const cho = s => Array.from(norm(s), ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[(c / 588) | 0] : ch; }).join('');
+    const isCho = q => q.length > 0 && Array.from(q).every(ch => CHO_SET.has(ch));
+    const PAIR = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+    const at = (hay, q) => !hay ? -1 : hay === q ? 0 : hay.startsWith(q) ? 1 : hay.includes(q) ? 2 : -1;
+    const best = (a, b) => a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    const rank = (query, name, extra) => {
+      const q = norm(query);
+      if (!q) return 0;
+      let r = isCho(q) ? at(cho(name), q) : at(norm(name), q);
+      if (r < 0 && /[ㄳㄵㄶㄺ-ㅀㅄ]/.test(q)) { const x = Array.from(q, ch => PAIR[ch] || ch).join(''); if (isCho(x)) r = at(cho(name), x); }
+      const dq = q.replace(/[-.()+]/g, '');
+      if (/^\d+$/.test(dq)) (Array.isArray(extra) ? extra : [extra]).forEach(x => { const d = String(x == null ? '' : x).replace(/\D/g, ''); r = best(r, dq.length >= 3 ? at(d, dq) : d === dq ? 0 : -1); });   // 1~2자리는 회원번호 정확 일치만
+      return r;
+    };
+    const hit = (query, name, extra) => rank(query, name, extra) >= 0;
+    const order = (list, query, nameOf, extraOf) => {
+      if (!norm(query)) return list;
+      return list.map((x, k) => [x, rank(query, nameOf(x), extraOf ? extraOf(x) : null), k]).map(a => (a[1] < 0 && (a[1] = 9), a)).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(a => a[0]);   // 거르지는 않아요(안 맞는 건 맨 끝): 거르기는 KO.hit
+    };
+    return { norm, cho, isCho, rank, hit, order };
+  })();
+  /* KOSEARCH END */
+  window.KO = KO;   // v37 화면 코드(회원 목록·상담·수업 추가)도 같은 검색을 써요
   const API = String(window.TEAM_API || '');
   const PASS_KEY = 'teamPass';
   const T = window.TEAM = { api: API, today: '', role: '', slot: '', gen: 1, adminIdx: 0, siteUrl: '', staff: [], codes: [], cIdx: {}, raw: null, prev: null, busy: 0 };
@@ -361,7 +393,7 @@
     logged = b => b.i >= 0 && !!data[b.i] && data[b.i].l.some(x => x.d === b.d && !!x.kind);
     W.overlayRows = d => slots.filter(b => b.d === d && !b.past).map(b => Object.assign({}, b, { name: b.i >= 0 ? names[b.i] : b.name })).filter(b => selected.has(b.coach)).map(b => Object.assign({}, b, { a: toMin(b.time), end: toMin(b.time) + b.len })).sort((a, b) => a.a - b.a || a.coach - b.coach);
     // 회원 고르기: 강사 = 본인 담당 회원, 대표 = 모든 회원 (대신 등록하면 처리자로 남아요)
-    W.optionsFor = (v = '', sel = -1) => '<option value="">회원 선택</option>' + (admin ? ids : staffIds()).filter(i => people[i] && !people[i].gone && !people[i].prospect && names[i].includes(String(v).trim())).map(i => '<option value="' + i + '" ' + (sel === i ? 'selected' : '') + '>' + esc(names[i]) + ' · ' + (admin && people[i].coach !== me() ? crew[people[i].coach] + ' · ' : '') + people[i].kind + ' ' + (people[i].number || '') + '</option>').join('');
+    W.optionsFor = (v = '', sel = -1) => '<option value="">회원 선택</option>' + KO.order((admin ? ids : staffIds()).filter(i => people[i] && !people[i].gone && !people[i].prospect && KO.hit(v, names[i], [people[i].number])), v, i => names[i], i => [people[i].number]).map(i => '<option value="' + i + '" ' + (sel === i ? 'selected' : '') + '>' + esc(names[i]) + ' · ' + (admin && people[i].coach !== me() ? crew[people[i].coach] + ' · ' : '') + people[i].kind + ' ' + (people[i].number || '') + '</option>').join('');
     // 대표: 스케줄 도구에 '운영 시간'
     const cal = W.calendarPage;
     W.calendarPage = () => { const h = cal(); return admin ? h.replace('＋ 센터 회의</button>', '＋ 센터 회의</button>' + bt('운영 시간', 'TEAM.hoursPanel()')) : h; };
@@ -394,7 +426,7 @@
       panel(crew[b.coach] + ' · 일정', box('<b>' + esc(b.type === '개인일정' && !b.title ? '개인일정' : lbl(b)) + chip(b) + '</b><p>' + chosen + '<br>' + b.time + ' – ' + clock(b.end) + ' · ' + b.len + '분' + (b.state === '노쇼' ? '<br>당일 취소·노쇼 처리됨' : '') + '</p>') + (T.rsLine ? T.rsLine(b.raw) : '') + (ok ? bt('일정 수정', 'booking(' + b.id + ')', 'btn') + bt('취소 · 삭제', 'TEAM.cancelPanel(' + b.id + ')', 'btn cancelBooking') : '<small>다른 코치의 일정은 조회만 가능해요.</small>'));
     };
     // 회원 고르기: 강사 = 본인 담당, 대표 = 전체 · 체험이면 상담 회원도
-    W.optionsFor = (v = '', sel = -1) => '<option value="">' + (T.bkType === '체험' ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + (admin ? ids : ids.filter(i => own(i) === me())).concat(T.bkType === '체험' || isLead(sel) ? people.map((x, i) => i).filter(i => isLead(i) && (admin || people[i].coach === me())) : []).filter(i => people[i] && !people[i].gone && (!people[i].prospect || T.bkType === '체험' || sel === i) && names[i].includes(String(v).trim())).map(i => '<option value="' + i + '" ' + (sel === i ? 'selected' : '') + '>' + esc(names[i]) + ' · ' + (admin && people[i].coach !== me() ? crew[people[i].coach] + ' · ' : '') + (people[i].prospect ? '상담 회원' : people[i].kind + ' ' + (people[i].number || '')) + '</option>').join('');
+    W.optionsFor = (v = '', sel = -1) => '<option value="">' + (T.bkType === '체험' ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + KO.order((admin ? ids : ids.filter(i => own(i) === me())).concat(T.bkType === '체험' || isLead(sel) ? people.map((x, i) => i).filter(i => isLead(i) && (admin || people[i].coach === me())) : []).filter(i => people[i] && !people[i].gone && (!people[i].prospect || T.bkType === '체험' || sel === i) && KO.hit(v, names[i], [people[i].number])), v, i => names[i], i => [people[i].number]).map(i => '<option value="' + i + '" ' + (sel === i ? 'selected' : '') + '>' + esc(names[i]) + ' · ' + (admin && people[i].coach !== me() ? crew[people[i].coach] + ' · ' : '') + (people[i].prospect ? '상담 회원' : people[i].kind + ' ' + (people[i].number || '')) + '</option>').join('');
     const typeState = f => {
       const t = (f.querySelector('[name=type]:checked') || {}).value || '정규', priv = t === '개인일정', sel = f.elements.member, q = f.querySelector('input[type=search]');
       T.bkType = t;
