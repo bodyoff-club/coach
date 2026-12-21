@@ -4563,6 +4563,23 @@ function appHelp() {
     <li>정기 알림 칸은 설정이 아니라 <b>지금 실제로 가는지</b>예요: 작동 · 과제만(홀딩) · 멈춤(유예 중·정지) · 꺼짐(설정을 끔) · —(회원번호 발급 전). 알림 기기가 없으면 앱 알림함에만 쌓여요.</li>
     <li>검색·필터는 이미 받은 목록으로만 해요 (서버를 다시 읽지 않아요). 최신 상태는 '새로고침'.</li></ul></div>`;
 }
+/* [12-21 진우님] 회원앱 표 머리글 정렬 (수강권 표와 같은 방식: 누를 때마다 방향 전환, 다른 칸은 첫 방향부터, 값 없는 줄은 늘 끝, 같은 값은 가나다순)
+   처음 열면 예전 기본 순서(정지 끝·유예 먼저·이름순), 머리글을 누른 뒤부터 그 칸 기준. 이미 받은 목록으로만 정렬 (서버 요청 없음) */
+let appSort = { col: '', dir: 'a' };
+const APP_COLS = [['name', '회원명'], ['st', '이용 상태'], ['no', '회원번호'], ['end', '수강 종료일'], ['grace', '유예 종료일']];
+const APP_ST_ORD = { '이용 중': 0, '이용 예정': 1, '홀딩 중': 2, '유예 중': 3, '발급 전': 4, '정지': 5, '상담 회원': 6 };
+const appGraceEnd = x => x.st === 'grace' && !x.refundWait ? x.graceEnd || '' : x.st === 'expired' ? x.graceEnd || '' : '';
+const appKey = (col, x) => col === 'st' ? (APP_ST_ORD[appStView(x).label] ?? 9) : col === 'no' ? (x.memberNo ? (isNaN(+x.memberNo) ? x.memberNo : +x.memberNo) : null) : col === 'end' ? x.end || null : col === 'grace' ? appGraceEnd(x) || null : x.name;
+function appSorted(L) {
+  if (!appSort.col) return L.slice().sort((a, b) => (a.blocked - b.blocked) || ((b.st === 'grace') - (a.st === 'grace')) || koCmp(a.name, b.name));
+  const col = appSort.col, k = appSort.dir === 'd' ? -1 : 1;
+  return L.slice().sort((a, b) => { const x = appKey(col, a), y = appKey(col, b);
+    if (x === null || y === null) return x === y ? koCmp(a.name, b.name) : x === null ? 1 : -1;   // 값 없음 = 방향과 상관없이 끝
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : koCmp(String(x), String(y));
+    return c ? c * k : koCmp(a.name, b.name); });
+}
+const appTh = (col, label) => { const on = appSort.col === col, up = on && appSort.dir === 'a';
+  return `<th class="sortth${on ? ' on' : ''}" aria-sort="${on ? (up ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="appSortTh" data-v="${col}" title="${on ? '누르면 반대로' : '눌러서 정렬'}">${label}<span class="sorti" aria-hidden="true">${on ? (up ? '▲' : '▼') : '↕'}</span></button></th>`; };
 function vApp() {
   if (TEAMX.off) return '<div class="panel empty"><strong>회원앱 현황은 새 서버에서 써요</strong></div>';
   if (!APPL) { setTimeout(appListLoad, 0); APPL = { loading: true, list: [] }; }
@@ -4573,13 +4590,13 @@ function vApp() {
   const G = { all: () => true, grace: x => x.st === 'grace', stop: x => x.blocked && x.st !== 'lead', hold: x => x.st === 'hold', nono: x => !x.memberNo && x.st !== 'lead', off: x => !x.notify && x.st !== 'lead' };
   const N = [['all', '전체'], ['grace', '유예 중'], ['stop', '정지'], ['hold', '홀딩'], ['nono', '미발급'], ['off', '알림 꺼짐']];
   const q = appQ.trim().toLowerCase();
-  const L = APPL.list.slice().sort((a, b) => (a.blocked - b.blocked) || ((b.st === 'grace') - (a.st === 'grace')) || a.name.localeCompare(b.name));
+  const L = appSorted(APPL.list);
   const sel = appSel ? D.clients.find(x => x._id === appSel) : null;
   if (appSel && !sel) appSel = null;
   const graceEndTd = x => x.st === 'grace' ? (x.refundWait ? '<span class="muted">환불 처리 후</span>' : esc(x.graceEnd)) : x.st === 'expired' && x.graceEnd ? '<span class="muted">' + esc(x.graceEnd) + ' (지남)</span>' : '<span class="muted">—</span>';
   const rows = L.filter(G[appFilter] || G.all).filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<tr class="click${x.clientId === appSel ? ' sel' : ''}" data-act="appOpen" data-id="${esc(x.clientId)}"><td><b>${esc(x.name)}</b></td><td class="appst">${appChip(appStView(x))}</td><td>${x.memberNo ? esc(x.memberNo) : '<span class="muted">미발급</span>'}</td><td class="appd">${x.end ? esc(x.end) : '<span class="muted">—</span>'}</td><td class="appd">${graceEndTd(x)}</td><td class="c-dev">${x.memberNo ? (x.pushDevices ? x.pushDevices + '대' : '<span class="muted">없음</span>') : '<span class="muted">—</span>'}</td><td class="appst">${appChip(appNotiView(x))}</td><td class="phgo" aria-hidden="true">›</td></tr>`).join('');
   const qUi = `<span class="listq">${DSI.search}<input type="search" id="appQ" value="${esc(appQ)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"></span>`;
-  const list = `<div class="panel scroll" style="padding:0">${rows ? `<table class="grid phgrid appgrid"><thead><tr><th>회원명</th><th>이용 상태</th><th>회원번호</th><th>수강 종료일</th><th>유예 종료일</th><th class="c-dev">알림 기기</th><th>정기 알림</th><th class="phgo"><span class="sr">상세</span></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
+  const list = `<div class="panel scroll" style="padding:0">${rows ? `<table class="grid phgrid appgrid"><thead><tr>${APP_COLS.map(([c, l]) => appTh(c, l)).join('')}<th class="c-dev">알림 기기</th><th>정기 알림</th><th class="phgo"><span class="sr">상세</span></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty"><strong>해당하는 회원이 없어요</strong></div>'}</div>`;
   const tool = `<div class="bar ltool apptool"><div class="appf" role="group" aria-label="회원앱 상태 필터">${N.map(([k, l]) => `<button type="button" class="btn small${appFilter === k ? ' primary' : ''}" data-act="appFilter" data-v="${k}" aria-pressed="${appFilter === k}">${l} <span class="n">${L.filter(G[k]).length}</span></button>`).join('')}</div><span class="sp"></span>${qUi}<button class="btn small" data-act="appRefresh">새로고침</button></div>`;
   return `${head}${tool}
     ${sel ? (setTimeout(appHdr, 0), '') : ''}<div class="appsplit${sel ? ' on' : ''}"><div class="apptbl">${list}</div>${sel ? `<div class="appdet" id="appDetail">${appDetail(sel)}</div>` : ''}</div>`;
@@ -4599,6 +4616,7 @@ function appAction(a, t) {
       if (a === 'appGuideShare') sendText(txt); else copyToClipboard(txt).then(ok => toast(ok ? '복사했어요. 카톡 대화창에 붙여넣기 하세요' : '복사하지 못했어요. 글을 눌러 직접 복사해 주세요')); return true; }
     case 'appFilter': appFilter = v; renderAll(); return true;
     case 'appHelp': appHelpOn = !appHelpOn; renderAll(); return true;
+    case 'appSortTh': appSort = appSort.col === v ? { col: v, dir: appSort.dir === 'a' ? 'd' : 'a' } : { col: v, dir: 'a' }; renderAll(); return true;
     case 'appRefresh': APPL = null; if (appSel) delete APPST[appSel]; renderAll(); return true;
     case 'appAsk': appAsk = { cid: id, k: v }; renderAll(); return true;
     case 'appCancel': appAsk = null; renderAll(); return true;
