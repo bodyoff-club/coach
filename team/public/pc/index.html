@@ -595,11 +595,21 @@ main.ds { container: dsmain / inline-size; }
 .exsec { margin: 0 0 16px; }
 .exsec h4 { margin: 0 0 8px; font-size: 18px; font-weight: 800; color: var(--ds-ink); }
 .exsec p { margin: 0 0 4px; font-size: 15.5px; line-height: 1.65; color: #34322d; }
-.exsec p.exgain::before { content: "효과 · "; font-weight: 700; color: #8a6a00; }
 .exsteps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .exsteps li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.55; color: #2a2824; }
 .exsteps li b { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ds-soft2); display: grid; place-items: center; font-size: 14px; font-weight: 700; margin-top: -1px; }
-.exfeel { margin-top: 10px !important; font-size: 14.5px !important; color: #4a6b56 !important; }
+.exsec h4 { display: flex; align-items: center; gap: 6px; }
+.exinfo { all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 17px; font-weight: 500; color: #77736b; }
+.exinfo:hover, .exinfo[aria-expanded="true"] { color: var(--ds-ink); background: var(--ds-soft2); }
+.exinfo:focus-visible { outline: 2px solid var(--ds-ink); }
+.exhelp { background: var(--ds-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; color: #4a4740; }
+.exhelp p { font-size: 13.5px !important; color: #4a4740 !important; }
+.exsec .exdose { margin-bottom: 0; }
+.expg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 15.5px; line-height: 1.65; }
+.expg dt { font-weight: 700; color: #6c685f; white-space: nowrap; }
+.expg dd { margin: 0; color: #34322d; }
+.exchk { display: flex; align-items: center; gap: 10px; background: #e9f5ec; border-radius: 14px; padding: 14px 18px; font-size: 15.5px; margin: 0 0 10px; color: #24452f; }
+.exchk b { font-weight: 800; padding-right: 16px; margin-right: 6px; border-right: 1px solid #c3dfcb; white-space: nowrap; }
 .exwarn { display: flex; align-items: center; gap: 10px; background: #fcf3d9; border-radius: 14px; padding: 14px 18px; font-size: 15.5px; }
 .exwarn svg { width: 24px; height: 24px; flex: none; color: #2a2824; }
 .exwarn b { font-weight: 800; padding-right: 16px; margin-right: 6px; border-right: 1px solid #e2d4ab; white-space: nowrap; }
@@ -4141,7 +4151,7 @@ const tlRefresh = () => { const b = $('tlItems'); if (b) b.innerHTML = tlItemsHt
 function tlPicker(d) {
   const all = getEx(), picked = d.libSid ? exBySid(d.libSid) : null;
   const tab = (k, t) => `<button type="button" role="tab" data-act="tlTab" data-v="${k}" aria-selected="${TL.tab === k}">${t}</button>`;
-  return `<div class="tlpick"><div class="tlhead"><b>운동사전에서 불러오기</b><span class="muted small">고르면 하는 방법·영상·권장 운동량이 채워져요. 이 과제에서 고쳐도 운동사전 원본은 그대로예요</span>${picked ? `<span class="chip ok">불러옴 · ${esc(picked.name)}</span>` : ''}</div>
+  return `<div class="tlpick"><div class="tlhead"><b>운동사전에서 불러오기</b><span class="muted small">고르면 수행 방법·영상·권장 운동량이 채워져요. 이 과제에서 고쳐도 운동사전 원본은 그대로예요</span>${picked ? `<span class="chip ok">불러옴 · ${esc(picked.name)}</span>` : ''}</div>
     <div class="tlbar"><div class="listq exq">${DSI.search}<input id="tlQ" type="search" value="${esc(TL.q)}" placeholder="운동명 · 근육명 검색" autocomplete="off" aria-label="운동사전 검색"></div><div class="extabs tltabs" role="tablist">${tab('all', '전체')}${tab('fav', '즐겨찾기')}${tab('recent', '최근 사용')}</div>
       <select id="tlPart" aria-label="부위"><option value="전체">부위 전체</option>${PARTS_ALL.filter(pt => all.some(e => partOf(e) === pt)).map(pt => `<option${TL.part === pt ? ' selected' : ''}>${esc(pt)}</option>`).join('')}</select><select id="tlLv" aria-label="난이도"><option value="전체">난이도 전체</option>${LEVELS.map(v => `<option${TL.lv === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="tlitems" id="tlItems">${tlItemsHtml()}</div></div>`;
@@ -5108,7 +5118,9 @@ function tRx(c, s) {
 /* ── 운동사전 (12-21 개편: 왼쪽 목록 35% · 오른쪽 상세 65%) ──
    검색·탭·필터·선택은 이미 받은 데이터(getEx)만 써요 → 서버 요청 없음. 목록만 다시 그려서 검색칸 포커스 유지.
    즐겨찾기·최근 사용 = 강사별 pref 문서(exercises 탭, 'pref_' + 자리). 최근 사용은 과제를 운동사전에서 불러와 저장할 때 같이 기록 */
-let libQ = '', libTab = 'all', libLv = '전체', libSel = '', libEdit = null, libDelAsk = false, libPlay = '';
+let libQ = '', libTab = 'all', libLv = '전체', libSel = '', libEdit = null, libDelAsk = false, libPlay = '', libHelp = false;
+// 권장 운동량 기준 도움말 (예전 운동사전 위 '권장 최소량은 어떤 기준인가요?' 내용 그대로, 12-21 진우님: ⓘ 눌러야 보임)
+const EX_DOSE_HELP = `<div class="small" style="padding:6px 0;line-height:1.7"><p style="margin:0 0 6px">운동마다 "효과를 보려면 세트당 이만큼은 해요"라는 최소 기준을 붙였어요. 일반 운동처방 지침(근력은 8~12회, 청소년은 6~15회, 정적 스트레칭은 30초 유지)과 임상에서 흔히 쓰는 범위를 따른 <b>실용 기준</b>이에요. 운동마다 "이 횟수가 최소"라고 검증한 연구는 대부분 없어서, 사람에 따라 코치가 조절해 주세요.</p><p style="margin:0 0 6px"><b>버티기</b>(플랭크·사이드 플랭크·한 발 서기)는 <b>30~40초</b>로 통일했어요. 처음에 어려우면 자세가 무너지기 직전까지만 하고 조금씩 늘려요. 눈 감고 한 발 서기는 30초가 높은 목표라서 10초부터 시작해요.</p><p style="margin:0">드로인·턱 당기기·맥길 컬업·버드독처럼 <b>짧게 끊어 반복</b>하는 방식은 5~10초씩 여러 번 해요(오래 버티면 목·허리에 힘이 들어가 목적이 달라져요).</p></div>`;
 const prefId = () => 'pref_' + ((ME && ME.slot) || 'me');
 const myPref = () => { const p = D.exercises.find(e => e._id === prefId()) || {}; return { fav: Array.isArray(p.fav) ? p.fav : [], recent: Array.isArray(p.recent) ? p.recent : [] }; };
 const prefOp = p => ({ op: 'put', col: 'exercises', id: prefId(), data: { pref: (ME && ME.slot) || 'me', fav: p.fav.slice(0, 300), recent: p.recent.slice(0, 30) } });
@@ -5158,10 +5170,11 @@ function libDetail(e) {
       <button class="btn" data-act="exEdit" data-id="${esc(sid)}"${canWrite ? '' : ' disabled'}>${EXI.pen}수정</button></div>
     <div class="extags"><span>${esc(dotSp(partOf(e)))}</span><span>${esc(dotSp(kindOf(e)))}</span>${lv ? lvBadge(e) : ''}</div>
     ${vid}
-    <div class="exmus"><b>주요 근육</b><span>${esc(e.muscle)}${e.where ? ' · ' + esc(e.where) : ''}</span></div>
-    ${doses.length ? `<div class="exdose" style="grid-template-columns:repeat(${doses.length},minmax(0,1fr))">${doses.map(d => `<div><span>${d[0]}</span><b>${esc(d[1])}</b></div>`).join('')}</div>` : ''}
-    ${e.why || e.gain ? `<div class="exsec"><h4>운동 목적 및 효과</h4>${e.why ? `<p>${esc(e.why)}</p>` : ''}${e.gain ? `<p class="exgain">${esc(e.gain)}</p>` : ''}</div>` : ''}
-    ${steps.length ? `<div class="exsec"><h4>수행 방법</h4><ol class="exsteps">${steps.map((t, i) => `<li><b>${i + 1}</b><span>${esc(t)}</span></li>`).join('')}</ol>${e.feel ? `<p class="exfeel">이런 느낌이면 잘하고 있어요 · ${esc(e.feel)}</p>` : ''}</div>` : ''}
+    <div class="exmus"><b>주요 부위 및 근육</b><span>${esc(e.muscle)}${e.where ? ' · ' + esc(e.where) : ''}</span></div>
+    ${doses.length ? `<div class="exsec"><h4>권장 운동량<button type="button" class="exinfo" data-act="exHelp" aria-expanded="${libHelp}" aria-label="권장 운동량 기준 보기">ⓘ</button></h4>${libHelp ? `<div class="exhelp">${EX_DOSE_HELP}</div>` : ''}<div class="exdose" style="grid-template-columns:repeat(${doses.length},minmax(0,1fr))">${doses.map(d => `<div><span>${d[0]}</span><b>${esc(d[1])}</b></div>`).join('')}</div></div>` : ''}
+    ${e.why || e.gain ? `<div class="exsec"><h4>운동 목적 및 기대 효과</h4><dl class="expg">${e.why ? `<dt>운동 목적</dt><dd>${esc(e.why)}</dd>` : ''}${e.gain ? `<dt>기대 효과</dt><dd>${esc(e.gain)}</dd>` : ''}</dl></div>` : ''}
+    ${steps.length ? `<div class="exsec"><h4>수행 방법</h4><ol class="exsteps">${steps.map((t, i) => `<li><b>${i + 1}</b><span>${esc(t)}</span></li>`).join('')}</ol></div>` : ''}
+    ${e.feel ? `<div class="exchk"><b>체크 포인트</b><span>${esc(e.feel)}</span></div>` : ''}
     ${e.stop ? `<div class="exwarn">${DSI.alert}<b>주의사항</b><span>${esc(e.stop)}</span></div>` : ''}`;
 }
 function libForm() {
@@ -5172,12 +5185,12 @@ function libForm() {
       <label class="w2">운동명 *<input data-d="ex.name" value="${esc(d.name || '')}" maxlength="40"></label><label class="w2">영문명<input data-d="ex.en" value="${esc(d.en || '')}" maxlength="60" placeholder="예: Dead Bug"></label>
       <label class="w2">주요 근육 *<input list="mlist" data-d="ex.muscle" value="${esc(d.muscle || '')}"><datalist id="mlist">${ms.map(m => `<option value="${esc(m)}">`).join('')}</datalist></label><label class="w2">근육 위치<input data-d="ex.where" value="${esc(d.where || '')}" placeholder="예: 배 깊은 곳, 허리 주변"></label>
       <label>부위${sel('part', PART_ORDER, '자동 (주요 근육으로)')}</label><label>유형${sel('kind', KINDS)}</label><label>난이도${sel('lv', LEVELS, '미지정')}</label>
-      <label>권장 세트<select data-d="ex.dsets">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}"${+(d.dsets || 0) === n ? ' selected' : ''}>${n === 0 ? '정하지 않음' : n + '세트'}</option>`).join('')}</select></label>
+      <label>권장 운동량 · 세트<select data-d="ex.dsets">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}"${+(d.dsets || 0) === n ? ' selected' : ''}>${n === 0 ? '정하지 않음' : n + '세트'}</option>`).join('')}</select></label>
       <label class="w2">횟수 · 유지시간<input data-d="ex.dose" value="${esc(d.dose || '')}" maxlength="40" placeholder="예: 좌우 각 10회 / 30초 버티기"></label><label>휴식<input data-d="ex.rest" value="${esc(d.rest || '')}" maxlength="20" placeholder="예: 30초"></label>
       <label class="w4">유튜브 시연 영상<input data-d="ex.video" value="${esc(d.video || '')}" inputmode="url" placeholder="https://youtu.be/…  (영상 파일은 올리지 않고 주소만 저장해요)"></label>
-      <label class="w2">운동 목적<textarea rows="2" data-d="ex.why">${esc(d.why || '')}</textarea></label><label class="w2">효과<textarea rows="2" data-d="ex.gain">${esc(d.gain || '')}</textarea></label>
+      <label class="w2">운동 목적<textarea rows="2" data-d="ex.why">${esc(d.why || '')}</textarea></label><label class="w2">기대 효과<textarea rows="2" data-d="ex.gain">${esc(d.gain || '')}</textarea></label>
       <label class="w4">수행 방법 <span class="muted small">(한 줄에 한 단계)</span><textarea rows="4" data-d="ex.how">${esc(d.how || '')}</textarea></label>
-      <label class="w2">이런 느낌이면 잘하고 있어요<input data-d="ex.feel" value="${esc(d.feel || '')}"></label><label class="w2">주의사항<input data-d="ex.stop" value="${esc(d.stop || '')}"></label>
+      <label class="w2">체크 포인트<input data-d="ex.feel" value="${esc(d.feel || '')}"></label><label class="w2">주의사항<input data-d="ex.stop" value="${esc(d.stop || '')}"></label>
       <label class="w4">검색 키워드 <span class="muted small">(선택, 띄어 써서 여러 개)</span><input data-d="ex.kw" value="${esc(d.kw || '')}" maxlength="80" placeholder="예: 코어 안정 허리통증"></label>
     </div>
     <div class="bar exfbar">${isNew ? '' : libDelAsk ? `<span class="small">삭제할까요? 목록·과제 고르기에서만 빠지고, 지난 과제·처방 기록은 그대로 남아요</span><button class="btn small danger" data-act="exDelYes">삭제</button><button class="btn small" data-act="exDelNo">취소</button>` : '<button class="btn danger" data-act="exDelAsk">삭제</button>'}<span class="grow"></span><button class="btn" data-act="exCancel">취소</button><button class="btn primary" data-act="exSave"${canWrite ? '' : ' disabled'}>저장</button></div>`;
@@ -5702,6 +5715,7 @@ document.addEventListener('click', async e => {
       case 'tlPick': { const e = exBySid(id); if (!e || !drafts.task) break; Object.assign(drafts.task, { name: e.name, how: e.how || '', feel: e.feel || '', stop: e.stop || '', video: e.video || '', dose: e.dose || '', libSid: id }); if (e.dsets) drafts.task.sets = e.dsets; renderAll(); toast('‘' + e.name + '’ 내용을 불러왔어요. 이 과제에서 고쳐도 운동사전 원본은 그대로예요'); break; }
       case 'exFav': { const p = myPref(), on = p.fav.includes(id); await batch([prefOp({ fav: on ? p.fav.filter(x => x !== id) : [id].concat(p.fav), recent: p.recent })]); break; }
       case 'exPlay': libPlay = id; renderAll(); break;
+      case 'exHelp': libHelp = !libHelp; renderAll(); break;
       case 'exNew': libEdit = 'new'; libDelAsk = false; vidEditId = null; drafts.ex = { kind: KINDS[0], dsets: 0 }; renderAll(); { const dt = $('libDetail'); if (dt) dt.scrollIntoView({ block: 'nearest' }); } break;
       case 'exEdit': { const e = exBySid(id); if (!e) break; libEdit = id; libDelAsk = false; vidEditId = null; libPlay = '';
         drafts.ex = { name: e.name, en: e.en || '', muscle: e.muscle, where: e.where || '', part: e.part || '', kind: kindOf(e), lv: lvOf(e), dsets: e.dsets || 0, dose: e.dose || '', rest: e.rest || '', video: e.video || '', why: e.why || '', gain: e.gain || '', how: String(e.how || '').split(' / ').map(x => x.trim()).filter(Boolean).join('\n'), feel: e.feel || '', stop: e.stop || '', kw: e.kw || '' };
