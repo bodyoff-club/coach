@@ -78,3 +78,4 @@
    진행 단계 = 체험 PT 예정·보류(새 기록·수정, PC·모바일·서버) · 예전 '상담 중'·'체험 PT 완료' 기록은 데이터·표시 그대로, 다시 기록할 때 기본 선택만 체험 PT 예정/보류 · 상담일: 체험 PT 예정이면 앞으로의 날짜(1년 안), 보류는 오늘까지(BAD_LEAD_DATE) · 최근 단계 = 마지막에 저장한 기록(새 기록 at, 미래 체험 예약일 뒤에 적은 보류가 위) · 보류 → 수강 회원 전환 · 모바일 같은 단계·순서 (28항목). pc-lead-add 의 단계 기대값도 2개로
 27. 기존 상담 회원 보류 처리·배지 숨김 (12-21): `PLATFORM=1 PROJ=demo-lh<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-hold.js` (SHOT=폴더 면 화면 저장)
    운영과 같은 이관 데이터(heldAsLead·fromClient·'체험 PT 완료') 준비 → '기존 체험PT' 배지 없음 · 대표 일괄 '모두 보류로 바꾸기'(tleadstage from) → 기존 기록 그대로 + '진행 단계 변경' 1건·이관 표시 그대로 · 목록/상담 기록 드롭다운으로 보류 ↔ 체험 PT 예정 바로 저장(행 안 펼침) · 상담 기록 더해도 fromClient 유지 → 전환 = 같은 회원 ID(이관 표시 빠진 기록도 heldAsLead 로) · 강사 한 명씩·본인만 · 모바일 같은 최근 단계 (23항목)
+   (12-22) 상담 회원 삭제(대표만, tleaddel): 상담 기록 화면 '상담 회원 삭제' → 목록·모바일에서 빠짐, 서버엔 deleted {at,by,why} 표시로 보관·기존 체험PT 회원 문서 heldDeleted · 앞으로의 체험 예약 있으면 HAS_TRIAL · 지운 기록 수정 NOT_FOUND · 강사 버튼 없음/FORBIDDEN (pc-lead-hold 32항목)

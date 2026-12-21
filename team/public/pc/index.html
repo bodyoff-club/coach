@@ -3017,7 +3017,7 @@ const visClients = () => {              // 관리자: 고른 담당자 탭의 �
 function openLeadRows() {
   const open = PX.leads.filter(l => !l.clientId), ids = new Set(open.map(l => l._id)), from = new Set(open.map(l => l.fromClient).filter(Boolean));
   const rows = open.map(l => ({ l, c: (l.fromClient && D.clients.find(c => c._id === l.fromClient && c.heldAsLead)) || D.clients.find(c => c.heldAsLead === l._id) || null, owner: l.owner || 'admin', name: l.name || '' }));
-  D.clients.filter(c => c.heldAsLead && !from.has(c._id) && !ids.has(c.heldAsLead)).forEach(c => rows.push({ l: null, c, owner: 'admin', name: c.name || '' }));   // 상담 기록을 못 받은 경우(수강권 정보 없음)에도 빠지지 않게
+  D.clients.filter(c => c.heldAsLead && !c.heldDeleted && !from.has(c._id) && !ids.has(c.heldAsLead)).forEach(c => rows.push({ l: null, c, owner: 'admin', name: c.name || '' }));   // 상담 기록을 못 받은 경우(수강권 정보 없음)에도 빠지지 않게
   return rows;
 }
 const visLeads = () => isAdminView() ? (slotTabs().some(t => t.code === slotTab) ? openLeadRows().filter(r => coachOk(r.owner)) : []) : openLeadRows().filter(r => !r.l || !ME || r.owner === ME.slot);
@@ -3875,7 +3875,7 @@ function vList() {
 const LEAD_STAGES = ['체험 PT 예정', '보류'];
 const leadStageNow = s => ({ '상담 중': '체험 PT 예정', '체험 PT 완료': '보류' })[s] || s;
 const leadMaxDate = () => addDays(todayISO(), 365);   // 체험 예약일은 1년 안 (서버와 같음)
-const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·진행 단계·상담 내용을 확인해 주세요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.' };
+const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·진행 단계·상담 내용을 확인해 주세요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', HAS_TRIAL: '앞으로의 체험 예약이 있어요. 스케줄에서 예약을 먼저 취소한 뒤 삭제해 주세요.' };
 let LF = null, leadBusy = false;   // LF = { id: 상담 기록 id('' = 새 상담 회원), conv: 전환 화면, v: 입력값, reqId }
 const leadRec = id => PX.leads.find(l => l._id === id && !l.clientId) || null;
 // 최근 순 = 저장한 순서 (서버 leadHistSort_ 와 같음): 저장 시각(at)이 있는 새 기록이 위, 그다음 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위.
@@ -3915,14 +3915,23 @@ function vLeadForm() {
       <label>진행 단계<select data-lf="stage">${LEAD_STAGES.map(x => `<option${x === v.stage ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="lbody">상담 내용 *<textarea data-lf="body" rows="3" maxlength="1000" placeholder="운동 목표, 희망 시간, 체험 내용">${esc(v.body)}</textarea></label></div>
       <p class="muted small" style="margin:8px 0 0">체험 PT 예정이면 상담일에 체험 예약일(앞으로의 날짜)을 고를 수 있어요. 수업 뒤 등록하지 않으면 '보류'로 기록하고, 등록하면 '수강 회원 전환'을 눌러 주세요.</p>
-      <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span><button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
+      <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span>${adm && canWrite && !TEAMX.off ? `<button class="btn danger" data-act="leadDel" data-id="${esc(l._id)}"${dis}>상담 회원 삭제</button>` : ''}<button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
       ${l ? `<div class="lhist"><h4>지난 상담 ${h.length}건</h4>${h.length ? h.map(x => `<div class="lent"><small class="muted">${esc(x.date || '')} · ${esc(x.stage || '')}</small><p class="keep">${esc(x.body || '')}</p></div>`).join('') : '<p class="muted small">상담 기록이 없어요.</p>'}</div>` : ''}</div>`;
 }
 async function leadAction(a, t) {
   if (a === 'leadAdd') { leadStart('', false); renderAll(); setTimeout(() => { const el = document.querySelector('[data-lf="full"]'); if (el) el.focus(); }, 0); return true; }
   if (a === 'leadEdit' || a === 'leadConv') { leadStart(t.dataset.id, a === 'leadConv'); renderAll(); const el = document.querySelector('.lform'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return true; }
   if (a === 'leadCancel') { LF = null; renderAll(); return true; }
-  if (a === 'leadStageSel') return true;   // 드롭다운을 눌러도 행이 펼쳐지지 않게 (바꾸면 change 에서 저장)
+  if (a === 'leadStageSel') return true;
+  if (a === 'leadDel') {   // [12-22 진우님] 상담 회원 삭제 (대표만): 서버에 상담 기록은 보관하고 목록에서만 빼요
+    const l = leadRec(t.dataset.id); if (!l || leadBusy) return true;
+    if (!confirm(`'${l.name}' 상담 회원을 삭제할까요?\n목록과 모바일에서 사라져요. 상담 기록 ${(l.history || []).length}건은 서버에 보관돼요.`)) return true;
+    leadBusy = true; renderAll();
+    try { await teamOp({ op: 'tleaddel', id: l._id }, '상담 회원을 삭제했어요'); LF = null; leadOpenId = null; }
+    catch (e) { toast(LEAD_ERR[e.message] || werr(e)); }
+    finally { leadBusy = false; renderAll(); }
+    return true;
+  }   // 드롭다운을 눌러도 행이 펼쳐지지 않게 (바꾸면 change 에서 저장)
   if (a === 'leadBulkHold') { const ids = String(t.dataset.ids || '').split(',').filter(Boolean); if (ids.length && confirm(`'체험 PT 완료'로 남아 있는 상담 회원 ${ids.length}명을 '보류'로 바꿀까요?\n지금까지의 상담 기록·날짜는 그대로 두고, '진행 단계 변경' 기록이 하나씩 더해져요.`)) await leadStageSet(ids, '보류', '체험 PT 완료'); return true; }
   if (!LF || leadBusy) return a === 'leadSave' || a === 'leadConvGo';
   if (a === 'leadSave') {
