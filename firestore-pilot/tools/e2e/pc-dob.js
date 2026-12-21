@@ -1,4 +1,4 @@
-// 고객 생년월일 (12-20): PC 새 고객·고객 정보 수정 + 모바일 회원 추가·수정 — 생년월일(선택) → 만 나이 자동 계산·저장, 나이만 있는 기존 고객 호환
+// 고객 생년월일 (12-20): PC 새 고객·회원 정보 수정 + 모바일 회원 추가·수정 — 생년월일(선택) → 만 나이 자동 계산·저장, 나이만 있는 기존 고객 호환
 // 사용: PROJ=demo-dob<새 이름> node tools/e2e/server.js hosting/out/team → node tools/e2e/pc-dob.js
 const { chromium } = require('playwright');
 const B = 'http://127.0.0.1:8090';
@@ -29,7 +29,7 @@ const ageOf = (dob, ref) => Number(ref.slice(0, 4)) - Number(dob.slice(0, 4)) - 
   t('생년월일 없으면 나이 직접 입력 가능', !(await pg.$eval('[data-agefor=newC]', e => e.readOnly)));
   await pg.click('[data-act=addClient]'); await pg.waitForSelector('text=추가했어요');
   c = await cl('나이만'); t('나이만 저장 (dob 없음)', c && c.age === 41 && !c.dob, c);
-  // 3. 고객 정보 수정: 나이만 있는 고객 → 그대로 저장해도 안 깨짐
+  // 3. 회원 정보 수정: 나이만 있는 고객 → 그대로 저장해도 안 깨짐
   await pg.click('[data-act=editInfo]'); await pg.waitForSelector('[data-d="edit.dob"]'); await pg.waitForSelector('[data-d="edit.dob"]');
   t('수정 화면: 생년월일 빈칸·기존 나이 41', await pg.$eval('[data-d="edit.dob"]', e => e.value) === '' && await pg.$eval('[data-agefor=edit]', e => e.value) === '41');
   await pg.fill('[data-d="edit.note"]', '메모'); await pg.click('[data-act=saveInfo]'); await pg.waitForSelector('[data-act=saveInfo]', { state: 'detached' }); await pg.waitForTimeout(300);

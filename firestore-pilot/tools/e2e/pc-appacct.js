@@ -45,8 +45,8 @@ const until = async f => { for (let i = 0; i < 30; i++) { const A = await api('a
   await pc.click(`[data-act=taskEdit][data-id="${tk._id}"]`); await pc.fill('[data-d="task.name"]', 'E2E 브릿지 수정'); await pc.click('[data-act=taskSave]');
   ok(!!await until(d => d.tasks.some(t => t._id === tk._id && t.name === 'E2E 브릿지 수정')), '과제 수정 → 서버 반영');
   await pc.click('[data-act=editInfo]'); await sleep(200);
-  const info = await pc.locator('.panel:has(h3:has-text("고객 정보 수정"))').innerText();
-  ok(!/회원번호|비밀번호|링크|회원앱/.test(info), '고객 정보 수정란에 계정·링크 항목 없음');
+  const info = await pc.locator('.panel:has(h3:has-text("회원 정보 수정"))').innerText();
+  ok(!/회원번호|비밀번호|링크|회원앱/.test(info), '회원 정보 수정란에 계정·링크 항목 없음');
   await pc.click('[data-act=editInfo]');
 
   // 4) 바로가기 → 회원앱 탭, 같은 회원 ID

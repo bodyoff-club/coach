@@ -834,6 +834,22 @@ main.ds { container: dsmain / inline-size; }
 .fgrid label.fchk { grid-column: span 2; flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 40px; }
 .fgrid label.fchk input { width: auto; flex: none; margin: 0; }
 .fgrid label.fchk .flab { white-space: normal; color: var(--ink); font-size: 13px; }
+/* [12-21 진우님] '수강 종료' 체크: 한 칸, 다른 입력칸(40px)의 세로 가운데. 설명은 툴팁(title·?) */
+.fgrid label.fchk { grid-column: auto; height: 40px; min-height: 40px; cursor: pointer; }
+.fgrid label.fchk input { width: 18px; height: 18px; accent-color: var(--ds-ink, #222); }
+.fhint { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ds-soft2, #eee); color: var(--muted); font-size: 11px; font-weight: 600; cursor: help; flex: none; }
+/* [12-21 진우님] 성별 남/여 선택 버튼 (입력칸과 같은 40px, 라벨 위) */
+.fgrid .flab-w { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 500; min-width: 0; }
+.segpick { display: flex; gap: 6px; height: 40px; }
+.segpick button { flex: 1; min-width: 0; border: 1px solid var(--ds-line, var(--line)); background: #fff; color: var(--ink); border-radius: 10px; font: inherit; font-size: 14px; cursor: pointer; }
+.segpick button[aria-checked="true"] { background: var(--ds-ink, var(--accent)); border-color: var(--ds-ink, var(--accent)); color: #fff; font-weight: 600; }
+.segpick button:focus-visible { outline: 2px solid var(--ds-butter, #f5d64a); outline-offset: 1px; }
+/* [12-21 진우님] 상담 추가·기록·전환 양식 (모바일과 같은 항목) */
+.lform .lbody { grid-column: 1 / -1; } .lform textarea { width: 100%; min-height: 84px; color: var(--ink); font-size: 14px; resize: vertical; }
+.lform .bar .sp { flex: 1; }
+.lhist { margin-top: 16px; border-top: 1px solid var(--ds-line, var(--line)); padding-top: 10px; } .lhist h4 { margin: 0 0 6px; font-size: 14px; }
+.lent { padding: 8px 0; border-bottom: 1px solid var(--ds-soft2, #f0f0f0); } .lent p { margin: 4px 0 0; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; } .lent:last-child { border-bottom: 0; }
+.lopc { text-align: right; white-space: nowrap; width: 1%; } .lops { display: inline-flex; gap: 6px; }
 /* ── PC 글자 굵기 기준 (12-21 진우님) ─────────────────────────────
    페이지 대제목·주요 통계 숫자 700 / 사이드바 메뉴 500·선택 600 / 카드 제목·회원명·버튼·선택 탭 600
    표 머리글·상태 칩 500~600 / 일반 본문 400 / BODY OFF GYM 로고(.brand h1)는 그대로.
@@ -3795,7 +3811,7 @@ function vList() {
       <label>이름 *<input data-d="newC.name" value="${esc(drafts.newC.name || '')}"></label>
       <label>구분<select data-d="newC.type"><option value="선수"${(drafts.newC.type || '선수') === '선수' ? ' selected' : ''}>선수</option><option value="웰니스러버"${drafts.newC.type === '웰니스러버' ? ' selected' : ''}>웰니스러버</option></select></label>
       <label>종목·목표<input data-d="newC.sport" value="${esc(drafts.newC.sport === undefined ? ((drafts.newC.type || '선수') === '선수' ? '테니스' : '') : drafts.newC.sport)}"></label>
-      <label>성별<select data-d="newC.sex"><option${drafts.newC.sex === '남' ? ' selected' : ''}>남</option><option${drafts.newC.sex === '여' ? ' selected' : ''}>여</option></select></label>
+      ${sexPick('newC', drafts.newC.sex)}
       ${dobAgeFields('newC', drafts.newC)}
       <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
@@ -3804,9 +3820,9 @@ function vList() {
   const nLead = visLeads().length, isLead = listMode === 'lead';
   const tabsUi = isAdminView() ? `<div class="lsub"><span class="lt">담당 강사</span><nav class="slottabs" role="tablist" aria-label="담당 강사별 회원">${slotTabs().map(t => `<button role="tab" data-act="slotTab" data-v="${esc(t.code)}" aria-selected="${t.code === slotTab}">${esc(t.name)} <span>${D.clients.filter(c => !c.heldAsLead && (t.code === 'all' || tabOf(c) === t.code)).length}</span></button>`).join('')}</nav></div>` : '';
   const modeUi = `<div class="modetabs" role="tablist" aria-label="수강 회원 · 상담 회원"><button role="tab" data-act="listMode" data-v="member" aria-selected="${!isLead}">수강 회원 <b>${vis.length}</b></button><button role="tab" data-act="listMode" data-v="lead" aria-selected="${isLead}">상담 회원 <b>${nLead}</b></button></div>`;
-  const head = `<div class="dsh"><h2>회원 관리</h2>${modeUi}<span class="sp"></span>${isLead ? '' : `<button class="btn primary big" data-act="toggleAdd">${DSI.plus}회원 추가</button>`}</div>`;
+  const head = `<div class="dsh"><h2>회원 관리</h2>${modeUi}<span class="sp"></span>${isLead ? `<button class="btn primary big" data-act="leadAdd"${canWrite && !TEAMX.off ? '' : ' disabled'}>${DSI.plus}상담 추가</button>` : `<button class="btn primary big" data-act="toggleAdd">${DSI.plus}회원 추가</button>`}</div>`;
   const qUi = `<span class="listq">${DSI.search}<input type="search" id="listQ" value="${esc(listQ)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="listQx" data-act="listQClear" aria-label="검색어 지우기"${listQ ? '' : ' hidden'}>✕</button></span>`;
-  if (isLead) return `${head}${tabsUi}<p class="muted small" style="margin:-4px 0 12px">상담 기록·체험 예약·정식 전환은 모바일 회원 관리에서 해요.</p>${warn}
+  if (isLead) return `${head}${vLeadForm()}${tabsUi}${warn}
     <div id="listSum">${P.sum}</div>
     <div class="bar listbar ltool"><div class="bar-l">${qUi}</div></div>
     <div id="listCap" class="lcap">${P.cap || ''}</div><div id="listTbl">${P.tbl}</div>`;
@@ -3819,6 +3835,86 @@ function vList() {
 }
 
 
+/* [12-21 진우님] PC 상담 회원 등록·기록·전환 = 모바일(m/ leadForm·saveLead·convertForm)과 같은 양식·진행 단계·서버 요청
+   - 상담 추가: 이름 · 담당 코치(대표만) · 상담일(오늘까지) · 진행 단계 · 상담 내용 → tlead (reqId 로 두 번 눌러도 한 번만)
+   - 상담 기록: 같은 양식에 새 기록을 더해요(진행 단계 바꾸기). 지난 상담은 아래에. 서버는 기록을 고쳐 쓰지 않고 쌓아요(모바일과 같음)
+   - 수강 회원 전환: 담당 강사 고르기 → tconvert (같은 이름 회원이 있으면 한 번 더 확인 · 기존 체험PT 회원은 같은 회원 ID 를 이어요)
+   권한은 서버가 확인해요(강사 = 본인 담당 상담 회원만). 화면은 담당 강사 탭·검색 그대로 */
+const LEAD_STAGES = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
+const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·상담 내용을 확인해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.' };
+let LF = null, leadBusy = false;   // LF = { id: 상담 기록 id('' = 새 상담 회원), conv: 전환 화면, v: 입력값, reqId }
+const leadRec = id => PX.leads.find(l => l._id === id && !l.clientId) || null;
+// 최근 순: 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위 (서버는 날짜로만 정렬해서 같은 날 새 기록이 뒤에 있어요)
+const leadHist = l => (l && Array.isArray(l.history) ? l.history.map((x, k) => [x, k]) : []).sort((a, b) => String(b[0].date).localeCompare(String(a[0].date)) || b[1] - a[1]).map(x => x[0]);
+const leadOwnerOpts = cur0 => {   // 전환 때 담당 강사: 모바일처럼 사용 중인 강사 전체(강사도 다른 강사에게 넘길 수 있어요). 목록을 못 받으면 SLOT_LIST
+  const L = (PX.staff || []).filter(s => s && s.code && !s.stopped && s.active !== false).map(s => ({ code: s.code, name: staffName(s.code) || s.code }));
+  const o = L.length ? L : ownerOpts(''); if (cur0 && !o.some(x => x.code === cur0)) o.unshift({ code: '', name: '담당 강사 선택' }); return o;
+};
+function leadStart(id, conv) {
+  const l = id ? leadRec(id) : null; if (id && !l) { toast('상담 기록을 찾지 못했어요'); return; }
+  const last = leadHist(l)[0], adm = isAdminView();
+  LF = { id: id || '', conv: !!conv, reqId: newId(), v: { full: '', date: todayISO(), stage: (last && LEAD_STAGES.includes(last.stage)) ? last.stage : LEAD_STAGES[0], body: '',
+    owner: l ? (l.owner || 'admin') : adm ? (slotTab && slotTab !== 'all' && slotTab !== '_none' ? slotTab : (ME && ME.slot) || 'admin') : '' } };
+  if (conv && l && !leadOwnerOpts('').some(x => x.code === LF.v.owner)) LF.v.owner = '';
+  if (id) leadOpenId = id;
+}
+function vLeadForm() {
+  if (!LF) return '';
+  const l = LF.id ? leadRec(LF.id) : null; if (LF.id && !l) { LF = null; return ''; }
+  const v = LF.v, adm = isAdminView(), td = todayISO(), dis = leadBusy || !canWrite ? ' disabled' : '';
+  if (LF.conv && l) {
+    const o = leadOwnerOpts(v.owner);
+    return `<div class="panel lform" role="region" aria-label="수강 회원 전환"><h3>${esc(l.name)} · 수강 회원 전환</h3><div class="fgrid in"><label>담당 강사<select data-lf="owner" required>${o.map(x => `<option value="${esc(x.code)}"${x.code === v.owner ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+      <p class="muted small" style="margin:10px 0 0">상담 기록은 전환 뒤에도 회원 정보에서 볼 수 있어요. 수강권 등록은 다음 단계에서 연결해요.</p>
+      <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadConvGo"${dis}>수강 회원으로 전환</button><button class="btn" data-act="leadCancel">취소</button></div></div>`;
+  }
+  const h = leadHist(l);
+  const own = !l && adm ? `<label>담당 코치<select data-lf="owner">${ownerOpts('').map(x => `<option value="${esc(x.code)}"${x.code === v.owner ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '';
+  return `<div class="panel lform" role="region" aria-label="${l ? '상담 기록' : '상담 회원 추가'}"><h3>${l ? esc(l.name) + ' · 상담 기록' : '상담 회원 추가'}</h3><div class="fgrid in">
+      ${l ? '' : `<label>이름 *<input data-lf="full" maxlength="30" value="${esc(v.full)}" autocomplete="off"></label>`}${own}
+      <label>상담일<input type="date" data-lf="date" max="${td}" value="${esc(v.date)}"></label>
+      <label>진행 단계<select data-lf="stage">${LEAD_STAGES.map(x => `<option${x === v.stage ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="lbody">상담 내용 *<textarea data-lf="body" rows="3" maxlength="1000" placeholder="운동 목표, 희망 시간, 체험 내용">${esc(v.body)}</textarea></label></div>
+      <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span><button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
+      ${l ? `<div class="lhist"><h4>지난 상담 ${h.length}건</h4>${h.length ? h.map(x => `<div class="lent"><small class="muted">${esc(x.date || '')} · ${esc(x.stage || '')}</small><p class="keep">${esc(x.body || '')}</p></div>`).join('') : '<p class="muted small">상담 기록이 없어요.</p>'}</div>` : ''}</div>`;
+}
+async function leadAction(a, t) {
+  if (a === 'leadAdd') { leadStart('', false); renderAll(); setTimeout(() => { const el = document.querySelector('[data-lf="full"]'); if (el) el.focus(); }, 0); return true; }
+  if (a === 'leadEdit' || a === 'leadConv') { leadStart(t.dataset.id, a === 'leadConv'); renderAll(); const el = document.querySelector('.lform'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return true; }
+  if (a === 'leadCancel') { LF = null; renderAll(); return true; }
+  if (!LF || leadBusy) return a === 'leadSave' || a === 'leadConvGo';
+  if (a === 'leadSave') {
+    const v = LF.v, l = LF.id ? leadRec(LF.id) : null, body = String(v.body || '').trim(), name = String(v.full || '').trim();
+    if (!body || (!l && !name)) { toast('이름과 상담 내용을 확인해 주세요.'); return true; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '') || v.date > todayISO()) { toast('상담일은 오늘이나 지난 날짜로 골라 주세요.'); return true; }
+    const req = { op: 'tlead', id: l ? l._id : undefined, name: l ? undefined : name, entry: { date: v.date, stage: v.stage, body }, reqId: LF.reqId };
+    if (!l && isAdminView() && v.owner) req.owner = v.owner;
+    leadBusy = true; renderAll();
+    try { await teamOp(req, '상담 기록을 저장했어요'); LF = null; if (l) leadOpenId = l._id; }
+    catch (e) { toast(LEAD_ERR[e.message] || werr(e)); }
+    finally { leadBusy = false; renderAll(); }
+    return true;
+  }
+  if (a === 'leadConvGo') {
+    const l = leadRec(LF.id); if (!l) { LF = null; renderAll(); return true; }
+    const owner = LF.v.owner; if (!owner) { toast('담당 강사를 골라 주세요.'); return true; }
+    const go = async force => {
+      try { await teamOp({ op: 'tconvert', id: l._id, owner, force: !!force }, '수강 회원으로 전환했어요'); return true; }
+      catch (e) {
+        if (e.r && e.r.error === 'DUP_NAME') { if (!force && confirm('같은 이름의 회원이 ' + (e.r.count || 1) + '명 있어요. 다른 사람이 맞으면 새 회원으로 만들까요?')) return go(true); return false; }
+        toast(LEAD_ERR[e.message] || werr(e)); return false;
+      }
+    };
+    leadBusy = true; renderAll();
+    try { if (await go(false)) { LF = null; leadOpenId = null; listMode = 'member'; } }   // 모바일처럼 전환 뒤 수강 회원 목록으로
+    finally { leadBusy = false; renderAll(); }
+    return true;
+  }
+  return false;
+}
+// [12-21 진우님] 성별 = 남/여 선택 버튼 (수강 회원 등록·정보 수정). 값은 예전처럼 clients.sex '남'·'여' (비어 있던 회원은 고를 때까지 빈 값 그대로)
+const sexPick = (dn, cur) => `<div class="flab-w"><span class="flab">성별</span><div class="segpick" role="radiogroup" aria-label="성별">${['남', '여'].map(x => `<button type="button" role="radio" data-act="sexPick" data-k="${dn}" data-v="${x}" aria-checked="${cur === x}">${x}</button>`).join('')}</div></div>`;
+
 // 상담 회원 요약·표 (담당 코치 + 이름 검색, 가나다순). 이미 받은 데이터만 써요
 function vLeadParts() {
   const td = todayISO(), all = visLeads(), total = all.length, adm = isAdminView();
@@ -3827,15 +3923,17 @@ function vLeadParts() {
   const withTrial = rows.filter(r => nextTrial(r)).length;
   const sum = `<div class="sum"><div><span class="muted small">상담 회원</span><b>${total}명</b></div><div><span class="muted small">체험 예약 있음</span><b>${withTrial}</b></div><div><span class="muted small">표시 인원</span><b>${rows.length}${rows.length !== total ? `<span class="muted small" style="font-weight:400"> / ${total}명</span>` : '명'}</b></div></div>`;
   const trs = rows.map(r => {
-    const h = r.l && Array.isArray(r.l.history) ? r.l.history.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))) : [], last = h[0], nb = nextTrial(r);
+    const h = r.l ? leadHist(r.l) : [], last = h[0], nb = nextTrial(r);
     const kind = r.l ? (r.l.kind === '선수' ? '선수' : '웰니스러버') : typeLabel(r.c), key = r.l ? r.l._id : 'C:' + r.c._id, open = leadOpenId === key;
     const act = r.c ? `data-act="open" data-id="${esc(r.c._id)}"` : `data-act="leadOpen" data-id="${esc(key)}"`;
-    const row = `<tr class="click" ${act}><td><b>${esc(r.name)}</b>${r.c ? ' <span class="chip none">기존 체험PT</span>' : ''}</td><td><span class="chip none">${kind}</span></td>${adm ? `<td>${esc(staffName(r.owner))}</td>` : ''}<td>${last ? `${esc(last.stage || '')} <span class="muted small">${md(last.date)}</span>` : '<span class="muted">-</span>'}</td><td>${nb ? `<span class="chip ok">${md(nb.date)} ${esc(nb.time || '')}</span>` : '<span class="muted">-</span>'}</td><td class="num">${h.length}건</td></tr>`;
-    const more = open && !r.c ? `<tr><td colspan="${adm ? 6 : 5}" style="background:var(--surface)">${h.length ? h.map(x => `<div class="small" style="margin:4px 0"><b>${md(x.date)}</b> · ${esc(x.stage || '')}${x.body ? ` <span class="muted">${esc(x.body)}</span>` : ''}</div>`).join('') : '<span class="muted small">상담 기록이 없어요.</span>'}</td></tr>` : '';
+    // [12-21] 상담 기록 추가(진행 단계 변경)·수강 회원 전환 = 모바일과 같은 서버 요청(tlead·tconvert). 기존 체험PT 행은 눌러서 회원 상세를 열어요(그대로)
+    const ops = r.l && canWrite && !TEAMX.off ? `<span class="lops"><button type="button" class="btn small" data-act="leadEdit" data-id="${esc(r.l._id)}">상담 기록</button><button type="button" class="btn small primary" data-act="leadConv" data-id="${esc(r.l._id)}">수강 회원 전환</button></span>` : '';
+    const row = `<tr class="click" ${act}><td><b>${esc(r.name)}</b>${r.c ? ' <span class="chip none">기존 체험PT</span>' : ''}</td><td><span class="chip none">${kind}</span></td>${adm ? `<td>${esc(staffName(r.owner))}</td>` : ''}<td>${last ? `<span class="lstage">${esc(last.stage || '')}</span> <span class="muted small">${md(last.date)}</span>` : '<span class="muted">-</span>'}</td><td>${nb ? `<span class="chip ok">${md(nb.date)} ${esc(nb.time || '')}</span>` : '<span class="muted">-</span>'}</td><td class="num">${h.length}건</td><td class="lopc">${ops}</td></tr>`;
+    const more = open && !r.c ? `<tr><td colspan="${adm ? 7 : 6}" style="background:var(--surface)">${h.length ? h.map(x => `<div class="small" style="margin:4px 0"><b>${md(x.date)}</b> · ${esc(x.stage || '')}${x.body ? ` <span class="muted">${esc(x.body)}</span>` : ''}</div>`).join('') : '<span class="muted small">상담 기록이 없어요.</span>'}</td></tr>` : '';
     return row + more;
   }).join('');
-  const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 상담 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 상담 회원이 없어요. ` : ''}검색어를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>상담 회원이 없어요</strong>모바일 회원 관리에서 상담 회원을 등록하면 여기에도 보여요.</div>') :
-    `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${adm ? '<th>담당</th>' : ''}<th>최근 상담</th><th>다음 체험 예약</th><th class="num">상담 기록</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+  const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 상담 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 상담 회원이 없어요. ` : ''}검색어를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>상담 회원이 없어요</strong>"+ 상담 추가"로 상담 기록을 남기면 여기에 보여요. 모바일에서 등록한 상담 회원도 같이 보여요.</div>') :
+    `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>이름</th><th>구분</th>${adm ? '<th>담당</th>' : ''}<th>최근 상담</th><th>다음 체험 예약</th><th class="num">상담 기록</th><th><span class="sr">관리</span></th></tr></thead><tbody>${trs}</tbody></table></div>`;
   return { filtered: [], rows, total, sum, tbl };
 }
 
@@ -3904,7 +4002,7 @@ function embOpen(c, id) {
 function embBio(c, d) {   // 회원정보에 생년월일·성별이 없을 때 안내 (검사지에서 따로 입력하지 않아요)
   const miss = [!c.dob ? '생년월일' : '', !c.sex ? '성별' : ''].filter(Boolean);
   if (!miss.length) return `<p class="mbio">${esc(c.sex)} · ${esc(c.dob)} · 검사일 기준 만 ${d.date && c.dob ? Math.floor(calc({ dob: c.dob, date: d.date }, PAR).age) : '-'}세 <span class="muted">(회원정보)</span></p>`;
-  return `<p class="mnote">회원정보에 ${miss.join('·')}이 없어요. '고객 정보 수정'(PC) 또는 모바일 '회원 정보 → 수정'에서 입력해 주세요. 없으면 나이·성별 기준을 쓰는 영역(한 발 균형·심폐지구력 등)은 미측정으로 계산돼요.${!c.dob && d.dob ? ` 지금은 이전 검사의 생년월일(${esc(d.dob)})을 써요.` : ''}</p>`;
+  return `<p class="mnote">회원정보에 ${miss.join('·')}이 없어요. '회원 정보 수정'(PC) 또는 모바일 '회원 정보 → 수정'에서 입력해 주세요. 없으면 나이·성별 기준을 쓰는 영역(한 발 균형·심폐지구력 등)은 미측정으로 계산돼요.${!c.dob && d.dob ? ` 지금은 이전 검사의 생년월일(${esc(d.dob)})을 써요.` : ''}</p>`;
 }
 function embHead(d, need) {
   const names = SLOT_LIST.map(x => x.name).filter(Boolean), ex = exName(d);
@@ -3970,7 +4068,7 @@ function vDetail() {
   const wait = LITE && !DETAIL.includes(c._id) ? '<p class="muted small" style="margin:0 0 8px">이 회원의 전체 기록을 불러오는 중이에요…</p>' : '';
   const nav = `<div class="dtabs">${tabs.map(t => `<button data-act="dtab" data-t="${t[0]}" aria-selected="${dtab === t[0]}">${t[1]}</button>`).join('')}</div>`;
   const body = wait + (dtab === 'pass' ? tPass(c) : dtab === 'cond' ? tCond(c, s) : dtab === 'train' ? tTrain(c, s) : dtab === 'pain' ? tPain(c, s) : dtab === 'assess' ? tAssess(c) : dtab === 'report' ? tReport(c) : dtab === 'task' ? tTasks(c) : dtab === 'notes' ? tNotes(c) : tRx(c, s));
-  const info = editInfo ? `<div class="panel"><h3>고객 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label><label>성별<select data-d="edit.sex"><option${drafts.edit.sex === '남' ? ' selected' : ''}>남</option><option${drafts.edit.sex === '여' ? ' selected' : ''}>여</option></select></label>${dobAgeFields('edit', drafts.edit)}<label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label class="fchk"><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''}><span class="flab">수강 종료로 표시 <span class="opt">(수강권 없이 '종료'로 분류. 이용 중·예정 수강권이 생기면 진행중이 우선해요)</span></span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
+  const info = editInfo ? `<div class="panel"><h3>회원 정보 수정</h3><div class="fgrid in"><label>이름<input data-d="edit.name" value="${esc(drafts.edit.name || '')}"></label><label>구분<select data-d="edit.type"><option value="선수"${!isWLType(drafts.edit.type) ? ' selected' : ''}>선수</option><option value="웰니스러버"${isWLType(drafts.edit.type) ? ' selected' : ''}>웰니스러버</option></select></label><label>종목·목표<input data-d="edit.sport" value="${esc(drafts.edit.sport || '')}"></label>${sexPick('edit', drafts.edit.sex)}${dobAgeFields('edit', drafts.edit)}<label>메모<input data-d="edit.note" value="${esc(drafts.edit.note || '')}"></label>${TEAMX.off ? '' : `<label class="fchk" title="수강권 없이 '종료'로 분류해요. 이용 중·예정 수강권이 생기면 진행중이 우선해요."><input type="checkbox" data-d="edit.closed"${drafts.edit.closed ? ' checked' : ''}><span class="flab">수강 종료</span><span class="fhint" aria-label="수강권 없이 '종료'로 분류해요. 이용 중·예정 수강권이 생기면 진행중이 우선해요." role="img">?</span></label>`}${isAdminView() ? ownerSel('edit.owner', drafts.edit.owner || ownerCode(c), ownerCode(c)) : ''}</div><div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="saveInfo">저장</button><button class="btn" data-act="editInfo">취소</button></div></div>` : '';
   return head + info + nav + body;
 }
 
@@ -5967,6 +6065,7 @@ document.addEventListener('input', e => {
   if (t.id === 'libQ') { libQ = t.value; libListRefresh(); return; }   // [12-21] 운동사전 검색: 목록만 다시 (서버 요청 없음)
   if (t.id === 'tlQ') { TL.q = t.value; tlRefresh(); return; }
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
+  if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; return; }   // [12-21] 상담 추가·기록·전환 양식
   if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
   if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
   if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (t.type === 'radio') renderAll(); else pfLive(); return; }
@@ -6030,6 +6129,8 @@ document.addEventListener('click', async e => {
     if (/^sched/.test(a) && schedAction(a, t)) return;
     if (/^app[A-Z]/.test(a) && appAction(a, t)) return;
     if (/^(pay|ps)[A-Z]/.test(a) && payAction(a, t)) return;
+    if (/^lead[A-Z]/.test(a) && a !== 'leadOpen' && await leadAction(a, t)) return;   // [12-21] 상담 추가·기록·전환
+    if (a === 'sexPick') { const k = t.dataset.k; if (drafts[k]) { drafts[k].sex = t.dataset.v; t.parentNode.querySelectorAll('[role=radio]').forEach(b => b.setAttribute('aria-checked', String(b === t))); } return; }
     if (/^slot[A-Z]/.test(a) && a !== 'slotTab') { await slotAct(a, t); return; }   // 강사 설정 버튼(slotAdd 등). 담당 코치 탭(slotTab)은 아래 switch 에서 (12-18 이 줄이 탭 클릭을 가로채던 버그 수정)
     if (a === 'myAliasSave') { try { await rpc({ op: 'talias', alias: ($('myAlias').value || '').trim() }); toast('이름을 저장했어요'); SLOTS_UI = null; await teamFull().catch(() => {}); renderAll(); } catch (e2) { toast(pwErr(e2)); } return; }
     if (a === 'myPassSave' || a === 'pwForce') {
@@ -6063,7 +6164,7 @@ document.addEventListener('click', async e => {
         const n = drafts.newC; if (!n.name || !n.name.trim()) { toast('이름을 입력해 주세요'); break; }
         if (n.dob && ageFromDob(n.dob) === null) { toast('생년월일을 확인해 주세요 (오늘 이전 날짜)'); break; }
         const nAge = n.dob ? ageFromDob(n.dob) : num(n.age);   // 생년월일 = 선택. 넣으면 나이는 자동 계산해서 같이 저장
-        const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: nAge }, n.dob ? { dob: n.dob } : {}, { note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' ? 'admin' : slotTab || 'admin') } : {}));
+        const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: nAge }, n.dob ? { dob: n.dob } : {}, { note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin') } : {}));   // [12-21] '전체' 탭에서 담당을 안 바꾸고 추가하면 화면에 보이는 '대표'로 (예전엔 'all' 을 보내 저장 실패)
         drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요'); selId = rid; view = 'detail'; dtab = 'train'; renderAll(); break;
       }
       case 'dtab': dtab = t.dataset.t; renderAll(); break;
@@ -6249,7 +6350,7 @@ document.addEventListener('click', async e => {
       case 'listStat': { const v = t.dataset.v || ''; listStat = listStat === v ? '' : v; listRefresh(); break; }   // [12-21] 오늘의 컨디션 숫자 → 그 상태 회원만
       case 'listChk': { const v = t.dataset.v || ''; listChk = listChk === v ? '' : v; renderAll(); break; }   // [12-21] 확인할 사항 펼치기
       case 'painGo': openClient(id, 'pain'); window.scrollTo(0, 0); break;
-      case 'listMode': { listMode = t.dataset.v === 'lead' ? 'lead' : 'member'; leadOpenId = null; renderAll(); break; }
+      case 'listMode': { listMode = t.dataset.v === 'lead' ? 'lead' : 'member'; leadOpenId = null; LF = null; if (listMode === 'lead') showAdd = false; renderAll(); break; }
       case 'leadOpen': { leadOpenId = leadOpenId === t.dataset.id ? null : t.dataset.id; listRefresh(); break; }
       case 'listSortTh': { const col = t.dataset.v, d = listSortDef(); listSort = d[2] === col ? (LIST_SORTS.find(x => x[2] === col && x[3] !== d[3]) || d)[0] : listSortOk(LIST_COL_FIRST[col]); listRefresh(); break; }
       case 'listQClear': { listQ = ''; listRefresh(); const q = $('listQ'); if (q) { q.value = ''; q.focus(); } break; }
