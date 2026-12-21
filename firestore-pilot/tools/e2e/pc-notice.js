@@ -33,7 +33,7 @@ const A = r => api('adminPW1', r);
   let sv = await A({ op: 'tall', full: true });
   const reg = sv.notices.filter(n => /등록$/.test(n.kind) && ['p10', 'p20', 'p23'].includes(n.clientId));
   t('서버: 새 등록 알림에 수강권 ID(passId) 저장', reg.length === 6 && reg.every(n => n.passId), reg.map(n => n.passId));
-  await pg.evaluate(async () => { await teamLoad(); renderAll(); }); await pg.click('#tabs [data-v=pass]');
+  await pg.evaluate(async () => { await teamLoad(); renderAll(); }); await pg.click('#tabs [data-v=pass]'); await pg.click('[data-act=phNote]');
   await pg.waitForSelector('#noticePanel');
   const rowsIn = () => pg.$$eval('#noticeTbl tbody tr', trs => trs.map(r => ({ id: r.dataset.nid, txt: r.innerText.replace(/\s+/g, ' ') })));
   const info = () => pg.evaluate(() => { const td = todayISO(); return PX.notices.map(n => ({ id: n._id, kind: n.kind, cid: n.clientId, passId: n.passId, i: (({ st, show, label }) => ({ st, show, label }))(noticeInfo(n, td)) })); });

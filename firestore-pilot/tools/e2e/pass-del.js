@@ -15,7 +15,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   const live0 = await cnt('진행중'), end0 = await cnt('종료'); await pg.selectOption('#listType', '');
   // PC: p03 수강권 a (차감 3회, 다른 수강권 없음) 삭제
   await pg.click('#tabs [data-v=pass]'); await pg.waitForTimeout(300);
-  await pg.click('tr[data-act=passOpen][data-id=p03]'); await pg.waitForSelector('text=전체 잔여');
+  await pg.click('tr.click[data-act=phOpen][data-id=p03]'); await pg.click('#phDetail [data-act=passOpen]'); await pg.waitForSelector('text=전체 잔여');
   ok(await pg.locator('[data-act=passDel]').count() === 1, 'PC 대표: 삭제 버튼 보임');
   await pg.click('[data-act=passDel]'); await pg.waitForSelector('text=수강권 삭제');
   ok((await pg.textContent('main')).includes('차감된 수업 3건'), 'PC: 삭제 전 연결 수업 3건 미리 보여줌');
@@ -74,7 +74,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   ok(!(await api({ op: 'tall', full: true })).passes.some(p => p._id === 'PPp08a'), '모바일: 재확인 뒤 삭제');
   const s = await br.newPage({ viewport: { width: 1400, height: 1000 } });
   await s.goto(B + '/pc/index.html'); await s.fill('#pw', 'step1PW1'); await s.click('[data-act=login]'); await s.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); await s.waitForTimeout(800);
-  await s.click('#tabs [data-v=pass]'); await s.waitForTimeout(300); await s.click('tr[data-act=passOpen] >> nth=0'); await s.waitForSelector('text=전체 잔여');
+  await s.click('#tabs [data-v=pass]'); await s.waitForTimeout(300); await s.click('tr.click[data-act=phOpen] >> nth=0'); await s.click('#phDetail [data-act=passOpen]'); await s.waitForSelector('text=전체 잔여');
   ok(await s.locator('[data-act=passDel]').count() === 0, 'PC 강사: 삭제 버튼 없음');
   ok((await api({ op: 'tpass', act: 'del', clientId: 'p08', id: 'PPp08b', reason: '정리' }, 'step1PW1')).error === 'FORBIDDEN', '강사: 서버도 거절');
   ok(errs.length === 0, '오류 없음', errs);

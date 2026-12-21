@@ -14,8 +14,8 @@ const login = async (br, pw) => {
   return pg;
 };
 const openMember = async (pg, name) => {
-  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('th:has-text("현재 수강권")');
-  await pg.click(`tr.click[data-act=passOpen]:has-text("${name}")`); await pg.waitForSelector('text=전체 잔여');
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
+  await pg.click(`tr.click[data-act=phOpen]:has-text("${name}")`); await pg.click('#phDetail [data-act=passOpen]'); await pg.waitForSelector('text=전체 잔여');
 };
 const row = pg => pg.locator('tr:has([data-act=passHist])').first();
 const rowText = async pg => (await row(pg).innerText()).replace(/\s+/g, ' ');

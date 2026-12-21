@@ -415,6 +415,66 @@ main.ds { --accent: #212124; --accent-ink: #ffffff; --accent-soft: #fff6d5; --li
 .ds .ltool .lsel { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--ds-ink); }
 .ds .ltool select { min-height: 44px; min-width: 132px; font-size: 14.5px; }
 .vsep { width: 1px; height: 26px; background: var(--ds-line2); margin: 0 4px; flex: none; }
+/* [12-21] 수강권 페이지 (시안): 현황 카드·대표 알림 한 줄·툴바·표·오른쪽 상세 패널 */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dsh .modetabs button svg { vertical-align: -2px; margin-right: 5px; }
+.phq { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ds-line2); display: inline-grid; place-items: center; font-size: 13px; font-weight: 800; color: #77736b; cursor: pointer; }
+.phq:hover, .phq[aria-expanded="true"] { background: var(--ds-soft2); color: var(--ds-ink); }
+.phq:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
+.phhelp { background: var(--ds-soft); border-color: var(--ds-line); }
+.phcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: linear-gradient(125deg, var(--ds-ink2), #1e1e21); border-radius: 20px; padding: 10px; gap: 0; margin: 0 0 14px; box-shadow: 0 9px 20px rgba(36, 32, 28, .08); }
+.phcards button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; color: #fff; padding: 12px 6px 10px; border-radius: 14px; position: relative; }
+.phcards button + button::before { content: ''; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px; background: rgba(255, 255, 255, .16); }
+.phcards button[aria-pressed="true"]::before, .phcards button[aria-pressed="true"] + button::before { display: none; }
+.phcards button span { display: block; font-size: 15px; font-weight: 600; color: #fff; }
+.phcards button b { display: block; font-size: 34px; font-weight: 900; line-height: 1.25; color: #fff; letter-spacing: -.01em; }
+.phcards button:hover { background: rgba(255, 255, 255, .07); }
+.phcards button:focus-visible { outline: 2px solid var(--ds-butter); outline-offset: -2px; }
+.phcards button[aria-pressed="true"] { background: linear-gradient(125deg, var(--ds-butter2), #ffdb5e); }
+.phcards button[aria-pressed="true"] span, .phcards button[aria-pressed="true"] b { color: var(--ds-ink); }
+.phnote { background: #fff; border: 1px solid var(--ds-line); border-radius: 18px; margin: 0 0 14px; box-shadow: 0 3px 12px rgba(25, 25, 33, .04); }
+.phnbar { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 18px 8px 14px; cursor: pointer; border-radius: 18px; }
+.phnbar:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
+.phnbar .ckic { width: 34px; height: 34px; } .phnbar .ckic svg { width: 18px; height: 18px; }
+.phnbar > b { font-size: 16px; font-weight: 800; color: var(--ds-ink); white-space: nowrap; }
+.phnbar .sp { flex: 1; }
+.phks { color: #55524c; font-size: 14.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phmore { font-size: 14.5px; font-weight: 700; color: var(--ds-ink); white-space: nowrap; }
+.phchev { display: inline-block; font-size: 16px; transition: transform .15s; }
+.phnote.on .phchev { transform: rotate(180deg); }
+.phnote #noticePanel { border: 0; box-shadow: none; border-top: 1px solid var(--ds-soft2); border-radius: 0 0 18px 18px; margin: 0; }
+.phb { display: inline-block; border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 700; white-space: nowrap; line-height: 1.35; }
+.phb.ok { background: #e3f5e9; color: #1f8a57; } .phb.gray { background: #efeeea; color: #4f4c46; } .phb.red { background: #ffe9e5; color: #d8463a; }
+.phdd { display: inline-block; margin-left: 8px; background: #fff0dc; color: #c4620a; border-radius: 999px; padding: 2px 9px; font-size: 12.5px; font-weight: 800; }
+.phl { font-size: 17px; font-weight: 900; color: var(--ds-ink); margin-right: 6px; } .phl.low { color: #f08a00; }
+.phsub { color: #77736b; font-size: 13px; }
+.phre { color: #c4620a; font-size: 13.5px; font-weight: 700; }
+.phtool .sp { flex: 1; } .phcap { font-size: 13.5px; color: #55524c; white-space: nowrap; }
+.ds .listq #phQ, .ds .listq #phPickQ { width: 300px; padding: 9px 36px 9px 40px; min-height: 44px; }
+.ds .listq #phQx { position: absolute; right: 5px; padding: 3px 8px; border: 0; }
+.phrebtn b { margin-left: 4px; } .ds .btn.phrebtn[aria-pressed="true"] { background: var(--ds-butter); border-color: var(--ds-butter); color: var(--ds-ink); }
+.phtbl { container-type: inline-size; min-width: 0; }
+.ds table.phgrid td { padding: 13px 12px; vertical-align: middle; } .ds table.phgrid td:first-child, .ds table.phgrid th:first-child { padding-left: 22px; }
+.ds table.phgrid td { white-space: normal; word-break: keep-all; } .ds table.phgrid td.c-pass { min-width: 96px; } .ds table.phgrid td:first-child, .ds table.phgrid td:nth-child(6) { white-space: nowrap; } .phsub, .phl { white-space: nowrap; } .phsub.nx { white-space: normal; }
+@container (max-width: 980px) { .phgrid td .phsub { display: block; margin-top: 2px; } .phgrid .phdd { margin-left: 4px; } }
+.phgrid td b { font-weight: 800; } .phgrid .phgo { position: relative; width: 28px; text-align: right; color: var(--ds-ink); font-size: 20px; padding-right: 18px; }
+.phgrid tr.sel td { background: var(--ds-butter-soft); }
+@container (max-width: 860px) { .phgrid .c-coach { display: none; } }
+@container (max-width: 720px) { .phgrid .c-pass { display: none; } }
+@media (min-width: 1180px) { .appsplit.phsplit.on { grid-template-columns: minmax(0, 1fr) 480px; } }
+.phdet { display: flex; flex-direction: column; gap: 12px; } .phdet > .panel { margin: 0; }
+.phdh { display: flex; align-items: flex-start; gap: 6px; } .phdh h3 { margin: 0 0 2px; font-size: 21px; font-weight: 900; } .phdh .sp { flex: 1; }
+.phsum { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; } .phsum > div { flex: 1 1 120px; background: var(--ds-soft); border-radius: 14px; padding: 10px 12px; }
+.phsum span { display: block; font-size: 12.5px; color: #77736b; } .phsum b { display: block; font-size: 22px; font-weight: 900; } .phsum b.sm { font-size: 14px; font-weight: 800; padding-top: 4px; } .phsum em { font-style: normal; font-size: 12.5px; color: #55524c; }
+.phcards2 { display: flex; flex-direction: column; gap: 10px; }
+.phpc { background: #fff; border: 1px solid var(--ds-line); border-radius: 16px; padding: 12px 14px; } .phpc.on { border-color: var(--ds-ink); } .phpc.old { background: #fbfaf8; }
+.phpch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .phpch > b { font-size: 15.5px; } .phpch .sp { flex: 1; }
+.phdl { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 4px 8px; margin: 8px 0 0; font-size: 13.5px; } .phdl dt { color: #77736b; } .phdl dd { margin: 0; }
+.phpick { margin: 0 0 14px; } .phpkl { display: flex; flex-direction: column; margin-top: 8px; max-height: 320px; overflow: auto; }
+.phpk { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-top: 1px solid var(--ds-soft2); cursor: pointer; border-radius: 8px; } .phpk .sp { flex: 1; }
+.phpk:hover { background: var(--ds-butter-soft); } .phpk:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
+@media (max-width: 1023px) { .phcards { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 4px; } .phcards button b { font-size: 26px; } .phcards button:nth-child(4)::before { display: none; } .ds .listq #phQ { width: 220px; } }
+@media (max-width: 600px) { .phcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .phcards button::before { display: none; } .phks { display: none; } .ds .listq #phQ, .ds .listq #phPickQ { width: 100%; } .phtool .listq { flex: 1 1 100%; } }
 .ds .daynav { margin: 0; gap: 8px; flex-wrap: nowrap; }
 .ds .daynav .btn.small { width: 36px; height: 36px; padding: 0; font-size: 17px; }
 .ds .daynav .btn.small.dnow { width: auto; padding: 0 16px; border-radius: 12px; font-size: 14.5px; }
@@ -2027,7 +2087,19 @@ function passTag(cid) {
 }
 const payText = p => p.payments && p.payments.length ? p.payments.map(x => esc(x.method) + (p.payments.length > 1 ? ' ' + won(x.amount) : '')).join(' · ') : esc(p.method || '수단 미기록');
 function passRow(c, p, label, liveOrUp) {
-  const u = pUse(p), total = (+p.regular) + (+p.service), st = p.stop, sel = passSel && passSel.id === p._id;
+  const u = pUse(p), total = (+p.regular) + (+p.service), st = p.stop, sel = passSel && passSel.id === p._id, acts = passActs(c, p, liveOrUp);
+  const state = pState(p) || '-', tone = state === '이용 중' ? 'ok' : state === '예정' ? 'none' : state === '홀딩 중' ? 'warn' : 'none';
+  const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
+  const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
+  return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
+    <td>${esc(pPeriod(p))}<div class="muted small">${p.startMode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
+    <td class="num"><b>${u.left}</b>회<div class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService}</div></td><td class="num">${u.used} / ${total}회</td>
+    <td>${pWait(p) ? `${waitChip}<div class="muted small">예정 ${won(p.cost)} · ${esc(p.reg || '')} 등록 · 매출 제외</div>` : `${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div>`}</td><td>${esc(staffName(p.coach))}</td>
+    <td>${chip(tone, esc(state))}${holdTxt}${stopTxt}</td><td><div class="bar" style="margin:0;gap:4px;flex-wrap:wrap">${acts.join('')}</div></td></tr>`;
+}
+// 수강권 한 장의 관리 버튼 (회원 상세 '수강권' 표 · 수강권 페이지 오른쪽 상세 패널 공통, 권한 규칙 그대로)
+function passActs(c, p, liveOrUp) {
+  const st = p.stop, sel = passSel && passSel.id === p._id;
   const b = (act, txt, cls) => `<button class="btn small${cls ? ' ' + cls : ''}" data-act="${act}" data-id="${esc(p._id)}"${passBusy ? ' disabled' : ''}>${txt}</button>`;
   const acts = [b('passHist', sel && passSel.what === 'hist' ? '이용내역 닫기' : '이용내역'), b('passLog', sel && passSel.what === 'log' ? '변경 이력 닫기' : '변경 이력')];
   if (liveOrUp && PASS_LIVE.includes(pState(p)) && !st && canPass(c, 'hold')) acts.push(b('passHold', pHeld(p) ? '홀딩 해제' : '홀딩'));
@@ -2037,14 +2109,7 @@ function passRow(c, p, label, liveOrUp) {
   if (st && st.status !== '완료' && canPass(c, 'unstop')) acts.push(b('passUnstop', '중단 취소'));
   if (canPass(c, 'pay')) acts.push(b('passEdit', '수정'));   // [12-20] 수강권 수정 하나로: 결제·이용기간·횟수 (대표만, 서버도 대표만). '삭제' 바로 왼쪽
   if (isAdminView() && !(st && (st.status === '대기' || st.status === '완료'))) acts.push(b('passDel', '삭제', 'danger'));   // [12-18] 잘못 입력한 수강권 삭제 (대표만, 서버도 대표만 허용)
-  const state = pState(p) || '-', tone = state === '이용 중' ? 'ok' : state === '예정' ? 'none' : state === '홀딩 중' ? 'warn' : 'none';
-  const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
-  const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
-  return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
-    <td>${esc(pPeriod(p))}<div class="muted small">${p.startMode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
-    <td class="num"><b>${u.left}</b>회<div class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService}</div></td><td class="num">${u.used} / ${total}회</td>
-    <td>${pWait(p) ? `${waitChip}<div class="muted small">예정 ${won(p.cost)} · ${esc(p.reg || '')} 등록 · 매출 제외</div>` : `${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div>`}</td><td>${esc(staffName(p.coach))}</td>
-    <td>${chip(tone, esc(state))}${holdTxt}${stopTxt}</td><td><div class="bar" style="margin:0;gap:4px;flex-wrap:wrap">${acts.join('')}</div></td></tr>`;
+  return acts;
 }
 function passHistView(c, p) {
   const u = pUse(p), ids = u.ids;
@@ -2294,7 +2359,7 @@ function noticePanel(byId) {
   const stCell = x => { const n = x.n; if (n.checked) return `<span class="chip ok">확인</span><div class="muted small">${esc(String(n.checked.at || '').slice(5, 10).replace('-', '.'))} · ${esc(who(n.checked.by))}</div>`;
     if (x.i.label) return `<span class="chip none">${esc(x.i.label)}</span>`; return x.i.isNew ? '<span class="chip warn">새 알림</span>' : '<span class="muted small">확인 전</span>'; };
   const btn = x => x.n.checked ? `<button class="btn small" data-act="noticeUncheck" data-id="${esc(x.n._id)}"${passBusy ? ' disabled' : ''}>확인 취소</button>` : `<button class="btn small" data-act="noticeCheck" data-id="${esc(x.n._id)}" title="검토 완료로 표시하면 기본 목록에서 빠져요"${passBusy ? ' disabled' : ''}>✓ 확인</button>`;
-  const tr = x => { const n = x.n; return `<tr data-nid="${esc(n._id)}"${x.i.isNew && !n.checked ? ' style="background:var(--warn-soft)"' : n.checked || !x.i.show ? ' class="muted"' : ''}><td>${esc(n.date || '')}</td><td>${esc(n.kind || '')}</td><td>${n.clientId && byId[n.clientId] ? `<button class="cellbtn" data-act="passOpen" data-id="${esc(n.clientId)}">${esc(n.member || '')}</button>` : esc(n.member || '')}</td><td>${esc(n.coach || '')}</td><td class="small">${esc(n.detail || '')}</td><td>${stCell(x)}</td><td>${btn(x)}</td></tr>`; };
+  const tr = x => { const n = x.n; return `<tr data-nid="${esc(n._id)}"${x.i.isNew && !n.checked ? ' style="background:var(--warn-soft)"' : n.checked || !x.i.show ? ' class="muted"' : ''}><td>${esc(n.date || '')}</td><td>${esc(n.kind || '')}</td><td>${n.clientId && byId[n.clientId] ? `<button class="cellbtn" data-act="phOpen" data-id="${esc(n.clientId)}">${esc(n.member || '')}</button>` : esc(n.member || '')}</td><td>${esc(n.coach || '')}</td><td class="small">${esc(n.detail || '')}</td><td>${stCell(x)}</td><td>${btn(x)}</td></tr>`; };
   const tbl = list.length ? `<table class="grid" id="noticeTbl"><thead><tr><th>날짜</th><th>종류</th><th>회원</th><th>강사</th><th>내용</th><th>상태</th><th></th></tr></thead><tbody>${list.map(tr).join('')}</tbody></table>` : `<p class="muted small" style="margin:0">${NX.all ? '보관된 알림이 없어요' : '확인할 알림이 없어요'}</p>`;
   const rest = NX.all ? (rows.length > NX.more ? `<button class="btn small" data-act="noticeMore" style="margin-top:6px">${rows.length - NX.more}건 더 보기</button>` : '') : !NX.open && def.length > NOTICE_FOLD ? `<button class="btn small" data-act="noticeFold" style="margin-top:6px">확인 전 ${def.length - NOTICE_FOLD}건 더 보기</button>` : '';
   const head = `<div class="bar" style="margin:0 0 8px;flex-wrap:wrap"><h3 style="margin:0">대표 알림</h3>${def.length ? `<span class="chip warn" id="noticeCnt">확인 전 ${def.length}건</span>` : '<span class="muted small" id="noticeCnt">확인할 알림이 없어요</span>'}${nNew ? `<span class="chip warn">새 알림 ${nNew}</span>` : ''}<span class="grow"></span>
@@ -2308,20 +2373,157 @@ async function noticeCheck(ids, on) {
   if (!ids.length) return;
   if (await passOp({ op: 'tread', act: on ? 'check' : 'uncheck', ids }, on ? (ids.length > 1 ? ids.length + '건 확인했어요' : '확인했어요') : '확인을 취소했어요') && NX.all) { await noticeListLoad(); renderAll(); }
 }
-/* 수강권 현황 (상단 탭): 알림(대표), 환불 대기, 만료·잔여 알림, 회원별 현황, 매출현황(대표) */
+/* ───────── 수강권 페이지 (12-21 진우님 시안) ─────────
+   [수강권 현황 | 🔒 매출현황(대표)] 탭 · 현황 카드(이용 중·만료 임박·잔여 3회 이하·홀딩·이용 예정, 누르면 그 회원만·다시 누르면 전체)
+   · 대표 알림 한 줄(펼치면 예전 알림 표) · 검색·담당 강사·상태·재등록 확인 필요·정렬 · 표 → 오른쪽 상세 패널(예전 회원 '수강권' 탭 기능 그대로)
+   판단 기준은 서버 passPlan_ 만료 안내와 같은 값(만료 0~7일 = 만료 임박, 잔여 3회 이하). 다음 수강권 = 지금 수강권 뒤 '이용 예정' 수강권.
+   재등록 확인 필요 = 지금 수강권 잔여 3회 이하 + 이용 예정 수강권 없음 (수기 입력 없음, 기존 수강권 데이터로만).
+   검색·필터·정렬은 이미 받은 PX.passes·D.clients 로만 해요 (서버 요청 없음) */
+const PH = { tab: 'pass', card: '', st: '', coach: 'all', sort: 'end', q: '', re: false, sel: null, pick: false, pickQ: '', bar: false, help: false };
+const PH_SOON = 7, PH_LOW = 3;   // 서버 만료 안내(passPlan_)와 같은 기준
+const PH_CARDS = [['use', '이용 중'], ['soon', '만료 임박'], ['low', `잔여 ${PH_LOW}회 이하`], ['hold', '홀딩'], ['up', '이용 예정']];
+const PH_ST = [['', '전체'], ['use', '이용 중'], ['hold', '홀딩'], ['up', '이용 예정'], ['end', '만료·종료'], ['none', '미등록']];
+const PH_SORT = [['end', '만료일 빠른 순'], ['left', '잔여 횟수 적은 순'], ['name', '이름순']];
+const phDot = d => String(d || '').replace(/-/g, '.');
+const phCoachOf = c => coachTab(ownerCode(c));
+function phInfo(c, td) {   // 회원 한 명의 수강권 요약 (화면 계산만, 저장 값 그대로)
+  const id = c._id, live = liveOf(id), up = upOf(id), cur = live[0] || up[0] || null, all = passesOf(id);
+  const s = cur ? pState(cur) : '', u = cur ? pUse(cur) : null, end = cur ? pEnd(cur) : '';
+  const next = up.filter(p => p !== cur), isLive = !!cur && PASS_LIVE.includes(s);
+  const dd = isLive && end ? Math.round((Date.parse(end) - Date.parse(td)) / 864e5) : null;
+  const last = !cur && all.length ? all.slice().sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b)))).pop() : null;
+  const st = cur ? (s === '이용 중' ? 'use' : s === '홀딩 중' ? 'hold' : 'up') : all.length || closedNoPass(c) ? 'end' : 'none';
+  const soon = dd !== null && dd >= 0 && dd <= PH_SOON, low = isLive && u.left <= PH_LOW;
+  return { c, cur, u, end, next, dd, soon, low, re: low && !next.length, st, last, endLabel: last ? pState(last) || '종료' : closedNoPass(c) ? '종료' : '' };
+}
+function phBase() {   // 담당 강사 필터까지 (카드 숫자 기준)
+  const all = isAdminView() ? D.clients.filter(c => !c.heldAsLead) : visClients();
+  return PH.coach === 'all' || !isAdminView() ? all : all.filter(c => phCoachOf(c) === PH.coach);
+}
+const PH_CARD_F = { use: x => x.st === 'use', soon: x => x.soon, low: x => x.low, hold: x => x.st === 'hold', up: x => x.st === 'up' };
+function phRows(td) {
+  const base = phBase().map(c => phInfo(c, td)), q = nameKey(PH.q);
+  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && (!PH.re || x.re) && (!q || nameKey(x.c.name).includes(q)));
+  const grp = x => x.cur ? 0 : x.st === 'end' ? 1 : 2, nm = (a, b) => koCmp(a.c.name, b.c.name);
+  const cmp = PH.sort === 'name' ? nm
+    : PH.sort === 'left' ? (a, b) => grp(a) - grp(b) || (a.cur && b.cur ? a.u.left - b.u.left : 0) || nm(a, b)
+    : (a, b) => grp(a) - grp(b) || (a.cur && b.cur ? String(a.end || '9999').localeCompare(String(b.end || '9999')) : 0) || nm(a, b);   // 만료일 빠른 순 (소진 후 시작이라 만료일이 아직 없으면 뒤, 종료·미등록은 맨 끝)
+  return { base, rows: rows.sort(cmp) };
+}
+const PH_BADGE = { use: ['ok', '이용 중'], hold: ['gray', '홀딩'], up: ['gray', '이용 예정'], none: ['gray', '미등록'] };
+function phRowHtml(x) {
+  const c = x.c, p = x.cur, b = x.st === 'end' ? ['red', x.endLabel] : PH_BADGE[x.st];
+  const sub = x.st === 'hold' && p.hold ? `<div class="muted small">~${esc(md(p.hold[1]))}</div>` : p && p.stop && p.stop.status === '대기' ? '<div class="muted small">환불 대기</div>' : '';
+  const nx = x.next[0], endTxt = p ? (x.end ? `${esc(phDot(x.end))}${x.soon ? ` <span class="phdd">${x.dd ? 'D-' + x.dd : 'D-day'}</span>` : ''}` : '<span class="muted">소진 후 시작</span>') : x.last && pEnd(x.last) ? `<span class="muted">${esc(phDot(pEnd(x.last)))}</span>` : '<span class="muted">—</span>';
+  return `<tr class="click${PH.sel === c._id ? ' sel' : ''}" data-act="phOpen" data-id="${esc(c._id)}"><td><b>${esc(c.name)}</b></td><td class="c-coach">${esc(staffName(ownerCode(c)))}</td>
+    <td><span class="phb ${b[0]}">${esc(b[1])}</span>${sub}</td>
+    <td class="c-pass">${p ? esc(pName(p)) + (pWait(p) ? ' ' + waitChip : '') : '<span class="muted">—</span>'}</td>
+    <td>${p ? `<b class="phl${x.low ? ' low' : ''}">${x.u.left}회</b> <span class="phsub">유료 ${x.u.leftRegular} · 서비스 ${x.u.leftService}</span>` : '<span class="muted">—</span>'}</td>
+    <td>${endTxt}</td>
+    <td>${nx ? `${esc(pName(nx))}${x.next.length > 1 ? ` <span class="muted small">외 ${x.next.length - 1}장</span>` : ''}${pWait(nx) ? ' ' + waitChip : ''}<div class="phsub nx">${nx.startMode === 'after' && !pStart(nx) ? '지금 수강권 소진 후 시작' : esc(md(pStart(nx))) + ' 시작'} · 잔여 ${pUse(nx).left}회</div>` : x.re ? '<span class="phre">재등록 확인 필요</span>' : '<span class="muted">—</span>'}</td>
+    <td class="phgo" aria-hidden="true">›</td></tr>`;
+}
+function phTable(R) {
+  if (!R.rows.length) return `<div class="panel empty"><strong>${R.base.length ? '해당하는 회원이 없어요' : '회원이 없어요'}</strong>${PH.card || PH.st || PH.re || PH.q ? '<button class="btn small" data-act="phReset" style="margin-top:8px">필터 지우기</button>' : ''}</div>`;
+  return `<div class="panel scroll" style="padding:0"><table class="grid phgrid"><thead><tr><th>회원명</th><th class="c-coach">담당 강사</th><th>상태</th><th class="c-pass">수강권</th><th>잔여 횟수</th><th>만료일</th><th>다음 수강권</th><th class="phgo"><span class="sr">상세</span></th></tr></thead><tbody>${R.rows.map(phRowHtml).join('')}</tbody></table></div>`;
+}
+const phCap = R => `${R.rows.length}명${R.rows.length !== R.base.length ? ` <span class="muted">/ ${R.base.length}명</span>` : ''}`;
+function phRefresh() {   // 검색 중: 표만 다시 (입력칸 포커스 유지, 서버 요청 없음)
+  const tb = $('phTbl'); if (!tb || view !== 'pass' || PH.tab !== 'pass') { renderAll(); return; }
+  const R = phRows(todayISO()); tb.innerHTML = phTable(R); const cp = $('phCap'); if (cp) cp.innerHTML = phCap(R);
+  const x = $('phQx'); if (x) x.hidden = !PH.q;
+}
+// 대표 알림 한 줄 (펼치면 예전 알림 표 그대로: 개별 확인·모두 확인·전체 보기)
+function phNoticeBar(byId) {
+  const td = todayISO(), def = PX.notices.filter(n => noticeInfo(n, td).show), kinds = {};
+  def.forEach(n => { const k = n.kind || '알림'; kinds[k] = (kinds[k] || 0) + 1; });
+  const ks = Object.keys(kinds).map(k => `${esc(k)} ${kinds[k]}건`).join(' · ');
+  return `<div class="phnote${PH.bar ? ' on' : ''}"><button type="button" class="phnbar" data-act="phNote" aria-expanded="${PH.bar}" aria-controls="noticePanel"><span class="ckic">${DSI.bell}</span><b>대표 알림</b>${def.length ? `<span class="phb red" id="phNoteCnt">미확인 ${def.length}건</span><span class="vsep" aria-hidden="true"></span><span class="phks">${ks}</span>` : '<span class="phks" id="phNoteCnt">확인할 알림이 없어요</span>'}<span class="sp"></span><span class="phmore">${PH.bar ? '접기' : '펼쳐보기'} <span class="phchev" aria-hidden="true">⌄</span></span></button>${PH.bar ? noticePanel(byId) : ''}</div>`;
+}
+function phCards(base) {
+  return `<div class="phcards" role="group" aria-label="수강권 현황 (누르면 그 회원만)">${PH_CARDS.map(([k, l]) => `<button type="button" data-act="phCard" data-v="${k}" aria-pressed="${PH.card === k}"><span>${l}</span><b>${base.filter(PH_CARD_F[k]).length}명</b></button>`).join('')}</div>`;
+}
+function phPicker() {   // ＋ 수강권 등록: 회원 고르기 → 기존 등록 화면
+  const q = nameKey(PH.pickQ), td = todayISO();
+  const L = phBase().filter(c => canPass(c, 'new') && (!q || nameKey(c.name).includes(q))).sort((a, b) => koCmp(a.name, b.name)).slice(0, 60);
+  return L.length ? L.map(c => { const x = phInfo(c, td); return `<button type="button" class="phpk" data-act="phPick" data-id="${esc(c._id)}"><b>${esc(c.name)}</b><span class="muted small">${esc(staffName(ownerCode(c)))}</span><span class="sp"></span><span class="small">${x.cur ? esc(pName(x.cur)) + ' · 잔여 ' + x.u.left + '회' : x.st === 'end' ? '종료' : '수강권 없음'}</span></button>`; }).join('') : '<p class="muted small" style="margin:6px 2px">해당하는 회원이 없어요</p>';
+}
+function passExtra(c) {   // 차감 대기·미연결 수업 (회원 상세 '수강권' 탭과 같은 내용)
+  const cid = c._id, MISS = { hold: '홀딩 중', refund: '환불 대기', none: '수강권 없음' }, miss = planOf(cid).miss || {}, pend = D.training.filter(r => r.clientId === cid && miss[r._id]).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const pendUi = pend.length ? `<div class="panel"><h3>차감 대기 수업 ${pend.length}건</h3>${pend.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · ${MISS[miss[r._id]] || ''}</p>`).join('')}<p class="small muted" style="margin:6px 0 0">환불 완료·홀딩 해제·수강권 등록 뒤 자동으로 차감돼요.</p></div>` : '';
+  const unl = D.training.filter(r => r.clientId === cid && r.unlinked).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const unlUi = unl.length ? `<div class="panel"><h3>미연결 수업 ${unl.length}건</h3>${unl.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · <span class="chip warn">미연결</span> <span class="muted">${esc(String(r.unlinked.at || '').slice(0, 10))} 수강권 삭제</span></p>`).join('')}<p class="small muted" style="margin:6px 0 0">삭제한 수강권에서 차감됐던 수업이에요. 다른 수강권에서 자동으로 차감하지 않아요. 급여는 급여 정산의 수기 조정으로 맞춰 주세요.</p></div>` : '';
+  return pendUi + unlUi;
+}
+function phPassCard(c, p, label, liveOrUp) {
+  const u = pUse(p), total = (+p.regular) + (+p.service), st = p.stop, s = pState(p) || '-', sel = passSel && passSel.id === p._id;
+  const tone = s === '이용 중' ? 'ok' : s === '예정' || s === '홀딩 중' ? 'gray' : 'red';
+  return `<div class="phpc${sel ? ' on' : ''}${liveOrUp ? '' : ' old'}" data-pid="${esc(p._id)}"><div class="phpch"><b>${esc(pName(p))}</b>${pWait(p) ? ' ' + waitChip : ''}<span class="sp"></span><span class="muted small">${esc(label)}</span><span class="phb ${tone}">${esc(s === '예정' ? '이용 예정' : s === '홀딩 중' ? '홀딩' : s)}</span></div>
+    <dl class="phdl"><dt>이용기간</dt><dd>${esc(pPeriod(p))}<span class="muted small"> · ${p.startMode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터'}</span></dd>
+    <dt>잔여</dt><dd><b>${u.left}회</b> <span class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService} · 사용 ${u.used} / ${total}회</span></dd>
+    <dt>결제</dt><dd>${pWait(p) ? `미결제 · 예정 ${won(p.cost)} <span class="muted small">${esc(p.reg || '')} 등록 · 매출 제외</span>` : `${won(p.cost)} <span class="muted small">${esc(p.paid || '')} · ${payText(p)}</span>`}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</dd>
+    <dt>등록</dt><dd>${esc(staffName(p.coach))}</dd>
+    ${p.hold ? `<dt>홀딩</dt><dd>${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</dd>` : ''}
+    ${st ? `<dt>중단</dt><dd>${esc(st.date)}${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</dd>` : ''}</dl>
+    <div class="bar" style="margin:8px 0 0;gap:4px;flex-wrap:wrap">${passActs(c, p, liveOrUp).join('')}</div></div>`;
+}
+function phDetail(c) {
+  const cid = c._id, live = liveOf(cid), up = upOf(cid), ended = endedOf(cid), al = planOf(cid).alert, note = passNote(cid), act = live.concat(up);
+  const lr = act.reduce((a, p) => a + pUse(p).leftRegular, 0), ls = act.reduce((a, p) => a + pUse(p).leftService, 0), cur = live[0] || up[0];
+  if (passSel && passSel.what === 'hist' && LITE && !DETAIL.includes(cid)) setTimeout(() => loadDetail(cid), 0);   // 이용내역을 열 때만 그 회원 기록을 받아요
+  const head = `<div class="phdh"><div><h3>${esc(c.name)}</h3><span class="muted small">담당 ${esc(staffName(ownerCode(c)))}</span></div><span class="sp"></span><button class="btn small" data-act="passOpen" data-id="${esc(cid)}">회원 상세</button><button class="btn small" data-act="phClose" aria-label="상세 닫기">닫기</button></div>
+    <div class="phsum"><div><span>총 잔여</span><b>${lr + ls}회</b><em>유료 ${lr} · 서비스 ${ls}</em></div><div><span>현재 이용기간</span><b class="sm">${cur ? esc(pPeriod(cur)) : '—'}</b></div>${sNext(cid) ? `<div><span>다음 예약</span><b class="sm">${sNext(cid)}</b></div>` : ''}</div>
+    ${al ? `<div class="msg" style="margin:10px 0 0">${esc(PASS_ALERT[al.kind] ? PASS_ALERT[al.kind](al) : '')}</div>` : ''}${note ? `<p class="small" style="margin:10px 0 0">${esc(note)}</p>` : ''}
+    ${canPass(c, 'new') && !(PF && PF.cid === cid) ? `<button class="btn primary" data-act="passNew" style="margin-top:12px;width:100%"${passBusy ? ' disabled' : ''}>${DSI.plus}새 수강권 등록</button>` : ''}`;
+  const form = PF && PF.cid === cid ? pfView(c) : '';
+  const sp = passSel && passesOf(cid).find(p => p._id === passSel.id), selV = sp ? (passSel.what === 'hist' ? passHistView(c, sp) : passLogView(c, sp)) : '';
+  const cards = live.map((p, k) => phPassCard(c, p, k ? '이용 중' : '현재 이용 중', true)).concat(up.map((p, k) => phPassCard(c, p, '이용 예정' + (up.length > 1 ? ' ' + (k + 1) : ''), true))).concat(ended.map(p => phPassCard(c, p, '종료', false)));
+  return `<div class="panel phdetp">${head}</div>${form}${selV}<div class="phcards2">${cards.length ? cards.join('') : `<div class="panel empty"><strong>등록된 수강권이 없어요</strong>${canPass(c, 'new') ? '"새 수강권 등록"으로 등록하세요.' : '담당 강사나 대표가 등록할 수 있어요.'}</div>`}</div>${passExtra(c)}`;
+}
+const LOCK_I = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function phHelp() {
+  return `<div class="panel phhelp" id="phHelp"><p class="small" style="margin:0 0 6px"><b>수강권 페이지 도움말</b></p><ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+    <li>회원 줄을 누르면 오른쪽에 그 회원의 전체 수강권·이용기간·총 잔여·변경 이력과 등록·홀딩·중단·환불·수정 버튼이 열려요. 모바일과 같은 데이터·계산이에요.</li>
+    <li>만료 임박 = 지금 수강권 만료 ${PH_SOON}일 이내(당일 포함) · 잔여 ${PH_LOW}회 이하 = 지금 수강권 잔여 ${PH_LOW}회 이하 (예전 수강권 알림과 같은 기준).</li>
+    <li>다음 수강권 = 지금 수강권 뒤에 등록된 '이용 예정' 수강권이에요. 잔여 ${PH_LOW}회 이하인데 다음 수강권이 없으면 '재등록 확인 필요'로 보여요 (수강권 데이터로 자동 판단).</li>
+    <li>잔여·상태·차감 순서는 서버가 수업일지로 계산해요. 수강권이 여러 장이면 시작일 순서로 차감하고, "소진 후 자동 시작" 수강권은 앞 수강권을 다 쓴 다음 첫 차감 수업일부터 이용기간이 시작돼요.</li>
+    <li>검색·필터·정렬은 이미 받은 데이터로만 해요 (서버를 다시 읽지 않아요).</li>${isAdminView() ? '<li>매출현황은 대표만, 탭을 열 때마다 대표 비밀번호를 다시 확인해요.</li>' : ''}</ul></div>`;
+}
 function vPassHub() {
   if (TEAMX.off) return '<div class="panel empty"><strong>수강권 관리는 TEAM 서버에서 써요</strong>지금 연결된 서버에는 수강권 기능이 없어요.</div>';
-  const adm = isAdminView(), vis = visClients(), byId = {}; vis.forEach(c => { byId[c._id] = c; });
-  const td = todayISO(), out = [];
-  if (adm) out.push(noticePanel(byId));
+  const adm = isAdminView(), td = todayISO(); if (!adm) { PH.tab = 'pass'; PH.coach = 'all'; }
+  const byId = {}; (adm ? D.clients : visClients()).forEach(c => { byId[c._id] = c; });
+  const tabs = `<div class="modetabs" role="tablist" aria-label="수강권 현황 · 매출현황"><button role="tab" data-act="phTab" data-v="pass" aria-selected="${PH.tab === 'pass'}">수강권 현황</button>${adm ? `<button role="tab" data-act="phTab" data-v="sales" aria-selected="${PH.tab === 'sales'}">${LOCK_I}매출현황</button>` : ''}</div>`;
+  const head = `<div class="dsh"><h2>수강권</h2>${tabs}<button type="button" class="phq" data-act="phHelp" aria-expanded="${PH.help}" aria-controls="phHelp" title="도움말">?</button><span class="sp"></span>${PH.tab === 'pass' ? `<button class="btn primary big" data-act="phPickOpen" aria-expanded="${PH.pick}">${DSI.plus}수강권 등록</button>` : ''}</div>${PH.help ? phHelp() : ''}`;
+  if (PH.tab === 'sales' && adm) return head + vSales();
+  if (PH.sel && !byId[PH.sel]) PH.sel = null;
+  const pick = PH.pick ? `<div class="panel phpick"><div class="bar" style="margin:0 0 8px"><b>수강권 등록 · 회원 선택</b><span class="grow"></span><button class="btn small" data-act="phPickOpen">닫기</button></div><span class="listq">${DSI.search}<input type="search" id="phPickQ" value="${esc(PH.pickQ)}" placeholder="회원 이름 검색" aria-label="수강권 등록할 회원 검색" autocomplete="off"></span><div class="phpkl" id="phPickL">${phPicker()}</div></div>` : '';
   const waits = PX.passes.filter(p => byId[p.clientId] && p.stop && p.stop.status === '대기');
-  if (waits.length) out.push(`<div class="panel"><h3>환불 대기 ${waits.length}건</h3><table class="grid"><thead><tr><th>중단일</th><th>회원</th><th>수강권</th><th>요청액</th><th>사유</th><th></th></tr></thead><tbody>${waits.map(p => `<tr><td>${esc(p.stop.date)}</td><td><b>${esc(byId[p.clientId].name)}</b> <span class="muted small">${esc(staffName(p.stop.coach || p.coach))}</span></td><td>${esc(pName(p))} · 결제 ${won(p.cost)}</td><td>${won(p.stop.amount)}</td><td class="small">${esc(p.stop.reason || '')}</td><td>${adm ? `<button class="btn small primary" data-act="passRefundGo" data-id="${esc(p._id)}">환불 완료 기록</button>` : '<span class="muted small">대표 처리 전</span>'}</td></tr>`).join('')}</tbody></table></div>`);
-  const alerts = vis.map(c => { const a = planOf(c._id).alert, h = liveOf(c._id).find(p => pHeld(p) && p.hold[1] <= addDays(td, 7)); return a || h ? { c, a, h } : null; }).filter(Boolean);
-  if (alerts.length) out.push(`<div class="panel"><h3>수강권 알림 ${alerts.length}명</h3><div>${alerts.map(x => `<button class="btn small" style="margin:2px 4px 2px 0" data-act="passOpen" data-id="${esc(x.c._id)}">${esc(x.c.name)} · ${x.a ? esc(PASS_ALERT[x.a.kind] ? PASS_ALERT[x.a.kind](x.a) : '') : '홀딩 ' + md(x.h.hold[1]) + ' 종료'}</button>`).join('')}</div><p class="muted small" style="margin:6px 0 0">잔여 3회 이하·만료 7일 전·만료 당일 (다음 수강권이 있으면 빼요), 홀딩이 7일 안에 끝나는 회원이에요.</p></div>`);
-  const rows = vis.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => { const cur = liveOf(c._id)[0] || upOf(c._id)[0], u = cur ? pUse(cur) : null; return `<tr class="click" data-act="passOpen" data-id="${esc(c._id)}"><td><b>${esc(c.name)}</b></td><td>${esc(staffName(ownerCode(c)))}</td><td>${passTag(c._id)}</td><td>${cur ? esc(pName(cur)) : '-'}</td><td class="num">${u ? `유료 ${u.leftRegular} · 서비스 ${u.leftService}` : '-'}</td><td>${cur ? esc(pPeriod(cur)) : '-'}</td><td class="num">${passTotalLeft(c._id)}회</td><td class="num">${upOf(c._id).filter(p => p !== cur).length || '-'}</td></tr>`; }).join('');
-  out.push(`<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>회원</th><th>담당</th><th>현재 수강권</th><th>종류</th><th class="num">잔여 (유료·서비스)</th><th>이용기간</th><th class="num">전체 잔여</th><th class="num">예정</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="muted">회원이 없어요</td></tr>'}</tbody></table></div>`);
-  if (adm) out.push(vSales());
-  return `<h2>수강권${adm ? ' · 매출' : ''}</h2><p class="lead">수강권 등록·홀딩·중단·환불은 회원을 눌러 "수강권" 탭에서 해요. 모바일과 같은 데이터·계산이에요.</p>` + out.join('');
+  const waitUi = waits.length ? `<div class="panel"><h3>환불 대기 ${waits.length}건</h3><table class="grid"><thead><tr><th>중단일</th><th>회원</th><th>수강권</th><th>요청액</th><th>사유</th><th></th></tr></thead><tbody>${waits.map(p => `<tr><td>${esc(p.stop.date)}</td><td><b>${esc(byId[p.clientId].name)}</b> <span class="muted small">${esc(staffName(p.stop.coach || p.coach))}</span></td><td>${esc(pName(p))} · 결제 ${won(p.cost)}</td><td>${won(p.stop.amount)}</td><td class="small">${esc(p.stop.reason || '')}</td><td>${adm ? `<button class="btn small primary" data-act="passRefundGo" data-id="${esc(p._id)}">환불 완료 기록</button>` : '<span class="muted small">대표 처리 전</span>'}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const R = phRows(td), nRe = R.base.filter(x => x.re).length;
+  const coachUi = adm ? `<label class="lsel">담당 강사 <select id="phCoach">${slotTabs().filter(t => t.code !== '_lead').map(t => `<option value="${esc(t.code)}"${PH.coach === t.code ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : '';
+  const tool = `<div class="bar ltool phtool"><span class="listq">${DSI.search}<input type="search" id="phQ" value="${esc(PH.q)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="phQx" data-act="phQClear" aria-label="검색어 지우기"${PH.q ? '' : ' hidden'}>✕</button></span>${coachUi}<label class="lsel">상태 <select id="phSt">${PH_ST.map(([v, l]) => `<option value="${v}"${PH.st === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <button type="button" class="btn phrebtn" data-act="phRe" aria-pressed="${PH.re}">재등록 확인 필요 <b>${nRe}</b></button><span class="sp"></span><span class="phcap" id="phCap">${phCap(R)}</span><label class="lsel"><select id="phSort" aria-label="정렬">${PH_SORT.map(([v, l]) => `<option value="${v}"${PH.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+  const sel = PH.sel ? byId[PH.sel] : null;
+  if (sel) setTimeout(appHdr, 0);
+  return `${head}${pick}${phCards(R.base)}${adm ? phNoticeBar(byId) : ''}${waitUi}${tool}<div class="appsplit phsplit${sel ? ' on' : ''}"><div id="phTbl" class="phtbl">${phTable(R)}</div>${sel ? `<div class="appdet phdet" id="phDetail" role="region" aria-label="${esc(sel.name)} 수강권 상세">${phDetail(sel)}</div>` : ''}</div>`;
+}
+function phAction(a, t) {
+  const id = t.dataset.id, v = t.dataset.v;
+  switch (a) {
+    case 'phTab': if (v !== PH.tab) { if (PH.tab === 'sales') { salesKey = ''; SALES = null; } PH.tab = v === 'sales' && isAdminView() ? 'sales' : 'pass'; PH.pick = false; } renderAll(); return true;   // 매출현황은 열 때마다 비밀번호 다시 (떠나면 잠가요)
+    case 'phCard': PH.card = PH.card === v ? '' : v; PH.st = ''; renderAll(); return true;
+    case 'phRe': PH.re = !PH.re; renderAll(); return true;
+    case 'phReset': PH.card = ''; PH.st = ''; PH.re = false; PH.q = ''; renderAll(); return true;
+    case 'phQClear': { PH.q = ''; phRefresh(); const q = $('phQ'); if (q) { q.value = ''; q.focus(); } return true; }
+    case 'phNote': PH.bar = !PH.bar; renderAll(); return true;
+    case 'phHelp': PH.help = !PH.help; renderAll(); return true;
+    case 'phOpen': if (PH.sel !== id) { PF = null; passSel = null; } PH.sel = id; renderAll(); { const d = $('phDetail'); if (d && window.innerWidth < 1180) d.scrollIntoView({ block: 'start' }); } return true;
+    case 'phClose': PH.sel = null; PF = null; passSel = null; renderAll(); return true;
+    case 'phPickOpen': PH.pick = !PH.pick; PH.pickQ = ''; renderAll(); if (PH.pick) { const q = $('phPickQ'); if (q) q.focus(); } return true;
+    case 'phPick': { const c = D.clients.find(x => x._id === id); if (!c) return true; PH.pick = false; PH.pickQ = ''; PH.sel = id; PF = null; passSel = null; passAction('passNew', { dataset: {} }, c); { const d = $('phDetail'); if (d) d.scrollIntoView({ block: 'start' }); } return true; }   // 기존 등록 화면 그대로 (오른쪽 상세 패널 안)
+  }
+  return false;
 }
 function vSales() {
   if (!salesKey) return `<div class="panel" style="max-width:420px"><h3>대표 전용 매출현황</h3><p class="small muted">열 때마다 대표 비밀번호를 다시 확인해요.</p><div class="bar" style="margin:0"><input type="password" id="salesPin" autocomplete="current-password" placeholder="대표 비밀번호" aria-label="대표 비밀번호"><button class="btn primary" data-act="salesOpen">열기</button></div></div>`;
@@ -3276,7 +3478,7 @@ function renderAll() {
   else if (EMBED) html = view === 'detail' && cur() ? vEmbed() : '<div class="empty"><strong>회원을 찾을 수 없어요</strong>담당 회원이 아니거나 삭제된 회원이에요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
   else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
-  const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ' || ae.id === 'libQ' || ae.id === 'tlQ') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
+  const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ' || ae.id === 'libQ' || ae.id === 'tlQ' || ae.id === 'phQ' || ae.id === 'phPickQ') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
   const ds = !EMBED && authState === 'ok' && (DS_VIEWS.includes(view) || DS_ALL);   // [12-21] 디자인 v2 공통 스타일: 모든 PC 탭(DS_ALL). 페이지별 배치 개선은 DS_VIEWS 로 따로
   $('main').classList.toggle('ds', ds);
   const keepSc = ['libItems', 'libDetail', 'tlItems'].map(k => { const el = $(k); return el ? [k, el.scrollTop] : null; }).filter(Boolean);   // [12-21] 운동사전 목록·상세 스크롤 위치 유지
@@ -5592,6 +5794,8 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset && t.dataset.money) moneyFmtInput(t);   // [12-20] 결제금액 칸: 입력하면서 천 단위 콤마 (값은 숫자만)
   if (t.id === 'listQ') { listQ = t.value; listRefresh(); return; }
+  if (t.id === 'phQ') { PH.q = t.value; phRefresh(); return; }   // [12-21] 수강권 페이지 검색: 표만 다시 (서버 요청 없음)
+  if (t.id === 'phPickQ') { PH.pickQ = t.value; const l = $('phPickL'); if (l) l.innerHTML = phPicker(); return; }
   if (t.id === 'libQ') { libQ = t.value; libListRefresh(); return; }   // [12-21] 운동사전 검색: 목록만 다시 (서버 요청 없음)
   if (t.id === 'tlQ') { TL.q = t.value; tlRefresh(); return; }
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
@@ -5621,6 +5825,7 @@ document.addEventListener('toggle', e => { const t = e.target; if (SF && t && (t
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'schedDate') { if (t.value) { sGo(t.value); renderAll(); } return; }
+  if (t.id === 'phCoach' || t.id === 'phSt' || t.id === 'phSort') { if (t.id === 'phCoach') PH.coach = t.value; else if (t.id === 'phSt') { PH.st = t.value; PH.card = ''; } else PH.sort = t.value; renderAll(); return; }   // [12-21] 수강권 페이지 필터·정렬 (서버 요청 없음)
   if (SF && SF.kind === 'book' && !SF.id && ['sfMember', 'sfDate', 'sfTime', 'sfLen', 'sfNum', 'sfWho', 'sfTitle', 'sfNote'].includes(t.id)) {   // [12-21] 새 일정: 바뀌면 요약 자동 갱신
     sfGrab(); if (t.id === 'sfDate' && !SF.daysSet) SF.days = null;
     if (['sfMember', 'sfDate', 'sfWho'].includes(t.id)) renderAll();
@@ -5650,8 +5855,9 @@ document.addEventListener('click', async e => {
   if ((bellOpen || navMore) && !e.target.closest('#bellPop,#bellBtn,#tabs')) { bellOpen = false; navMore = false; bellRender(); document.body.classList.remove('navmore'); const nm = document.querySelector('#tabs .navmore'); if (nm) nm.setAttribute('aria-expanded', 'false'); }   // [12-21] 알림·더보기 바깥을 누르면 닫혀요
   const t = e.target.closest('[data-act]'); if (!t) return;
   if ((t.dataset.act === 'closeSheet' || t.dataset.act === 'noteClose') && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
-  const a = t.dataset.act, id = t.dataset.id, c = cur();
+  const a = t.dataset.act, id = t.dataset.id, c = cur() || (view === 'pass' && PH.sel ? D.clients.find(x => x._id === PH.sel) || null : null);   // [12-21] 수강권 페이지 오른쪽 상세 패널도 같은 수강권 버튼
   try {
+    if (/^ph[A-Z]/.test(a) && phAction(a, t)) return;
     if (/^(pass|pf)/.test(a) && a !== 'passOpen' && a !== 'passRefundGo' && c && passAction(a, t, c)) return;
     if (/^sched/.test(a) && schedAction(a, t)) return;
     if (/^app[A-Z]/.test(a) && appAction(a, t)) return;
@@ -5666,7 +5872,8 @@ document.addEventListener('click', async e => {
     }
     switch (a) {
       case 'passOpen': openClient(id, 'pass'); break;
-      case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } else if (pWait(p)) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'paydone', id, v: { cost: p.cost, paid: todayISO(), reason: '' }, pays: [{ method: '', amount: p.type === 'migrate' ? '' : p.cost }] }; renderAll(); } break; }
+      case 'passRefundGo': { const p = PX.passes.find(x => x._id === id); if (p && view === 'pass' && PH.tab === 'pass' && p.stop) { PH.sel = p.clientId; passSel = null; PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); break; }   // [12-21] 수강권 현황: 오른쪽 상세 패널에서
+        if (p && p.stop) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: todayISO(), method: '' }, pays: [] }; renderAll(); } else if (pWait(p)) { openClient(p.clientId, 'pass'); PF = { cid: p.clientId, kind: 'paydone', id, v: { cost: p.cost, paid: todayISO(), reason: '' }, pays: [{ method: '', amount: p.type === 'migrate' ? '' : p.cost }] }; renderAll(); } break; }
       case 'noticeRead': case 'noticeCheck': await noticeCheck([id], true); break;
       case 'noticeUncheck': await noticeCheck([id], false); break;
       case 'noticeReadAll': case 'noticeCheckAll': { const td = todayISO(); await noticeCheck(PX.notices.filter(n => noticeInfo(n, td).show).map(n => n._id), true); break; }
@@ -5675,10 +5882,11 @@ document.addEventListener('click', async e => {
       case 'noticeAll': NX.all = !NX.all; NX.more = 100; if (NX.all) { NX.list = null; await noticeListLoad(); } renderAll(); break;
       case 'salesOpen': { const pin = ($('salesPin') || {}).value || ''; if (!pin) { toast('대표 비밀번호를 입력해 주세요'); break; } try { await salesLoad(pin); } catch (e2) { toast(e2.message === 'BAD_PASS' || e2.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요' : werr(e2)); } renderAll(); break; }
       case 'salesLock': salesKey = ''; SALES = null; renderAll(); break;
-      case 'nav': view = t.dataset.v; selId = null; confirmDel = false; navMore = false; bellOpen = false; renderAll(); window.scrollTo(0, 0); break;
+      case 'nav': if (t.dataset.v !== view) { salesKey = ''; SALES = null; if (t.dataset.v === 'pass') { PH.tab = 'pass'; PH.pick = false; } }   // [12-21] 매출현황은 다시 열 때 대표 비밀번호 다시
+        view = t.dataset.v; selId = null; confirmDel = false; navMore = false; bellOpen = false; renderAll(); window.scrollTo(0, 0); break;
       case 'navMore': navMore = !navMore; bellOpen = false; renderAll(); break;   // [12-21] 아래쪽 내비 '더보기'
       case 'bell': bellOpen = !bellOpen; navMore = false; bellRender(); break;
-      case 'bellGo': { const k = t.dataset.v; bellOpen = false; if (k === 'notice') { view = 'pass'; NX.open = true; } else { view = 'list'; listMode = 'member'; listChk = k; } selId = null; renderAll(); window.scrollTo(0, 0); break; }
+      case 'bellGo': { const k = t.dataset.v; bellOpen = false; if (k === 'notice') { if (view !== 'pass') { salesKey = ''; SALES = null; } view = 'pass'; PH.tab = 'pass'; PH.bar = true; NX.open = true; } else { view = 'list'; listMode = 'member'; listChk = k; } selId = null; renderAll(); window.scrollTo(0, 0); break; }
       case 'open': openClient(id, 'train'); break;
       case 'back': view = 'list'; selId = null; renderAll(); break;
       case 'slotTab': slotTab = t.dataset.v; renderAll(); break;

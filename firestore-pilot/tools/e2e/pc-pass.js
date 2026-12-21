@@ -11,9 +11,9 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   console.log('login', await log());
   const hasCol = await pg.locator('thead th', { hasText: '수강권' }).count(); console.log('list pass col', hasCol);
   // open p01 via hub tab
-  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('th:has-text("현재 수강권")');
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
   await pg.screenshot({ path: '/tmp/e2e/hub.png', fullPage: true }).catch(()=>{});
-  await pg.click('tr.click[data-act=passOpen] >> nth=0');
+  await pg.click('tr.click[data-act=phOpen] >> nth=0'); await pg.click('#phDetail [data-act=passOpen]');
   await pg.waitForSelector('text=전체 잔여'); await pg.waitForTimeout(800);
   console.log('open', await log());
   const name = await pg.locator('h2').first().textContent(); console.log('member', name);
@@ -51,7 +51,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await pg.click('[data-act=passRefund] >> nth=0'); await pg.check('[data-pf=method][value="계좌이체"]'); await pg.click('[data-act=pfSave]'); await pg.waitForSelector('text=환불 완료를 기록했어요');
   // hub: notices + sales
   await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('text=대표 알림');
-  await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
+  await pg.click('[data-act=phTab][data-v=sales]'); await pg.fill('#salesPin', 'adminPW1'); await pg.click('[data-act=salesOpen]'); await pg.waitForSelector('text=환불 반영 매출');
   console.log('sales', (await pg.locator('.panel', { hasText: '대표 전용 매출현황' }).textContent()).replace(/\s+/g, ' ').slice(0, 400));
   await pg.screenshot({ path: '/tmp/e2e/hub2.png', fullPage: true });
   const nb = await pg.locator('[data-act=noticeCheckAll]').count(); if (nb) { await pg.click('[data-act=noticeCheckAll]'); await pg.waitForSelector('text=확인했어요'); }
@@ -60,9 +60,9 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   const p2 = await br.newPage({ viewport: { width: 1400, height: 1000 } }); p2.on('pageerror', e => errs.push('coach ' + e.message)); p2.on('dialog', d => d.accept());
   await p2.goto(B + '/pc/index.html'); await p2.fill('#pw', 'step1PW1'); await p2.click('[data-act=login]');
   await p2.waitForSelector('table.grid tbody tr.click');
-  await p2.click('#tabs [data-v=pass]'); await p2.waitForSelector('th:has-text("현재 수강권")');
+  await p2.click('#tabs [data-v=pass]'); await p2.waitForSelector('#phTbl');
   console.log('coach hub has sales', await p2.locator('text=매출현황').count(), 'notices', await p2.locator('text=대표 알림').count());
-  await p2.click('tr.click[data-act=passOpen] >> nth=0'); await p2.waitForSelector('text=전체 잔여');
+  await p2.click('tr.click[data-act=phOpen] >> nth=0'); await p2.click('#phDetail [data-act=passOpen]'); await p2.waitForSelector('text=전체 잔여');
   await p2.click('[data-act=passNew]');
   console.log('coach migrate option', await p2.locator('[data-pf=type][value=migrate]').count(), 'pay edit btns', await p2.locator('[data-act=passEdit]').count());
   await p2.screenshot({ path: '/tmp/e2e/coach.png', fullPage: true });
@@ -73,6 +73,7 @@ const log = async () => JSON.parse(await (await fetch(B + '/log')).text());
   await log();
   await pg.evaluate(() => poll()); await pg.waitForTimeout(800); console.log('admin poll', await log());
   console.log('PX.notices', await pg.evaluate(() => JSON.stringify(PX.notices.slice(-3))), await pg.evaluate(() => view));
+  await pg.click('[data-act=phTab][data-v=pass]'); await pg.click('[data-act=phNote]');
   await pg.waitForSelector('[data-act=noticeCheckAll]'); console.log('admin notice', (await pg.locator('.panel', { hasText: '대표 알림' }).textContent()).replace(/\s+/g, ' ').slice(0, 200));
   await pg.click('[data-act=noticeCheckAll]'); await pg.waitForSelector('text=확인했어요'); console.log('read', await log());
   // 부분 갱신을 여러 번 합친 결과 = 처음부터 다시 받은 결과?

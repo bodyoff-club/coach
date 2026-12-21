@@ -14,9 +14,9 @@ const login = async (br, pw) => {
   return pg;
 };
 const openMember = async (pg, name) => {
-  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('th:has-text("현재 수강권")');
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
   if (await pg.locator('.slottabs [data-v=all]').count()) { await pg.click('.slottabs [data-v=all]'); await pg.waitForTimeout(200); await pg.click('#tabs [data-v=pass]'); await pg.waitForTimeout(300); }
-  await pg.click(`tr.click[data-act=passOpen]:has-text("${name}")`); await pg.waitForSelector('text=전체 잔여');
+  await pg.click(`tr.click[data-act=phOpen]:has-text("${name}")`); await pg.click('#phDetail [data-act=passOpen]'); await pg.waitForSelector('text=전체 잔여');
 };
 const row = (pg, id) => pg.locator(`tr:has([data-act=passHist][data-id=${id}])`);
 const panel = pg => pg.locator('.panel:has(h3:has-text("수강권 수정"))');
