@@ -1199,6 +1199,8 @@ function schedOff_(slot, date, offs) { return (offs || schedLive_('agenda')).fil
 function schedLogged_(cid, date) { return !!cid && trainingNow_().some(function (r) { return r.clientId === cid && r.date === date && !!r.kind; }); }
 function schedDone_(b) { return b.state === '노쇼' || schedLogged_(b.clientId, b.date); }
 function schedClosed_(date) { return typeof payClosed_ === 'function' ? !!payClosed_(String(date).slice(0, 7)) : false; }   // 급여 정산 마감(다음 단계)과 연결
+/* [12-21] 지난 시간대 일정 (오늘 이미 지난 시각·지난 날짜): 막지 않고 이력에 past 표시만 남겨요 (처리자·시각은 이력 by·at). 정산 마감 달은 schedConflict_ 가 그대로 막아요 */
+function schedPast_(date, time) { const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); return String(date) + ' ' + String(time) < now; }
 function schedWho_(b) { return b.clientId ? 'C' + b.clientId : b.leadId ? 'L' + b.leadId : ''; }
 /* 일정 1건 검사: 문제가 있으면 이유 글자, 없으면 '' */
 function schedConflict_(b, ignore, ctx) {
@@ -1358,7 +1360,7 @@ function schedOp_(req, who) {
     if (conflicts.length && !(weekly && req.skipConflicts)) return { ok: false, error: 'CONFLICT', conflicts: conflicts.map(function (c) { return c.date + ' · ' + c.why; }).slice(0, 20), n: conflicts.length };
     if (!ok.length) throw new Error('ALL_CONFLICT');
     const series = ok.length > 1 ? 'S' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36) : '';
-    const ops = ok.map(function (d, i) { return { op: 'put', id: 'B' + Date.now().toString(36) + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d, series: series, by: who.slot, at: now, log: [log('등록')] }, rid ? { reqId: rid } : {}, base) }; });
+    const ops = ok.map(function (d, i) { return { op: 'put', id: 'B' + Date.now().toString(36) + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d, series: series, by: who.slot, at: now, log: [log('등록', schedPast_(d, base.time) ? { past: true } : {})] }, rid ? { reqId: rid } : {}, base) }; });
     applyOps_('bookings', ops); bumpCols_(['bookings']);
     return Object.assign(res, { ids: ops.map(function (o) { return o.id; }), skipped: conflicts.map(function (c) { return c.date + ' · ' + c.why; }) });
   }
@@ -1375,12 +1377,50 @@ function schedOp_(req, who) {
     if (bad.length) return { ok: false, error: 'CONFLICT', conflicts: bad.slice(0, 20), n: bad.length };
     const ops = rows.map(function (x, i) {
       const moved = x.date !== items[i].date || x.time !== items[i].time || Number(x.len) !== items[i].len;
-      const d = Object.assign({}, items[i], { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== items[i].coach ? ' ' + x.coach : ''), to: items[i].date + ' ' + items[i].time + ' ' + items[i].len + '분', moved: moved }, rs.code ? { code: rs.code } : {}, rs.why ? { why: rs.why } : {}))]) });
+      const d = Object.assign({}, items[i], { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== items[i].coach ? ' ' + x.coach : ''), to: items[i].date + ' ' + items[i].time + ' ' + items[i].len + '분', moved: moved }, rs.code ? { code: rs.code } : {}, rs.why ? { why: rs.why } : {}, moved && schedPast_(items[i].date, items[i].time) ? { past: true } : {}))]) });
       if (rows.length === 1 && x.series) d.series = '';   // '이번만' 바꾸면 반복 묶음에서 빠져요 (v37)
       return { op: 'patch', id: x._id, data: d };
     });
     applyOps_('bookings', ops); bumpCols_(['bookings']);
-    return { ok: true, n: ops.length, warn: schedPassInfo_(base.clientId, base.type, items[0].date, 0).warn };
+    // [12-21] 드래그 이동 '되돌리기'용: 바꾸기 전 값 (act 'undo' 로 그대로 돌려보내요)
+    return { ok: true, n: ops.length, warn: schedPassInfo_(base.clientId, base.type, items[0].date, 0).warn, undo: rows.map(function (x) { return { id: x._id, date: x.date, time: x.time, len: Number(x.len), coach: x.coach, series: x.series || '' }; }) };
+  }
+  /* [12-21] 드래그 이동 되돌리기: edit 응답의 undo 목록(바꾸기 전 날짜·시간·강사·반복 묶음)으로 되돌려요.
+     수강권 차감·급여·수업일지는 건드리지 않아요 (예약 칸만). 변경 이력은 지우지 않고 '변경(되돌리기)' 한 줄을 더 남겨요.
+     그 사이 당일 취소·노쇼·취소·삭제·정산 마감이 되었거나 다른 일정과 겹치면 되돌리지 않아요 */
+  if (act === 'undo') {
+    const list = Array.isArray(req.rows) ? req.rows.slice(0, SCHED_SERIES_MAX_) : [];
+    if (!list.length) throw new Error('BAD_OP');
+    const ignore = {}, rows = list.map(function (u) { const b = mineB(String(u && u.id || '')); ignore[b._id] = 1; return { b: b, u: u }; });
+    const items = rows.map(function (o) {
+      const b = o.b, u = o.u, priv = schedType_(b) === '개인일정', len = intIn_(u.len == null ? b.len : u.len, 10, 600), time = String(u.time || b.time), date = String(u.date || b.date);
+      if (!isDate_(date)) throw new Error('BAD_DATE');
+      if (schedMin_(time) + len > 1440) throw new Error('BAD_TIME');
+      if (b.state === '노쇼') throw new Error('DONE_BOOKING');
+      if (schedClosed_(b.date) || schedClosed_(date)) throw new Error('CLOSED');
+      var coach = b.coach;
+      if (priv && u.coach && u.coach !== b.coach) {   // 개인일정만 강사가 바뀌어요 (수업은 회원 담당 강사 그대로)
+        coach = String(u.coach);
+        if (who.role !== 'admin' && coach !== who.slot) throw new Error('FORBIDDEN');
+        if (coach !== 'admin' && teamCodes_().indexOf(coach) < 0) throw new Error('BAD_OWNER');
+      }
+      // 반복 묶음: '이 일정만' 옮기며 빠졌던 묶음으로만 돌아가요 (지금 묶음 그대로이거나, 같은 묶음이 아직 있을 때)
+      const ser = String(u.series || ''), series = ser === (b.series || '') ? ser : !b.series && ser && ctx.bookings.some(function (x) { return x.series === ser; }) ? ser : (b.series || '');
+      return Object.assign({}, b, { date: date, time: time, len: len, coach: coach, gen: coach !== b.coach ? staffRow_(coach).gen : b.gen, series: series });
+    });
+    const bad = []; items.forEach(function (x) { const why = schedConflict_(x, ignore, ctx); if (why) bad.push(x.date + ' · ' + why); });
+    if (bad.length) return { ok: false, error: 'CONFLICT', conflicts: bad.slice(0, 20), n: bad.length };
+    const ops = rows.map(function (o, i) {
+      const x = o.b, y = items[i];
+      // 되돌린 이동 기록에는 undone 표시만 더해요 (기록 내용은 그대로). 회원 알림은 실제로 바뀐 대로 나가요 (이동 → 되돌리기 각각)
+      var k = -1; (x.log || []).forEach(function (l, j) { if (l.act === '변경' && !l.undo) k = j; });
+      const L = (x.log || []).map(function (l, j) { return j === k && !l.undone ? Object.assign({}, l, { undone: now }) : l; });
+      const d = { date: y.date, time: y.time, len: y.len, coach: y.coach, gen: y.gen, series: y.series, adjust: null,
+        log: L.concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== y.coach ? ' ' + x.coach : ''), to: y.date + ' ' + y.time + ' ' + y.len + '분', moved: x.date !== y.date || x.time !== y.time || Number(x.len) !== y.len, undo: true }, schedPast_(y.date, y.time) ? { past: true } : {}))]) };
+      return { op: 'patch', id: x._id, data: d };
+    });
+    applyOps_('bookings', ops); bumpCols_(['bookings']);
+    return { ok: true, n: ops.length };
   }
   if (act === 'del' || (act === 'cancel' && req.how !== 'noshow')) {   // 삭제(잘못 넣은 일정) · 사전 취소 (회원앱에 '취소' 알림)
     const b = mineB(String(req.id || '')), rows = req.scope === 'future' && b.series ? seriesOf(b) : [b];

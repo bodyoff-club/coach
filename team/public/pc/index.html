@@ -706,6 +706,34 @@ main.ds { container: dsmain / inline-size; }
 .sc.t-meet { background: #e9e9ea; border-left-color: #8e8e93; } .sc.t-meet .r1 b { font-weight: 800; }
 .sc.t-cx { background: #f2f2f1; border-left-color: #c8c7c3; color: #8d8b86; } .sc.t-cx .r1 b, .sc.t-cx .r2 .tm { text-decoration: line-through; } .sc.t-cx .tb { background: #e6e5e2; color: #8d8b86; } .sc.t-cx .r2 em { color: #8d8b86; }
 .sc.adj .r2 em { color: #b05a00; }
+/* [12-21] 일정 드래그 이동: 옮길 수 있는 카드(.mv) · 드래그 중 원래 자리(.sdrag-src) · 따라다니는 카드(.sdrag-fly) · 놓을 자리 미리 보기(.sdrop) · 되돌리기 토스트(#sundo) */
+.sghost.past { border-color: #c9a44a !important; background: rgba(250, 236, 196, .55) !important; }
+.sc.mv { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.sc.sdrag-src { opacity: .32; }
+.sc.sdrag-hold { transform: scale(1.03); box-shadow: 0 8px 22px rgba(28, 24, 20, .22); transition: transform .12s, box-shadow .12s; z-index: 6; }
+.sdrag-fly { position: fixed !important; z-index: 9999; pointer-events: none; margin: 0 !important; transform: scale(1.04) rotate(-.6deg); transform-origin: 30% 20%; box-shadow: 0 16px 34px rgba(28, 24, 20, .28); opacity: .96; }
+.sdrop { position: absolute; left: 3px; right: 3px; z-index: 7; box-sizing: border-box; border: 2px dashed #28282c; border-radius: 9px; background: #fff1bd; pointer-events: none; padding: 3px 7px; font-size: 12.5px; line-height: 1.3; font-weight: 800; color: #28282c; font-variant-numeric: tabular-nums; box-shadow: 0 10px 24px rgba(28, 24, 20, .18); white-space: nowrap; }
+.sdrop b { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 12px; }
+.sdrop small { position: absolute; left: -2px; top: calc(100% + 5px); z-index: 8; font-weight: 700; font-size: 11.5px; padding: 3px 8px; border-radius: 7px; background: #28282c; color: #fff; white-space: nowrap; }
+.sdrop.warn { border-color: #c77700; background: #ffe6bf; color: #7a4800; } .sdrop.warn small { background: #c77700; }
+.sdrop.block { border-color: #d0453f; background: #fbe1df; color: #a12d2a; } .sdrop.block small { background: #d0453f; }
+html.sdragging, html.sdragging * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
+html.sdragging .sgrid { touch-action: none; overscroll-behavior: contain; }
+html.sdragging .sghost { display: none !important; }
+.slane.sdrop-on { background-color: rgba(255, 227, 124, .1); }
+#sundo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 10px 10px 16px; border-radius: 12px; background: #28282c; color: #fff; font-size: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, .25); }
+#sundo[hidden] { display: none; }
+#sundo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sundo button { flex: none; border: 0; border-radius: 9px; padding: 7px 12px; font: inherit; font-weight: 700; cursor: pointer; background: #ffe37c; color: #28282c; }
+#sundo button.x { background: transparent; color: #bdbab3; padding: 7px 8px; }
+@media (max-width: 1023px) { #sundo { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); } }
+#sdlg { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(20, 18, 16, .38); padding: 16px; }
+#sdlg .box { width: min(420px, 100%); background: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, .28); }
+#sdlg h4 { margin: 0 0 6px; font-size: 17px; } #sdlg p { margin: 0 0 14px; color: #5f5b53; font-size: 13.5px; line-height: 1.5; }
+#sdlg .opts { display: grid; gap: 8px; } #sdlg .opts button { text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid #e3dfd5; background: #faf9f6; font: inherit; cursor: pointer; }
+#sdlg .opts button b { display: block; font-size: 14.5px; } #sdlg .opts button small { color: #77736a; }
+#sdlg .opts button.pri { background: #ffe37c; border-color: #f1cf52; } #sdlg .opts button:focus-visible { outline: 2px solid #28282c; }
+#sdlg .cx { margin-top: 10px; width: 100%; padding: 10px; border: 0; background: none; color: #77736a; font: inherit; cursor: pointer; }
 /* 오른쪽 패널: 넓으면 시간표 옆, 좁으면 오른쪽에서 떠 있는 패널 (시간표를 아래로 밀지 않아요) */
 .spanel { container: spanel / inline-size; flex: 0 0 clamp(400px, 34%, 540px); max-height: var(--sgH, 640px); overflow: auto; border-radius: 18px; overscroll-behavior: contain; }
 .spanel > .panel { max-width: none !important; margin: 0; border-radius: 18px; }
@@ -3098,7 +3126,7 @@ const sCxShow = c => !sAll().some(x => x.coach === c.coach && x.date === c.date 
 const sCancels = () => { const m = new Map(); (SX.cancels || []).forEach(b => m.set(b._id, b)); Object.values(SXC).forEach(l => l.forEach(b => { if (!m.has(b._id)) m.set(b._id, b); })); return [...m.values()]; };
 const sAny = id => sAll().find(x => x._id === id) || sCancels().find(x => x._id === id);
 const sLesson = b => (b.lessonId && D.training.find(r => r._id === b.lessonId)) || (b.state === '노쇼' ? D.training.find(r => r.clientId === b.clientId && r.date === b.date && r.status === '당일 취소·노쇼') : null);
-const sChg = b => [...(b.log || [])].reverse().find(l => l.act === '변경' && l.moved);
+const sChg = b => [...(b.log || [])].reverse().find(l => l.act === '변경' && l.moved && !l.undo && !l.undone);   // [12-21] 드래그 이동을 되돌린 기록은 '변경' 표시에서 빼요
 function sStat(b) {   // 지금 상태와 그 사유 묶음 {st, label, code, why, ref, makeup, at, by}
   if (b.del && b.del.kind === 'cancel') return Object.assign({ st: '취소', label: '사전 취소' }, b.del);
   if (b.state === '노쇼') { const r = b.reason || {}, L = sLesson(b), lg = [...(b.log || [])].reverse().find(l => l.act === '당일 취소·노쇼') || {}; return { st: '불참', label: '당일 취소·노쇼', code: r.code || '', why: r.why != null ? r.why : (lg.why || ''), ref: r.ref || (!r.code && !r.why && !lg.why && L && L.reason ? { kind: 'lesson', id: L._id } : null), makeup: !!r.makeup, at: r.at || lg.at, by: r.by || lg.by }; }
@@ -3207,7 +3235,7 @@ function sCard(b, o) {
   const pos = `${o.who || o.cc ? sTone(b.coach) + ';' : ''}top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
-  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'}${o.who || o.cc ? ' cc' : ''}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
+  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'}${o.who || o.cc ? ' cc' : ''}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
     <div class="r1"><b>${dot}${esc(sName(b))}</b><span class="tb">${esc(ty)}</span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
@@ -3294,7 +3322,8 @@ function sSlotAt(L, cy) {
   const g = L.closest('.sgrid'); if (!g || L.dataset.ok !== '1') return null;
   const st = +g.dataset.s, r = L.getBoundingClientRect(), m = st + Math.floor((cy - r.top) / S_HH * 2) * 30;
   const [oa, oe] = L.dataset.o.split('-').map(Number), d = L.dataset.d, td = todayISO();
-  if (m < oa || m + 30 > oe || d < td || (d === td && m + 30 <= sNowMin())) return null;
+  if (m < oa || m + 30 > oe) return null;   // [12-21 진우님] 지난 시간대 칸도 일정 추가 가능 (저장 때 확인)
+  void td;
   const busy = L.dataset.b ? L.dataset.b.split(',').map(x => x.split('-').map(Number)) : [];
   if (busy.some(([a, e]) => a < m + 30 && m < e)) return null;
   const nx = Math.min(oe, ...busy.filter(([a]) => a >= m + 30).map(x => x[0]));
@@ -3305,7 +3334,7 @@ function sGhost(L, cy) {
   const s = L && sSlotAt(L, cy);
   if (!s) { if (g) g.hidden = true; return; }
   if (!g || g.parentNode !== L) { if (g) g.remove(); g = document.createElement('div'); g.id = 'sghost'; g.className = 'sghost'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<span>＋ 일정 추가</span>'; L.appendChild(g); }
-  g.hidden = false; g.style.top = (s.top + 1) + 'px'; g.style.height = (Math.max(30, s.len) * S_HH / 60 - 3) + 'px'; g.title = sClock(s.m);
+  g.hidden = false; g.classList.toggle('past', sIsPast(s.d, sClock(s.m))); g.firstChild.textContent = sIsPast(s.d, sClock(s.m)) ? '＋ 일정 추가 · 지난 시간' : '＋ 일정 추가'; g.style.top = (s.top + 1) + 'px'; g.style.height = (Math.max(30, s.len) * S_HH / 60 - 3) + 'px'; g.title = sClock(s.m);
 }
 document.addEventListener('mousemove', e => {
   if (view !== 'sched') return;
@@ -3335,6 +3364,194 @@ function sLayout(keep) {
   if (today && !sIsDay()) { const gl = g.querySelector('.sg-g'), w = gl ? gl.offsetWidth : 64; if (today.offsetLeft + today.offsetWidth > g.scrollLeft + g.clientWidth || today.offsetLeft < g.scrollLeft + w) g.scrollLeft = Math.max(0, today.offsetLeft - w - 8); }
 }
 addEventListener('resize', () => { if (view === 'sched') sLayout(); });
+/* ══════════ [12-21] 일정 드래그 이동 (진우님) ══════════
+   PC 마우스: 카드를 누른 채 5px 움직이면 바로 드래그. 터치(패드): 길게 누르기(450ms) 뒤 드래그, 그 전엔 평소 스크롤.
+   놓을 자리 = 10분 단위 스냅 · 점선 미리 보기(시간·강사·안내) · 시간표 끝에서 자동 스크롤 · ESC/시간표 밖에 놓기 = 취소(변경 없음).
+   저장 = 기존 일정 수정(tsched edit, 서버 겹침·휴무·권한·정산 마감 검사 그대로). 수강권 차감·급여·수업일지는 건드리지 않아요 (예약 칸만).
+   - 막음: 수업일지 작성한 수업·당일 취소·노쇼·취소한 일정, 휴무일·센터 회의·다른 일정과 겹침·같은 회원 같은 날 예약,
+     수업을 다른 강사 칸으로(수업 강사 = 회원 담당 강사, 서버 규칙), 강사가 다른 강사 칸으로
+   - 확인 후 진행: 운영 시간 밖, 지난 시간
+   - 반복 일정: '이 일정만 이동'(반복에서 빠짐) / '이후 일정도 함께 이동'(같은 요일 간격·시간으로)
+   - 옮긴 뒤 아래 '되돌리기'(8초, Ctrl+Z) = 서버 tsched undo 로 원래 날짜·시간·강사·반복 묶음으로 (이력은 남아요) */
+const S_SNAP = 10, S_HOLD = 450;
+let SDG = null, sUndoT = 0, sClickEat = 0;
+const sIsPast = (d, t) => { const td = todayISO(); return d < td || (d === td && sMin(t) < sNowMin()); };   // [12-21] 지난 시간대 (막지 않고 저장 때 확인만)
+const sPastAsk = (n, what) => confirm(`지난 시간대 일정이에요${n > 1 ? ` (${n}회)` : ''}.\n${what}\n\n이력에 '지난 시간 등록'과 처리자·시각이 남아요. 수강권 차감·급여는 예전처럼 수업일지 기준이고, 정산 마감된 달은 저장되지 않아요.\n\n그대로 ${what.startsWith('변경') ? '바꿀까요' : '등록할까요'}?`);
+function sCanDrag(b) { return !!b && !b.del && b.state !== '노쇼' && sMine(b) && !(!sPriv(b) && sLogged(b)); }
+function sWhoKey(b) { return b.clientId ? 'C' + b.clientId : b.leadId ? 'L' + b.leadId : ''; }
+function sDropCheck(b, d, m, c) {   // {lv: ''|'warn'|'block', msg}
+  const len = Number(b.len), e = m + len, who = sWhoKey(b), td = todayISO();
+  if (c !== b.coach) {
+    if (!sPriv(b)) return { lv: 'block', msg: '수업은 회원 담당 강사 일정이에요 (강사는 회원 담당 변경으로)' };
+    if (!isAdminView()) return { lv: 'block', msg: '다른 강사 칸으로는 옮길 수 없어요' };
+  }
+  if (sOff(c, d)) return { lv: 'block', msg: '휴무일이에요' };
+  if (sMeets(d).some(x => m < sMin(x.time) + Number(x.len) && e > sMin(x.time))) return { lv: 'block', msg: '센터 회의 시간과 겹쳐요' };
+  const same = sAll().filter(x => x._id !== b._id && x.date === d && !x.del);
+  if (who && same.some(x => sWhoKey(x) === who)) return { lv: 'block', msg: '이 회원의 예약이 그날 이미 있어요' };
+  const hit = same.find(x => x.coach === c && m < sMin(x.time) + Number(x.len) && e > sMin(x.time));
+  if (hit) return { lv: 'block', msg: `다른 일정과 겹쳐요 (${hit.time}–${sEnd(hit)}${hit.state === '노쇼' ? ' 당일 취소·노쇼' : ''})` };
+  const h = sHours(d);
+  if (m < sMin(h[0]) || e > sMin(h[1])) return { lv: 'warn', msg: `운영 시간(${h[0]}–${h[1]}) 밖이에요` };
+  if (d < td || (d === td && m < sNowMin())) return { lv: 'warn', msg: '지난 시간대예요 (이력에 남아요)' };
+  return { lv: '', msg: '' };
+}
+function sHaptic() { try { if (navigator.vibrate) { navigator.vibrate(12); return; } } catch (e) { /* 없음 */ }
+  try { let l = document.getElementById('shap'); if (!l) { l = document.createElement('label'); l.id = 'shap'; l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; l.innerHTML = '<input type="checkbox" switch>'; document.body.appendChild(l); } l.click(); } catch (e) { /* iOS 18 Safari 스위치 햅틱, 안 되면 무시 */ } }
+function sDragStart(card, x, y, touch) {
+  const b = sAll().find(z => z._id === card.dataset.id); if (!sCanDrag(b)) return null;
+  const r = card.getBoundingClientRect();
+  return { id: b._id, b, card, x0: x, y0: y, dx: x - r.left, dy: y - r.top, w: r.width, h: r.height, touch, on: false, pt: { x, y }, t: null, raf: 0 };
+}
+function sDragOn() {
+  const g = SDG; if (!g || g.on) return; g.on = true;
+  document.documentElement.classList.add('sdragging');
+  g.card.classList.remove('sdrag-hold'); g.card.classList.add('sdrag-src');
+  const f = g.card.cloneNode(true); f.classList.remove('sdrag-src', 'click', 'mv'); f.classList.add('sdrag-fly'); f.removeAttribute('data-act'); f.removeAttribute('tabindex'); f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = `${g.card.getAttribute('style').split(';').filter(z => /^\s*--/.test(z)).join(';')};width:${g.w}px;height:${g.h}px;left:0;top:0`;
+  document.body.appendChild(f); g.fly = f;
+  sGhost(null);
+  if (g.touch) sHaptic();
+  sDragMove(g.pt.x, g.pt.y);
+  const loop = () => { if (!SDG || !SDG.on) return; sAutoScroll(); SDG.raf = requestAnimationFrame(loop); }; g.raf = requestAnimationFrame(loop);
+}
+function sAutoScroll() {
+  const g = SDG, grid = document.getElementById('sgrid'); if (!g || !grid) return;
+  const r = grid.getBoundingClientRect(), p = g.pt, E = 44, ax = (grid.querySelector('.sg-g') || {}).offsetWidth || 60, hh = (grid.querySelector('.sg-h') || {}).offsetHeight || 50;
+  const sp = (dist) => Math.ceil(Math.min(1, (E - dist) / E) * 14);
+  let dy = 0, dx = 0;
+  if (p.y < r.top + hh + E && p.y > r.top - 60) dy = -sp(Math.max(0, p.y - r.top - hh)); else if (p.y > r.bottom - E && p.y < r.bottom + 60) dy = sp(Math.max(0, r.bottom - p.y));
+  if (p.x < r.left + ax + E && p.x > r.left - 60) dx = -sp(Math.max(0, p.x - r.left - ax)); else if (p.x > r.right - E && p.x < r.right + 60) dx = sp(Math.max(0, r.right - p.x));
+  if (!dx && !dy) return;
+  const t0 = grid.scrollTop, l0 = grid.scrollLeft; grid.scrollTop += dy; grid.scrollLeft += dx;
+  if (grid.scrollTop !== t0 || grid.scrollLeft !== l0) sDragMove(p.x, p.y);
+}
+function sDragMove(x, y) {
+  const g = SDG; if (!g) return; g.pt = { x, y };
+  if (!g.on) return;
+  g.fly.style.left = (x - g.dx) + 'px'; g.fly.style.top = (y - g.dy) + 'px';
+  const el = document.elementFromPoint(x, y), L = el && el.closest && el.closest('.slane');
+  g.fly.style.visibility = L ? 'hidden' : '';   // 시간표 위에서는 놓일 자리(미리 보기 카드)가 카드 역할, 밖에서만 따라다니는 카드
+  let pv = document.getElementById('sdrop');
+  document.querySelectorAll('.slane.sdrop-on').forEach(z => { if (z !== L) z.classList.remove('sdrop-on'); });
+  if (!L) { g.to = null; if (pv) pv.hidden = true; return; }
+  const grid = L.closest('.sgrid'), st = +grid.dataset.s, en = +grid.dataset.e, len = Number(g.b.len), r = L.getBoundingClientRect();
+  let m = Math.round((st + (y - g.dy - r.top) / S_HH * 60) / S_SNAP) * S_SNAP;
+  m = Math.max(st, Math.min(m, en - len, 1440 - len));
+  const d = L.dataset.d, c = L.dataset.c || g.b.coach, chk = sDropCheck(g.b, d, m, c);
+  g.to = { d, m, c, chk };
+  if (!pv || pv.parentNode !== L) { if (pv) pv.remove(); pv = document.createElement('div'); pv.id = 'sdrop'; pv.setAttribute('aria-hidden', 'true'); L.appendChild(pv); }
+  L.classList.add('sdrop-on');
+  pv.hidden = false; pv.className = 'sdrop' + (chk.lv ? ' ' + chk.lv : '');
+  pv.style.top = (Math.round((m - st) * S_HH / 60) + 1) + 'px'; pv.style.height = Math.max(22, len * S_HH / 60 - 3) + 'px';
+  const same = d === g.b.date && m === sMin(g.b.time) && c === g.b.coach;
+  const tag = sIsDay() || c !== g.b.coach ? ' · ' + esc(staffName(c)) : d !== g.b.date ? ' · ' + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : '';
+  pv.innerHTML = `${sClock(m)}–${sClock(m + len)}${tag}${len >= 40 ? `<b>${esc(sName(g.b))}</b>` : ''}${same ? '<small>원래 자리</small>' : chk.msg ? `<small>${esc(chk.msg)}</small>` : ''}`;
+}
+function sDragEnd(cancel) {
+  const g = SDG; SDG = null; if (!g) return null;
+  clearTimeout(g.t); cancelAnimationFrame(g.raf);
+  document.documentElement.classList.remove('sdragging');
+  if (g.card) g.card.classList.remove('sdrag-hold', 'sdrag-src');
+  if (g.fly) g.fly.remove();
+  const pv = document.getElementById('sdrop'); if (pv) pv.remove();
+  document.querySelectorAll('.slane.sdrop-on').forEach(z => z.classList.remove('sdrop-on'));
+  if (!g.on) return null;
+  sClickEat = Date.now() + 400;   // 놓은 뒤 따라오는 클릭(수정 패널 열림)은 먹어요
+  return cancel ? null : g;
+}
+function sAsk(title, text, opts) {   // 반복 일정 선택 등: 버튼 고르기 → Promise(값 | null)
+  return new Promise(ok => {
+    const old = document.getElementById('sdlg'); if (old) old.remove();
+    const w = document.createElement('div'); w.id = 'sdlg'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', title);
+    w.innerHTML = `<div class="box"><h4>${esc(title)}</h4>${text ? `<p>${text}</p>` : ''}<div class="opts">${opts.map((o, k) => `<button type="button" data-k="${k}"${k === 0 ? ' class="pri"' : ''}><b>${esc(o.label)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div><button type="button" class="cx" data-k="-1">취소 (옮기지 않아요)</button></div>`;
+    const done = v => { w.remove(); document.removeEventListener('keydown', kd, true); ok(v); };
+    const kd = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
+    w.addEventListener('click', e => { const bt = e.target.closest('button[data-k]'); if (bt) { const k = +bt.dataset.k; done(k < 0 ? null : opts[k].value); } else if (e.target === w) done(null); });
+    document.addEventListener('keydown', kd, true);
+    document.body.appendChild(w); const f = w.querySelector('button'); if (f) f.focus();
+  });
+}
+async function sDragDrop(g) {
+  const b = g.b, to = g.to; if (!to) return;
+  if (to.d === b.date && to.m === sMin(b.time) && to.c === b.coach) return;   // 원래 자리
+  if (to.chk.lv === 'block') { toast('옮길 수 없어요: ' + to.chk.msg); return; }
+  const time = sClock(to.m), from = `${+b.date.slice(5, 7)}/${+b.date.slice(8, 10)} ${b.time}`, dest = `${+to.d.slice(5, 7)}/${+to.d.slice(8, 10)} ${time}${to.c !== b.coach ? ' ' + staffName(to.c) : ''}`;
+  if (to.chk.lv === 'warn' && !confirm(`${to.chk.msg}.\n${sName(b)} ${from} → ${dest}\n그래도 옮길까요?`)) return;
+  let scope = 'one';
+  if (b.series) {
+    const n = sAll().filter(x => x.series && x.series === b.series && x.date >= b.date && x.coach === b.coach).length;
+    const shift = Math.round((Date.parse(to.d) - Date.parse(b.date)) / 864e5);
+    scope = await sAsk('반복 일정을 옮겨요', `${esc(sName(b))} · ${esc(from)} → ${esc(dest)}`, [
+      { label: '이 일정만 이동', sub: '이 날만 옮기고 반복 묶음에서 빠져요', value: 'one' },
+      { label: `이후 일정도 함께 이동${n > 1 ? ` (${n}회)` : ''}`, sub: `${shift ? (shift > 0 ? shift + '일 뒤로' : -shift + '일 앞으로') + ' · ' : ''}${time} 시작으로 모두 옮겨요`, value: 'future' }]);
+    if (!scope) return;
+  }
+  const req = Object.assign({ act: 'edit', id: b._id, scope, date: to.d, time }, to.c !== b.coach ? { coach: to.c } : {});
+  const r = await sDragSave(req);
+  if (!r) return;
+  if (r.warn) setTimeout(() => alert('옮겼어요.\n참고: ' + r.warn + '\n(예약은 횟수를 차감하지 않아요. 차감은 수업일지 기준이에요.)'), 50);
+  sUndoShow(`${sName(b)} ${from} → ${dest}${r.n > 1 ? ` 외 ${r.n - 1}회` : ''}`, r.undo);
+}
+async function sDragSave(req) {   // 저장 → 바뀐 스케줄만 다시 받아 그리기 (오류면 이유 안내, 화면은 그대로)
+  if (schedBusy) { toast('저장 중이에요. 잠시 뒤 다시 옮겨 주세요.'); return null; }
+  schedBusy = true; renderAll();
+  try { const r = await rpc(Object.assign({ op: 'tsched' }, req)); if (!takeSync()) await teamFull(); Object.keys(SXR).forEach(k => delete SXR[k]); Object.keys(SXC).forEach(k => delete SXC[k]); return r; }
+  catch (e) { const c = e.r && e.r.conflicts; alert((req.act === 'undo' ? '되돌리지 못했어요.' : '옮기지 못했어요.') + '\n' + (c ? c.slice(0, 5).join('\n') + (e.r.n > 5 ? '\n외 ' + (e.r.n - 5) + '건' : '') : (S_ERR[e.message] || werr(e)))); return null; }
+  finally { schedBusy = false; renderAll(); }
+}
+function sUndoShow(text, rows) {
+  let u = document.getElementById('sundo');
+  if (!u) { u = document.createElement('div'); u.id = 'sundo'; u.setAttribute('role', 'status'); u.setAttribute('aria-live', 'polite'); document.body.appendChild(u); }
+  clearTimeout(sUndoT);
+  if (!rows || !rows.length) { u.hidden = true; return; }
+  u.innerHTML = `<span>옮겼어요 · ${esc(text)}</span><button type="button" data-u="1">되돌리기</button><button type="button" class="x" aria-label="닫기" data-u="0">✕</button>`;
+  u.hidden = false; u._rows = rows;
+  sUndoT = setTimeout(() => { u.hidden = true; u._rows = null; }, 8000);
+}
+async function sUndo() {
+  const u = document.getElementById('sundo'); if (!u || u.hidden || !u._rows) return;
+  const rows = u._rows; u._rows = null; u.hidden = true; clearTimeout(sUndoT);
+  if (await sDragSave({ act: 'undo', rows })) toast('원래대로 되돌렸어요');
+}
+document.addEventListener('click', e => {
+  const ub = e.target.closest && e.target.closest('#sundo button'); if (ub) { if (ub.dataset.u === '1') sUndo(); else { const u = document.getElementById('sundo'); u.hidden = true; u._rows = null; } return; }
+  if (sClickEat > Date.now() && e.target.closest && e.target.closest('.sgrid')) { e.preventDefault(); e.stopPropagation(); sClickEat = 0; }   // 놓은 뒤 시간표에 따라오는 클릭만 (선택 창 버튼은 그대로)
+}, true);
+// 마우스·펜: 누른 채 5px 움직이면 드래그
+document.addEventListener('pointerdown', e => {
+  if (view !== 'sched' || e.pointerType === 'touch' || e.button !== 0 || SDG) return;
+  const card = e.target.closest && e.target.closest('.sc.mv'); if (!card || e.target.closest('.rsn')) return;
+  SDG = sDragStart(card, e.clientX, e.clientY, false);
+});
+document.addEventListener('pointermove', e => {
+  const g = SDG; if (!g || g.touch) return;
+  if (!g.on) { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 5) return; g.pt = { x: e.clientX, y: e.clientY }; sDragOn(); }
+  e.preventDefault(); sDragMove(e.clientX, e.clientY);
+});
+document.addEventListener('pointerup', e => { if (SDG && !SDG.touch) { const g = sDragEnd(false); if (g) sDragDrop(g); } });
+document.addEventListener('pointercancel', () => { if (SDG && !SDG.touch) sDragEnd(true); });
+// 터치(패드): 길게 누르기 → 드래그. 그 전에 손가락이 움직이면 평소 스크롤. 드래그 중에만 스크롤을 막아요 (touch-action 은 드래그 중에만)
+document.addEventListener('touchstart', e => {
+  if (view !== 'sched' || SDG || e.touches.length !== 1) return;
+  const card = e.target.closest && e.target.closest('.sc.mv'); if (!card || e.target.closest('.rsn')) return;
+  const t = e.touches[0]; SDG = sDragStart(card, t.clientX, t.clientY, true); if (!SDG) return;
+  card.classList.add('sdrag-hold');
+  SDG.t = setTimeout(() => { if (SDG && SDG.touch && !SDG.on) sDragOn(); }, S_HOLD);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  const g = SDG; if (!g || !g.touch) return;
+  const t = e.touches[0];
+  if (!g.on) { if (Math.hypot(t.clientX - g.x0, t.clientY - g.y0) > 8) sDragEnd(true); return; }
+  e.preventDefault(); sDragMove(t.clientX, t.clientY);
+}, { passive: false });
+document.addEventListener('touchend', () => { if (SDG && SDG.touch) { const g = sDragEnd(false); if (g) sDragDrop(g); } });
+document.addEventListener('touchcancel', () => { if (SDG && SDG.touch) sDragEnd(true); });
+document.addEventListener('contextmenu', e => { if (SDG && SDG.touch) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && SDG) { e.preventDefault(); e.stopImmediatePropagation(); sDragEnd(true); toast('옮기기를 취소했어요'); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z') && view === 'sched' && !e.target.closest('input,textarea,select')) { const u = document.getElementById('sundo'); if (u && !u.hidden && u._rows) { e.preventDefault(); sUndo(); } }
+}, true);
 function sfView() {
   if (!SF) return '';
   const adm = isAdminView(), e = SF.err ? `<div class="msg" role="alert">${SF.err}</div>` : '';
@@ -3393,7 +3610,7 @@ function sInfoView(b) {
   const use = !x ? '' : x.st === '취소' ? '차감 없음 (사전 취소는 수업일지를 만들지 않아요)' : x.st === '불참' ? (L ? `${esc(L.use || '차감')} <span class="muted small">(수업일지 기준${b.use && L.use && b.use !== L.use ? ' · 처리 때 ' + esc(b.use) + '에서 바뀜' : ''})</span>` : esc(b.use || '') + ' <span class="muted small">(수업일지 없음)</span>') : '예약 변경은 차감과 관계없어요';
   const pay = !x ? '' : x.st === '취소' ? '정산 대상 아님' : x.st === '불참' ? (L ? `급여 ${esc(L.salary || '인정')} → ${L.salary === '제외' ? '정산 제외' : '정산 포함'}` : '급여 ' + esc(b.salary || '')) : '수업일지 기준 (변경 전후 같은 수업)';
   const row = (k, v) => v ? `<tr><th style="width:120px;text-align:left">${k}</th><td>${v}</td></tr>` : '';
-  const log = (b.log || []).map(l => `<tr><td>${when(l.at)}</td><td>${esc(staffName(l.by))}</td><td>${esc(l.act === '당일 취소·노쇼' ? '불참(당일 취소·노쇼)' : l.act)}</td><td>${esc([l.from && l.to ? l.from + ' → ' + l.to : '', l.use ? '수강권 ' + l.use : '', l.salary ? '급여 ' + l.salary : ''].filter(Boolean).join(' · '))}</td><td>${esc([l.code, l.why].filter(Boolean).join(' · '))}</td></tr>`).join('');
+  const log = (b.log || []).map(l => `<tr><td>${when(l.at)}</td><td>${esc(staffName(l.by))}</td><td>${esc(l.act === '당일 취소·노쇼' ? '불참(당일 취소·노쇼)' : l.undo ? '변경 (되돌리기)' : l.undone ? '변경 (되돌림)' : l.act)}</td><td>${esc([l.from && l.to ? l.from + ' → ' + l.to : '', l.use ? '수강권 ' + l.use : '', l.salary ? '급여 ' + l.salary : ''].filter(Boolean).join(' · '))}</td><td>${esc([l.code, l.why].filter(Boolean).join(' · '))}</td></tr>`).join('');
   const goRef = x && x.ref && b.clientId ? `<button class="btn small" data-act="schedRefOpen" data-id="${esc(b.clientId)}" data-k="${x.ref.kind === 'lesson' ? 'train' : 'pass'}">${x.ref.kind === 'lesson' ? '수업일지 열기' : '수강권 열기'}</button>` : '';
   return `<div class="panel" style="max-width:760px"><h3>${esc(x ? x.label : '일정')} · ${esc(sName(b))} ${esc(b.date)} ${esc(b.time)}–${esc(sEnd(b))}</h3>
     <table class="grid"><tbody>${x ? row('상태', `<span class="chip ${x.st === '변경' ? 'warn' : x.st === '취소' ? 'none' : 'danger'}">${x.st === '불참' ? '불참 · 당일 취소·노쇼' : x.label}</span>`) + row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '<span class="muted">—</span>') + row('연결한 기록', refT ? esc(refT) + ' <span class="muted small">(원래 기록에서 읽어요)</span>' : '') + row('처리', `${esc(staffName(x.by))} · ${when(x.at)}`) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '예정 · 사유 없음')}${row('담당', esc(staffName(b.coach)))}</tbody></table>
@@ -3538,6 +3755,8 @@ async function schedSaveNew() {
     if (I.unN) m.push('수강권이 배정되지 않는 수업 ' + I.unN + '회');
     if (!confirm(m.join(', ') + '가 포함되어 있어요.\n이 수업은 수업일지를 써도 차감되지 않을 수 있어요. (만료일·차감 규칙은 바뀌지 않아요)\n\n' + n + '회를 그대로 등록할까요?')) return;
   }
+  const pn = I.dates.filter(d => sIsPast(d, q.req.time)).length;
+  if (pn && !sPastAsk(pn, `등록: ${I.dates.filter(d => sIsPast(d, q.req.time)).slice(0, 3).map(d => d + ' ' + q.req.time).join(', ')}${pn > 3 ? ' 외' : ''}`)) return;
   const req = Object.assign({}, q.req, { note: SF.note || '', reqId: SF.rid || (SF.rid = 'nb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)) });
   if (SF.rep) Object.assign(req, { expect: n, until: I.c.until, skipConflicts: 1 });
   const r = await schedCall(req, '일정을 등록했어요');
@@ -3580,7 +3799,7 @@ async function schedSave() {
   if (!date || !time || !(len >= 10)) { SF.err = '날짜·시간을 확인해 주세요.'; return renderAll(); }
   if (sMin(time) + len > 1440) { SF.err = '하루 안에 끝나도록 시간을 조정해 주세요.'; return renderAll(); }
   let req, asked = false;
-  if (SF.id) { const scope = v('sfScope') === 'future' ? 'future' : 'one'; if (scope === 'future' && !confirm('이번 포함 이후 반복 일정을 함께 바꿀까요?')) return; req = Object.assign({ act: 'edit', id: SF.id, type, scope, date, time, len, note: v('sfNote'), code: SF.code || '', reason: v('sfReason') }, who); }
+  if (SF.id) { const scope = v('sfScope') === 'future' ? 'future' : 'one', ob = sAll().find(x => x._id === SF.id) || {}; if (scope === 'future' && !confirm('이번 포함 이후 반복 일정을 함께 바꿀까요?')) return; if ((ob.date !== date || ob.time !== time) && sIsPast(date, time) && !sPastAsk(1, `변경: ${date} ${time}`)) return; req = Object.assign({ act: 'edit', id: SF.id, type, scope, date, time, len, note: v('sfNote'), code: SF.code || '', reason: v('sfReason') }, who); }
   else {
     req = Object.assign({ act: 'add', type, date, time, len, note: v('sfNote'), mode: v('sfMode') === 'weekly' ? 'weekly' : 'single' }, who);
     if (req.mode === 'weekly') {

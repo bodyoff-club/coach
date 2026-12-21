@@ -449,6 +449,7 @@
         }
       }
       if (prev && prev.series && req.scope === 'future' && !confirm('이번 포함 이후 반복 일정을 함께 바꿀까요?')) return;
+      if (prev && (prev.d !== req.date || prev.time !== req.time) && T.isPast(req.date, req.time) && !T.pastAsk(1, '변경: ' + req.date + ' ' + req.time)) return;
       btn.disabled = true; warn.textContent = '';
       let asked = false;
       try {
@@ -499,6 +500,9 @@
       '.nbSum details{margin-top:8px;border-top:1px solid #e6e2d6}.nbSum details>summary{font-size:13.5px;padding:9px 0 4px;list-style:none;color:#3a3936}.nbSum details>summary::-webkit-details-marker{display:none}.nbSum details>summary:after{content:" ⌄";color:#8a877f}' +
       '.nbSum .ps{padding:7px 0;border-top:1px solid #ece8dc;font-size:13px}.nbSum .ps small{display:block;color:#6d6a62}.nbSum .dl{max-height:220px;overflow:auto;font-size:13px;line-height:1.75}.nbSum .dl .late{color:#a1261b;font-weight:700}.nbSum .dl .x{color:#8a877f}' +
       '.nbFoot{position:sticky;bottom:-20px;margin:12px -20px -20px;padding:10px 20px calc(16px + env(safe-area-inset-bottom));background:#fcfbf7;border-top:1px solid #ece8dc;z-index:2}.nbFoot .btn{margin-top:0!important}.nbFoot .why{font-size:12px;color:#a1261b;text-align:center;margin:6px 0 0}</style>');
+    // [12-21 진우님] 지난 시간대 일정(오늘 지난 시각·지난 날짜): 막지 않고 저장 때 확인만. 서버가 이력에 '지난 시간 등록'(처리자·시각)을 남기고, 정산 마감 달은 서버가 그대로 막아요
+    T.isPast = (d, t) => { const n = new Date(); return d < D || (d === D && toMin(t) < n.getHours() * 60 + n.getMinutes()); };
+    T.pastAsk = (n, what) => confirm('지난 시간대 일정이에요' + (n > 1 ? ' (' + n + '회)' : '') + '.\n' + what + '\n\n이력에 \'지난 시간 등록\'과 처리자·시각이 남아요. 수강권 차감·급여는 예전처럼 수업일지 기준이고, 정산 마감된 달은 저장되지 않아요.\n\n그대로 ' + (what.startsWith('변경') ? '바꿀까요' : '등록할까요') + '?');
     const nbReq = () => {
       const N = T.nb, type = N.type, who = {}, p = people[N.i];
       if (type === '개인일정') { if (!String(N.title || '').trim()) return { err: '일정 제목을 적어 주세요.' }; who.title = String(N.title).trim(); if (admin && N.who !== '') who.coach = T.codes[Number(N.who)]; }
@@ -580,7 +584,7 @@
     };
     T.nbDates = () => { const N = T.nb; if (!N) return; N.o2 = true; nbPaint(); const x = $('#nbSum [data-o2]'); if (x) x.scrollIntoView({ block: 'nearest' }); };
     const nbOpen = () => {
-      const d0 = chosen >= D ? chosen : D;
+      const d0 = chosen;   // [12-21 진우님] 지난 날짜를 보고 있으면 그 날짜로 (지난 시간대 등록 허용, 저장 때 확인)
       T.nb = { type: '정규', i: -1, rep: false, d: d0, time: '10:00', len: 50, days: null, cnt: 'all', num: '', fill: 'skip', note: '', title: '', who: '', prev: null, key: '', rid: '', o1: false, o2: false };
       T.bkType = '정규'; T.nbBusy = false;
       const pick = (name, list, on) => '<fieldset class=pick role=radiogroup><legend>' + list[0] + '</legend>' + list.slice(1).map(([v, l]) => '<label><input type=radio name=' + name + ' value="' + v + '"' + (v === on ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</fieldset>';
@@ -615,6 +619,8 @@
       if (!N.prev || N.key !== q.key) return nbAuto(true);
       const I = nbInfo(), n = I.dates.length; if (!n) return;
       if (I.lateN || I.unN) { const m = []; if (I.lateN) m.push('수강권 만료일 이후 수업 ' + I.lateN + '회'); if (I.unN) m.push('수강권이 배정되지 않는 수업 ' + I.unN + '회'); if (!confirm(m.join(', ') + '가 포함되어 있어요.\n이 수업은 수업일지를 써도 차감되지 않을 수 있어요. (만료일·차감 규칙은 바뀌지 않아요)\n\n' + n + '회를 그대로 등록할까요?')) return; }
+      const pd = I.dates.filter(d => T.isPast(d, q.req.time));
+      if (pd.length && !T.pastAsk(pd.length, '등록: ' + pd.slice(0, 3).map(d => d + ' ' + q.req.time).join(', ') + (pd.length > 3 ? ' 외' : ''))) return;
       const req = Object.assign({}, q.req, { note: N.note || '', reqId: N.rid || (N.rid = newId()) });
       if (N.rep) Object.assign(req, { expect: n, until: I.c.until, skipConflicts: 1 });
       T.nbBusy = true; nbPaint(); warn.textContent = '';
@@ -643,7 +649,7 @@
       if (!b) return null;
       if (b.del && b.del.kind === 'cancel') return Object.assign({ st: '취소', label: '사전 취소' }, b.del);
       if (b.state === '노쇼') { const r = b.reason || {}, L = rsLesson(b), lg = (b.log || []).filter(l => l.act === '당일 취소·노쇼').pop() || {}; return { st: '불참', label: '당일 취소·노쇼', code: r.code || '', why: r.why != null ? r.why : (lg.why || ''), ref: r.ref || (!r.code && !r.why && !lg.why && L && L.reason ? { kind: 'lesson', id: L._id } : null), makeup: !!r.makeup, at: r.at || lg.at, by: r.by || lg.by }; }
-      const c = (b.log || []).filter(l => l.act === '변경' && l.moved).pop(); if (c && (c.code || c.why)) return { st: '변경', label: '일정 변경', code: c.code || '', why: c.why || '', at: c.at, by: c.by, from: c.from, to: c.to };
+      const c = (b.log || []).filter(l => l.act === '변경' && l.moved && !l.undo && !l.undone).pop(); if (c && (c.code || c.why)) return { st: '변경', label: '일정 변경', code: c.code || '', why: c.why || '', at: c.at, by: c.by, from: c.from, to: c.to };
       return null;
     };
     const rsRefs = b => {
@@ -692,7 +698,7 @@
       const use = !x ? '' : x.st === '취소' ? '차감 없음 (사전 취소는 수업일지를 만들지 않아요)' : x.st === '불참' ? (L ? esc(L.use || '차감') + ' <small>(수업일지 기준)</small>' : esc(b.use || '')) : '예약 변경은 차감과 관계없어요';
       const pay = !x ? '' : x.st === '취소' ? '정산 대상 아님' : x.st === '불참' ? (L ? '급여 ' + esc(L.salary || '인정') + ' → ' + (L.salary === '제외' ? '정산 제외' : '정산 포함') : '급여 ' + esc(b.salary || '')) : '수업일지 기준 (변경 전후 같은 수업)';
       const refT = x && x.ref ? rsRefText(x.ref, b) : '';
-      const log = (b.log || []).map(l => '<li>' + when(l.at) + ' · ' + esc(rsName(l.by)) + ' · ' + esc(l.act === '당일 취소·노쇼' ? '불참' : l.act) + (l.from && l.to ? ' · ' + esc(l.from + ' → ' + l.to) : '') + (l.code || l.why ? ' · ' + esc([l.code, l.why].filter(Boolean).join(' · ')) : '') + '</li>').join('');
+      const log = (b.log || []).map(l => '<li>' + when(l.at) + ' · ' + esc(rsName(l.by)) + ' · ' + esc(l.act === '당일 취소·노쇼' ? '불참' : l.undo ? '변경 (되돌리기)' : l.undone ? '변경 (되돌림)' : l.act) + (l.from && l.to ? ' · ' + esc(l.from + ' → ' + l.to) : '') + (l.code || l.why ? ' · ' + esc([l.code, l.why].filter(Boolean).join(' · ')) : '') + '</li>').join('');
       panel((x ? x.label : '일정') + ' · ' + nm, box('<p>' + esc(b.date) + ' ' + esc(b.time) + ' – ' + clock(toMin(b.time) + Number(b.len)) + ' · ' + esc(rsName(b.coach)) + '</p><table class=rsTable>' + (x ? row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '—') + row('연결한 기록', refT ? esc(refT) + ' <small>(원래 기록)</small>' : '') + row('처리', esc(rsName(x.by)) + ' · ' + when(x.at)) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '사유 없음')) + '</table>') + (log ? box('<b>변경 이력</b><ul class=rsLog>' + log + '</ul>') : ''));
     };
     T.cancelPanel = (id, future) => {
@@ -943,7 +949,7 @@
       else if (b.adjust || dayOff(b.coach, b.d)) sub = '<span class=svWarn>' + (dayOff(b.coach, b.d) ? '휴무 · ' : '') + '일정 조정 필요</span>';
       else if (past && !lead && b.i >= 0) sub = '<span class=svMiss><i></i>일지 미작성</span>';
       else sub = [lead ? '상담 회원' : b.i >= 0 && people[b.i] ? esc(people[b.i].kind || '') : '', svLeft(b), b.series ? '반복' : '', note].filter(Boolean).join(' · ');
-      return '<button type=button style="' + tone(b.coach) + '" class="svc' + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
+      return '<button type=button style="' + tone(b.coach) + '" class="svc' + (T.svCanDrag && T.svCanDrag(b) ? ' mv' : '') + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
     };
     const svCxCard = c => {
       const x = rsStat(c) || {}, nm = c.type === '개인일정' ? (c.title || '개인일정') : (keepIdx(c.clientId) >= 0 ? names[keepIdx(c.clientId)] : c.name || '');
@@ -973,7 +979,7 @@
       const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
         '<div class=svWk>' + seq(7).map(j => {
           const d = add(chosen, j - off), dot = cs.some(c => dayOff(c, d)) ? 'off' : ((shared ? W.overlayRows(d) : bookings(d)).length || meetingRows(d).length) ? 'on' : '';
-          return '<button type=button class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i></button>';
+          return '<button type=button data-d="' + d + '" class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i></button>';
         }).join('') + '</div></section>';
       const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
       const dh = '<div class=svDayH><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
@@ -1024,7 +1030,7 @@
     T.svMeet = j => { const m = meetings[j]; if (!m || !admin) return; panel('센터 회의', '<div class=svDet><p class=svDetT><b>' + svDay(m.d) + '</b> ' + m.time + ' – ' + endTime(m) + ' · ' + m.len + '분</p><p class=svDetC>' + svChip('센터 회의') + '<span>' + esc(m.label || '') + ' · 전체 코치</span></p></div>' + bt('회의 삭제', 'sheet.close();removeMeeting(' + j + ')', 'btn cancelBooking')); };
     // 빈 시간 → 그 날짜·시작 시간이 들어간 일정 추가 화면 (예약 요약도 그 시간으로 다시 계산)
     T.svFill = (d, a) => {
-      chosen = d < D ? D : d; draw(); booking();
+      chosen = d; draw(); booking();   // [12-21 진우님] 지난 날짜·시간도 그대로 (저장 때 확인)
       const f = $('#nbF'); if (!f) return;
       f.elements.d.value = chosen; f.elements.time.value = clock(a);
       f.elements.time.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1069,11 +1075,11 @@
       const lane = c => {
         const evs = svPack(rows.map((r, j) => ({ a: r.a, end: r.end, r, j })).filter(x => x.r.coach === c).concat(cx.filter(x => T.cI(x.coach) === c).map(x => ({ a: toMin(x.time), end: toMin(x.time) + Number(x.len), c: x }))));
         const offH = dayOff(c, chosen) ? '<div class=svbOff><span>휴무</span></div>' : '';
-        return '<div class=svbLane>' + offH + evs.map(x => {
+        return '<div class=svbLane data-c="' + c + '">' + offH + evs.map(x => {
           const pos = 'top:' + (x.a - s) * SV_PX + 'px;height:' + Math.max(18, (x.end - x.a) * SV_PX - 2) + 'px;left:calc(' + x.k + ' * 100% / ' + x.n + ' + 2px);width:calc(100% / ' + x.n + ' - 4px)';
           if (x.c) { const z = rsStat(x.c) || {}, nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svbEv cx" style="' + pos + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')" aria-label="취소 ' + esc(x.c.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + '</b><small>취소' + (rsShort(z, x.c) ? ' · ' + esc(rsShort(z, x.c)) : '') + '</small></button>'; }
           const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인일정') : lbl(r), done = t !== '개인일정' && logged(r);
-          return '<button type=button class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : t !== '정규' && t !== '개인일정' ? ' · ' + esc(t) : '') + '</small></button>';
+          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : t !== '정규' && t !== '개인일정' ? ' · ' + esc(t) : '') + '</small></button>';
         }).join('') + '</div>';
       };
       const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
@@ -1135,6 +1141,180 @@
       '.svVer{margin:0 0 12px;font-size:13px}.svVer summary{display:flex;align-items:center;gap:8px;list-style:none;color:#6d6a62;font-weight:600}.svVer summary::-webkit-details-marker{display:none}.svVer summary:after{content:"⌄";margin-left:auto;color:#a9a59b}.svVerB{flex:none;background:#fff1bf;color:#765700;font-weight:750;font-size:12px;border-radius:9px;padding:4px 8px}.svVer p{margin:8px 2px 0;color:#6d6a62;line-height:1.5}' +
       '.svLoad{font-size:13px;color:#8a877f;margin:0 0 10px}.svHint{font-size:12.5px;color:#8a877f;margin:-4px 2px 8px}.svFoldBox summary{padding:2px 0}.svPay .monthbar{margin-top:0}' +
       '[hidden].svbNow,[hidden].svbNowT{display:none}</style>');
+
+    /* ── [12-21] 일정 드래그 이동 (진우님) — 아이폰·모바일 터치
+       카드를 길게 누르면(450ms) 드래그 모드: 진동(가능한 기기)·카드 확대·그림자. 그 전에 손가락이 움직이면 평소 스크롤 그대로.
+       드래그 중에만 스크롤을 막아요(touch-action:none + touchmove 막기). 끝나면 원래대로.
+       놓을 곳: 위 주간 달력 날짜(같은 시간으로 날짜 이동) · '전체' 시간표 칸(10분 단위 시간·강사 칸). 점선 미리 보기·안내, 화면 끝 자동 스크롤.
+       저장 = 기존 일정 수정(tsched edit, 서버 검사 그대로), 수강권 차감·급여·수업일지는 건드리지 않아요. 옮긴 뒤 '되돌리기'(8초) = tsched undo.
+       막음/확인 규칙은 PC 와 같아요 (겹침·휴무·회의·같은 회원 같은 날 = 막음, 운영 시간 밖·지난 시간 = 확인, 수업은 담당 강사 칸만) */
+    const SV_SNAP = 10, SV_HOLD = 450;
+    const svWho = b => b.clientId ? 'C' + b.clientId : b.leadId ? 'L' + b.leadId : '';
+    T.svCanDrag = b => !!b && !b.past && canEdit(b) && b.state !== '노쇼' && b.state !== 'noshow' && !(b.type !== '개인일정' && logged(b));
+    const svCheck = (b, d, m, c) => {
+      const len = Number(b.len), e = m + len, who = svWho(b);
+      if (c !== b.coach) {
+        if (b.type !== '개인일정') return { lv: 'block', msg: '수업은 회원 담당 강사 일정이에요' };
+        if (!admin) return { lv: 'block', msg: '다른 강사 칸으로는 옮길 수 없어요' };
+      }
+      if (dayOff(c, d)) return { lv: 'block', msg: '휴무일이에요' };
+      if (meetingRows(d).some(x => m < toMin(x.time) + Number(x.len) && e > toMin(x.time))) return { lv: 'block', msg: '센터 회의 시간과 겹쳐요' };
+      const same = slots.filter(x => x.id !== b.id && x.d === d && !x.past);
+      if (who && same.some(x => svWho(x) === who)) return { lv: 'block', msg: '이 회원의 예약이 그날 이미 있어요' };
+      const hit = same.find(x => x.coach === c && m < toMin(x.time) + Number(x.len) && e > toMin(x.time));
+      if (hit) return { lv: 'block', msg: '다른 일정과 겹쳐요 (' + hit.time + '–' + clock(toMin(hit.time) + Number(hit.len)) + ')' };
+      if (m < T.hs(d) || e > T.he(d)) return { lv: 'warn', msg: '운영 시간 밖이에요' };
+      if (d < D || (d === D && m < svNowMin())) return { lv: 'warn', msg: '지난 시간대예요 (이력에 남아요)' };
+      return { lv: '', msg: '' };
+    };
+    const svHaptic = () => {
+      try { if (navigator.vibrate && navigator.vibrate(15)) return; } catch (e) { /* 없음 */ }
+      try { let l = document.getElementById('svHap'); if (!l) { l = document.createElement('label'); l.id = 'svHap'; l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none;margin:0'; l.innerHTML = '<input type=checkbox switch>'; document.body.appendChild(l); } l.click(); } catch (e) { /* iOS 18 Safari 스위치 햅틱. 안 되면 화면 표시만 */ }
+    };
+    let G = null, svEat = 0, svUT = 0;
+    const svEnd = cancel => {
+      const g = G; G = null; if (!g) return null;
+      clearTimeout(g.t); clearTimeout(g.at); cancelAnimationFrame(g.raf);
+      document.documentElement.classList.remove('svDragging');
+      g.el.classList.remove('svLift', 'svSrc');
+      if (g.fly) g.fly.remove();
+      document.querySelectorAll('#svDrop,#svDragHint').forEach(x => x.remove());
+      document.querySelectorAll('.svD.svOver').forEach(x => x.classList.remove('svOver'));
+      if (!g.on) return null;
+      svEat = Date.now() + 500;
+      return cancel ? null : g;
+    };
+    const svOn = () => {
+      const g = G; if (!g || g.on) return; g.on = true;
+      document.documentElement.classList.add('svDragging');
+      g.el.classList.add('svSrc');
+      const r = g.el.getBoundingClientRect(), f = g.el.cloneNode(true);
+      f.removeAttribute('onclick'); f.removeAttribute('data-sv'); f.setAttribute('aria-hidden', 'true'); f.classList.add('svFly'); f.classList.remove('svSrc', 'svLift');
+      f.style.cssText = (g.el.getAttribute('style') || '').split(';').filter(z => /^\s*--/.test(z)).join(';') + ';width:' + r.width + 'px;height:' + r.height + 'px;left:0;top:0';
+      document.body.appendChild(f); g.fly = f; g.w = r.width; g.h = r.height;
+      const hint = document.createElement('div'); hint.id = 'svDragHint'; hint.setAttribute('role', 'status');
+      hint.textContent = g.tip = shared ? '시간표 칸이나 위 날짜에 놓아 주세요 · 밖에 놓으면 취소' : '위 날짜에 놓으면 같은 시간으로 옮겨요 (‹ › 위에서 잠시 = 다른 주) · 시간은 \'전체\' 시간표에서';
+      document.body.appendChild(hint);
+      svHaptic();
+      svMove(g.pt.x, g.pt.y);
+      const loop = () => { if (!G || !G.on) return; svAuto(); G.raf = requestAnimationFrame(loop); }; g.raf = requestAnimationFrame(loop);
+    };
+    const svAuto = () => {
+      const g = G, p = g.pt, E = 56, H = innerHeight, sp = d => Math.ceil(Math.min(1, (E - d) / E) * 12);
+      const sc = document.querySelector('.svbScroll');
+      if (sc && shared) {
+        const r = sc.getBoundingClientRect(); let dy = 0, dx = 0;
+        if (p.y > r.bottom - E && p.y < r.bottom + 40) dy = sp(Math.max(0, r.bottom - p.y)); else if (p.y < r.top + 70 && p.y > r.top) dy = -sp(Math.max(0, p.y - r.top - 30));
+        if (p.x > r.right - 36) dx = 8; else if (p.x < r.left + 60 && p.x > r.left) dx = -8;
+        const t0 = sc.scrollTop, l0 = sc.scrollLeft; sc.scrollTop += dy; sc.scrollLeft += dx;
+        if (sc.scrollTop !== t0 || sc.scrollLeft !== l0) return svMove(p.x, p.y);
+      }
+      let wy = 0; if (p.y > H - E - 70) wy = sp(Math.max(0, H - 70 - p.y)); else if (p.y < E) wy = -sp(p.y);
+      if (wy) { const y0 = scrollY; scrollBy(0, wy); if (scrollY !== y0) svMove(p.x, p.y); }
+    };
+    const svMove = (x, y) => {
+      const g = G; if (!g) return; g.pt = { x, y }; if (!g.on) return;
+      g.fly.style.transform = 'translate(' + (x - g.dx) + 'px,' + (y - g.dy) + 'px) scale(1.04)';
+      const el = document.elementFromPoint(x, y), day = el && el.closest && el.closest('.svD[data-d]'), lane = el && el.closest && el.closest('.svbLane[data-c]');
+      document.querySelectorAll('.svD.svOver').forEach(z => { if (z !== day) z.classList.remove('svOver'); });
+      const arr = el && el.closest && el.closest('.svArr');   // 화살표 위에서 잠시 머물면 이전·다음 주로 (다른 주 날짜로 옮길 때)
+      if (arr && !g.at) g.at = setTimeout(() => { g.at = 0; if (G === g && g.on) { shiftDay(/이전/.test(arr.getAttribute('aria-label') || '') ? -7 : 7); svMove(g.pt.x, g.pt.y); } }, 650);
+      if (!arr && g.at) { clearTimeout(g.at); g.at = 0; }
+      let pv = document.getElementById('svDrop');
+      const b = g.b, len = Number(b.len);
+      if (day) {
+        day.classList.add('svOver'); if (pv) pv.hidden = true;
+        const d = day.dataset.d, m = toMin(b.time); g.to = { d, m, c: b.coach, chk: svCheck(b, d, m, b.coach) };
+        const hint = document.getElementById('svDragHint'); if (hint) { hint.className = g.to.chk.lv; hint.textContent = d === b.d ? '원래 날짜예요' : svDay(d) + ' ' + b.time + '으로' + (g.to.chk.msg ? ' · ' + g.to.chk.msg : ' 옮겨요'); }
+        return;
+      }
+      if (!lane) { g.to = null; if (pv) pv.hidden = true; const hint = document.getElementById('svDragHint'); if (hint) { hint.className = ''; hint.textContent = g.tip; } return; }
+      const body = lane.closest('.svbBody'), s0 = Number(body.dataset.s), e0 = Number(body.dataset.e), r = lane.getBoundingClientRect();
+      let m = Math.round((s0 + (y - g.dy - r.top) / SV_PX) / SV_SNAP) * SV_SNAP; m = Math.max(s0, Math.min(m, e0 - len, 1440 - len));
+      const c = Number(lane.dataset.c), d = body.dataset.d, chk = svCheck(b, d, m, c);
+      g.to = { d, m, c, chk };
+      if (!pv || pv.parentNode !== lane) { if (pv) pv.remove(); pv = document.createElement('div'); pv.id = 'svDrop'; pv.setAttribute('aria-hidden', 'true'); lane.appendChild(pv); }
+      pv.hidden = false; pv.className = chk.lv; pv.style.top = (m - s0) * SV_PX + 'px'; pv.style.height = Math.max(18, len * SV_PX - 2) + 'px';
+      pv.textContent = clock(m) + '–' + clock(m + len) + (c !== b.coach ? ' · ' + crew[c] : '');
+      const hint = document.getElementById('svDragHint'); if (hint) { hint.className = chk.lv; hint.textContent = crew[c] + ' · ' + clock(m) + '–' + clock(m + len) + (d === b.d && m === toMin(b.time) && c === b.coach ? ' · 원래 자리' : chk.msg ? ' · ' + chk.msg : ''); }
+    };
+    const svAsk = (title, text, opts) => new Promise(ok => {
+      const w = document.createElement('div'); w.id = 'svDlg'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+      w.innerHTML = '<div class=box><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' + opts.map((o, k) => '<button type=button data-k="' + k + '"' + (k ? '' : ' class=pri') + '><b>' + esc(o.label) + '</b><small>' + esc(o.sub || '') + '</small></button>').join('') + '<button type=button class=cx data-k="-1">취소 (옮기지 않아요)</button></div>';
+      w.addEventListener('click', e => { const bt = e.target.closest('button[data-k]'); if (!bt && e.target !== w) return; w.remove(); const k = bt ? Number(bt.dataset.k) : -1; ok(k < 0 ? null : opts[k].value); });
+      document.body.appendChild(w);
+    });
+    const svSave = async req => {
+      try { return await schedCall(req); }
+      catch (e) { const c = e.r && e.r.conflicts; alert((req.act === 'undo' ? '되돌리지 못했어요.' : '옮기지 못했어요.') + '\n' + (c ? c.slice(0, 5).join('\n') : sErr(e))); await reload(); return null; }
+    };
+    const svUndoShow = (text, rows) => {
+      let u = document.getElementById('svUndo');
+      if (!u) { u = document.createElement('div'); u.id = 'svUndo'; u.setAttribute('role', 'status'); document.body.appendChild(u); }
+      clearTimeout(svUT); if (!rows || !rows.length) { u.hidden = true; return; }
+      u.innerHTML = '<span>옮겼어요 · ' + esc(text) + '</span><button type=button data-u=1>되돌리기</button><button type=button class=x data-u=0 aria-label="닫기">✕</button>';
+      u.hidden = false; u._rows = rows; svUT = setTimeout(() => { u.hidden = true; u._rows = null; }, 8000);
+    };
+    T.svUndo = async () => {
+      const u = document.getElementById('svUndo'); if (!u || u.hidden || !u._rows) return;
+      const rows = u._rows; u._rows = null; u.hidden = true; clearTimeout(svUT);
+      if (await svSave({ act: 'undo', rows })) toast('원래대로 되돌렸어요');
+    };
+    const svDrop = async g => {
+      const b = g.b, to = g.to; if (!to) return toast('옮기기를 취소했어요');
+      if (to.d === b.d && to.m === toMin(b.time) && to.c === b.coach) return;
+      if (to.chk.lv === 'block') return alert('옮길 수 없어요.\n' + to.chk.msg);
+      const time = clock(to.m), from = svDay(b.d) + ' ' + b.time, dest = svDay(to.d) + ' ' + time + (to.c !== b.coach ? ' · ' + crew[to.c] : '');
+      if (to.chk.lv === 'warn' && !confirm(to.chk.msg + '.\n' + lbl(b) + ' ' + from + ' → ' + dest + '\n그래도 옮길까요?')) return;
+      let scope = 'one';
+      if (b.series) {
+        const n = slots.filter(x => x.series && x.series === b.series && x.d >= b.d && x.coach === b.coach && !x.past).length;
+        scope = await svAsk('반복 일정을 옮겨요', lbl(b) + ' · ' + from + ' → ' + dest, [{ label: '이 일정만 이동', sub: '이 날만 옮기고 반복에서 빠져요', value: 'one' }, { label: '이후 일정도 함께 이동' + (n > 1 ? ' (' + n + '회)' : ''), sub: time + ' 시작 · 같은 간격으로 모두 옮겨요', value: 'future' }]);
+        if (!scope) return;
+      }
+      const r = await svSave(Object.assign({ act: 'edit', id: b.raw._id, scope, date: to.d, time }, to.c !== b.coach ? { coach: T.codes[to.c] } : {}));
+      if (!r) return;
+      if (!shared) { chosen = to.d; draw(); }
+      if (r.warn) setTimeout(() => alert('옮겼어요.\n참고: ' + r.warn + '\n(예약은 횟수를 차감하지 않아요. 차감은 수업일지 기준이에요.)'), 50);
+      svUndoShow(lbl(b) + ' ' + from + ' → ' + dest + (r.n > 1 ? ' 외 ' + (r.n - 1) + '회' : ''), r.undo);
+    };
+    if (!T.svDragOn) {
+      T.svDragOn = 1;
+      document.addEventListener('touchstart', e => {
+        if (G || e.touches.length !== 1) return;
+        const el = e.target.closest && e.target.closest('.svc.mv[data-sv],.svbEv.mv[data-sv]'); if (!el) return;
+        const b = findSlot(Number(el.dataset.sv)); if (!T.svCanDrag(b)) return;
+        const t = e.touches[0], r = el.getBoundingClientRect();
+        G = { b, el, x0: t.clientX, y0: t.clientY, dx: t.clientX - r.left, dy: t.clientY - r.top, pt: { x: t.clientX, y: t.clientY }, on: false };
+        el.classList.add('svLift');
+        G.t = setTimeout(() => { if (G && !G.on) svOn(); }, SV_HOLD);
+      }, { passive: true });
+      document.addEventListener('touchmove', e => {
+        const g = G; if (!g) return; const t = e.touches[0];
+        if (!g.on) { if (Math.hypot(t.clientX - g.x0, t.clientY - g.y0) > 8) svEnd(true); return; }
+        e.preventDefault(); svMove(t.clientX, t.clientY);
+      }, { passive: false });
+      document.addEventListener('touchend', () => { if (!G) return; const g = svEnd(false); if (g) svDrop(g); });
+      document.addEventListener('touchcancel', () => { if (G) svEnd(true); });
+      document.addEventListener('contextmenu', e => { if (G) e.preventDefault(); });
+      document.addEventListener('click', e => {
+        const ub = e.target.closest && e.target.closest('#svUndo button'); if (ub) { if (ub.dataset.u === '1') T.svUndo(); else { const u = document.getElementById('svUndo'); u.hidden = true; u._rows = null; } return; }
+        if (svEat > Date.now() && e.target.closest && e.target.closest('.svc,.svbEv,.svbLane,.svD,.svArr')) { e.preventDefault(); e.stopPropagation(); svEat = 0; }   // 놓은 뒤 따라오는 클릭만 (선택 창 버튼은 그대로)
+      }, true);
+      document.head.insertAdjacentHTML('beforeend', '<style id=teamSvDrag>' +
+        '.svc.mv,.svbEv.mv{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}' +
+        '.svc.svLift,.svbEv.svLift{transform:scale(1.03);box-shadow:0 10px 26px rgba(28,24,20,.22);transition:transform .35s ease-out,box-shadow .35s;position:relative;z-index:4}.svbEv.svLift{position:absolute}' +
+        '.svc.svSrc,.svbEv.svSrc{opacity:.3;transform:none;box-shadow:none}' +
+        '.svFly{position:fixed!important;left:0;top:0;z-index:9999;pointer-events:none;margin:0!important;box-shadow:0 18px 38px rgba(28,24,20,.3)!important;opacity:.96;transform-origin:30% 30%}' +
+        'html.svDragging,html.svDragging body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}html.svDragging .svbScroll{touch-action:none}' +
+        '.svD.svOver{outline:2px dashed #28282c;outline-offset:-2px;background:#fff1bd}' +
+        '#svDrop{position:absolute;left:2px;right:2px;z-index:5;box-sizing:border-box;border:2px dashed #28282c;border-radius:9px;background:#fff1bd;pointer-events:none;font-size:11.5px;font-weight:800;padding:2px 5px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}#svDrop.warn{border-color:#c77700;background:#ffe6bf}#svDrop.block{border-color:#d0453f;background:#fbe1df;color:#a12d2a}' +
+        '#svDragHint{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:9998;padding:10px 14px;border-radius:12px;background:#28282c;color:#fff;font-size:13.5px;font-weight:650;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.2);pointer-events:none}#svDragHint.warn{background:#a86400}#svDragHint.block{background:#c23a34}' +
+        '#svUndo{position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;padding:9px 8px 9px 14px;border-radius:14px;background:#28282c;color:#fff;font-size:13.5px;box-shadow:0 12px 30px rgba(0,0,0,.25);max-width:520px;margin:0 auto}#svUndo[hidden]{display:none}#svUndo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#svUndo button{flex:none;min-height:0;height:36px;padding:0 12px;border-radius:10px;background:#ffe37c;color:#28282c;font-weight:750;font-size:14px}#svUndo button.x{background:none;color:#bdbab3;padding:0 8px}' +
+        '#svDlg{position:fixed;inset:0;z-index:10000;background:rgba(20,18,16,.42);display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}#svDlg .box{width:100%;max-width:480px;background:#fff;border-radius:22px;padding:20px 16px 10px}#svDlg h3{margin:0 0 4px;font-size:18px}#svDlg p{margin:0 0 14px;font-size:13.5px;color:#6d6a62}' +
+        '#svDlg button[data-k]{display:block;width:100%;text-align:left;margin:0 0 8px;padding:13px 14px;border-radius:14px;background:#f7f5ef;min-height:0}#svDlg button b{display:block;font-size:15.5px}#svDlg button small{font-size:12.5px;color:#7a766d}#svDlg button.pri{background:#ffe37c}#svDlg button.cx{background:none;text-align:center;color:#8a877f;font-size:14.5px}' +
+        '</style>');
+    }
   }
 
   T.openExam = (tab, open) => {
