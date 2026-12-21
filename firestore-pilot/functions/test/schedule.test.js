@@ -156,7 +156,7 @@ test('7. 일정 유형 · 개인일정은 다른 강사에게 시간만 · 상�
   const clash = await S('step1', { act: 'add', clientId: own.step1[4], date: d, time: '12:30', len: 50 });
   assert.match(clash.conflicts[0], /겹쳐요/, '개인일정도 시간 겹침에 들어가요');
   // 상담 회원
-  const lead = await coach('step1', { op: 'tlead', name: '체험 예정 회원', entry: { date: today, stage: '상담 중', body: '체험 문의' } });
+  const lead = await coach('step1', { op: 'tlead', name: '체험 예정 회원', entry: { date: today, stage: '체험 PT 예정', body: '체험 문의' } });
   const lid = lead.id;
   assert.ok(lid, JSON.stringify(lead));
   const bad = await S('step1', { act: 'add', type: '정규', leadId: lid, date: d, time: '16:00', len: 50 });

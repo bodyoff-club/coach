@@ -74,7 +74,7 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await pc.click('[data-act=schedCancel]'); await book(pc, { type: '개인일정', title: '병원', d: add(5), t: '07:00' });
   ok(await pc.evaluate(d => SX.bookings.some(b => b.date === d && b.type === '개인일정' && b.title === '병원'), add(5)), 'PC 개인일정 저장');
   ok(await pc.locator('.sc.t-own:has-text("병원") .tb').count() >= 1, '시간표 카드에 유형 배지 (개인일정)');
-  await pc.evaluate(async () => { await rpc({ op: 'tlead', name: 'PC체험', entry: { date: todayISO(), stage: '상담 중', body: '문의' } }); await teamFull(); renderAll(); });
+  await pc.evaluate(async () => { await rpc({ op: 'tlead', name: 'PC체험', entry: { date: todayISO(), stage: '체험 PT 예정', body: '문의' } }); await teamFull(); renderAll(); });
   await pc.click('[data-act=schedNew]'); await pc.click('[data-act=schedType][data-v=체험]');
   const lv = await pc.locator('#sfMember option:has-text("· 상담 회원")').first().getAttribute('value').catch(() => '');
   ok(!!lv, '체험: 상담 회원 선택 가능');

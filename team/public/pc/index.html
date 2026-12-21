@@ -3870,12 +3870,21 @@ function vList() {
    - 상담 기록: 같은 양식에 새 기록을 더해요(진행 단계 바꾸기). 지난 상담은 아래에. 서버는 기록을 고쳐 쓰지 않고 쌓아요(모바일과 같음)
    - 수강 회원 전환: 담당 강사 고르기 → tconvert (같은 이름 회원이 있으면 한 번 더 확인 · 기존 체험PT 회원은 같은 회원 ID 를 이어요)
    권한은 서버가 확인해요(강사 = 본인 담당 상담 회원만). 화면은 담당 강사 탭·검색 그대로 */
-const LEAD_STAGES = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
-const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·상담 내용을 확인해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.' };
+// [12-21 진우님] 새로 고르는 진행 단계는 2가지만. 예전에 저장된 '상담 중'·'체험 PT 완료' 기록은 그대로 보여 주고(서버 데이터 안 바꿈),
+//   다시 기록할 때 기본 선택만 가까운 단계로: 상담 중 → 체험 PT 예정, 체험 PT 완료 → 보류
+const LEAD_STAGES = ['체험 PT 예정', '보류'];
+const leadStageNow = s => ({ '상담 중': '체험 PT 예정', '체험 PT 완료': '보류' })[s] || s;
+const leadMaxDate = () => addDays(todayISO(), 365);   // 체험 예약일은 1년 안 (서버와 같음)
+const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·진행 단계·상담 내용을 확인해 주세요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.' };
 let LF = null, leadBusy = false;   // LF = { id: 상담 기록 id('' = 새 상담 회원), conv: 전환 화면, v: 입력값, reqId }
 const leadRec = id => PX.leads.find(l => l._id === id && !l.clientId) || null;
-// 최근 순: 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위 (서버는 날짜로만 정렬해서 같은 날 새 기록이 뒤에 있어요)
-const leadHist = l => (l && Array.isArray(l.history) ? l.history.map((x, k) => [x, k]) : []).sort((a, b) => String(b[0].date).localeCompare(String(a[0].date)) || b[1] - a[1]).map(x => x[0]);
+// 최근 순 = 저장한 순서 (서버 leadHistSort_ 와 같음): 저장 시각(at)이 있는 새 기록이 위, 그다음 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위.
+//   상담일이 앞으로의 체험 예약일일 수 있어서(12-21) 날짜만으로 정하면 그 뒤에 적은 '보류'가 밑으로 가요
+const leadHist = l => (l && Array.isArray(l.history) ? l.history.map((x, k) => [x, k]) : []).sort((a, b) => {
+  const A = a[0], B = b[0]; if (!!A.at !== !!B.at) return A.at ? -1 : 1;
+  if (A.at && B.at && A.at !== B.at) return String(B.at).localeCompare(String(A.at));
+  return String(B.date).localeCompare(String(A.date)) || b[1] - a[1];
+}).map(x => x[0]);
 const leadOwnerOpts = cur0 => {   // 전환 때 담당 강사: 모바일처럼 사용 중인 강사 전체(강사도 다른 강사에게 넘길 수 있어요). 목록을 못 받으면 SLOT_LIST
   const L = (PX.staff || []).filter(s => s && s.code && !s.stopped && s.active !== false).map(s => ({ code: s.code, name: staffName(s.code) || s.code }));
   const o = L.length ? L : ownerOpts(''); if (cur0 && !o.some(x => x.code === cur0)) o.unshift({ code: '', name: '담당 강사 선택' }); return o;
@@ -3883,7 +3892,7 @@ const leadOwnerOpts = cur0 => {   // 전환 때 담당 강사: 모바일처럼 �
 function leadStart(id, conv) {
   const l = id ? leadRec(id) : null; if (id && !l) { toast('상담 기록을 찾지 못했어요'); return; }
   const last = leadHist(l)[0], adm = isAdminView();
-  LF = { id: id || '', conv: !!conv, reqId: newId(), v: { full: '', date: todayISO(), stage: (last && LEAD_STAGES.includes(last.stage)) ? last.stage : LEAD_STAGES[0], body: '',
+  LF = { id: id || '', conv: !!conv, reqId: newId(), v: { full: '', date: todayISO(), stage: (last && LEAD_STAGES.includes(leadStageNow(last.stage))) ? leadStageNow(last.stage) : LEAD_STAGES[0], body: '',
     owner: l ? (l.owner || 'admin') : adm ? (slotTab && slotTab !== 'all' && slotTab !== '_none' ? slotTab : (ME && ME.slot) || 'admin') : '' } };
   if (conv && l && !leadOwnerOpts('').some(x => x.code === LF.v.owner)) LF.v.owner = '';
   if (id) leadOpenId = id;
@@ -3902,9 +3911,10 @@ function vLeadForm() {
   const own = !l && adm ? `<label>담당 코치<select data-lf="owner">${ownerOpts('').map(x => `<option value="${esc(x.code)}"${x.code === v.owner ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '';
   return `<div class="panel lform" role="region" aria-label="${l ? '상담 기록' : '상담 회원 추가'}"><h3>${l ? esc(l.name) + ' · 상담 기록' : '상담 회원 추가'}</h3><div class="fgrid in">
       ${l ? '' : `<label>이름 *<input data-lf="full" maxlength="30" value="${esc(v.full)}" autocomplete="off"></label>`}${own}
-      <label>상담일<input type="date" data-lf="date" max="${td}" value="${esc(v.date)}"></label>
+      <label>상담일<input type="date" data-lf="date" max="${v.stage === '체험 PT 예정' ? leadMaxDate() : td}" value="${esc(v.date)}"></label>
       <label>진행 단계<select data-lf="stage">${LEAD_STAGES.map(x => `<option${x === v.stage ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="lbody">상담 내용 *<textarea data-lf="body" rows="3" maxlength="1000" placeholder="운동 목표, 희망 시간, 체험 내용">${esc(v.body)}</textarea></label></div>
+      <p class="muted small" style="margin:8px 0 0">체험 PT 예정이면 상담일에 체험 예약일(앞으로의 날짜)을 고를 수 있어요. 수업 뒤 등록하지 않으면 '보류'로 기록하고, 등록하면 '수강 회원 전환'을 눌러 주세요.</p>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span><button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
       ${l ? `<div class="lhist"><h4>지난 상담 ${h.length}건</h4>${h.length ? h.map(x => `<div class="lent"><small class="muted">${esc(x.date || '')} · ${esc(x.stage || '')}</small><p class="keep">${esc(x.body || '')}</p></div>`).join('') : '<p class="muted small">상담 기록이 없어요.</p>'}</div>` : ''}</div>`;
 }
@@ -3916,7 +3926,8 @@ async function leadAction(a, t) {
   if (a === 'leadSave') {
     const v = LF.v, l = LF.id ? leadRec(LF.id) : null, body = String(v.body || '').trim(), name = String(v.full || '').trim();
     if (!body || (!l && !name)) { toast('이름과 상담 내용을 확인해 주세요.'); return true; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '') || v.date > todayISO()) { toast('상담일은 오늘이나 지난 날짜로 골라 주세요.'); return true; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '')) { toast('상담일을 골라 주세요.'); return true; }
+    if (v.date > (v.stage === '체험 PT 예정' ? leadMaxDate() : todayISO())) { toast(LEAD_ERR.BAD_LEAD_DATE); return true; }
     const req = { op: 'tlead', id: l ? l._id : undefined, name: l ? undefined : name, entry: { date: v.date, stage: v.stage, body }, reqId: LF.reqId };
     if (!l && isAdminView() && v.owner) req.owner = v.owner;
     leadBusy = true; renderAll();
@@ -6169,7 +6180,7 @@ document.addEventListener('input', e => {
   if (t.id === 'libQ') { libQ = t.value; libListRefresh(); return; }   // [12-21] 운동사전 검색: 목록만 다시 (서버 요청 없음)
   if (t.id === 'tlQ') { TL.q = t.value; tlRefresh(); return; }
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
-  if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; return; }   // [12-21] 상담 추가·기록·전환 양식
+  if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; if (t.dataset.lf === 'stage') { const d = document.querySelector('.lform [data-lf=date]'); if (d) d.max = t.value === '체험 PT 예정' ? leadMaxDate() : todayISO(); } return; }   // [12-21] 상담 추가·기록·전환 양식
   if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
   if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
   if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (t.type === 'radio') renderAll(); else pfLive(); return; }

@@ -74,6 +74,14 @@ js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코
 js = sub1("(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명'", "(admin?'회원 ':'내 회원 ')+base.length+'명'", js)
 # [12-21 진우님] 메모 탭 = 담당 강사 메모함: 맨 위에 수업 문의(수업일지와 연결)·회원 수업 확인 알림
 js = sub1("page===3?'<h1>회원 메모</h1>'+", "page===3?'<h1>회원 메모</h1>'+TEAM.memoLessons()+", js)
+# [12-21 진우님] 상담 진행 단계 = '체험 PT 예정'·'보류' 2가지. 예전 '상담 중'·'체험 PT 완료' 기록은 그대로 보여 주고, 다시 기록할 땐 가까운 단계를 골라 둬요
+js = sub1("let stages=['상담 중','체험 PT 예정','체험 PT 완료','보류']", "let stages=['체험 PT 예정','보류'],stageNow=s=>({'상담 중':'체험 PT 예정','체험 PT 완료':'보류'})[s]||s", js)
+js = sub1("p.history.push({date:add(D,-4),stage:stages[0],", "p.history.push({date:add(D,-4),stage:'상담 중',", js)
+js = sub1("stage:stages[j%2?2:1],", "stage:j%2?'체험 PT 완료':'체험 PT 예정',", js)
+js = sub1("(x===p?.history[0]?.stage?'selected':'')", "(x===stageNow(p?.history[0]?.stage)?'selected':'')", js)
+# 상담일: '체험 PT 예정'이면 체험 예약일(앞으로의 날짜, 1년 안)도 고를 수 있어요. 보류는 오늘까지 (서버도 같은 규칙)
+js = sub1("<label>상담일<input type=date required name=date max=\"'+D+'\" value=\"'+D+'\"></label>", "<label>상담일<input type=date required name=date max=\"'+add(D,365)+'\" value=\"'+D+'\"></label>", js)
+js = sub1("placeholder=\"운동 목표, 희망 시간, 체험 내용\"></textarea></label><button class=btn>상담 기록 저장</button>", "placeholder=\"운동 목표, 희망 시간, 체험 내용\"></textarea></label><small class=muted style=\"display:block;margin:-4px 0 10px\">체험 PT 예정이면 체험 예약일(앞으로의 날짜)로 저장할 수 있어요. 수업 뒤 등록하지 않으면 보류로 기록하고, 등록하면 수강 회원 전환을 눌러 주세요.</small><button class=btn>상담 기록 저장</button>", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 

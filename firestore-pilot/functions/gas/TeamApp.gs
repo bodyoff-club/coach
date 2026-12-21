@@ -10,7 +10,18 @@ const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessona
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
 const TEAM_PALETTE_ = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];   // v37 강사 색 10가지 (라벤더·민트·피치·스카이블루·버터 옐로·로즈·세이지·샌드·더스티 블루·살구) — 순서 그대로
 const TEAM_RESERVED_ = ['나', '전체', '관리자'];
-const LEAD_STAGES_ = ['상담 중', '체험 PT 예정', '체험 PT 완료', '보류'];
+// [12-21 진우님] 새 상담 기록의 진행 단계는 2가지만. 예전에 저장된 '상담 중'·'체험 PT 완료' 기록은 그대로 두고 보여 주기만 해요
+const LEAD_STAGES_ = ['체험 PT 예정', '보류'];
+// 상담 기록 최근 순 = 저장한 순서(at 이 있는 새 기록이 예전 기록보다 최근). 상담일은 미래(체험 예약일)일 수 있어서 날짜로만 정렬하지 않아요
+function leadHistSort_(h) {
+  return h.map(function (x, k) { return [x, k]; }).sort(function (a, b) {
+    const A = a[0], B = b[0];
+    if (!!A.at !== !!B.at) return A.at ? -1 : 1;
+    if (A.at && B.at && A.at !== B.at) return String(B.at).localeCompare(String(A.at));
+    return String(B.date).localeCompare(String(A.date)) || a[1] - b[1];   // 예전 기록끼리는 예전처럼(같은 날이면 들어온 순서 그대로 → 다시 저장해도 순서 안 바뀜)
+  }).map(function (x) { return x[0]; });
+}
+function leadMaxDate_() { const d = new Date(today_() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 365); return d.toISOString().slice(0, 10); }
 
 function teamOp_(req, who) {
   switch (req.op) {
@@ -312,13 +323,13 @@ function leadSave_(req, who) {
   if (cur && !isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
   if (cur && cur.clientId) throw new Error('CONVERTED');
   const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || '');
-  if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today_() || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
+  if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
+  if (date > (e.stage === '체험 PT 예정' ? leadMaxDate_() : today_())) throw new Error('BAD_LEAD_DATE');   // 미래 상담일은 '체험 PT 예정'(체험 예약)만, 1년 안
   var owner = cur ? cur.owner : who.slot;
   if (isAdmin && req.owner != null) { owner = String(req.owner); if (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped) throw new Error('BAD_OWNER'); }
   const name = cur ? cur.name : String(req.name || '').trim().slice(0, 30);
   if (!name) throw new Error('BAD_REQ');
-  const hist = (cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen }])
-    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  const hist = leadHistSort_((cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen, at: new Date().toISOString() }]));
   const nid = id || ('L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36));
   const o = { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() };
   if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);

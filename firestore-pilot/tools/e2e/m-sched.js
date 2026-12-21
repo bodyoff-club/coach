@@ -110,7 +110,7 @@ const shot = (pg, n) => pg.screenshot({ path: '/tmp/e2e/msched-' + n + '.png' })
   ok(await s.evaluate(d => slots.some(b => b.d === d && b.type === '개인일정' && b.title === '외부 교육'), add(4)), '개인일정 저장');
   ok(/외부 교육\s*개인일정/.test(await s.locator('.svList').innerText()), '내 목록: 제목 + 작은 유형 칩');
   await shot(s, '6-types');
-  await s.evaluate(async () => { await TEAM.rpc({ op: 'tlead', name: '체험희망', entry: { date: D, stage: '상담 중', body: '체험 문의' } }); await TEAM.reload(); });
+  await s.evaluate(async () => { await TEAM.rpc({ op: 'tlead', name: '체험희망', entry: { date: D, stage: '체험 PT 예정', body: '체험 문의' } }); await TEAM.reload(); });
   await s.evaluate(d => { chosen = d; draw(); }, add(4));
   await s.click('button.svAdd');
   await s.click('#sheet label:has(input[name=type][value=체험]) span');
