@@ -18,7 +18,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); await pg.waitForTimeout(1000);
   // 등록 화면: 정산 예외 체크 (기본 OFF, 체크하면 메모 칸)
   await pg.click('.slottabs [data-v=all]'); await pg.waitForTimeout(200);
-  await pg.click('#tabs [data-v=pass]'); await pg.waitForTimeout(300); await pg.click(`tr[data-act=passOpen][data-id=${cid}]`); await pg.waitForSelector('text=전체 잔여');
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForTimeout(300); await pg.click(`tr.click[data-act=phOpen][data-id=${cid}]`); await pg.click('#phDetail [data-act=passOpen]'); await pg.waitForSelector('text=전체 잔여');
   await pg.click('[data-act=passNew]'); await pg.waitForSelector('text=수강권 등록');
   ok(!(await pg.isChecked('[data-pf=flag]')) && (await pg.locator('[data-pf=flagMemo]').count()) === 0, 'PC 등록: 정산 예외 기본 OFF, 메모 칸 숨김');
   await pg.check('[data-pf=flag]'); await pg.waitForTimeout(200);

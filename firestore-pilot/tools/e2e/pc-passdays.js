@@ -29,8 +29,8 @@ const add = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d
   const rows = await pg.$$eval('[data-pd$=".n"]', a => a.map(x => x.value + ':' + document.querySelector(`[data-pd="${x.dataset.pd.split('.')[0]}.days"]`).value));
   t('저장값 유지·횟수순 정렬', rows.join(',') === '8:60,10:60,12:45,16:90,20:100,24:120,30:150', rows);
   // 2. 등록 화면 (신규, 지정일)
-  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('th:has-text("현재 수강권")');
-  await pg.click('tr.click[data-act=passOpen] >> nth=3'); await pg.waitForSelector('text=전체 잔여');
+  await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl');
+  await pg.click('tr.click[data-act=phOpen] >> nth=3'); await pg.click('#phDetail [data-act=passOpen]'); await pg.waitForSelector('text=전체 잔여');
   await pg.click('[data-act=passNew]'); await pg.waitForSelector('#pfDurSel');
   if (await pg.locator('[data-pf=startMode][value=date]').count()) await pg.check('[data-pf=startMode][value=date]');
   const val = () => pg.$eval('#pfDurSel', s => s.value), end = () => pg.$eval('[data-pf=end]', e => e.value);
