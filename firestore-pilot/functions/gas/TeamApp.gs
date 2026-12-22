@@ -85,7 +85,7 @@ function teamStopped_(code) {   // auth_() 에서 매 요청 확인 (대표 슬�
   if (code === 'admin') return false;
   try { return !!(crow_('staff').filter(function (x) { return x._id === code; })[0] || {}).stopped; } catch (e) { return false; }
 }
-function teamCodes_() { return SLOT_ORDER.filter(slotListed_); }
+function teamCodes_() { return slotView_().filter(slotListed_); }   // [12-22] 강사 설정 순서 (스케줄·목록이 모두 이 순서)
 function publicStaff_(s, full) {
   const o = { code: s.code, defName: s.defName, alias: s.alias, color: s.color, active: !s.stopped && slotActive_(s.code), stopped: s.stopped, gen: s.gen };
   if (full) { o.tenures = s.tenures; o.pay = s.pay; o.stoppedAt = s.stoppedAt; }

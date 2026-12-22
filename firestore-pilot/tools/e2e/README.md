@@ -94,3 +94,5 @@
    대표 처음 값 = 대표 담당 · 전체 회원 = 강사 이름 · N회 · 강사 한 명/강사 계정 = N회만 · 강사 화면에도 월 이동 줄 (15항목)
 회원 상세 월별 보기 (12-22): `PROJ=demo-cm<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/cond-month.js` (SHOT=폴더 면 화면 저장)
    13개월치 가상 기록 — 회원 메모·날짜별 기록·통증 로그 위의 ‹ 월 › 로 고른 달만(기록이 있는 달끼리, 달 바로 고르기, 건수·미확인) · 미확인 맨 위 고정 · 그래프 최근 14회/이번 달/3개월/전체 · PC·모바일 같은 코드(team/shared/monthlog.js)·같은 숫자 · 보기만으로 저장 요청 없음·기록 그대로
+27. 강사 순서 (12-22): `PLATFORM=1 PROJ=demo-so<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/staff-order.js` (SHOT=폴더 면 화면 저장)
+   스케줄 강사 순서 = 강사 설정 순서(대표 먼저·강사 번호순) · tslotOrder(대표만, 빠진/없는 강사 CHANGED) · 번호 다시 매김·로그인·권한·색 그대로 · PC 강사 설정 손잡이 끌기/키보드 ↓ → 바로 저장·줄 안 펼쳐짐 · PC 스케줄 전체 칩·줄 순서 · 모바일 강사 설정 손잡이 끌기 → 모바일·PC 스케줄 같은 순서 (33항목)
