@@ -780,7 +780,8 @@ function slotName_(code) {
 // 탭으로 보여줄 슬롯: on 이 true 면 비밀번호가 아직 없어도 보여요 (관리자가 회원을 미리 옮겨 둘 수 있게). 로그인은 slotActive_ 로만 확인해요
 function slotListed_(code) { return code === 'admin' ? slotActive_('admin') : !!(SLOTS[code] && SLOTS[code].on === true); }
 function slotInfo_(c) { return { code: c, name: slotName_(c), def: slotDefName_(c), old: String((SLOTS[c] && SLOTS[c].old) || '') }; }
-function activeSlots_() { return SLOT_ORDER.filter(slotListed_).map(slotInfo_); }   // def·old = 예전 기록(검사자 '스탭2' 등)을 지금 이름으로 보여 줄 때
+function slotView_() { return typeof SLOT_VIEW_ !== 'undefined' && SLOT_VIEW_ ? SLOT_VIEW_ : SLOT_ORDER; }   // [12-22] 화면 순서(강사 설정 순서). 없으면(Apps Script) 예전 순서
+function activeSlots_() { return slotView_().filter(slotListed_).map(slotInfo_); }   // def·old = 예전 기록(검사자 '스탭2' 등)을 지금 이름으로 보여 줄 때
 // 요청에 담긴 비밀번호로 누구인지 정해요. 슬롯은 클라이언트가 말하는 게 아니라 비밀번호가 정해요. 모든 요청마다 호출돼요
 function auth_(pass) {
   if (!passOk_()) throw new Error('SETUP');

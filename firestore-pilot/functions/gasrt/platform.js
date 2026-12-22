@@ -35,7 +35,7 @@ function touchCv(w, db, cid, v) { w.set(db.collection('centers').doc(cid).collec
 
 // [12-18 진우님] 자리 이름 = 대표 / 강사 1 · 강사 2 … (예전 '스탭2'·'스탭 3' 은 같은 번호의 '강사 N'). 화면에는 강사가 등록한 이름이 먼저 보여요 (TeamApp staff.alias)
 //   자리 문서: slots.{코드} = { name, on, no?(강사 번호), reg?(대표가 등록한 자리), temp?(대표가 정한 임시 비밀번호 → 첫 로그인 때 변경 안내) }
-const SLOT_OPS = { tslots: 1, tslotPass: 1, tslotAdd: 1, tmypass: 1 };
+const SLOT_OPS = { tslots: 1, tslotPass: 1, tslotAdd: 1, tmypass: 1, tslotOrder: 1 };
 const ALIAS = /^[가-힣A-Za-z0-9 ]{1,10}$/;
 function slotNo(k, d) {
   if (k === 'admin' || !d) return 0;
@@ -259,6 +259,20 @@ class Platform {
       }
       const keys = Object.keys(defs).filter(shown).sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : (slotNo(a, defs[a]) || 999) - (slotNo(b, defs[b]) || 999)));
       return { ok: true, hidden: Object.keys(defs).length - keys.length, slots: keys.map(k => { const i = info[k] || {}; return { code: k, label: defs[k].name, name: nameOf(k), on: defs[k].on !== false, hasPass: hasPass(k), temp: !!raw[k].temp, stopped: !!i.stopped, gen: i.gen || 1, members: i.members || 0, leads: i.leads || 0, color: i.color || '' }; }) };
+    }
+    if (req.op === 'tslotOrder') {
+      // [12-22 진우님] 강사 설정에서 손잡이로 끌어 순서 바꾸기 → 강사 번호(no)를 새 순서대로 1, 2, 3 … (대표는 늘 맨 앞)
+      //   번호는 화면 순서·'강사 N' 표시에만 써요. 자리 코드·비밀번호·담당 회원·수업·정산 기록은 그대로예요
+      const teach = Object.keys(defs).filter(k => k !== 'admin' && shown(k));
+      const codes = Array.isArray(req.codes) ? req.codes.map(String) : [];
+      if (codes.length !== teach.length || new Set(codes).size !== codes.length || codes.some(k => !teach.includes(k))) return { ok: false, error: 'CHANGED' };   // 그 사이 강사가 추가·변경됨 → 화면을 새로 불러요
+      const up = {};
+      codes.forEach((k, i) => { if (raw[k].no !== i + 1) up['slots.' + k + '.no'] = i + 1; });
+      if (Object.keys(up).length) {
+        up.v = Date.now().toString(36);
+        const b = this.db.batch(); b.update(ref, up); touchCv(b, this.db, cid, up.v); await b.commit(); done();
+      }
+      return this.slotOp(cid, await this.center(cid), slot, { op: 'tslots', _renumbered: true });
     }
     const np = String(req.newPass || '');
     if (np.length < 6 || np.length > 40) return { ok: false, error: 'PASS_LEN', min: 6 };
