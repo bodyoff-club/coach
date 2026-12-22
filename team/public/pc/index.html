@@ -496,7 +496,7 @@ main.ds { --accent: #212124; --accent-ink: #ffffff; --accent-soft: #fff6d5; --li
 .dpick b { font-size: 16.5px; font-weight: 800; white-space: nowrap; min-width: 0; }
 .dpick:hover { background: var(--ds-soft); }
 .dpick:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
-.ds .dpick input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0; opacity: 0; cursor: pointer; background: none; }
+.ds .dpick input[type=date], .ds .dpick input[type=month] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0; opacity: 0; cursor: pointer; background: none; }
 .ds .ltool .bar-r { margin-left: auto; }
 .lcap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14px; color: var(--ds-muted); }
 .lcap b { color: var(--ds-ink); }
@@ -647,6 +647,21 @@ main.ds { container: dsmain / inline-size; }
 .sg-h.today { background: #fff5cf; }
 /* 12-21 3차: 내 스케줄만 요일 medium 중간 회색·날짜 semibold 진한 회색, 머리글 높이 약 10% 줄임 (전체는 그대로) */
 .sg.my .sg-h { min-height: 54px; padding: 5px 4px; }
+.sg.my .sg-h .scnt { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: #8f8b82; } .sg.my .sg-h .scnt.z { color: #b9b5ab; }   /* [12-22] 그 날 수업 건수 */
+/* [12-22] 내 스케줄 월간 달력 */
+.smon { border: 1px solid #e3e0d9; border-radius: 16px; overflow: hidden; background: #fff; }
+.smh { display: grid; grid-template-columns: repeat(7, 1fr); background: #f5f4f0; border-bottom: 1.5px solid #d6d2c8; }
+.smh span { text-align: center; padding: 10px 0; font-size: 14px; font-weight: 500; color: #7a766d; } .smh .sun { color: #c4584a; } .smh .sat { color: #4f73b5; }
+.smg { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(96px, calc((100dvh - 380px) / var(--r))); }
+.smc { all: unset; box-sizing: border-box; cursor: pointer; border-right: 1px solid #eceae4; border-bottom: 1px solid #eceae4; padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.smc:nth-child(7n) { border-right: 0; } .smc:hover { background: #faf8f2; } .smc:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
+.smc .dn { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 15px; font-size: 15px; font-weight: 600; color: #3a3834; }
+.smc.sun .dn { color: #c4584a; } .smc.sat .dn { color: #4f73b5; }
+.smc.today { background: #fffaea; } .smc.today .dn { background: var(--ds-butter); color: #232326; }
+.smc .smn { font-size: 13px; font-weight: 600; color: #5f5b53; } .smc .smn.z { color: #c8c5bd; font-weight: 400; }
+.smc .smo { font-size: 11.5px; color: #8a6a1e; background: #f5edd6; border-radius: 6px; padding: 1px 6px; }
+.smc.out { background: #fbfbf9; } .smc.out .dn, .smc.out .smn { opacity: .45; }
+.smc.off:not(.today) { background: repeating-linear-gradient(135deg, #f7f6f3, #f7f6f3 6px, #fff 6px, #fff 10px); }
 .sg.my .sg-c { min-height: 54px; }
 .sg.my .sg-h .wd { font-size: 16px; font-weight: 500; color: #7a766d; }
 .sg.my .sg-h .dn { font-size: 17px; font-weight: 600; color: #3a3834; min-width: 31px; height: 31px; border-radius: 16px; }
@@ -3098,7 +3113,7 @@ function condDraft() { if (!drafts.cond) { const ex = D.checkins.find(x => x.cli
 let SX = { bookings: [], agenda: [], hours: { wk: ['08:00', '22:00'], we: ['08:00', '22:00'] }, from: '', to: '' };
 const SXR = {}, SXC = {};   // SXC = 120일 밖 주간의 사전 취소 예약 (사유 보기용)   // 120일 밖 주간 (act:'range' 로 받은 것)
 let schedWeek = null, schedMode = 'mine', schedPick = null, SF = null, schedBusy = false;
-let schedDay = null, schedSpan = 'day';   // [12-20] 전체 = 기본 일간(하루치), 보조로 주간. 내 스케줄 = 주간 그대로
+let schedDay = null, schedSpan = 'day', schedMSpan = 'week', schedMon = '';   // [12-22] 내 스케줄 = 주간(기본) · 월간(달력, 날짜별 수업 건수)   // [12-20] 전체 = 기본 일간(하루치), 보조로 주간. 내 스케줄 = 주간 그대로
 const S_ERR = { CHANGED: '계산한 뒤 예약·수강권이 바뀌었어요. 바뀐 예약 요약을 확인하고 다시 등록해 주세요.', COUNT_TYPE: '반복 횟수를 직접 입력해 주세요.', NO_LEFT: '새로 만들 횟수가 없어요.', BAD_COUNT: '반복 횟수를 1~200 사이로 적어 주세요.', CONFLICT: '다른 일정과 겹쳐요.', ALL_OFF: '선택한 날짜가 모두 휴무예요.', OFF_OVERLAP: '이미 등록된 휴무와 겹쳐요.', LOGGED_IN_SERIES: '일지를 저장한 수업이 있어서 이후 전체를 함께 바꿀 수 없어요. 하나씩 바꿔 주세요.', CLOSED: '정산 마감된 달이에요.', BAD_TIME: '시간을 확인해 주세요. 하루 안에 끝나야 해요.', BAD_DATE: '날짜를 확인해 주세요. 휴무·회의는 오늘 이후로 잡아요.', BAD_DAYS: '반복할 요일을 선택해 주세요.', TOO_MANY: '한 번에 200회까지 등록할 수 있어요.', OUT_OF_HOURS: '센터 운영 시간 안에서 골라 주세요.', NOT_FOUND: '일정을 찾지 못했어요. 화면을 새로 불러와 주세요.', ALL_CONFLICT: '선택한 날짜가 모두 휴무이거나 다른 일정과 겹쳐요.', NO_TITLE: '일정 제목을 적어 주세요.', LEAD_TRIAL: '상담 회원은 체험으로만 예약할 수 있어요.', BAD_TYPE: '개인일정과 수업은 서로 바꿀 수 없어요. 삭제하고 새로 등록해 주세요.', NOT_YET: '당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.', DUP_DATE: '이 날짜에 이미 수업일지가 있어요. 수업일지에서 수정해 주세요.', DONE_BOOKING: '당일 취소·노쇼로 처리한 예약은 바꿀 수 없어요.' };
 const S_TYPES = ['정규', '서비스', '체험', '개인일정'];   // + 센터 회의 (휴무·회의 메뉴). 2:1·그룹 수업은 없어요
 const sType = b => b.type || '정규', sPriv = b => sType(b) === '개인일정';
@@ -3132,6 +3147,12 @@ const sStaff = () => PX.staff.filter(s => s.code === 'admin' || s.active !== fal
 const sWeekOf = d => mondayOf(d);
 const sDays = () => [0, 1, 2, 3, 4, 5, 6].map(k => addDays(schedWeek, k));
 const sIsDay = () => schedMode === 'all' && schedSpan === 'day';
+const sIsMon = () => schedMode === 'mine' && schedMSpan === 'month';
+/* [12-22] 월간: 그 달 1일이 든 주 월요일 ~ 말일이 든 주 일요일 (5~6주) */
+const sMonDays = () => { const m = schedMon || todayISO().slice(0, 7), a = mondayOf(m + '-01'), last = addDays(sAddMon(m, 1) + '-01', -1), b = addDays(mondayOf(last), 6), out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; };
+const sAddMon = (m, n) => { const t = +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad(t % 12 + 1); };
+/* 스케줄 수업 건수 = 정규·서비스·체험 예약 (개인일정·사전 취소·당일 취소/노쇼 제외). 급여 인정 횟수(수업일지 기준)와는 따로예요 */
+const sIsLesson = b => !sPriv(b) && !b.del && b.state !== '노쇼';
 const sGo = d => { schedDay = d; schedWeek = sWeekOf(d); };
 const sAll = () => { const m = new Map(); SX.bookings.forEach(b => m.set(b._id, b)); Object.values(SXR).forEach(l => l.forEach(b => { if (!m.has(b._id)) m.set(b._id, b); })); return [...m.values()]; };
 /* [12-20] 취소·불참·변경 사유. 상태: 취소(사전 취소) · 불참(당일 취소·노쇼) · 변경. 사유 = 코드 + 메모 + 참조(홀딩·중단·수업일지 — 원문은 그 기록에서 읽어요) */
@@ -3182,8 +3203,8 @@ function sDates(start, until, days) {
   for (let d = start; d <= until && out.length <= 200; d = addDays(d, 1)) if (days.includes((new Date(d + 'T00:00:00').getDay() + 6) % 7)) out.push(d);
   return out;
 }
-async function schedEnsure() {   // 보고 있는 주가 받은 범위(최근 6주~120일) 밖이면 그 주만 따로 받아요
-  const a = schedWeek, b = addDays(schedWeek, 6);
+async function schedEnsure() {   // 보고 있는 주(월간이면 달력 범위)가 받은 범위(최근 6주~120일) 밖이면 그 기간만 한 번 따로 받아요 (받은 건 기억해서 다시 안 읽어요)
+  const md = sIsMon() ? sMonDays() : null, a = md ? md[0] : schedWeek, b = md ? md[md.length - 1] : addDays(schedWeek, 6);
   if (!SX.from || (a >= SX.from && b <= SX.to) || SXR[a]) return;
   try { const r = await rpc({ op: 'tsched', act: 'range', from: a, to: b }); SXR[a] = r.bookings || []; SXC[a] = r.cancels || []; renderAll(); } catch (e) { /* 다음에 */ }
 }
@@ -3232,12 +3253,12 @@ function sPack(list) {   // 겹치는 일정은 나란히: x.k = 몇 번째 줄,
 }
 // 지금 보고 있는 범위: 날짜·강사·카드 (요약·미작성·시간표가 같은 값을 써요)
 function sView() {
-  const dayV = sIsDay(), td = todayISO(), nm = sNowMin(), codes = sCoaches();
-  const days = dayV ? [schedDay] : sDays();
+  const dayV = sIsDay(), monV = sIsMon(), td = todayISO(), nm = sNowMin(), codes = sCoaches();
+  const days = dayV ? [schedDay] : monV ? sMonDays().filter(d => d.slice(0, 7) === schedMon) : sDays();
   const items = sAll().filter(b => days.includes(b.date) && codes.includes(b.coach));
-  const lessons = items.filter(b => !sPriv(b) && b.state !== '노쇼');   // 취소(사전 취소·당일 취소·노쇼)는 정상 예약 건수에서 빼요
+  const lessons = items.filter(sIsLesson);   // 취소(사전 취소·당일 취소·노쇼)는 정상 예약 건수에서 빼요
   const miss = items.filter(b => sMiss(b, td, nm)).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time));
-  return { dayV, td, nm, codes, days, items, lessons, miss };
+  return { dayV, monV, td, nm, codes, days, items, lessons, miss };
 }
 function sCard(b, o) {
   const cx = !!b.del, ns = b.state === '노쇼', x = sStat(b), a = sMin(b.time), len = Number(b.len), mine = sMine(b), ty = sType(b);
@@ -3278,21 +3299,37 @@ function sGrid(cols, V, cw) {
   };
   return `<div class="sgrid" id="sgrid" data-s="${st}" data-e="${en}" tabindex="-1"><div class="sg${schedMode === 'mine' ? ' my' : ''}" style="--n:${cols.length};--H:${H}px;--cw:${cw}px"><div class="sg-c"></div>${cols.map((c, ci) => `<div class="sg-h${c.d === V.td && !V.dayV ? ' today' : ''}" style="grid-column:${ci + 2}">${c.head}</div>`).join('')}<div class="sg-g">${times}</div><div class="sg-l" aria-hidden="true">${lines}</div>${cols.map(lane).join('')}</div></div>`;
 }
+/* [12-22] 내 스케줄 월간: 달력 한 장, 날짜마다 수업 건수만. 누르면 그 주 시간표 (같은 데이터, 새로 읽지 않아요) */
+function sMonth(V) {
+  const me = V.codes[0], all = sMonDays(), byD = {};
+  sAll().filter(b => all.includes(b.date) && V.codes.includes(b.coach) && sIsLesson(b)).forEach(b => { byD[b.date] = (byD[b.date] || 0) + 1; });
+  const cells = all.map(d => {
+    const n = byD[d] || 0, out = d.slice(0, 7) !== schedMon, off = sOff(me, d), isT = d === V.td, w = new Date(d + 'T00:00:00').getDay();
+    const tip = `${sRangeLabel(d)} · 수업 ${n}건${off ? ' · 휴무' : ''} — 눌러서 이 주 시간표`;
+    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="dn">${+d.slice(8, 10)}</span>${n ? `<b class="smn">수업 ${n}건</b>` : '<small class="smn z">—</small>'}${off ? '<small class="smo">휴무</small>' : ''}</button>`;
+  }).join('');
+  return `<div class="smon" role="grid" aria-label="월간 달력"><div class="smh">${'월화수목금토일'.split('').map((x, k) => `<span class="${k === 5 ? 'sat' : k === 6 ? 'sun' : ''}">${x}</span>`).join('')}</div><div class="smg" style="--r:${all.length / 7}">${cells}</div></div>`;
+}
 function vSched() {
   if (TEAMX.off) return '<div class="panel empty"><strong>스케줄은 TEAM 서버에서 써요</strong>지금 연결된 서버에는 스케줄 기능이 없어요.</div>';
   if (!schedWeek) schedWeek = sWeekOf(todayISO());
+  if (!schedMon) schedMon = todayISO().slice(0, 7);
   if (!schedDay || sWeekOf(schedDay) !== schedWeek) schedDay = schedWeek <= todayISO() && todayISO() <= addDays(schedWeek, 6) ? todayISO() : schedWeek;   // 주를 바꾸면 그 주 월요일(이번 주면 오늘)
   schedEnsure();
   const adm = isAdminView(), V = sView(), { dayV, td, days, codes } = V, me = ME ? ME.slot : 'admin';
-  const isCur = dayV ? schedDay === td : days.includes(td);
+  const monV = V.monV, isCur = dayV ? schedDay === td : days.includes(td);
   // 1. 제목 줄: 스케줄 · 내 스케줄/전체 · (오른쪽) 일정 설정 ▾ · ＋ 일정 추가
   const menu = `<div class="smenu"><button type="button" class="btn" data-act="schedMenu" aria-haspopup="menu" aria-expanded="${sMenu}">${S_IC.gear}일정 설정${S_IC.chev}</button>${sMenu ? `<div class="smenu-pop" role="menu"><button type="button" role="menuitem" data-act="schedOffForm">휴무 설정</button>${adm ? '<button type="button" role="menuitem" data-act="schedMeetForm">센터 회의 추가</button><button type="button" role="menuitem" data-act="schedHoursForm">센터 운영 시간 설정</button>' : ''}<button type="button" role="menuitem" data-act="schedAgenda">휴무·회의 목록</button></div>` : ''}</div>`;
   const head = `<div class="dsh"><h2>스케줄</h2><div class="modetabs" role="tablist" aria-label="내 스케줄 · 전체"><button role="tab" data-act="schedMode" data-v="mine" aria-selected="${schedMode === 'mine'}">내 스케줄</button><button role="tab" data-act="schedMode" data-v="all" aria-selected="${schedMode === 'all'}">전체</button></div><span class="sp"></span>${menu}<button class="btn primary big" data-act="schedNew"${schedBusy ? ' disabled' : ''}>${DSI.plus}일정 추가</button></div>`;
   // 2. 날짜 줄: 오늘 ‹ 기간 › (전체: 일간/주간) · (오른쪽) 요약 | 빈 시간 보기
-  const step = dayV ? 1 : 7, lab = dayV ? sRangeLabel(schedDay) : sRangeLabel(days[0], days[6]);
-  const nav = `<div class="snav"><button class="btn sday-now" data-act="schedToday" aria-pressed="${isCur}">오늘</button><button class="btn sarr" data-act="schedWeek" data-n="${-step}" aria-label="${dayV ? '전날' : '지난 주'}">${S_IC.prev}</button><label class="dpick" title="눌러서 날짜 고르기"><b id="schedLabel">${esc(lab)}</b><input type="date" id="schedDate" value="${esc(dayV ? schedDay : schedWeek)}" aria-label="${dayV ? '날짜 선택' : '주 선택'}"></label><button class="btn sarr" data-act="schedWeek" data-n="${step}" aria-label="${dayV ? '다음 날' : '다음 주'}">${S_IC.next}</button>${schedMode === 'all' ? `<div class="sseg" role="group" aria-label="보기 단위"><button aria-pressed="${dayV}" data-act="schedSpan" data-v="day">일간</button><button aria-pressed="${!dayV}" data-act="schedSpan" data-v="week">주간</button></div>` : ''}</div>`;
-  const scope = dayV ? (schedDay === td ? '오늘' : '이날') : isCur ? '이번 주' : '이 주';
-  const sum = `<div class="ssum"><span>${scope} 수업 <b>${V.lessons.length}건</b></span><span class="ssep">·</span>${V.miss.length ? `<button type="button" class="smiss" data-act="schedMiss" title="미작성 수업 보기">일지 미작성 <b>${V.miss.length}건</b></button>` : '<span>일지 미작성 <b>0건</b></span>'}<i class="vsep"></i><label class="stog">빈 시간 보기<button type="button" role="switch" aria-checked="${sFreeOn}" data-act="schedFree" aria-label="빈 시간 보기"><i></i></button></label></div>`;
+  const step = dayV ? 1 : 7, lab = monV ? `${+schedMon.slice(0, 4)}년 ${+schedMon.slice(5, 7)}월` : dayV ? sRangeLabel(schedDay) : sRangeLabel(days[0], days[6]);
+  const prevL = monV ? '지난 달' : dayV ? '전날' : '지난 주', nextL = monV ? '다음 달' : dayV ? '다음 날' : '다음 주';
+  const pick = monV ? `<input type="month" id="schedMonth" value="${esc(schedMon)}" aria-label="달 선택">` : `<input type="date" id="schedDate" value="${esc(dayV ? schedDay : schedWeek)}" aria-label="${dayV ? '날짜 선택' : '주 선택'}">`;
+  const seg = schedMode === 'all' ? `<div class="sseg" role="group" aria-label="보기 단위"><button aria-pressed="${dayV}" data-act="schedSpan" data-v="day">일간</button><button aria-pressed="${!dayV}" data-act="schedSpan" data-v="week">주간</button></div>`
+    : `<div class="sseg" role="group" aria-label="보기 단위"><button aria-pressed="${!monV}" data-act="schedMSpan" data-v="week">주간</button><button aria-pressed="${monV}" data-act="schedMSpan" data-v="month">월간</button></div>`;
+  const nav = `<div class="snav"><button class="btn sday-now" data-act="schedToday" aria-pressed="${isCur}">오늘</button><button class="btn sarr" data-act="schedWeek" data-n="${-step}"${monV ? ' data-m="-1"' : ''} aria-label="${prevL}">${S_IC.prev}</button><label class="dpick" title="눌러서 ${monV ? '달' : '날짜'} 고르기"><b id="schedLabel">${esc(lab)}</b>${pick}</label><button class="btn sarr" data-act="schedWeek" data-n="${step}"${monV ? ' data-m="1"' : ''} aria-label="${nextL}">${S_IC.next}</button>${seg}</div>`;
+  const scope = monV ? (schedMon === td.slice(0, 7) ? '이번 달' : +schedMon.slice(5, 7) + '월') : dayV ? (schedDay === td ? '오늘' : '이날') : isCur ? '이번 주' : '이 주';
+  const sum = `<div class="ssum"><span title="정규·서비스·체험 예약 (개인일정·취소·노쇼 제외). 급여 인정 횟수는 정산(수업일지 기준)에서 따로 세요">${scope} 수업 <b>${V.lessons.length}건</b></span><span class="ssep">·</span>${V.miss.length ? `<button type="button" class="smiss" data-act="schedMiss" title="미작성 수업 보기">일지 미작성 <b>${V.miss.length}건</b></button>` : '<span>일지 미작성 <b>0건</b></span>'}${monV ? '' : `<i class="vsep"></i><label class="stog">빈 시간 보기<button type="button" role="switch" aria-checked="${sFreeOn}" data-act="schedFree" aria-label="빈 시간 보기"><i></i></button></label>`}</div>`;
   const allOn = codes.length === sStaff().length;
   const chips = schedMode === 'all' ? `<div class="spick"><button style="--c:#28282c;--tint:#eae9e5" aria-pressed="${allOn}" data-act="schedPick" data-id="">모두</button>${sStaff().map(s => `<button style="${sTone(s.code)}" aria-pressed="${!allOn && codes.includes(s.code)}" data-act="schedPick" data-id="${esc(s.code)}"><i class="sdot"></i>${esc(staffName(s.code))}</button>`).join('')}</div>` : '';
   // 3. 시간표
@@ -3308,11 +3345,12 @@ function vSched() {
       const off = mine ? sOff(me, d) : offAll || (codes.length && codes.every(c => sOff(c, d)) ? offs[0] : null);
       const part = !mine && !off ? offs.filter(x => x.c !== 'all') : [];
       const dn = `<span class="dh"><span class="wd">${'월화수목금토일'[k]}</span><span class="dn">${+d.slice(8, 10)}</span></span>`;
-      return { d, codes, coach: mine ? me : '', ok: true, off, who: !mine, head: (mine ? dn : `<button type="button" class="sopen" data-act="schedOpenDay" data-d="${d}" title="이 날 강사별 보기">${dn}</button>`) + (part.length ? `<small class="soffc" title="${esc(part.map(x => staffName(x.c) + ' 휴무' + (x.label ? ' · ' + x.label : '')).join(', '))}">${esc(part.map(x => staffName(x.c)).join('·'))} 휴무</small>` : '') };
+      const nL = mine ? V.lessons.filter(b => b.date === d).length : 0, cnt = mine ? `<small class="scnt${nL ? '' : ' z'}">수업 ${nL}건</small>` : '';   // [12-22] 그 날 수업 건수 (작은 회색)
+      return { d, codes, coach: mine ? me : '', ok: true, off, who: !mine, head: (mine ? dn + cnt : `<button type="button" class="sopen" data-act="schedOpenDay" data-d="${d}" title="이 날 강사별 보기">${dn}</button>`) + (part.length ? `<small class="soffc" title="${esc(part.map(x => staffName(x.c) + ' 휴무' + (x.label ? ' · ' + x.label : '')).join(', '))}">${esc(part.map(x => staffName(x.c)).join('·'))} 휴무</small>` : '') };
     });
     cw = 112;
   }
-  const grid = cols.length ? sGrid(cols, V, cw) : '<div class="panel empty">보고 싶은 강사를 골라 주세요.</div>';
+  const grid = monV ? sMonth(V) : cols.length ? sGrid(cols, V, cw) : '<div class="panel empty">보고 싶은 강사를 골라 주세요.</div>';
   // 전체 일간 + 빈 시간 보기: 고른 강사 모두가 비는 시간(공통 빈 시간, 50분 이상) 찾기
   const common = dayV && sFreeOn && cols.length > 1 && schedDay >= td ? (() => { const f = sFree(cols.map(c => c.coach), schedDay); return `<div class="sfreebar"><b>공통 빈 시간</b><span class="muted small">고른 강사 모두 · 50분 이상</span>${f.length ? f.map(([a, e]) => `<button class="btn small" data-act="schedNew" data-d="${schedDay}" data-t="${sClock(a)}">${sClock(a)}–${sClock(e)}</button>`).join('') : '<span class="muted small">없어요</span>'}</div>`; })() : '';
   const panel = SF ? `<aside class="spanel" id="spanel" aria-label="일정 패널">${sfView()}</aside>` : '';
@@ -3844,8 +3882,10 @@ function schedAction(a, t) {
     case 'schedMiss': SF = { kind: 'miss' }; renderAll(); return true;
     case 'schedAgenda': SF = { kind: 'agenda' }; renderAll(); return true;
     case 'schedSlot': { const s = sSlotAt(t, sPtrY); if (!s) return true; return schedAction('schedNew', { dataset: { d: s.d, t: sClock(s.m), c: s.c } }); }   // 빈 칸 누르기 = 그 날짜·30분 칸·강사로 새 일정
-    case 'schedWeek': { const n = +t.dataset.n; if (!n) sGo(todayISO()); else if (sIsDay()) sGo(addDays(schedDay || todayISO(), n)); else schedWeek = addDays(schedWeek, n); renderAll(); return true; }
-    case 'schedToday': sGo(todayISO()); sScrollNow = true; renderAll(); return true;   // 이번 주(오늘)·지금 시간대로
+    case 'schedWeek': { const n = +t.dataset.n; if (t.dataset.m && sIsMon()) { schedMon = sAddMon(schedMon, +t.dataset.m); renderAll(); return true; } if (!n) sGo(todayISO()); else if (sIsDay()) sGo(addDays(schedDay || todayISO(), n)); else schedWeek = addDays(schedWeek, n); renderAll(); return true; }
+    case 'schedToday': sGo(todayISO()); schedMon = todayISO().slice(0, 7); sScrollNow = true; renderAll(); return true;
+    case 'schedMSpan': if (t.dataset.v === 'month') { schedMSpan = 'month'; schedMon = (schedDay || todayISO()).slice(0, 7); if (schedWeek && schedWeek <= todayISO() && todayISO() <= addDays(schedWeek, 6)) schedMon = todayISO().slice(0, 7); } else { schedMSpan = 'week'; const td = todayISO(); sGo(td.slice(0, 7) === schedMon ? td : schedMon + '-01'); sScrollNow = true; } renderAll(); return true;
+    case 'schedMonDay': schedMSpan = 'week'; sGo(t.dataset.d); sScrollNow = true; renderAll(); return true;   // [12-22] 월간 날짜 → 그 주 시간표   // 이번 주(오늘)·지금 시간대로
     case 'schedMode': if (t.dataset.v === 'all' && schedMode !== 'all') schedSpan = 'day'; schedMode = t.dataset.v; renderAll(); return true;   // 전체로 바꾸면 기본 일간
     case 'schedSpan': schedSpan = t.dataset.v === 'week' ? 'week' : 'day'; renderAll(); return true;
     case 'schedOpenDay': schedSpan = 'day'; sGo(t.dataset.d); renderAll(); return true;
@@ -6518,6 +6558,7 @@ document.addEventListener('toggle', e => { const t = e.target; if (SF && t && (t
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'schedDate') { if (t.value) { sGo(t.value); renderAll(); } return; }
+  if (t.id === 'schedMonth') { if (/^\d{4}-\d{2}$/.test(t.value)) { schedMon = t.value; renderAll(); } return; }
   if (t.id === 'phCoach' || t.id === 'phSt' || t.id === 'phSort') { if (t.id === 'phCoach') PH.coach = t.value; else if (t.id === 'phSt') { PH.st = t.value; PH.card = ''; } else PH.sort = t.value; renderAll(); return; }   // [12-21] 수강권 페이지 필터·정렬 (서버 요청 없음)
   if (SF && SF.kind === 'book' && !SF.id && ['sfMember', 'sfDate', 'sfTime', 'sfLen', 'sfNum', 'sfWho', 'sfTitle', 'sfNote'].includes(t.id)) {   // [12-21] 새 일정: 바뀌면 요약 자동 갱신
     sfGrab(); if (t.id === 'sfDate' && !SF.daysSet) SF.days = null;
