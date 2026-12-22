@@ -62,6 +62,8 @@ js = sub1("options('수업 유형','kind',['정규 PT','서비스','체험 PT'],
 js = sub1("a.use.value=off?'':a.kind.value==='체험 PT'?'미차감':'차감';a.salary.value=off||a.kind.value==='서비스'?'':'인정'}", "a.use.value=off?'':a.kind.value==='체험 PT'||a.kind.value==='일반 운동기록'?'미차감':'차감';a.salary.value=a.kind.value==='일반 운동기록'?'제외':off||a.kind.value==='서비스'?'':'인정'}", js)
 # 수업일지마다 회원 확인 상태(확인 대기·확인 완료·문의 접수)와 발행·재확인 요청 버튼
 js = sub1("'))+'<p><b>'+esc(o.name)+'</b> '+esc(o.sets)+'</p><small>'", "'))+TEAM.lessonBadge(o)+'<p><b>'+esc(o.name)+'</b> '+esc(o.sets)+'</p><small>'", js)
+# [12-22 진우님] 회원 앱 안내문 = PC 안내 글과 같은 14줄 → 상자도 한 번에 보이게
+js = sub1("id=invite rows=6 readonly", "id=invite rows=14 readonly", js)
 # 회원 안내 주소 = 서버 CUSTOMER_SITE
 js = sub1('let memberURL=location.origin+location.pathname', 'let memberURL=TEAM.siteUrl', js)
 # 시안 마지막 데모 줄 + 첫 그리기(로그인 뒤 team.js 가 그려요)

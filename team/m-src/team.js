@@ -1919,7 +1919,9 @@
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
     // [12-18] 설정 메뉴: 모두 '내 계정'(이름·비밀번호), 대표는 '강사 설정'도
     W.accountMenu = () => panel('설정', '<div class=accountMenu>' + bt('내 계정', 'myAccount()', 'row accountMenuItem') + (admin ? bt('강사 설정', 'settings()', 'row accountMenuItem') + bt('매출현황', 'salesTab()', 'row accountMenuItem') : '') + bt('로그아웃', 'logoutDemo()', 'row accountMenuItem signout') + '</div>');
-    W.invitation = i => '[바디오프짐] ' + names[i] + ' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n' + T.siteUrl + '\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.';
+    // [12-22 진우님] PC '안내 글'(credMsg)과 같은 내용. 비밀번호는 발급 직후 화면에서만 넣고, 회원 정보 화면 안내문엔 넣지 않아요 (예전 '기존 아이콘 삭제' 줄은 12-18 주소 유지로 필요 없어 뺐어요)
+    W.invitation = (i, no, pin) => ['[바디오프짐] 회원 전용 앱 안내', '', '1) 아래 주소를 폰에서 열어 주세요.', T.siteUrl || '(회원 앱 주소)', '', '2) 회원번호와 비밀번호로 로그인해요. 처음 한 번만 하면 다음부터 자동으로 들어가져요.', '회원번호: ' + (no || (people[i] && people[i].number) || ''), '비밀번호: ' + (pin || '따로 안내받은 비밀번호'), '',
+      '3) 홈 화면에 추가하면 앱처럼 쓸 수 있어요.', '아이폰: 사파리 공유 버튼 → 홈 화면에 추가', '안드로이드: 크롬 메뉴 → 홈 화면에 추가(앱 설치)', '추가한 뒤에는 홈 화면의 앱 아이콘을 눌러 열고, 그 앱에서 한 번 로그인해 주세요.', '', '비밀번호는 다른 사람에게 알려주지 마세요. 잊으면 코치에게 말씀해 주세요.'].join('\n');
     pending = () => T.inbMemos(0).filter(x => !x.read);   // [12-22] 확인할 메모 = 내 담당 미확인 메모 전부
     W.reflect = (j, v) => {
       const x = m.p[j], cid = cidOf(u); if (!x || !x.sp) return;
@@ -2014,7 +2016,7 @@
         const r = await teamOp({ op: 'cred', act: p.number ? 'reset' : 'issue', clientId: cidOf(i) });
         await reload();
         panel('회원 앱 안내', box('<b>' + esc(p.name) + '</b><p>회원번호 <b>' + esc(r.memberNo) + '</b> · 비밀번호 <b>' + esc(r.pin) + '</b></p><small>비밀번호는 지금 한 번만 보여요. 아래 안내문을 회원에게 보내 주세요.</small>') +
-          '<textarea id=invite rows=8 readonly>' + esc(invitation(i) + '\n\n회원번호: ' + r.memberNo + '\n비밀번호: ' + r.pin) + '</textarea>' + bt('안내문 복사', 'copyInvite(false)', 'mini hot') + '<small id=copyResult role=status></small>' + bt('회원 정보로', 'info(' + i + ')', 'btn'));
+          '<textarea id=invite rows=12 readonly>' + esc(invitation(i, r.memberNo, r.pin)) + '</textarea>' + bt('안내문 복사', 'copyInvite(false)', 'mini hot') + '<small id=copyResult role=status></small>' + bt('회원 정보로', 'info(' + i + ')', 'btn'));
       } catch (e) { alert(errMsg(e)); }
     };
     const origInfo = W.info;
