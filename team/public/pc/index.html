@@ -2473,6 +2473,11 @@ function pfPays() {
   return `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">결제수단</legend>${PF.pays.map((x, k) => `<div class="bar" style="margin:4px 0;gap:6px">${PX.methods.map(m => `<label class="small" style="display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:3px 10px;cursor:pointer${x.method === m ? ';background:var(--accent-soft);border-color:var(--accent)' : ''}"><input type="radio" name="pp_${k}" data-pp="${k}.method" value="${esc(m)}"${x.method === m ? ' checked' : ''}>${esc(m)}</label>`).join('')}<label class="small">금액 <input type="text" inputmode="numeric" autocomplete="off" data-money="1" data-pp="${k}.amount" value="${esc(moneyFmt(x.amount))}" style="width:130px"></label>${k ? `<button class="btn small" data-act="pfPayDel" data-n="${k}">삭제</button>` : ''}</div>`).join('')}
     <div class="bar" style="margin:6px 0 0"><button class="btn small" data-act="pfPayAdd">＋ 결제수단 추가</button><span id="pfSum" class="small muted">${pfSumText()}</span></div></fieldset>`;
 }
+// [12-22 진우님] 결제금액을 넣고 결제수단을 고르면 그 줄 금액을 자동으로 채워요(결제금액 − 다른 줄 합계). 이미 적은 금액은 그대로, 채운 뒤 고칠 수 있어요
+function pfPayAuto(k) {
+  const x = PF && PF.pays[k], cost = +((PF && PF.v && PF.v.cost) || 0); if (!x || !(x.amount === '' || x.amount == null) || !(cost > 0)) return;
+  const rest = cost - PF.pays.reduce((a, y, j) => j === k ? a : a + (+y.amount || 0), 0); if (rest > 0) x.amount = String(rest);
+}
 const pfReadPays = () => PF.pays.map(x => ({ method: x.method || '', amount: x.amount === '' || x.amount == null ? 0 : +x.amount })).filter(x => x.method || x.amount);
 const pfFlag = v => `<div class="bar" style="margin:6px 0 0"><label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-pf="flag"${v.flag ? ' checked' : ''} style="width:auto">정산 예외</label>${v.flag ? `<input data-pf="flagMemo" maxlength="100" value="${esc(v.flagMemo || '')}" placeholder="메모 (선택)" style="max-width:280px">` : '<span class="small muted">체크하면 급여 정산에 확인필요로 보여요 (계산은 그대로)</span>'}</div>`;
 const pfOvLast = p => { const h = Array.isArray(p && p.payOv) ? p.payOv : []; const x = h[h.length - 1]; return x && x.value != null ? x : null; };
@@ -7263,7 +7268,7 @@ document.addEventListener('input', e => {
   if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; if (t.dataset.lf === 'stage') ['trialDate', 'time'].forEach(k => { const el = document.querySelector('.lform [data-lf=' + k + ']'); if (el) { el.disabled = t.value !== '체험 PT 예정'; if (el.disabled) { el.value = ''; LF.v[k] = ''; } } }); return; }   // [12-21] 상담 추가·기록·전환 양식
   if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
   if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
-  if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (t.type === 'radio') renderAll(); else pfLive(); return; }
+  if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (t.type === 'radio') { pfPayAuto(+k); renderAll(); } else pfLive(); return; }
   if (t.id === 'vasRange') { painSheet.vas = Number(t.value); $('vasVal').textContent = t.value; return; }
   if (t.id === 'painMemo') { painSheet.memo = t.value; return; }
   if (t.id === 'painDate') { painSheet.date = t.value; return; }

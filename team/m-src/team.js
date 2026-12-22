@@ -2079,7 +2079,8 @@
         const dob = sheet.querySelector('form input[name=dob]'), old = i >= 0 && people[i] && people[i].age !== '' && people[i].age != null ? people[i].age : '';
         if (dob) {
           dob.insertAdjacentHTML('afterend', '<small id=dobAge></small>'); const out = sheet.querySelector('#dobAge');
-          const upd = () => { const a = ageOn(dob.value, D); out.textContent = dob.value ? (a === '' ? '오늘 이전 날짜로 입력해 주세요' : '만 ' + a + '세 (자동 계산)') : (old !== '' ? '기존 나이 ' + old + '세 · 생년월일을 넣으면 자동 계산돼요' : '선택 · 넣으면 나이가 자동 계산돼요'); };
+          { const lb = dob.closest('label'), tn = lb && [...lb.childNodes].find(n => n.nodeType === 3 && n.textContent.trim() === '생년월일'); if (tn) tn.textContent = '생년월일 (선택)'; }   // [12-22 진우님] 라벨에 (선택), 아래 설명은 없앰
+          const upd = () => { const a = ageOn(dob.value, D); out.textContent = dob.value ? (a === '' ? '오늘 이전 날짜로 입력해 주세요' : '만 ' + a + '세') : ''; };
           dob.addEventListener('input', upd); dob.addEventListener('change', upd); upd();
         }
       }
@@ -2354,6 +2355,14 @@
       return '<div class=payRow data-k=' + k + '><fieldset class=payChoices><legend>결제수단 ' + (k + 1) + '</legend>' + METHODS.map(x => '<label><input type=radio name="pm' + k + '" value="' + x + '" ' + (x === m ? 'checked' : '') + '><span>' + x + '</span></label>').join('') + '</fieldset><label>금액 (원)<input name="pa' + k + '" type=number min=0 inputmode=numeric value="' + (amt == null ? '' : amt) + '"></label>' + (k ? bt('삭제', 'payRemove(this)', 'mini') : '') + '</div>';
     }
     function payBlock(list) { return '<div id=payRows>' + (list && list.length ? list : [{}]).map((x, k) => payRow(k, x.method, x.amount)).join('') + '</div>' + bt('＋ 결제수단 추가', 'payAdd()', 'mini') + '<p id=paySum class=muted aria-live=polite></p>'; }
+    // [12-22 진우님] 결제금액을 넣고 결제수단을 고르면 그 줄 금액을 자동으로 채워요(결제금액 − 다른 줄 합계). 이미 적은 금액은 그대로, 채운 뒤 고칠 수 있어요
+    if (!T.payAuto) { T.payAuto = true; document.addEventListener('change', e => {
+      const t = e.target; if (!t || t.type !== 'radio' || !/^pm\d+$/.test(t.name || '')) return;
+      const form = t.form, k = t.name.slice(2), inp = form && form.elements['pa' + k], cost = form && form.elements.cost ? +form.elements.cost.value || 0 : 0;
+      if (!inp || inp.value !== '' || !(cost > 0)) return;
+      const rest = cost - [...form.querySelectorAll('.payRow')].filter(r => r.dataset.k !== k).reduce((a, r) => a + (+(form.elements['pa' + r.dataset.k] || {}).value || 0), 0);
+      if (rest > 0) { inp.value = rest; paySum(form); }
+    }); }
     W.payAdd = () => { const box = $('#payRows'), k = box.children.length ? Math.max(...[...box.children].map(r => +r.dataset.k)) + 1 : 0; box.insertAdjacentHTML('beforeend', payRow(k)); paySum(box.closest('form')); };
     W.payRemove = b => { const f = b.closest('form'); b.closest('.payRow').remove(); paySum(f); };
     function readPays(form) { return [...form.querySelectorAll('.payRow')].map(r => { const k = r.dataset.k, m = (form.querySelector('[name="pm' + k + '"]:checked') || {}).value || '', v = form.elements['pa' + k].value; return { method: m, amount: v === '' ? 0 : +v }; }).filter(x => x.method || x.amount); }
