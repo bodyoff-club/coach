@@ -22,6 +22,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
     ];
     renderAll();
   });
+  await pg.selectOption('#listType', ''); await pg.waitForTimeout(150);   // [12-22] 처음 값은 진행중 (list-default.js) → 전체로 바꿔서 시험
   const cnt = () => pg.$$eval('.modetabs b', b => b.map(x => +x.textContent));
   const exp = { all: [29, 5], admin: [7, 2], staff1: [4, 0], step1: [9, 2], staff2: [9, 1] };
   for (const v of Object.keys(exp)) {

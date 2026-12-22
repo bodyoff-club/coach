@@ -426,7 +426,7 @@
       a.p.sort((p, q) => q.d.localeCompare(p.d) || (p.state === '대기' ? -1 : 1));
       // 과제
       const logs = TL[cid] || [];
-      a.a = (TK[cid] || []).slice().sort((p, q) => (p.order || 0) - (q.order || 0)).map(t => {
+      a.a = (TK[cid] || []).slice().sort((p, q) => (p.order || 0) - (q.order || 0) || String(p.start).localeCompare(String(q.start))).map(t => {
         const log = {}; logs.filter(l => l.taskId === t._id).forEach(l => { log[l.date] = l.setsDone == null ? true : l.setsDone >= Math.max(1, Math.min(6, Math.round(+t.sets) || 1)); });
         return { _id: t._id, name: t.name || '', d: t.start || '', end: t.end || '', sets: t.sets || 1, reps: t.dose || '', days: (Array.isArray(t.days) && t.days.length ? t.days : [0, 1, 2, 3, 4, 5, 6]).map(jsDayToV).sort().join(''), note: String(t.how || '').split(' / ').join('\n'), feel: t.feel || '', stop: t.stop || '', video: t.video || '', log, raw: t };
       });
@@ -556,7 +556,7 @@
     } else if (z === 'a') {
       const old = prev && prev.raw || null, id = old ? prev._id : newId();
       const days = String(o.days || '').split('').map(vDayToJs).sort();
-      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.length }) });
+      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.reduce((n, x) => Math.max(n, +(x.raw && x.raw.order) || 0), 0) + 1 }) });
       delete ops[0].data._id;
       const xp = T.exPicked; T.exPicked = null;   // [12-21] 운동사전에서 불러온 운동 → 내 최근 사용 (같은 저장 요청, PC 와 같은 pref 문서)
       if (xp && T.slot) { const pf = T.exPref(); ops.push({ op: 'put', col: 'exercises', id: 'pref_' + T.slot, data: { pref: T.slot, fav: pf.fav.slice(0, 300), recent: [xp].concat(pf.recent.filter(x => x !== xp)).slice(0, 30) } }); }
@@ -590,6 +590,56 @@
   }
   function schedUi() {
     const W = window;
+    /* [12-22] 대한민국 법정공휴일 — 스케줄 '참고용' 표시 (센터 휴무 설정과 별개, 예약·차감·정산에는 쓰지 않아요). PC index.html·모바일 team.js 같은 코드
+       근거: 공휴일에 관한 법률·관공서의 공휴일에 관한 규정(2026.4.30 개정: 노동절 5/1·제헌절 7/17 공휴일, 2026년부터), 우주항공청 월력요항(2026·2027)
+       - 해마다 자동 계산: 양력 공휴일 + 음력 공휴일(아래 표) + 대체공휴일 규칙(규정 제3조)
+       - 음력 표(설날·부처님오신날·추석의 양력 날짜, 한국천문연구원 음력 기준) 2024~2050. 2051년 이후는 이 표에 한 줄씩 더하면 돼요
+       - 선거일(임기만료 선거)·임시공휴일은 미리 알 수 없어서 KHOL_EXTRA 에 날짜·이름을 더해요 (정부 발표 뒤) */
+    const KHOL_LUNAR = '2024:0210,0515,0917 2025:0129,0505,1006 2026:0217,0524,0925 2027:0207,0513,0915 2028:0127,0502,1003 2029:0213,0520,0922 2030:0203,0509,0912 2031:0123,0528,1001 2032:0211,0516,0919 2033:0131,0506,0908 2034:0219,0525,0927 2035:0208,0515,0916 2036:0128,0503,1004 2037:0215,0522,0924 2038:0204,0511,0913 2039:0124,0430,1002 2040:0212,0518,0921 2041:0201,0507,0910 2042:0122,0526,0928 2043:0210,0516,0917 2044:0130,0505,1005 2045:0217,0524,0925 2046:0206,0513,0915 2047:0126,0502,1004 2048:0214,0520,0922 2049:0202,0509,0911 2050:0123,0528,0930';
+    const KHOL_EXTRA = [['2025-01-27', '임시공휴일'], ['2025-06-03', '대통령선거'], ['2026-06-03', '지방선거'], ['2028-04-12', '국회의원선거']];
+    const KHOL = (() => {
+      const memo = {}, lunar = {};
+      KHOL_LUNAR.split(' ').forEach(x => { const [y, r] = x.split(':'); lunar[y] = r.split(','); });
+      const iso = t => new Date(t).toISOString().slice(0, 10), add = (d, n) => iso(Date.parse(d + 'T00:00:00Z') + n * 864e5), wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
+      const year = y => {
+        if (memo[y]) return memo[y];
+        const L = [];   // [날짜, 이름, 대체 규칙 a(토·일·겹침) | b(일·겹침, 설·추석) | ''(대체 없음)]
+        const P = (md, n, k) => L.push([y + '-' + md, n, k]);
+        P('01-01', '신정', ''); P('03-01', '삼일절', 'a');
+        if (y >= 2026) P('05-01', '노동절', 'a');
+        P('05-05', '어린이날', 'a'); P('06-06', '현충일', '');
+        if (y >= 2026) P('07-17', '제헌절', 'a');
+        P('08-15', '광복절', 'a'); P('10-03', '개천절', 'a'); P('10-09', '한글날', 'a'); P('12-25', '크리스마스', 'a');
+        const r = lunar[y];
+        if (r) {
+          const s = y + '-' + r[0].slice(0, 2) + '-' + r[0].slice(2), c = y + '-' + r[2].slice(0, 2) + '-' + r[2].slice(2);
+          L.push([add(s, -1), '설날 연휴', 'b'], [s, '설날', 'b'], [add(s, 1), '설날 연휴', 'b']);
+          L.push([y + '-' + r[1].slice(0, 2) + '-' + r[1].slice(2), '부처님오신날', 'a']);
+          L.push([add(c, -1), '추석 연휴', 'b'], [c, '추석', 'b'], [add(c, 1), '추석 연휴', 'b']);
+        }
+        const out = {}, put = (d, n, sub) => { if (out[d]) out[d].n += '·' + n; else out[d] = { n, sub: !!sub }; };
+        L.forEach(([d, n]) => put(d, n));
+        KHOL_EXTRA.forEach(([d, n]) => { if (+d.slice(0, 4) === y) put(d, n); });
+        // 대체공휴일 (규정 제3조): a = 토·일과 겹치면, b(설·추석) = 일요일과 겹치면, 둘 다 평일에 다른 공휴일과 겹치면 → 다음 첫 비공휴일(토·일·공휴일 아닌 날)
+        const byD = {}; L.forEach(x => { (byD[x[0]] = byD[x[0]] || []).push(x); });
+        Object.keys(byD).sort().forEach(d => {
+          const H = byD[d].filter(x => x[2]), w = wd(d); let n = 0;
+          if (!H.length) return;
+          if (w === 0) n = H.length; else if (w === 6) n = H.filter(x => x[2] === 'a').length; else n = byD[d].length > 1 ? byD[d].length - 1 : 0;
+          for (let k = 0; k < n; k++) {
+            let s = add(d, 1); while (out[s] || wd(s) === 0 || wd(s) === 6) s = add(s, 1);
+            put(s, '대체공휴일', 1);
+          }
+        });
+        return (memo[y] = out);
+      };
+      return { of: d => (d && year(+d.slice(0, 4))[d]) || null, year, list: y => Object.entries(year(y)).sort().map(([d, v]) => ({ d, n: v.n, sub: v.sub })) };
+    })();
+
+    T.KHOL = KHOL;
+    const HOL_TIP = '법정공휴일 (참고용) · 센터 휴무는 설정 → 휴무 설정에서 따로 정해요';
+    const holIn = ds => (ds || []).map(d => [d, KHOL.of(d)]).filter(x => x[1]);
+    const holTxt = h => h.slice(0, 4).map(([d, x]) => Number(d.slice(5, 7)) + '/' + Number(d.slice(8)) + ' ' + x.n).join(', ') + (h.length > 4 ? ' 외 ' + (h.length - 4) + '회' : '');
     // 기록 완료 = 그 날짜에 수업일지(수업 유형 있는 기록)가 있음. 다른 강사 회원(i=-1)은 화면에 기록이 없어요
     logged = b => b.i >= 0 && !!data[b.i] && data[b.i].l.some(x => x.d === b.d && !!x.kind);
     W.overlayRows = d => slots.filter(b => b.d === d && !b.past).map(b => Object.assign({}, b, { name: b.i >= 0 ? names[b.i] : b.name })).filter(b => selected.has(b.coach)).map(b => Object.assign({}, b, { a: toMin(b.time), end: toMin(b.time) + b.len })).sort((a, b) => a.a - b.a || a.coach - b.coach);
@@ -670,7 +720,7 @@
         box.innerHTML = '<b>' + P.dates.length + '회 적용</b> <small>(옮김 ' + P.move + (P.add ? ' · 새로 추가 ' + P.add : '') + (P.drop ? ' · 남는 회차 정리 ' + P.drop : '') + ')</small>' +
           (P.first ? '<p>' + esc(P.first) + ' ~ ' + esc(P.last) + ' · ' + esc(P.time) + ' · ' + P.len + '분</p>' : '<p class=warn>적용할 날짜가 없어요</p>') +
           (P.nConflicts ? '<p class=warn>건너뛸 날짜 ' + P.nConflicts + '회 (' + Object.entries(P.kinds).map(([k, n]) => rsKn(k) + ' ' + n).join(' · ') + ') — 건너뛰고 이어서 채워요</p>' : '<p>휴무·겹침 없음</p>') +
-          (P.keep.length ? '<p>그대로 두는 회차 ' + P.keep.length + '회 (이미 완료·정산 반영)</p>' : '<p>이미 완료·정산 반영된 회차 없음</p>') + (P.past ? '<p class=warn>지난 시간대 ' + P.past + '회 포함 (이력에 남아요)</p>' : '') + (P.drop ? '<p class=warn>남는 ' + P.drop + '회는 삭제 표시해요 (이력은 남아요)</p>' : '');
+          (P.keep.length ? '<p>그대로 두는 회차 ' + P.keep.length + '회 (이미 완료·정산 반영)</p>' : '<p>이미 완료·정산 반영된 회차 없음</p>') + (P.past ? '<p class=warn>지난 시간대 ' + P.past + '회 포함 (이력에 남아요)</p>' : '') + (P.drop ? '<p class=warn>남는 ' + P.drop + '회는 삭제 표시해요 (이력은 남아요)</p>' : '') + (hh => hh.length ? '<p class=svHolW>공휴일 포함 ' + hh.length + '회 (참고) · ' + esc(holTxt(hh)) + ' — 센터 휴무가 아니면 그대로 옮겨요</p>' : '')(holIn(P.dates));
         if (warn) warn.textContent = '';
         return P;
       } catch (er) { box.innerHTML = '<small class=warn>' + esc(sErr(er)) + '</small>'; T.rsP = null; return null; }
@@ -836,10 +886,11 @@
       const inf = c && c.conflicts.length ? Object.keys(c.kinds || {}).map(k => kn[k] + ' ' + c.kinds[k] + '회').join(' · ') + (c.fill === 'drop' ? ' 제외' : ' 건너뛰기') + ' 적용' : '';
       let h = '<h4>예약 요약</h4><div class=big><small>생성 예정</small>' + n + '회</div><dl>' + (N.rep ? '<dt>반복 요일</dt><dd>매주 ' + N.days.slice().sort().map(k => NB_WD[k]).join('·') + '</dd>' : '') + '<dt>수업 시간</dt><dd>' + nbAmPm(N.time) + ' · ' + esc(N.len) + '분</dd><dt>' + (N.rep ? '첫 수업' : '수업일') + '</dt><dd>' + nbYmd(dates[0]) + '</dd>' + (N.rep ? '<dt>마지막 수업</dt><dd>' + nbYmd(dates[n - 1]) + '</dd>' : '') + '</dl>' + (inf ? '<p class=inf>' + esc(inf) + '</p>' : '');
       h += red.map(x => '<div class="w r">' + esc(x) + '</div>').join('') + warn.map(x => '<div class=w>' + esc(x.t) + (x.s ? '<br><span style="font-weight:400">' + esc(x.s) + '</span>' : '') + (x.go ? ' <button type=button onclick="TEAM.nbDates()">해당 일정 확인하기</button>' : '') + '</div>').join('');
+      { const hh = holIn(dates); if (hh.length) h += '<div class="w hol">공휴일 포함 ' + hh.length + '회 (참고) · ' + esc(holTxt(hh)) + '<br><span style="font-weight:400">법정공휴일은 참고용이라 그대로 등록돼요. 센터가 쉬는 날이면 휴무 설정을 해 주세요.</span></div>'; }
       if (c && c.linked && c.passes.length) h += '<details data-o1' + (N.o1 ? ' open' : '') + '><summary>수강권별 배정 상세 보기</summary>' + c.passes.map((p, k) => '<div class=ps><b>' + (k + 1) + '. PT ' + p.regular + '회' + (p.service ? ' + 서비스 ' + p.service + '회' : '') + '</b> · ' + esc(p.state === '예정' ? '이용 예정' : p.state) + (p.auto ? ' · 소진 후 자동 시작' : '') + '<small>이용기간 ' + (p.start || p.end ? esc((p.start || '?') + ' ~ ' + (p.end || '?')) + (p.auto && p.start ? ' (예상)' : '') : '앞 수강권이 끝난 뒤') + '</small><small>잔여 정규 ' + p.leftRegular + ' · 서비스 ' + p.leftService + ' · 기존 예약 ' + p.booked + '회 → 이번 <b>' + p.take + '회</b>' + (p.take ? ' (' + nbMd(p.first) + (p.take > 1 ? '~' + nbMd(p.last) : '') + ')' : '') + '</small></div>').join('') + '<p class=inf>' + esc(c.type) + ' 잔여 ' + c.left + '회 − 앞으로의 ' + esc(c.type) + ' 예약 ' + c.booked + '회 = ' + c.full + '회' + (c.direct ? ' · 직접 입력 ' + c.need + '회' : '') + '. 차감 순서는 수업일지와 같아요 (시작일 빠른 수강권부터 → 소진 후 자동 시작). 예약만으로는 차감하지 않아요.</p></details>';
       if (c && (n || c.conflicts.length)) {
         const late = new Set(c.passes.flatMap(p => p.lateDates || [])), un = new Set(c.linked ? c.unassigned || [] : []); let no = 0;
-        h += '<details data-o2' + (N.o2 ? ' open' : '') + '><summary>전체 예약 날짜 보기</summary><div class=dl>' + dates.map(d => ({ d, ok: 1 })).concat(c.conflicts.map(x => ({ d: x.date, why: x.why }))).sort((a, b) => a.d.localeCompare(b.d)).map(x => x.ok ? '<div class="' + (late.has(x.d) || un.has(x.d) ? 'late' : '') + '">' + (++no) + '회 · ' + nbYmd(x.d) + (late.has(x.d) ? ' · 만료일 이후' : un.has(x.d) ? ' · 배정 수강권 없음' : '') + '</div>' : '<div class=x>– ' + nbYmd(x.d) + ' · ' + esc(x.why) + ' (' + (c.fill === 'drop' ? '제외' : '건너뜀') + ')</div>').join('') + '</div></details>';
+        h += '<details data-o2' + (N.o2 ? ' open' : '') + '><summary>전체 예약 날짜 보기</summary><div class=dl>' + dates.map(d => ({ d, ok: 1 })).concat(c.conflicts.map(x => ({ d: x.date, why: x.why }))).sort((a, b) => a.d.localeCompare(b.d)).map(x => x.ok ? '<div class="' + (late.has(x.d) || un.has(x.d) ? 'late' : '') + '">' + (++no) + '회 · ' + nbYmd(x.d) + (KHOL.of(x.d) ? ' · ' + esc(KHOL.of(x.d).n) + '(공휴일)' : '') + (late.has(x.d) ? ' · 만료일 이후' : un.has(x.d) ? ' · 배정 수강권 없음' : '') + '</div>' : '<div class=x>– ' + nbYmd(x.d) + ' · ' + esc(x.why) + ' (' + (c.fill === 'drop' ? '제외' : '건너뜀') + ')</div>').join('') + '</div></details>';
       }
       box.innerHTML = h;
       box.querySelectorAll('details').forEach(x => x.addEventListener('toggle', () => { N[x.hasAttribute('data-o1') ? 'o1' : 'o2'] = x.open; }));
@@ -1301,10 +1352,10 @@
       const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
         '<div class=svWk>' + seq(7).map(j => {
           const d = add(chosen, j - off), dot = cs.some(c => dayOff(c, d)) ? 'off' : ((shared ? W.overlayRows(d) : bookings(d)).length || meetingRows(d).length) ? 'on' : '';
-          return '<button type=button data-d="' + d + '" class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b>' + (T.cpMark(d, cs) && dot !== 'off' ? '' : '<i class="' + dot + '"></i>') + T.cpMark(d, cs) + '</button>';
+          return '<button type=button data-d="' + d + '" class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + (KHOL.of(d) ? ' hol' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + (KHOL.of(d) ? ' ' + esc(KHOL.of(d).n) : '') + '"' + (KHOL.of(d) ? ' title="' + esc(KHOL.of(d).n + ' · ' + HOL_TIP) + '"' : '') + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b>' + (T.cpMark(d, cs) && dot !== 'off' ? '' : '<i class="' + dot + '"></i>') + T.cpMark(d, cs) + '</button>';
         }).join('') + '</div></section>';
       const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
-      const dh = '<div class=svDayH><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
+      const hd = KHOL.of(chosen), dh = (hd ? '<p class=svHolL title="' + esc(HOL_TIP) + '"><b>' + esc(hd.n) + '</b> 법정공휴일 · 참고용 (센터 휴무 아님)</p>' : '') + '<div class=svDayH' + (hd ? ' style="margin-top:6px"' : '') + '><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
       return '<div class=sv2>' + top + cal + dh + offNotice() + T.cpDay(chosen, cs) + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
     };
 
@@ -1320,6 +1371,7 @@
       const s2 = a.pay.snap || a.pay, st = admin ? PSTATE[a.pay.state] : a.pay.state === 'draft' ? '예상 급여' : PSTATE[a.pay.state];
       return title('급여 상세') + '<div class=svPayH><div><small>세전 급여 합계</small><b>' + won(s2.total) + '</b></div><span class="pill ' + (a.pay.state === 'paid' ? 'level2' : 'level1') + '">' + st + '</span></div>' + (inPay ? payAdjTop(a) : '') + payTable(a) + payWarn(a) + (inPay ? payActions(a) : '');
     };
+    if (!T.mg0) { T.mg0 = W.monthGrid; W.monthGrid = c => T.mg0(c).replace(/<button class="daycell ([^"]*)"([^>]*onclick="dayDetail\(\d+,(\d+)\)")><small>(\d+)<\/small>/g, (m, cl, at, j) => { const d = monthDate(+j), h = KHOL.of(d); return h ? '<button class="daycell ' + cl + ' hol"' + at + ' title="' + esc(h.n + ' · ' + HOL_TIP) + '"><small>' + j + '</small>' : m; }); }
     W.monthlyPage = c => {
       const a = summary(c), ok = approved[key(c)];
       const acts = (closed.has(month) ? box('🔒 정산 마감') : c !== me() ? box(ok ? '코치 확인 완료' : '코치 확인 대기') : ok ? box('✓ 확인 완료 · 대표 정산표에 반영됨') : a.missing.length ? '<p class=paynote>미작성 일지를 확인한 뒤 횟수를 확정해 주세요.</p>' : a.logs.length ? bt(labelMonth() + ' 정산 ' + a.total + '회 확인 완료', 'confirmMonth()', 'btn') : '<p class=muted>이 달에 확인할 수업이 없어요.</p>');
@@ -1423,6 +1475,7 @@
       '.svCal{touch-action:pan-y;user-select:none;-webkit-user-select:none}.svYm{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;margin:0 0 16px}' +
       '.svArr{width:38px;height:36px;min-height:36px;border-radius:12px;background:#f2f0ea;font-size:20px;line-height:1;color:#3a3936;display:grid;place-items:center;padding:0}' +
       '.svYmL{position:relative;justify-self:center;margin:0;padding:4px 10px;font-size:19px;font-weight:800;letter-spacing:-.03em;color:#232326}.svYmL input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;min-height:0;cursor:pointer;-webkit-appearance:none;appearance:none}' +
+      '.svD.hol small,.svD.hol b{color:#b0306a}.svD.hol.sel b{color:#232326}.svD.hol.sel small{color:#b0306a}.svHolL{margin:20px 0 0;font-size:13px;color:#8a2453}.svHolL b{display:inline-block;background:#fbe8f0;color:#b0306a;border-radius:10px;padding:2px 9px;margin-right:6px;font-weight:650}.svHolW{color:#8a2453}#nbSum .w.hol{background:#fbe8f0;color:#8a2453}.daycell.hol small{color:#b0306a}' +
       '.svWk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}' +
       '.svD{display:grid;justify-items:center;gap:6px;padding:8px 0 8px;background:none;min-height:0;border-radius:16px}.svD small{font-size:13px;font-weight:600;color:#8a877f;line-height:1}.svD b{font-size:19px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums;color:#232326}' +
       '.svD.today:not(.sel) b{color:#b0860c}.svD.sel{background:#ffe37c}.svD.sel small{color:#4a4740}.svD.sel i.on{background:#3a3936}.svD i{width:5px;height:5px;border-radius:50%;background:transparent}.svD i.on{background:#b9972e}.svD i.off{background:#ec7160}' +
@@ -1815,6 +1868,43 @@
       const id = a._id + '_' + d;
       save([a.log[d] ? { op: 'del', col: 'tlogs', id } : { op: 'put', col: 'tlogs', id, data: { clientId: cid, taskId: a._id, date: d, setsDone: Math.max(1, Math.min(6, Math.round(+a.sets) || 1)), done: true, by: 'coach', at: nowIso() } }], a.log[d] ? '체크를 해제했어요' : '체크했어요');
     };
+    /* [12-22 진우님] 등록된 과제 순서: 과제 이름 왼쪽 손잡이를 끌어 놓으면 바로 저장 (버튼 없음, PC 와 같은 order 번호 → 회원앱도 같은 순서). 손잡이 밖은 평소처럼 스크롤 */
+    let ordDrag = null, ordQ = Promise.resolve();
+    if (!document.getElementById('teamOrd')) document.head.insertAdjacentHTML('beforeend', '<style id=teamOrd>.ordH{display:inline-block;vertical-align:middle;margin:-13px 0 -13px -14px;padding:13px 14px;line-height:0;color:#a8a59c;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.ordH svg{width:12px;height:18px}.ordH circle{fill:currentColor;stroke:none}.ordR.drag{background:#fff6cf;box-shadow:0 4px 16px #0003}</style>');
+    T.ordH = () => edit || m.a.length < 2 ? '' : '<span class=ordH role=img aria-label="끌어서 순서 바꾸기"><svg viewBox="0 0 12 18"><circle cx=3 cy=3 r=1.6 /><circle cx=9 cy=3 r=1.6 /><circle cx=3 cy=9 r=1.6 /><circle cx=9 cy=9 r=1.6 /><circle cx=3 cy=15 r=1.6 /><circle cx=9 cy=15 r=1.6 /></svg></span>';
+    T.ordRow = (x, h) => '<section class="box pad ordR" data-id="' + esc(x._id || '') + '">' + h + '</section>';
+    const ordSave = ids => {
+      const ops = ids.map((id, i) => { const x = m.a.find(y => y._id === id); return !x || !x.raw || x.raw.order === i + 1 ? null : { op: 'patch', col: 'tasks', id, data: { order: i + 1 } }; }).filter(Boolean);
+      if (!ops.length) return draw();
+      // 화면은 바로 새 순서로 (수정·삭제 버튼이 옛 순서를 가리키지 않게), 저장은 차례대로. 실패하면 서버 값으로 되돌아가요
+      ops.forEach(o => { const x = m.a.find(y => y._id === o.id); x.raw = Object.assign({}, x.raw, o.data); localApply(o); });
+      m.a.sort((p, q) => (p.raw && p.raw.order || 0) - (q.raw && q.raw.order || 0)); draw();
+      ordQ = ordQ.then(() => save(ops, '과제 순서를 바꿨어요')).catch(() => { });
+    };
+    const ordMove = () => {   // 끄는 칸은 그대로 두고 옆 칸을 옮겨요 (터치가 끊기지 않게)
+      const g = ordDrag; if (!g) return;
+      if (!g.row.isConnected) { const n = [...document.querySelectorAll('.ordR')].find(x => x.dataset.id === g.key); if (!n) { ordDrag = null; T.busy--; return; } g.row = n; n.classList.add('drag'); }   // 그 사이 화면이 다시 그려졌으면 이어서
+      const r = g.row, mid = x => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; }, pv = () => { const p = r.previousElementSibling; return p && p.classList.contains('ordR') ? p : null; }, nx = () => { const p = r.nextElementSibling; return p && p.classList.contains('ordR') ? p : null; };
+      let p; while ((p = pv()) && g.y < mid(p)) r.after(p);
+      while ((p = nx()) && g.y > mid(p)) r.before(p);
+    };
+    const ordScroll = () => {   // 화면 위·아래 끝까지 끌면 천천히 스크롤 (아래는 메뉴 높이만큼 일찍)
+      const g = ordDrag; if (!g) return;
+      const v = g.y < 90 ? -8 : g.y > innerHeight - 130 ? 8 : 0; if (v && g.moved) { scrollBy(0, v); ordMove(); }
+      requestAnimationFrame(ordScroll);
+    };
+    document.addEventListener('pointerdown', e => {
+      const h = e.target.closest && e.target.closest('.ordH'); if (!h || e.button > 0 || ordDrag) return;
+      e.preventDefault(); const row = h.closest('.ordR'); ordDrag = { row, key: row.dataset.id, id: e.pointerId, y: e.clientY }; row.classList.add('drag'); T.busy++; requestAnimationFrame(ordScroll);   // busy: 끄는 동안 자동 새로고침으로 다시 그리지 않게
+    });
+    document.addEventListener('pointermove', e => { if (ordDrag && e.pointerId === ordDrag.id) { ordDrag.y = e.clientY; ordDrag.moved = true; ordMove(); } });
+    const ordDrop = e => {
+      if (!ordDrag || e.pointerId !== ordDrag.id) return;
+      const box = ordDrag.row.parentNode; ordDrag = null; T.busy--;
+      if (e.type === 'pointercancel' || !box) return draw();   // 끊기면 원래 순서로
+      ordSave([...box.querySelectorAll('.ordR')].map(x => x.dataset.id));
+    };
+    document.addEventListener('pointerup', ordDrop); document.addEventListener('pointercancel', ordDrop);
     W.action = (j, n) => {
       const a = m.a[j]; if (!a || !a._id) return;
       if (n === 1) return save([{ op: 'patch', col: 'tasks', id: a._id, data: { end: add(a.end && a.end > D ? a.end : D, 14) } }], '2주 연장했어요');
