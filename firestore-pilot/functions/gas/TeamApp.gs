@@ -325,9 +325,13 @@ function leadSave_(req, who) {
   if (id && !cur) throw new Error('NOT_FOUND');
   if (cur && !isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
   if (cur && cur.clientId) throw new Error('CONVERTED');
-  const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || '');
+  const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000);
+  var date = String(e.date || ''), trialDate = e.stage === '체험 PT 예정' ? String(e.trialDate || '') : '';
   if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
-  if (date > (e.stage === '체험 PT 예정' ? leadMaxDate_() : today_())) throw new Error('BAD_LEAD_DATE');   // 미래 상담일은 '체험 PT 예정'(체험 예약)만, 1년 안
+  // [12-22 진우님] 상담일(오늘까지)과 체험 예약 날짜(체험 PT 예정, 1년 안)를 따로. 예전 화면이 상담일에 미래 날짜를 보내면 체험 예약 날짜로 읽어요
+  if (!trialDate && e.stage === '체험 PT 예정' && date > today_()) { trialDate = date; date = today_(); }
+  if (date > today_()) throw new Error('BAD_LEAD_DATE');
+  if (trialDate && (!isDate_(trialDate) || trialDate > leadMaxDate_())) throw new Error('BAD_TRIAL_DATE');
   var owner = cur ? cur.owner : who.slot;
   if (isAdmin && req.owner != null) { owner = String(req.owner); if (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped) throw new Error('BAD_OWNER'); }
   const name = cur ? cur.name : String(req.name || '').trim().slice(0, 30);
@@ -339,18 +343,20 @@ function leadSave_(req, who) {
   var book = null;
   if (req.book && req.book.time) {
     if (e.stage !== '체험 PT 예정') throw new Error('BAD_REQ');
+    if (!trialDate) throw new Error('NEED_TRIAL_DATE');
     const bt = String(req.book.time); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(bt)) throw new Error('BAD_TIME');
     book = { type: '체험', clientId: '', leadId: nid, title: '', coach: owner, time: bt, len: intIn_(req.book.len == null ? 50 : req.book.len, 10, 600), note: '' };
     if (schedMin_(bt) + book.len > 1440) throw new Error('BAD_TIME');
-    const why = schedConflict_(Object.assign({ date: date }, book), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
+    const why = schedConflict_(Object.assign({ date: trialDate }, book), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
     if (why) return { ok: false, error: 'BOOK_CONFLICT', why: why };
   }
+  if (trialDate) ne.trialDate = trialDate;
   const o = {}; if (cur) Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });   // [12-21] 기존 체험PT 이관 표시(fromClient 등)를 지우지 않게 그대로 두고 바뀐 값만 덮어요
   Object.assign(o, { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() });
   if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);
   teamSave_('leads', nid, o);
   if (book) {
-    const r = schedOp_({ act: 'add', type: '체험', leadId: nid, date: date, time: book.time, len: book.len, reqId: req.reqId ? 'L' + String(req.reqId).slice(0, 38) : '' }, who);
+    const r = schedOp_({ act: 'add', type: '체험', leadId: nid, date: trialDate, time: book.time, len: book.len, reqId: req.reqId ? 'L' + String(req.reqId).slice(0, 38) : '' }, who);
     if (r && r.ids && r.ids[0]) { ne.time = book.time; ne.bookingId = r.ids[0]; teamSave_('leads', nid, o); }   // [12-22] 기록 ↔ 예약 연결 (수정 때 같이 옮기거나 해제)
     return { ok: true, id: nid, booking: (r && r.ids) || [] };
   }
@@ -419,7 +425,7 @@ function leadEntry_(req, who) {
   const x = hist[k], now = new Date().toISOString(), mode = String(req.bookMode || '');
   const live = function (bid) { return bid ? schedLive_('bookings').filter(function (b) { return b._id === bid; })[0] || null : null; };
   const lb = live(x.bookingId);
-  const before = { date: x.date, stage: x.stage, body: x.body, time: x.time || '', bookingId: x.bookingId || '' };
+  const before = { date: x.date, trialDate: x.trialDate || '', stage: x.stage, body: x.body, time: x.time || '', bookingId: x.bookingId || '' };
   const unhook = function () {   // 연결된 예약: 취소하거나 연결만 해제
     if (!lb) { delete x.bookingId; return; }
     if (mode === 'cancel') { schedOp_({ act: 'cancel', id: lb._id, reason: '상담 기록 ' + (act === 'del' ? '삭제' : '수정') }, who); delete x.bookingId; }
@@ -432,35 +438,39 @@ function leadEntry_(req, who) {
       unhook();
       x.deleted = { at: now, by: who.slot };
     } else if (act === 'edit') {
-      const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || ''), stage = String(e.stage || ''), time = String(e.time || '');
+      // [12-22 진우님] 상담일(date, 오늘까지) · 체험 예약 날짜(trialDate) · 시간(time) 따로. 체험 날짜·시간은 '체험 PT 예정'만
+      const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || ''), stage = String(e.stage || '');
+      const trialDate = stage === '체험 PT 예정' ? String(e.trialDate || '') : '', time = trialDate ? String(e.time || '') : '';
       if (!body || !isDate_(date) || LEAD_STAGES_.indexOf(stage) < 0) throw new Error('BAD_REQ');
-      if (date > (stage === '체험 PT 예정' ? leadMaxDate_() : today_())) throw new Error('BAD_LEAD_DATE');
-      if (time && (stage !== '체험 PT 예정' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) throw new Error('BAD_TIME');
+      if (date > today_()) throw new Error('BAD_LEAD_DATE');
+      if (trialDate && (!isDate_(trialDate) || trialDate > leadMaxDate_())) throw new Error('BAD_TRIAL_DATE');
+      if (e.time && !trialDate) throw new Error('NEED_TRIAL_DATE');
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('BAD_TIME');
       if (time) {
         if (lb) {
-          if (lb.date !== date || lb.time !== time) {
-            if (mode === 'move') { const r = schedOp_({ act: 'edit', id: lb._id, date: date, time: time, len: lb.len }, who); if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') }; }
+          if (lb.date !== trialDate || lb.time !== time) {
+            if (mode === 'move') { const r = schedOp_({ act: 'edit', id: lb._id, date: trialDate, time: time, len: lb.len }, who); if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') }; }
             else if (mode === 'unlink') delete x.bookingId;
             else throw { needMode: true };
           }
         } else {
           const used = {}; hist.forEach(function (y) { if (y.bookingId) used[y.bookingId] = 1; });
-          const same = schedLive_('bookings').filter(function (b) { return b.leadId === id && !b.clientId && b.date === date && schedType_(b) === '체험' && !used[b._id]; })[0];
+          const same = schedLive_('bookings').filter(function (b) { return b.leadId === id && !b.clientId && b.date === trialDate && schedType_(b) === '체험' && !used[b._id]; })[0];
           if (same) {
-            if (same.time !== time) { const r = schedOp_({ act: 'edit', id: same._id, date: date, time: time, len: same.len }, who); if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') }; }
+            if (same.time !== time) { const r = schedOp_({ act: 'edit', id: same._id, date: trialDate, time: time, len: same.len }, who); if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') }; }
             x.bookingId = same._id;
           } else {
             const len = 50, base = { type: '체험', clientId: '', leadId: id, title: '', coach: cur.owner || 'admin', time: time, len: len, note: '' };
             if (schedMin_(time) + len > 1440) throw new Error('BAD_TIME');
-            const why = schedConflict_(Object.assign({ date: date }, base), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
+            const why = schedConflict_(Object.assign({ date: trialDate }, base), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
             if (why) return { ok: false, error: 'BOOK_CONFLICT', why: why };
-            const r = schedOp_({ act: 'add', type: '체험', leadId: id, date: date, time: time, len: len }, who);
+            const r = schedOp_({ act: 'add', type: '체험', leadId: id, date: trialDate, time: time, len: len }, who);
             if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') };
             x.bookingId = r.ids[0];
           }
         }
       } else unhook();
-      x.date = date; x.stage = stage; x.body = body; if (time) x.time = time; else delete x.time;
+      x.date = date; x.stage = stage; x.body = body; if (time) x.time = time; else delete x.time; if (trialDate) x.trialDate = trialDate; else delete x.trialDate;
       x.edits = (x.edits || []).concat([{ at: now, by: who.slot, before: before }]);
     } else throw new Error('BAD_OP');
   } catch (err) {

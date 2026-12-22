@@ -27,16 +27,19 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   const k1 = await pg.evaluate(() => PX.leads.find(l => l._id === 'LE1').history.findIndex(x => x.body.includes('시간 없음')));
   await pg.click(`.lent[data-k="${k1}"] [data-act=leadEntEdit]`); await sleep(150);
   const ed = await pg.evaluate(() => ({ keys: [...document.querySelectorAll('.lent-ed [data-le]')].map(x => x.dataset.le).join(), st: document.querySelector('.lent-ed [data-le=stage]').value }));
-  T('  수정 양식 = 상담일·진행 단계·체험 예약 시간·상담 내용', ed.keys === 'date,stage,time,body' && ed.st === '체험 PT 예정', ed);
+  T('  수정 양식 = 상담일·진행 단계·체험 예약 날짜·시간·상담 내용', ed.keys === 'date,stage,trialDate,time,body' && ed.st === '체험 PT 예정', ed);
+  const ev = await pg.evaluate(() => ({ d: document.querySelector('.lent-ed [data-le=date]').value, t: document.querySelector('.lent-ed [data-le=trialDate]').value }));
+  T('  예전 기록(상담일에 미래 날짜) → 체험 예약 날짜로 읽음·상담일 오늘', ev.t === d.fut && ev.d === await pg.evaluate(() => todayISO()), ev);
   await pg.fill('.lent-ed [data-le=time]', '19:00');
   if (SHOT) await pg.screenshot({ path: SHOT + '/1-기록-수정.png' });
   await pg.click('[data-act=leadEntSave]'); await idle(pg);
   let b = await bks(), h = await H();
   const e1 = h.find(x => x.body.includes('시간 없음'));
+  T('  저장 뒤 상담일·체험 예약 날짜 따로(원래 값은 edits 에)', e1.trialDate === d.fut && e1.date <= d.fut && e1.edits[0].before.date === d.fut, e1);
   T('시간 저장 → 같은 날 예약 연결·19:00 으로 옮김(새 예약 없음)', b.length === 1 && b[0].id === 'BE1' && b[0].t === '19:00' && e1.bookingId === 'BE1' && e1.time === '19:00' && !!e1.eid, { b, e1 });
   T('  바꾸기 전 값 보관(edits.before)', e1.edits && e1.edits.length === 1 && e1.edits[0].before.body.includes('시간 없음') && e1.edits[0].before.time === '');
   T('  목록 다음 체험 예약 = 19:00·건수 2건', await pg.evaluate(() => { const tr = [...document.querySelectorAll('#listTbl tr.click')].find(x => x.textContent.includes('시간누락')); return tr && tr.textContent.includes('19:00') && tr.textContent.includes('2건'); }));
-  T('  기록에 체험 예약 연결 표시', (await pg.textContent('.lhist')).includes('체험 예약'));
+  T('  기록에 체험 예약 연결 표시', (await pg.textContent('.lhist .lent .chip.ok') || '').includes('체험'));
   // 2) 연결된 예약 시간 바꾸기 → 옮길지 묻고 옮김
   const kE = () => pg.evaluate(() => PX.leads.find(l => l._id === 'LE1').history.findIndex(x => x.bookingId === 'BE1'));
   await pg.click(`.lent[data-k="${await kE()}"] [data-act=leadEntEdit]`); await sleep(150);
@@ -56,19 +59,18 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   // 4) 보류로 바꾸면(시간 없음) → 예약은 그대로 두고 연결만 해제
   await pg.click(`.lent[data-k="${await kE()}"] [data-act=leadEntEdit]`); await sleep(150);
   await pg.selectOption('.lent-ed [data-le=stage]', '보류');
-  T('  보류 고르면 시간 칸 꺼짐', await pg.evaluate(() => document.querySelector('.lent-ed [data-le=time]').disabled));
-  await pg.evaluate(dt => { const i = document.querySelector('.lent-ed [data-le=date]'); i.value = dt; i.dispatchEvent(new Event('input', { bubbles: true })); }, d.past);
+  T('  보류 고르면 체험 날짜·시간 칸 꺼짐', await pg.evaluate(() => document.querySelector('.lent-ed [data-le=time]').disabled && document.querySelector('.lent-ed [data-le=trialDate]').disabled));
   await pg.click('[data-act=leadEntSave]'); await idle(pg);
   T('보류로 바꾸면 예약 처리 물음(예약 취소/연결만 해제)', await pg.evaluate(() => !!document.querySelector('[data-act=leadEntMode][data-v=cancel]')));
   await pg.click('[data-act=leadEntMode][data-v=unlink]'); await idle(pg);
   h = await H(); b = await bks();
-  T('  연결만 해제 → 예약 그대로·기록 보류·연결 없음·수정 2건 더', b.length === 1 && b[0].t === '20:00' && h.some(x => x.stage === '보류' && !x.bookingId && x.edits && x.edits.length === 3 && !x.time), h);
+  T('  연결만 해제 → 예약 그대로·기록 보류·연결 없음·수정 2건 더', b.length === 1 && b[0].t === '20:00' && h.some(x => x.stage === '보류' && !x.bookingId && x.edits && x.edits.length === 3 && !x.time && !x.trialDate), h);
   // 5) 새 상담 + 시간(연결) → 삭제하면서 예약 취소
   await pg.click('[data-act=leadAdd]'); await sleep(150);
-  await pg.fill('[data-lf=full]', '삭제시험'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=date]', d.fut2); await pg.fill('[data-lf=time]', '11:00'); await pg.fill('[data-lf=body]', '첫 기록');
+  await pg.fill('[data-lf=full]', '삭제시험'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=trialDate]', d.fut2); await pg.fill('[data-lf=time]', '11:00'); await pg.fill('[data-lf=body]', '첫 기록');
   await pg.click('[data-act=leadSave]'); await idle(pg);
   const L2 = await pg.evaluate(() => PX.leads.find(l => l.name === '삭제시험'));
-  T('새 상담 + 시간 → 기록에 예약 연결(bookingId·time·eid)', L2.history[0].bookingId && L2.history[0].time === '11:00' && L2.history[0].eid, L2.history[0]);
+  T('새 상담 + 체험 날짜·시간 → 상담일 오늘·체험 날짜·예약 연결(bookingId·time·eid)', L2.history[0].bookingId && L2.history[0].time === '11:00' && L2.history[0].eid && L2.history[0].trialDate === d.fut2 && L2.history[0].date === await pg.evaluate(() => todayISO()), L2.history[0]);
   await pg.click(`[data-act=leadEdit][data-id="${L2._id}"]`); await sleep(150);
   await pg.click(`.lent[data-k="0"] [data-act=leadEntDel]`); await idle(pg);
   T('마지막 기록은 삭제 막음', (await pg.textContent('#toast')).includes('마지막'));
@@ -92,10 +94,13 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   await pg.selectOption(sel, '보류'); await idle(pg);
   T('  확인 → 보류·변경 기록 1건 더', await pg.evaluate(([id, n]) => { const l = PX.leads.find(x => x._id === id); return l.history.length === n + 1 && leadHist(l)[0].stage === '보류'; }, [L2._id, n0]));
   // 7) 강사·모바일
+  await pg.evaluate(([id, t]) => teamOp({ op: 'tlead', id, entry: { date: todayISO(), stage: '체험 PT 예정', body: '세 번째 · 체험 날짜만', trialDate: t }, reqId: 'x' + Date.now() }, ''), [L2._id, d.fut2]);
   const m = await br.newPage({ viewport: { width: 393, height: 852 } }); m.on('pageerror', e => errs.push('m ' + e.message));
   await m.goto(B + '/m/index.html'); await m.waitForSelector('#teamPw', { timeout: 20000 }); await m.fill('#teamPw', 'step1PW1'); await m.click('#loginForm .btn');
   await m.waitForFunction(() => window.TEAM && TEAM.pass && !TEAM.busy, null, { timeout: 20000 }); await sleep(1200);
   T('모바일: 삭제한 기록 안 보임·수정 내용 보임', await m.evaluate(() => { const p = people.find(x => x && x.prospect && x.name === '삭제시험'), q = people.find(x => x && x.prospect && x.name === '시간누락'); return p && !p.history.some(x => x.body === '첫 기록') && q && q.history.some(x => x.stage === '보류'); }));
+  const mf = await m.evaluate(() => { const i = people.findIndex(x => x && x.prospect && x.name === '삭제시험'); return { t: timeline(i), keys: (() => { leadForm(i); return [...document.querySelectorAll('form [name]')].map(x => x.name).join(); })() }; });
+  T('모바일: 지난 상담에 체험 날짜 표시·양식에 체험 예약 날짜·시간', /체험 \d{4}-\d{2}-\d{2}/.test(mf.t) && mf.keys.includes('trialDate') && mf.keys.includes('time'), mf);
   const p2 = await page(); await login(p2, 'staff2PW1');
   T('다른 강사: 남의 상담 기록 수정 → FORBIDDEN', await p2.evaluate(() => rpc({ op: 'tleadentry', id: 'LE1', act: 'del', idx: 1, fp: {} }).then(() => 'ok', e => e.message)) === 'FORBIDDEN');
   T('오류 없음', !errs.length, errs);
