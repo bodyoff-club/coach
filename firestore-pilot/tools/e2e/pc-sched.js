@@ -133,8 +133,8 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   ok(diff.every(c => mDup.includes(c)) && new Set(Object.values(pm)).size === Object.keys(pm).length, 'PC 강사 색 = 모바일 (겹치던 ' + diff.join(',') + ' 만 남는 색) · PC 강사 색 겹침 없음 (' + pCol + ')');
   // 색을 바꾸면 PC 도 바뀜 (서버 강사 설정 공유)
   const k1 = await a.evaluate(() => PX.staff.find(s => s.code !== 'admin').code);
-  await a.evaluate(async c => { await rpc({ op: 'tstaff', code: c, color: '#d79a55' }); await teamFull(); renderAll(); }, k1).catch(e => console.log('color', e.message));
-  ok(await a.evaluate(c => sColor(c), k1) === '#d79a55', '강사 색 변경 → PC 반영');
+  await a.evaluate(async c => { await rpc({ op: 'tstaff', code: c, color: '#88a668' }); await teamFull(); renderAll(); }, k1).catch(e => console.log('color', e.message));
+  ok(await a.evaluate(c => sColor(c), k1) === '#88a668', '강사 색 변경 → PC 반영');
   await m2.close();
   await a.click('[data-act=schedMode][data-v=all]'); await a.waitForTimeout(150);
   await a.screenshot({ path: '/tmp/e2e/pcsched-2-admin.png' });

@@ -188,9 +188,15 @@
     defaults.splice(0, defaults.length, ...T.staff.map(s => s.defName));
     live.splice(0, live.length, ...T.staff.map(s => s.code === 'admin' || s.active));
     T.palette = tm.palette || [];
-    const pal = c => staffPalette.find(p => p[1] === c) || staffPalette[T.palette.indexOf(c)] || null;   // 서버 색 목록은 v37 순서와 같아요
-    paint.splice(0, paint.length, ...T.staff.map((s, k) => (pal(s.color) || staffPalette[k % staffPalette.length])[1]));
-    tints.splice(0, tints.length, ...T.staff.map((s, k) => (pal(s.color) || staffPalette[k % staffPalette.length])[2]));
+    /* [12-22] 강사 팔레트 7색 (PC S_PAL 과 같은 값·같은 규칙): 버터 옐로·샌드·살구는 뺌(노랑 = 다음 수업·선택 강조 전용).
+       왼쪽 선 = 예전 진한 색, 배경 = 예전보다 연한 색. 저장된 7색 먼저(앞 강사 우선) → 나머지(색 없음·예전 색)는 순서 색이 비었으면 그것, 아니면 남는 색 */
+    staffPalette = [['라벤더', '#aa91dd', '#ede8f9'], ['민트', '#68bc98', '#e5f3ec'], ['피치', '#ee9986', '#f8e9e3'], ['스카이블루', '#77bade', '#e6f2f9'], ['로즈', '#d481aa', '#f4e6ed'], ['세이지', '#88a668', '#e9efe0'], ['더스티 블루', '#7d8fbd', '#e6e9f4']];
+    const pal = c => c ? staffPalette.find(p => p[1] === String(c).toLowerCase()) || null : null, auto = [], used = [], P = staffPalette;
+    T.staff.forEach((s, k) => { const p = pal(s.color); if (p && !used.includes(p)) { auto[k] = p; used.push(p); } });
+    T.staff.forEach((s, k) => { if (!auto[k] && !used.includes(P[k % P.length])) { auto[k] = P[k % P.length]; used.push(auto[k]); } });
+    T.staff.forEach((s, k) => { if (!auto[k]) { auto[k] = P.find(p => !used.includes(p)) || P[k % P.length]; used.push(auto[k]); } });
+    paint.splice(0, paint.length, ...auto.map(p => p[1]));
+    tints.splice(0, tints.length, ...auto.map(p => p[2]));
     admin = T.role === 'admin'; acting = cI(T.slot);
     refreshNames(); selected.clear(); crew.forEach((_, k) => selected.add(k));
     payrollRates.clear(); T.staff.forEach((s, k) => { if (s.pay) payrollRates.set(k, Object.assign({}, s.pay, s.pay.rules ? { rules: s.pay.rules.map(r => Object.assign({ mode: r.rate != null && r.pct == null ? 'fixed' : 'pct' }, r)) } : {})); });   // 서버 규칙 {count,pct} → v37 화면 규칙 {count,mode,pct}
@@ -1028,10 +1034,10 @@
     const SV_TC = { '정규': 'reg', '서비스': 'svc', '체험': 'trial', '개인일정': 'priv', '센터 회의': 'meet' };
     const svChip = t => '<em class="svChip sv-' + (SV_TC[t] || 'reg') + '">' + esc(t) + '</em>';
     /* [12-22] 수업형태 칩 테마 = 센터 설정 settings/chips (PC 와 같은 값·같은 프리셋). 기본 = 흰 칩 + 색 테두리 → 어떤 강사 색·노란 '다음 수업' 위에서도 보여요 */
-    const CHIP_PRE = [['골드', '#7a5a00', '#fff1bf'], ['그린', '#1f6b45', '#d6f0e2'], ['퍼플', '#5b3d92', '#e9defa'], ['블루', '#1f5f99', '#dbeafb'], ['코랄', '#a8432f', '#fde0d8'], ['그레이', '#55534e', '#ececec']];
+    const CHIP_PRE = [['그레이', '#666666', '#ececec'], ['그린', '#487c6b', '#dcebe5'], ['퍼플', '#7d64a6', '#ebe5f4'], ['블루', '#3f6f9f', '#dde8f3'], ['코랄', '#b05a45', '#f7e1da'], ['골드', '#8a6a12', '#f6ecd0']];   // [12-22] 정규 회색·서비스 그린·체험 퍼플 (PC 와 같은 값)
     const CHIP_TY = [['reg', '정규', 'reg'], ['svc', '서비스', 'svc'], ['try', '체험', 'trial']], CHIP_DEF = { theme: 'outline', reg: 0, svc: 1, try: 2 };
     T.chipCss = (c, sel) => CHIP_TY.map(([k, , m]) => { const p = CHIP_PRE[c[k]] || CHIP_PRE[CHIP_DEF[k]];
-      return sel(m) + '{' + (c.theme === 'solid' ? 'background:' + p[1] + ';color:#fff;box-shadow:none' : c.theme === 'soft' ? 'background:' + p[2] + ';color:' + p[1] + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)' : 'background:#fff;color:' + p[1] + ';box-shadow:inset 0 0 0 1.5px ' + p[1]) + '}'; }).join('');
+      return sel(m) + '{' + (c.theme === 'solid' ? 'background:' + p[1] + ';color:#fff;box-shadow:none' : c.theme === 'soft' ? 'background:' + p[2] + ';color:' + p[1] + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)' : 'background:#fff;color:' + p[1] + ';box-shadow:inset 0 0 0 1px ' + p[1]) + '}'; }).join('');
     T.chipNow = () => { const st = (T.lastAll && T.lastAll.data && T.lastAll.data.settings) || [], r = st.find(x => x && x._id === 'chips'), c = Object.assign({}, CHIP_DEF, (r && r.v) || {}); if (!['outline', 'solid', 'soft'].includes(c.theme)) c.theme = 'outline'; return c; };
     T.chipApply = () => {
       const c = T.chipNow(), key = JSON.stringify(c); if (T.chipKey === key && document.getElementById('svChipTheme')) return; T.chipKey = key;
@@ -1044,7 +1050,7 @@
       const th = [['outline', '흰 칩 + 테두리 (권장)'], ['solid', '진한 칩'], ['soft', '연한 칩 (예전)']].map(([v, l]) => '<button type=button class="chipB' + (c.theme === v ? ' on' : '') + '" onclick="TEAM.chipPick(\'theme\',\'' + v + '\')">' + l + '</button>').join('');
       const rows = CHIP_TY.map(([k, l]) => '<p class=chipL>' + l + '</p><div class=chipRow>' + CHIP_PRE.map((p, i) => '<button type=button class="chipB' + (c[k] === i ? ' on' : '') + '" onclick="TEAM.chipPick(\'' + k + '\',' + i + ')"><i style="background:' + p[2] + ';box-shadow:inset 0 0 0 4px ' + p[1] + '"></i>' + p[0] + '</button>').join('') + '</div>').join('');
       const grid = staffPalette.map(p => '<div class=chipCard style="--c:' + p[1] + ';--tint:' + p[2] + '"><b>' + esc(p[0]) + '</b><span>' + CHIP_TY.map(([, l, m]) => '<em class="svChip sv-' + m + '">' + l + '</em>').join('') + '</span></div>').join('');
-      panel('수업형태 칩', prev + '<p class=muted style="margin:0 0 10px">스케줄의 정규·서비스·체험 칩 모양과 색이에요. 강사 색 10가지 위 미리 보기를 보고 골라 주세요. PC와 같은 값이에요.</p><div class=chipRow>' + th + '</div>' + rows + '<div class=chipPrev>' + grid + '</div>' +
+      panel('수업형태 칩', prev + '<p class=muted style="margin:0 0 10px">스케줄의 정규·서비스·체험 칩 모양과 색이에요. 강사 색 7가지 위 미리 보기를 보고 골라 주세요. PC와 같은 값이에요.</p><div class=chipRow>' + th + '</div>' + rows + '<div class=chipPrev>' + grid + '</div>' +
         '<div class=pair style="margin-top:14px">' + bt('저장', 'TEAM.chipSave()', 'mini hot') + bt('기본값으로', 'TEAM.chipReset()', 'mini') + '</div>' + bt('강사 설정으로', 'settings()', 'back'));
     };
     T.chipPick = (k, v) => { const c = Object.assign({}, T.chipD || T.chipNow()); c[k] = v; T.chipSet(c); };
@@ -1208,7 +1214,7 @@
           const pos = 'top:' + (x.a - s) * SV_PX + 'px;height:' + Math.max(18, (x.end - x.a) * SV_PX - 2) + 'px;left:calc(' + x.k + ' * 100% / ' + x.n + ' + 2px);width:calc(100% / ' + x.n + ' - 4px)';
           if (x.c) { const z = rsStat(x.c) || {}, nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svbEv cx" style="' + pos + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')" aria-label="취소 ' + esc(x.c.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + '</b><small>취소' + (rsShort(z, x.c) ? ' · ' + esc(rsShort(z, x.c)) : '') + '</small></button>'; }
           const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인일정') : lbl(r), done = t !== '개인일정' && logged(r);
-          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + (t !== '개인일정' ? '<em class="svChip svS sv-' + (SV_TC[t] || 'reg') + '" title="' + esc(t) + '">' + esc(t.slice(0, 1)) + '</em>' : '') + (r.series ? '<i class=svRepI aria-label="반복">↻</i>' : '') + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : '') + '</small></button>';
+          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + (r.series ? '<i class=svRepI aria-label="반복">↻</i>' : '') + esc(nm) + '</b><small>' + (done ? '<span class=svbOk aria-label="일지 완료">✓</span>' : '') + (t !== '개인일정' ? '<em class="svChip svS sv-' + (SV_TC[t] || 'reg') + '" title="' + esc(t) + '">' + esc(t.slice(0, 1)) + '</em>' : '') + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : '') + '</small></button>';
         }).join('') + '</div>';
       };
       const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
@@ -1238,11 +1244,11 @@
       '.svc{display:flex;align-items:center;width:100%;padding:12px 12px 12px 14px;background:#fff;border:1px solid #e8e5dd;border-left:4px solid var(--c,#d8d4ca);border-radius:18px;text-align:left;font:inherit;color:#232326;min-height:0;gap:0;box-sizing:border-box}' +
       '.svc .t{flex:none;width:56px;display:grid;gap:3px}.svc .t b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.svc .t small{font-size:13px;font-weight:600;color:#9a968c;font-variant-numeric:tabular-nums}' +
       '.svc .bar{flex:none;width:2px;align-self:stretch;margin:2px 14px 2px 6px;border-radius:2px;background:#d8d4ca}.svc .m{flex:1;min-width:0;display:grid;gap:5px}' +
-      '.svc .l1{display:flex;align-items:center;gap:7px;min-width:0}.svc .l1 strong{font-size:16.5px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}' +
+      '.svc .l1{display:flex;align-items:center;gap:7px;min-width:0}.svc .l1 strong{font-size:16.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}' +
       '.svc .l2{font-size:13.5px;color:#6d6a62;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svc .go{flex:none;display:grid;width:18px;margin-left:6px}.svc .go svg{width:18px;height:18px;color:#aaa69c}' +
-      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:750;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#FFF1BF;color:#765700}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.sv-priv{background:#ECECEC;color:#4f4d48}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
+      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:500;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#FFF1BF;color:#765700}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.sv-priv{background:#ECECEC;color:#4f4d48}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
       '.svBadge{flex:none;margin-left:auto;font-style:normal;background:#28282c;color:#ffe37c;font-size:12px;font-weight:750;line-height:1;padding:6px 9px;border-radius:9px;white-space:nowrap}' +
-      '.svc.svNext{background:#fff4cf;border-color:#f3e2a6}.svc.svNext .bar{background:#dcae1d}.svc.past{background:#fcfbf8}.svc.past .t b,.svc.past .l1 strong{color:#5a5852}.svc.past .t small{color:#aeaaa1}' +
+      '.svc.svNext{background:#fdf1c4;border-color:#efe0a6;border-left-color:var(--c,#d8d4ca)}.svc.svNext .bar{background:#dcae1d}.svc.past{background:#fcfbf8}.svc.past .t b,.svc.past .l1 strong{color:#5a5852}.svc.past .t small{color:#aeaaa1}' +
       '.svc.priv{background:#f3f3f1;border-color:#ebebe8}.svc.meet{background:#f6f9fd;border-color:#e3ebf5;border-left-color:#9fb5d3}.svc.meet .bar{background:#b9c9de}.svc.cx{opacity:.58;background:#fbfbfa}.svc.cx .t b,.svc.cx .l1 strong{text-decoration:line-through}' +
       '.svOk{display:inline-flex;align-items:center;gap:4px;color:#277653;font-weight:650}.svOk svg{width:15px;height:15px}.svMiss{display:inline-flex;align-items:center;gap:6px;color:#c25a10;font-weight:650}.svMiss i{width:7px;height:7px;border-radius:50%;background:#f08a24}.svWarn{color:#b5462d;font-weight:650}.svNs{color:#a23a3a;font-weight:650}' +
       '.svFree{width:100%;min-height:0;padding:11px 12px;border-radius:16px;background:#f8f6ef;border:0;font-size:14.5px;font-weight:700;color:#4f4c43;text-align:center;font-variant-numeric:tabular-nums}' +
@@ -1256,9 +1262,9 @@
       '.svbLanes{position:relative;flex:1;display:flex}.svbL{position:absolute;left:0;right:0;border-top:1px solid #ecebe6;pointer-events:none}.svbL.h{border-top-style:dashed;border-top-color:#f3f2ee}' +
       '.svbLane{position:relative;flex:1 1 0;min-width:104px;border-left:1px solid #f0efea}.svbOff{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#f4f3f0,#f4f3f0 6px,#fff 6px,#fff 11px);display:grid;place-items:start center;padding-top:8px;font-size:12px;color:#8a877f;font-weight:700}' +
       '.svbEv{position:absolute;z-index:2;min-height:0;padding:4px 7px;border-radius:9px;border:0;border-left:3px solid var(--c,#c9b98a);background:var(--tint,#fff);text-align:left;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;color:#232326;box-sizing:border-box}' +
-      '.svbEv b,.svbEv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.svbEv b{font-size:12.5px;font-weight:750}.svbEv small{font-size:11px;color:#6d6a62;margin-top:1px}' +
+      '.svbEv b,.svbEv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.svbEv b{font-size:12.5px;font-weight:600}.svbEv small{font-size:11px;color:#6d6a62;margin-top:1px}' +
       '.svbEv b{font-size:13px}.svbEv small{color:#3f3d39}.svbEv.sv-priv{background:#f1f1ef;border-left-color:#a9a7a2}.svbEv.ns{opacity:.6}.svFind.on{background:#28282c;color:#ffe37c}.svbNoFree{font-size:13px;color:#8a877f;margin:0 2px 10px}' +
-      '.svbEv .svChip.svS{display:inline-block;font-size:10.5px;padding:2px 4px;margin-right:4px;vertical-align:1px;line-height:1}.chipRow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chipL{margin:10px 0 2px;font-weight:700;font-size:14px}.chipB{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 11px 4px 7px;border-radius:18px;border:1.5px solid #e3e0d9;background:#fff;font:inherit;font-size:13px;color:#232326;width:auto;margin:0}.chipB.on{border-color:#232326;font-weight:700}.chipB i{width:18px;height:18px;border-radius:50%}.chipPrev{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.chipCard{display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:10px;background:var(--tint);border-left:3px solid var(--c);font-size:12.5px}.chipCard span{display:flex;gap:4px;flex-wrap:wrap}.chipEntry{display:flex;justify-content:space-between;width:100%;margin-top:12px}' +
+      '.svbOk{color:#2f9d6a;font-weight:700;margin-right:3px}.svbEv .svChip.svS{display:inline-block;font-size:10px;padding:1px 3px;margin-right:3px;vertical-align:0;line-height:1.1}.chipRow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chipL{margin:10px 0 2px;font-weight:700;font-size:14px}.chipB{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 11px 4px 7px;border-radius:18px;border:1.5px solid #e3e0d9;background:#fff;font:inherit;font-size:13px;color:#232326;width:auto;margin:0}.chipB.on{border-color:#232326;font-weight:700}.chipB i{width:18px;height:18px;border-radius:50%}.chipPrev{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.chipCard{display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:10px;background:var(--tint);border-left:3px solid var(--c);font-size:12.5px}.chipCard span{display:flex;gap:4px;flex-wrap:wrap}.chipEntry{display:flex;justify-content:space-between;width:100%;margin-top:12px}' +
       '.svbEv.cx{opacity:.55;background:repeating-linear-gradient(135deg,#f7f7f5,#f7f7f5 6px,#fff 6px,#fff 9px);border-left-color:#bdbab2}.svbEv.cx b{text-decoration:line-through}' +
       '.svbMeet{position:absolute;left:0;right:0;z-index:1;background:#E3EBF5;border-top:2px solid #9fb5d3;pointer-events:none;overflow:hidden}.svbMeet span{position:sticky;left:52px;display:inline-block;padding:3px 8px;font-size:11.5px;font-weight:750;color:#2e4a6e}' +
       '.svbNow{position:absolute;left:0;right:0;height:0;border-top:1.5px solid #e5484d;z-index:6;pointer-events:none}.svbNowT{position:absolute;right:2px;transform:translateY(-50%);z-index:7;background:#e5484d;color:#fff;font-size:10.5px;font-weight:750;line-height:1;padding:3px 4px;border-radius:6px;font-variant-numeric:tabular-nums}' +
@@ -1788,7 +1794,7 @@
       if (new Set(rules.map(x => x.count)).size !== rules.length) { warn.textContent = '같은 횟수의 규칙은 하나만 저장할 수 있어요.'; return; }
       const pay = { base: val(el.base.value) || 0, mode, svcRate: val(el.svcRate.value), trialRate: val(el.trialRate.value), rules: rules.map(x => mode === 'pct' ? { count: x.count, pct: x.v } : { count: x.count, rate: x.v }) };
       pay[mode === 'pct' ? 'pct' : 'rate'] = val(el.def.value);
-      const ci = el.staffColor ? Number(el.staffColor.value) : NaN, color = Number.isInteger(ci) && staffPalette[ci] ? T.palette[ci] || staffPalette[ci][1] : null, from = el.from.value, slot = T.codes[c];
+      const ci = el.staffColor ? Number(el.staffColor.value) : NaN, color = Number.isInteger(ci) && staffPalette[ci] ? staffPalette[ci][1] : null, from = el.from.value, slot = T.codes[c];
       try {
         if (paySig(f) !== f.dataset.sig) {
           const pv = (await rpc({ op: 'tpay', act: 'setPreview', slot, from, pay })).preview || [];

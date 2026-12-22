@@ -8,6 +8,8 @@ const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop:
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
+// [12-22] 새로 고를 수 있는 강사 색 = 7색 (버터 옐로·샌드·살구 빼고 — 노랑은 다음 수업·선택 강조 전용). 예전 색이 저장된 강사는 화면이 남는 색으로 보여 줘요
+const TEAM_PICK_ = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#d481aa', '#88a668', '#7d8fbd'];
 const TEAM_PALETTE_ = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];   // v37 강사 색 10가지 (라벤더·민트·피치·스카이블루·버터 옐로·로즈·세이지·샌드·더스티 블루·살구) — 순서 그대로
 const TEAM_RESERVED_ = ['나', '전체', '관리자'];
 // [12-21 진우님] 새 상담 기록의 진행 단계는 2가지만. 예전에 저장된 '상담 중'·'체험 PT 완료' 기록은 그대로 두고 보여 주기만 해요
@@ -104,7 +106,7 @@ function teamAll_(who, chg) {
   const staff = teamCodes_().map(function (c) { return publicStaff_(staffRow_(c), isAdmin); });   // 강사는 다른 강사의 급여 설정을 받지 않아요
   const mineIds = {}; if (!isAdmin) crow_('clients').forEach(function (c) { if (ownerOf_(c) === who.slot) mineIds[c._id] = true; });
   const r = { ok: true, me: { slot: who.slot, role: who.role, gen: mine.gen, alias: mine.alias, color: mine.color, lsSeen: String(rawStaff_(who.slot).lsSeen || LS_INTRO_) },   // lsSeen = [12-21] 회원 수업 확인 알림을 마지막으로 본 시각 (PC·모바일 같은 값)
-    staff: staff, methods: PASS_METHODS_, palette: TEAM_PALETTE_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
+    staff: staff, methods: PASS_METHODS_, palette: TEAM_PICK_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
   if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return !l.deleted && (isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot)); });   // [12-22] 삭제한 상담 회원은 안 보내요. 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   if (want('notices')) r.notices = isAdmin ? crow_('notices').slice(-200) : [];
   if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
@@ -171,9 +173,9 @@ function aliasOk_(code, alias) {
   return alias;
 }
 function colorOk_(code, color) {
-  if (TEAM_PALETTE_.indexOf(color) < 0) throw new Error('BAD_COLOR');
+  if (TEAM_PICK_.indexOf(color) < 0) throw new Error('BAD_COLOR');
   const used = teamCodes_().filter(function (c) { return c !== code && !staffRow_(c).stopped; }).map(function (c) { return staffRow_(c).color; });
-  const free = TEAM_PALETTE_.filter(function (x) { return used.indexOf(x) < 0; });
+  const free = TEAM_PICK_.filter(function (x) { return used.indexOf(x) < 0; });
   if (free.length && used.indexOf(color) >= 0) throw new Error('DUP_COLOR');   // 빈 색이 있는 동안은 겹치지 않게
   return color;
 }
@@ -251,8 +253,8 @@ function teamResume_(req) {
   if (!s.stopped) return { ok: true, already: true };
   const ten = s.tenures.slice(), last = Object.assign({}, ten[ten.length - 1]); delete last.to; ten[ten.length - 1] = last;
   const used = teamCodes_().filter(function (c) { return c !== code && !staffRow_(c).stopped; }).map(function (c) { return staffRow_(c).color; });
-  const free = TEAM_PALETTE_.filter(function (x) { return used.indexOf(x) < 0; });
-  writeStaff_(code, { stopped: false, stoppedAt: '', stopPrint: '', tenures: ten, color: free[0] || TEAM_PALETTE_[0] });
+  const free = TEAM_PICK_.filter(function (x) { return used.indexOf(x) < 0; });
+  writeStaff_(code, { stopped: false, stoppedAt: '', stopPrint: '', tenures: ten, color: free[0] || TEAM_PICK_[0] });
   notice_('권한 재개', { coach: s.alias, slot: code, gen: s.gen, detail: '같은 강사로 다시 사용' });
   return { ok: true, gen: s.gen };
 }
