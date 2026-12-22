@@ -561,13 +561,15 @@ main.ds { container: dsmain / inline-size; }
 .inblist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 10px; align-items: start; order: 1; flex: 1 0 100%; min-width: 0; margin-top: 4px; }   /* 확인할 사항을 펼쳤을 때: 제목·모두 확인·접기가 윗줄, 카드는 아랫줄 */
 .ckmore .inblist ~ p { order: 2; }
 .ds .inblist .panel { margin: 0; }
-/* [12-22] 월별 묶음 목록·그래프 기간 (MLOG) */
+/* [12-22] 월 넘겨 보기·그래프 기간 (MLOG) */
 .mlgM { border-top: 1px solid var(--line); } .mlg > .mlgM:first-child { border-top: 0; } .mcard + .mlg, .lib-i + .mlg { margin-top: 4px; }
 .mlgH { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; cursor: pointer; } .mlgH:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; border-radius: 8px; }
 .mlgH b { font-weight: 600; } .mlgN { color: var(--muted); font-size: 13px; } .mlgH::after { content: ""; width: 7px; height: 7px; margin: 0 6px 4px auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } .mlgH[aria-expanded="true"]::after { transform: rotate(-135deg); margin-bottom: -4px; }
 .mlgB { padding: 0 0 10px; } .mlgB > .lib-i:last-child { border-bottom: 0; } .mlgB > details:first-child { border-top: 0 !important; } .mlgT { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 10px; } .mlgT h3 { margin: 0; }
 .mlgR { display: inline-flex; background: var(--ds-soft2); border-radius: 10px; padding: 3px; } .mlgR button { border: 0; background: none; font: inherit; font-size: 13px; color: #4f4c46; padding: 5px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap; } .mlgR button[aria-pressed="true"] { background: var(--ds-ink); color: #fff; font-weight: 600; } .mlgR button:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
-.mlgE { color: var(--muted); padding: 34px 0; text-align: center; margin: 0; } .painLog td:nth-child(1) { width: 64px; } .painLog td:nth-child(2) { width: 56px; } .painLog td:last-child { width: 40px; text-align: right; white-space: nowrap; } .spOld { align-items: center; }
+.mlgP { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 12px; } .mlgP button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; font: inherit; font-size: 26px; line-height: 1; color: var(--ink); cursor: pointer; } .mlgP button:hover:not(:disabled) { background: var(--ds-soft2); } .mlgP button:disabled { opacity: .25; cursor: default; }
+.mlgP label { position: relative; min-width: 150px; text-align: center; font-size: 18px; } .mlgP label b { font-weight: 600; } .mlgP label:hover b { text-decoration: underline; text-underline-offset: 4px; } .ds .mlgP select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .mlgP button:focus-visible, .mlgP label:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 1px; border-radius: 10px; }
+.mlgG .panel > .lib-i:last-child { border-bottom: 0; } .mlgE { color: var(--muted); padding: 34px 0; text-align: center; margin: 0; } .painLog td:nth-child(1) { width: 64px; } .painLog td:nth-child(2) { width: 56px; } .painLog td:last-child { width: 40px; text-align: right; white-space: nowrap; } .spOld { align-items: center; }
 .mcard .mh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .mcard .mh .sp { flex: 1; }
 .mcard .mh .nm { all: unset; cursor: pointer; font-weight: 700; font-size: 16px; } .mcard .mh .nm:hover { text-decoration: underline; } .mcard .mh .nm:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
 .mcard .tx { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; line-height: 1.6; }
@@ -4701,12 +4703,12 @@ function vDetail() {
   return head + info + nav + body;
 }
 
-/* MONTHLOG BEGIN — [12-22 진우님] 월별 묶음 목록·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
+/* MONTHLOG BEGIN — [12-22 진우님] 월 넘겨 보기·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
    · 화면에서만 묶어요. 기록을 바꾸거나 지우지 않고 서버 요청도 없어요
-   · months: 'YYYY년 MM월' 묶음. 처음엔 기록이 있는 가장 최근 월만 펼침, 접힌 월은 머리글만 그리고 누를 때 내용을 만들어요
+   · pager: 위의 ‹ YYYY년 MM월 › 로 고른 한 달만 그려요. 기록이 있는 달끼리 넘기고, 가운데를 누르면 달을 바로 골라요. 처음엔 가장 최근 달
    · pick·axis: 최근 14회(횟수 기준, 같은 간격) / 이번 달 / 3개월 / 전체(날짜 간격대로) */
 const MLOG = (() => {
-  const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {};
+  const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {}, cur = {}, page = {};
   const at = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
   const label = ym => ym.slice(0, 4) + '년 ' + ym.slice(5, 7) + '월';
@@ -4738,11 +4740,17 @@ const MLOG = (() => {
     const on = isOpen(key, def); body[key] = html;
     return `<div class="mlgM"><button type="button" class="mlgH" data-mlg="${at(key)}" aria-expanded="${on}"><b>${title}</b><span class="mlgN">${count}</span>${badge || ''}</button><div class="mlgB"${on ? '' : ' hidden'}>${on ? html() : ''}</div></div>`;
   }
-  // rows = 최신순, o = { day, html(rows), badge(rows), unit }
-  function months(id, rows, o) {
-    const g = new Map(); rows.forEach(r => { const ym = o.day(r).slice(0, 7); if (!g.has(ym)) g.set(ym, []); g.get(ym).push(r); });
-    return `<div class="mlg">${[...g.keys()].sort().reverse().map((ym, i) => { const l = g.get(ym); return fold(id + '|' + ym, label(ym), l.length + (o.unit || '건'), o.badge ? o.badge(l) : '', i === 0, () => o.html(l)); }).join('')}</div>`;
+  // ms = 기록이 있는 달(순서·중복 상관없음), wait(ym) = 그 달 미확인 수, html(ym) = 그 달 내용
+  function pager(id, ms, wait, html) {
+    const l = [...new Set(ms)].sort().reverse(); if (!l.length) return '';
+    const inner = () => {
+      const ym = l.includes(cur[id]) ? cur[id] : (cur[id] && l.find(x => x < cur[id])) || l[0], i = l.indexOf(ym);
+      const b = (to, t, a) => `<button type="button" data-mlgto="${to || ''}" aria-label="${a}"${to ? '' : ' disabled'}>${t}</button>`;
+      return `<div class="mlgP">${b(l[i + 1], '‹', '이전 달')}<label><b>${label(ym)}</b><select data-mlgs aria-label="볼 달 고르기">${l.map(x => { const n = wait(x); return `<option value="${x}"${x === ym ? ' selected' : ''}>${label(x)}${n ? ' · 미확인 ' + n : ''}</option>`; }).join('')}</select></label>${b(l[i - 1], '›', '다음 달')}</div>${html(ym)}`;
+    };
+    page[id] = inner; return `<div class="mlgG" data-mlgp="${at(id)}">${inner()}</div>`;
   }
+  function turn(el, ym, dir) { const g = el.closest('[data-mlgp]'), id = g.dataset.mlgp; if (!ym) return; cur[id] = ym; g.innerHTML = page[id](); if (dir) { const b = g.querySelectorAll('.mlgP button'), f = b[dir > 0 ? 1 : 0]; (f.disabled ? b[dir > 0 ? 0 : 1] : f).focus({ preventScroll: true }); } }
   const rangeOf = kind => range[kind] || '14';
   // 추이 그래프 + 기간 고르기. svg(rows, k) = 그래프, rows 는 고른 기간만 오래된 순
   function trend(kind, title, rows, day, today, svg) {
@@ -4750,12 +4758,14 @@ const MLOG = (() => {
     draw[kind] = inner; return `<div class="mlgC" data-mlgc="${at(kind)}">${inner()}</div>`;
   }
   if (typeof document !== 'undefined') document.addEventListener('click', e => {   // 누른 칸만 다시 그려요 (화면 전체를 다시 그리지 않음)
-    const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]');
+    const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]'), p = e.target.closest && e.target.closest('[data-mlgto]');
+    if (p) turn(p, p.dataset.mlgto, p === p.parentNode.lastElementChild ? 1 : -1);
     if (h && body[h.dataset.mlg]) { const k = h.dataset.mlg, on = h.getAttribute('aria-expanded') !== 'true', b = h.nextElementSibling; open[k] = on; h.setAttribute('aria-expanded', on); b.hidden = !on; b.innerHTML = on ? body[k]() : ''; }
     if (r) { const c = r.closest('[data-mlgc]'), kind = c.dataset.mlgc; range[kind] = r.dataset.mlgr; c.innerHTML = draw[kind](); const f = c.querySelector('[aria-pressed=true]'); if (f) f.focus({ preventScroll: true }); }
   });
-  const reset = () => { [open, body].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 최근 월만 펼침으로
-  return { RANGES, pick, axis, months, fold, trend, rangeOf, reset, label };
+  if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-mlgs]')) turn(e.target, e.target.value); });
+  const reset = () => { [open, body, cur, page].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로
+  return { RANGES, pick, axis, pager, fold, trend, rangeOf, reset, label };
 })();
 /* MONTHLOG END */
 /* ── 컨디션 ── */
@@ -4792,7 +4802,7 @@ function spSides(i) {
   if (ps.length < 2) return '';
   return ` <span class="muted small">(${ps.map(x => (/-back(-|$)/.test(x[0]) ? '뒤' : '앞') + ' ' + Number(x[1])).join(' · ')})</span>`;
 }
-// 확인 전 통증은 월과 상관없이 맨 위(spNewPanel), 확인한 기록은 월별로 맨 아래(spPanel)
+// 확인 전 통증은 월과 상관없이 맨 위(spNewPanel), 확인한 기록은 고른 달만 맨 아래(spPanel)
 function spRow(c, x, st, latest) {
   const none = x.none || !(x.items || []).length, dis = canWrite ? '' : ' disabled';
   const items = none ? '<span class="chip ok">통증 없음</span>' : x.items.map(i => `${chip(tonePain(i.v), i.v)} <b>${esc(RLABEL(i.r))}</b>${spSides(i)}${st.has(i.r) && x === latest ? ' <span class="chip warn">이틀 이상</span>' : ''}`).join(' &nbsp; ');
@@ -4807,12 +4817,14 @@ function spNewPanel(c) {
   return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">고객이 알린 통증</h3><span class="chip warn">새 통증 ${un.length}</span></div>
     ${pinMore('spnew|' + c._id, un, x => spRow(c, x, st, latest))}<p class="muted small" style="margin:8px 0 0">고객이 직접 적은 값이에요. 코치가 확인해 반영하기 전에는 평가·통증 추이에 들어가지 않아요. 높은 강도나 이틀 이상 이어지면 통증 부위를 직접 확인해 주세요.</p></div>`;
 }
-function spPanel(c) {
+function spPanel(c, ym) {
   const all = spOf(c._id);
   if (!all.length) return WEBAPP ? '<div class="panel"><h3>고객이 알린 통증 기록</h3><p class="muted">고객이 과제 링크의 "오늘 통증"에 적은 내용이 여기에 모여요. 확인한 뒤 "통증 기록에 반영"을 누르면 통증 추이에 들어가요.</p></div>' : '';
   const st = spStreak(c._id), un = new Set(spNew(c._id));
-  return `<div class="panel"><h3>고객이 알린 통증 기록</h3>${MLOG.months('sp|' + c._id, all, { day: x => String(x.date), badge: l => mlgBadge(l.filter(x => un.has(x)).length), html: l => pinNote(l.filter(x => un.has(x)).length) + l.filter(x => !un.has(x)).map(x => spRow(c, x, st, all[0])).join('') })}</div>`;
+  const l = all.filter(x => String(x.date).slice(0, 7) === ym), w = l.filter(x => un.has(x)).length;
+  return l.length ? `<div class="panel"><h3>고객이 알린 통증 기록 <span class="muted small">${l.length}건</span> ${mlgBadge(w)}</h3>${pinNote(w)}${l.filter(x => !un.has(x)).map(x => spRow(c, x, st, all[0])).join('')}</div>` : '';
 }
+const ymOf = d => String(d).slice(0, 7);
 const mlgBadge = n => n ? `<span class="chip warn">미확인 ${n}</span>` : '';
 /* ───────── 메모·문의 (12-22 진우님) ─────────
    문의 = 수업일지에 연결된 수업·차감 문의(TEAMX.ls, tlesson answer) / 메모 = 회원이 컨디션과 함께 남긴 메모(D.msgs, tmemo). 서로 다른 데이터라 줄도 따로예요.
@@ -4853,11 +4865,16 @@ async function inbSave(req, msg) {
   renderAll(); return r;
 }
 const memoOkAll = list => inbSave({ op: 'tmemo', act: 'confirm', items: list.slice(0, 100).map(m => ({ id: m._id, at: m.at || '' })) }, r => r.skipped ? `${r.n}건을 확인했어요. ${r.skipped}건은 그 사이 바뀌어서 남겨 두었어요` : `${r.n}건을 확인했어요`);
-function msgPanel(c) {
-  const ms = msgsOf(c._id).filter(m => m.text || m.reply), wait = ms.filter(m => m.text && !m.read), un = wait.length;   // 미확인(확인·답장 전)은 월과 상관없이 맨 위에 고정
+const memosOf = c => msgsOf(c._id).filter(m => m.text || m.reply), memoWait = m => !!m.text && !m.read;
+function msgNewPanel(c) {   // 미확인(확인·답장 전)은 고른 달과 상관없이 맨 위에 고정
+  const ms = memosOf(c), wait = ms.filter(memoWait), un = wait.length;
   if (!ms.length) return WEBAPP ? '<div class="panel"><h3>회원 메모</h3><p class="muted">회원이 회원앱에서 남긴 메모가 여기에 모여요. 답장을 쓰면 회원앱에 보여요.</p></div>' : '';
-  return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">회원 메모</h3>${un ? `<span class="chip warn">미확인 ${un}</span>` : ''}<span class="grow"></span>${un > 1 ? `<button class="btn small" data-act="msgReadAll"${canWrite && !INB.busy ? '' : ' disabled'}>모두 확인</button>` : ''}</div>
-    ${pinMore('memonew|' + c._id, wait, m => memoCard(m))}${MLOG.months('memo|' + c._id, ms, { day: m => String(m.date), badge: l => mlgBadge(l.filter(m => wait.includes(m)).length), html: l => pinNote(l.filter(m => wait.includes(m)).length) + l.filter(m => !wait.includes(m)).map(m => memoCard(m)).join('') })}</div>`;
+  return un ? `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">확인할 회원 메모</h3><span class="chip warn">미확인 ${un}</span><span class="grow"></span>${un > 1 ? `<button class="btn small" data-act="msgReadAll"${canWrite && !INB.busy ? '' : ' disabled'}>모두 확인</button>` : ''}</div>
+    ${pinMore('memonew|' + c._id, wait, m => memoCard(m))}</div>` : '';
+}
+function msgPanel(c, ym) {
+  const l = memosOf(c).filter(m => String(m.date).slice(0, 7) === ym), w = l.filter(memoWait).length;
+  return l.length ? `<div class="panel"><h3>회원 메모 <span class="muted small">${l.length}건</span> ${mlgBadge(w)}</h3>${pinNote(w)}${l.filter(m => !memoWait(m)).map(m => memoCard(m)).join('')}</div>` : '';
 }
 function tCond(c, s) {
   const d = condDraft();
@@ -4884,8 +4901,9 @@ function tCond(c, s) {
     <button class="btn primary" data-act="saveCond"${canWrite ? '' : ' disabled'}>${exists ? '이 날짜 기록 수정' : '저장'}</button>
     <p class="muted small">회원이 직접 보내지 못한 날은 코치가 대신 입력·수정해요. 같은 날짜는 1건만 저장돼요. 컨디션 입력은 수강권 차감·급여와 상관없어요.</p></div>
     <div class="panel">${MLOG.trend('cond', '<h3>컨디션 추이</h3>', s.cs, x => String(x.date), todayISO(), lineSVG)}</div></div>
-    ${msgPanel(c)}
-    ${days.length ? `<div class="panel"><h3>날짜별 기록 <span class="muted small">(펼치면 수면 시간·식단·회원 메모)</span></h3>${MLOG.months('day|' + c._id, days, { day: d => d, unit: '일', badge: l => mlgBadge(l.filter(wait).length), html: list })}</div>` : ''}`;
+    ${msgNewPanel(c)}
+    ${MLOG.pager('cond|' + c._id, days.map(ymOf).concat(memosOf(c).map(m => ymOf(m.date))), ym => memosOf(c).filter(m => memoWait(m) && ymOf(m.date) === ym).length, ym => { const l = days.filter(d => ymOf(d) === ym);
+      return msgPanel(c, ym) + (l.length ? `<div class="panel"><h3>날짜별 기록 <span class="muted small">${l.length}일 (펼치면 수면 시간·식단·회원 메모)</span></h3>${list(l)}</div>` : ''); })}`;
 }
 
 
@@ -5024,9 +5042,13 @@ function painChart(h, big, k) {   // k = 큰 그래프의 기간 (MLOG)
   return `<svg viewBox="0 0 ${W} ${H}" ${big ? 'style="width:100%;max-width:520px;display:block"' : `width="${W}" height="${H}" style="display:block"`} role="img" aria-label="통증 추이 그래프">${g}${line}${dots}${xl}</svg>`;
 }
 // 통증 추이 패널: 부위별 요약 표 + 선택한 부위의 큰 그래프와 날짜별 기록
+function painPager(c, h, log) {   // 고른 달의 통증 기록(고른 부위) + 고객이 알린 통증
+  const un = spNew(c._id);
+  return MLOG.pager('pain|' + c._id, h.map(e => ymOf(e.d)).concat(spOf(c._id).map(x => ymOf(x.date))), ym => un.filter(x => ymOf(x.date) === ym).length, ym => (h.length ? log(h.filter(e => ymOf(e.d) === ym).reverse()) : '') + spPanel(c, ym));
+}
 function painTrend(c) {
   const all = D.pains.filter(x => x.clientId === c._id).sort((a, b) => ((b.vas >= 1) - (a.vas >= 1)) || (b.vas - a.vas));
-  if (!all.length) return '<div class="panel"><h3>통증 추이</h3><p class="muted">통증을 기록하면 날짜별 추이가 여기에 쌓여요.</p></div>';
+  if (!all.length) return '<div class="panel"><h3>통증 추이</h3><p class="muted">통증을 기록하면 날짜별 추이가 여기에 쌓여요.</p></div>' + painPager(c, [], () => '');
   const sel = all.find(p => p.regionId === histRegion) || all[0];
   const rows = all.map(p => { const h = painHist(p), ch = painChange(p);
     return `<tr${p === sel ? ' style="background:var(--blue-soft)"' : ''}><td><button class="btn small${p === sel ? ' primary' : ''}" data-act="painHist" data-id="${esc(p.regionId)}">${esc(RLABEL(p.regionId))}</button></td><td>${painChart(h, false)}</td><td>${p.vas >= 1 ? chip(tonePain(p.vas), 'VAS ' + p.vas) : chip('ok', '통증 없음')}<div class="small" style="margin-top:3px;white-space:normal">${ch ? `처음 ${ch.f.v} → ${ch.l.v} ${chip(ch.tone, ch.word)}` : '<span class="muted">기록 1회</span>'}</div></td></tr>`; }).join('');
@@ -5037,9 +5059,7 @@ function painTrend(c) {
     <div class="scroll"><table class="grid"><thead><tr><th>부위</th><th>추이</th><th>현재 · 변화</th></tr></thead><tbody>${rows}</tbody></table></div>
     <h4 style="margin:16px 0 4px">${esc(RLABEL(sel.regionId))}</h4>
     <p class="small" style="margin:0 0 8px">${ch ? `${md(ch.f.d)} ${ch.f.v}점에서 ${md(ch.l.d)} ${ch.l.v}점으로 ${ch.word}. 기록 ${ch.n}회.` : '기록이 1회예요. 다음 기록부터 추이가 보여요.'}</p>
-    ${MLOG.trend('pain', '', h, e => e.d, todayISO(), (l, k) => painChart(l, true, k))}
-    ${MLOG.months('pain|' + c._id + '|' + sel.regionId, h.slice().reverse(), { day: e => e.d, html: log })}
-    <p class="muted small" style="margin-bottom:0">통증을 다시 입력하면 그날의 기록이 쌓여요. 같은 날짜에 다시 저장하면 그날 기록을 덮어써요.</p></div>`;
+    ${MLOG.trend('pain', '', h, e => e.d, todayISO(), (l, k) => painChart(l, true, k))}</div>` + painPager(c, h, l => `<div class="panel"><h3>${esc(RLABEL(sel.regionId))} 기록 <span class="muted small">${l.length}건</span></h3>${l.length ? log(l) : '<p class="muted">이 달에는 이 부위 기록이 없어요.</p>'}<p class="muted small" style="margin-bottom:0">통증을 다시 입력하면 그날의 기록이 쌓여요. 같은 날짜에 다시 저장하면 그날 기록을 덮어써요.</p></div>`);
 }
 const BODY_HALF = 'M100 52 L92 52 C92 60 92 64 91 68 C80 72 68 74 60 80 C50 84 46 94 45 106 C43 120 41 132 40 142 C38 160 33 182 31 198 C29 208 26 214 26 222 C26 228 30 230 34 228 C38 226 38 218 40 208 C43 196 48 170 52 148 C54 134 56 118 58 106 C62 104 64 114 66 126 C68 140 72 152 72 162 C68 172 62 182 62 196 C62 230 64 250 66 270 C67 290 70 320 72 350 C72 362 70 372 68 380 C68 386 74 388 82 388 C88 388 90 384 90 378 C90 366 88 356 88 346 C88 320 90 296 92 272 C94 250 98 224 100 200';
 function bodySVG(c) {
@@ -5067,7 +5087,7 @@ function bodySVG(c) {
 function tPain(c, s) {
   const list = s.ps.map(p => `<li class="lib-i"><div class="t">${chip(tonePain(p.vas), 'VAS ' + p.vas)} <b>${esc(RLABEL(p.regionId))}</b> <span class="muted">${esc((p.symptoms || []).join(' · '))}</span>${p.memo ? `<div class="muted small">${esc(p.memo)}</div>` : ''}${painChange(p) ? `<div class="small">처음 ${painChange(p).f.v} → 현재 ${p.vas} ${chip(painChange(p).tone, painChange(p).word)}</div>` : ''}</div><span class="muted small">${md(p.updatedAt || '')}</span><button class="btn small" data-act="region" data-id="${esc(p.regionId)}">수정</button></li>`).join('');
   return spNewPanel(c) + `<div class="two"><div class="panel"><div class="bar"><h3 style="margin:0">통증 부위</h3><span class="grow"></span>${['front', 'back'].map(v => `<button class="btn small${bodyView === v ? ' primary' : ''}" data-act="bview" data-v="${v}">${v === 'front' ? '앞' : '뒤'}</button>`).join('')}</div>${bodySVG(c)}<div class="legend" style="justify-content:center"><span><i style="background:#fde047"></i>1~3 약함</span><span><i style="background:#fb923c"></i>4~6 중간</span><span><i style="background:#f43f5e"></i>7~10 강함</span></div><p class="muted small" style="text-align:center">아픈 곳을 눌러 VAS와 증상을 기록하세요. 점선 영역이 눌러지는 부위예요.</p></div>
-    <div class="panel"><h3>현재 통증</h3>${s.ps.length ? `<ul style="list-style:none;padding:0;margin:0">${list}</ul>` : '<p class="muted">기록된 통증이 없어요.</p>'}<p class="muted small">통증이 사라지면 부위를 눌러 "통증 없어짐"을 기록하세요. 기록은 날짜별로 남아 아래 추이에서 볼 수 있어요. 남아 있는 통증은 고객 상태에 계속 반영돼요.</p></div></div>${painTrend(c)}${spPanel(c)}`;
+    <div class="panel"><h3>현재 통증</h3>${s.ps.length ? `<ul style="list-style:none;padding:0;margin:0">${list}</ul>` : '<p class="muted">기록된 통증이 없어요.</p>'}<p class="muted small">통증이 사라지면 부위를 눌러 "통증 없어짐"을 기록하세요. 기록은 날짜별로 남아 아래 추이에서 볼 수 있어요. 남아 있는 통증은 고객 상태에 계속 반영돼요.</p></div></div>${painTrend(c)}${spOf(c._id).length ? '' : spPanel(c)}`;
 }
 function vPainSheet() {
   const p = painSheet;

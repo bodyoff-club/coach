@@ -1,4 +1,4 @@
-// [12-22 진우님] 회원 상세 컨디션·통증: 월별 묶음 · 미확인 맨 위 고정 · 추이 그래프 기간 (PC·모바일 같은 코드·같은 숫자)
+// [12-22 진우님] 회원 상세 컨디션·통증: 위에서 월 넘겨 보기 · 미확인 맨 위 고정 · 추이 그래프 기간 (PC·모바일 같은 코드·같은 숫자)
 // PROJ=demo-cm<새 이름> node tools/e2e/server.js hosting/out/team → node tools/e2e/cond-month.js   (SHOT=폴더 면 화면 저장)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const B = process.env.BASE || 'http://127.0.0.1:8090', SHOT = process.env.SHOT, R = path.join(__dirname, '../../..');
@@ -35,8 +35,16 @@ const api = async o => JSON.parse(await (await fetch(B + '/api', { method: 'POST
   const want = { day: cnt(ds), memo: cnt(memo.map(m => add(today, -m[0]))), wait: Object.fromEntries(cnt(memo.filter(m => !m[1]).map(m => add(today, -m[0])))), pain: cnt(hist.map(h => h.d)) };
   const br = await chromium.launch(), errs = [];
   const shot = async (p, n) => { if (SHOT) await p.evaluate(() => scrollTo(0, 0)); if (SHOT) await p.screenshot({ path: `${SHOT}/${n}.png`, fullPage: true, style: 'body>nav,#app nav,body>div[style*="99999"]{display:none!important}' }); };
-  const heads = (p, k) => p.$$eval(`[data-mlg^="${k}|"]`, a => a.map(h => ({ ym: h.querySelector('b').textContent, n: parseInt(h.querySelector('.mlgN').textContent), w: +((h.textContent.match(/미확인 (\d+)/) || [])[1] || 0), on: h.getAttribute('aria-expanded') === 'true', kids: h.nextElementSibling.childNodes.length })));
-  const check = async (p, who, k, w, wait) => { const h = await heads(p, k); eq(`${who} ${k} 월·건수`, h.map(x => [x.ym, x.n]), w); T(`${who} ${k} 최근 월만 펼침·접힌 월은 내용 없음`, h.every((x, i) => x.on === !i && (i ? x.kids === 0 : x.kids > 0)), h); if (wait) eq(`${who} ${k} 미확인 배지`, h.filter(x => x.w).map(x => [x.ym, x.w]), Object.entries(wait)); return h; };
+  const G = k => `[data-mlgp^="${k}|"]`, monthNow = (p, k) => p.textContent(G(k) + ' .mlgP label b');
+  const opts = (p, k) => p.$$eval(G(k) + ' option', a => a.map(o => { const m = o.textContent.match(/^(\d+년 \d+월)(?: · 미확인 (\d+))?$/); return [m[1], +(m[2] || 0)]; }));
+  const count = (p, k, t) => p.$eval(G(k), (g, t) => { const h = [...g.querySelectorAll('h2,h3')].find(x => x.textContent.trim().startsWith(t) || x.textContent.includes(' ' + t + ' ')); return h ? +h.textContent.match(/(\d+)[건일]/)[1] : 0; }, t);
+  // ‹ 로 끝까지 넘기며 달마다 건수 확인 → › 로 최근 달까지
+  const walk = async (p, who, k, lists) => {
+    const got = {}, ms = []; lists.forEach(l => { got[l[0]] = []; });
+    for (let i = 0; i < 20; i++) { const y = await monthNow(p, k); ms.push(y); for (const l of lists) { const n = await count(p, k, l[0]); if (n) got[l[0]].push([y, n]); } const b = p.locator(G(k) + ' .mlgP button').first(); if (await b.isDisabled()) break; await b.click(); }
+    lists.forEach(l => eq(`${who} ${l[0]} 달마다 건수`, got[l[0]], l[1])); eq(`${who} 넘긴 달 = 기록이 있는 달 전부`, ms, (await opts(p, k)).map(x => x[0]));
+    for (let i = 0; i < 20 && !(await p.locator(G(k) + ' .mlgP button').last().isDisabled()); i++) await p.locator(G(k) + ' .mlgP button').last().click(); eq(`${who} › 로 최근 달`, await monthNow(p, k), ms[0]);
+  };
   const ranges = async (p, who, sel, n) => { const get = () => p.$eval(sel + ' svg[aria-label*="그래프"]', s => +((s.getAttribute('aria-label').match(/(\d+)회/) || [])[1] || s.querySelectorAll('circle').length)).catch(() => 0);
     eq(`${who} 기간 처음 = 최근 14회`, [await p.$eval(sel + ' [aria-pressed=true]', e => e.textContent), await get()], ['최근 14회', 14]);
     for (const [k, v] of n) { await p.click(`${sel} [data-mlgr="${k}"]`); if (v !== null) eq(`${who} 기간 ${k}`, await get(), v); } };
@@ -46,41 +54,43 @@ const api = async o => JSON.parse(await (await fetch(B + '/api', { method: 'POST
   await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', 'step1PW1'); await pg.click('[data-act=login]'); await pg.waitForSelector('#listTbl', { timeout: 20000 });
   await pg.evaluate(i => openClient(i, 'cond'), cid); await pg.waitForFunction(i => !LITE || DETAIL.includes(i), cid, { timeout: 15000 }); await pg.waitForTimeout(300);
   await fetch(B + '/log');
-  await check(pg, 'PC', 'day', want.day, want.wait); await check(pg, 'PC', 'memo', want.memo, want.wait);
-  eq('PC 미확인 메모 3건 위 고정 + 나머지 접힘', [await pg.$$eval('.panel > [data-memo]', a => a.length), await pg.textContent('[data-mlg^="memonew|"] .mlgN')], [3, '2건']);
+  eq('PC 처음 = 가장 최근 달', await monthNow(pg, 'cond'), want.day[0][0]); eq('PC 그 달 날짜만 그림', await pg.$$eval(G('cond') + ' details[style]', a => a.length), want.day[0][1]);
+  eq('PC 달 고르기에 미확인 표시', (await opts(pg, 'cond')).filter(x => x[1]), Object.entries(want.wait));
+  eq('PC 미확인 메모 3건 위 고정 + 나머지 접힘', [await pg.$$eval('.panel:not(.mlgG *) > [data-memo]', a => a.length), await pg.textContent('[data-mlg^="memonew|"] .mlgN')], [3, '2건']);
   await shot(pg, '1-PC-컨디션');
   await ranges(pg, 'PC 컨디션', '[data-mlgc=cond]', [['m', inM], ['3m', from3], ['all', ds.length]]); await shot(pg, '2-PC-컨디션-전체기간');
-  await pg.click('[data-mlgr="3m"]'); await pg.click('[data-mlg^="day|"] >> nth=2'); T('PC 이전 월 펼치면 그 달 날짜', await pg.$$eval('[data-mlg^="day|"]', a => a[2].nextElementSibling.querySelectorAll('details').length) === want.day[2][1]);
-  await pg.evaluate(() => renderAll()); T('PC 다시 그려도 펼친 월·기간 유지', (await heads(pg, 'day'))[2].on && await pg.textContent('[data-mlgc=cond] [aria-pressed=true]') === '3개월');
+  await walk(pg, 'PC', 'cond', [['날짜별 기록', want.day], ['회원 메모', want.memo]]);
+  await pg.click('[data-mlgr="3m"]'); await pg.selectOption(G('cond') + ' select', want.day[2][0].replace(/(\d+)년 (\d+)월/, '$1-$2')); eq('PC 달 바로 고르기', await monthNow(pg, 'cond'), want.day[2][0]); await shot(pg, '2b-PC-다른달');
+  await pg.evaluate(() => renderAll()); T('PC 다시 그려도 고른 달·기간 유지', await monthNow(pg, 'cond') === want.day[2][0] && await pg.textContent('[data-mlgc=cond] [aria-pressed=true]') === '3개월');
   await pg.click('.dtabs [data-t=pain]'); await pg.waitForTimeout(150);
-  const spW = cnt(sp.map(x => add(today, -x[0]))); await check(pg, 'PC', 'sp', spW, Object.fromEntries(cnt(sp.filter(x => !x[1]).map(x => add(today, -x[0]))))); await check(pg, 'PC', 'pain', want.pain);
+  const spW = cnt(sp.map(x => add(today, -x[0]))); await walk(pg, 'PC', 'pain', [['고객이 알린 통증 기록', spW], ['기록', want.pain]].map(x => x[0] === '기록' ? ['오른쪽 허벅지(앞) 기록', x[1]] : x));
   eq('PC 새 통증 위 고정', await pg.$$eval('[data-act=spImport]', a => a.length), 2); await shot(pg, '3-PC-통증');
   await ranges(pg, 'PC 통증', '[data-mlgc=pain]', [['3m', null], ['all', null]]); await shot(pg, '4-PC-통증-전체기간');
   await pg.setViewportSize({ width: 820, height: 1100 }); T('PC 패드 세로 넘침 없음', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await pg.setViewportSize({ width: 1440, height: 1000 });
-  T('PC 펼침·기간 바꾸기에 저장 요청 없음', !(await (await fetch(B + '/log')).json()).some(x => /batch|put|patch|del|tmemo/.test(x.op)));
+  T('PC 달·기간 바꾸기에 저장 요청 없음', !(await (await fetch(B + '/log')).json()).some(x => /batch|put|patch|del|tmemo/.test(x.op)));
   /* ④ 모바일 */
   const m = await br.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: SHOT ? 2 : 1 }); m.on('pageerror', e => errs.push('모바일 ' + e.message)); m.on('dialog', d => d.accept());
   await m.goto(B + '/m/index.html'); await m.fill('#teamPw', 'step1PW1'); await m.click('#loginForm button'); await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await m.waitForTimeout(700);
   await m.click('nav button:has-text("회원")');   // 실제로 눌러야 상세(전체 기록) 받기가 연결돼요 (delta.js)
-  await m.evaluate(i => { openMember(TEAM.cIdx[i]); tab(0); }, cid); await m.waitForFunction(n => document.querySelectorAll('[data-mlg^="day|"]').length === n, want.day.length, { timeout: 15000 }).catch(() => {});
+  await m.evaluate(i => { openMember(TEAM.cIdx[i]); tab(0); }, cid); await m.waitForFunction(n => document.querySelectorAll('[data-mlgp^="cond|"] option').length === n, want.day.length, { timeout: 15000 }).catch(() => {});
   await fetch(B + '/log');
-  await check(m, '모바일', 'day', want.day, want.wait); await check(m, '모바일', 'memo', want.memo, want.wait);
+  eq('모바일 처음 = 가장 최근 달', await monthNow(m, 'cond'), want.day[0][0]); eq('모바일 달 고르기에 미확인 표시', (await opts(m, 'cond')).filter(x => x[1]), Object.entries(want.wait)); await walk(m, '모바일', 'cond', [['날짜별 기록', want.day], ['회원 메모', want.memo]]);
   eq('모바일 미확인 메모 고정', [await m.$$eval('main > [data-memo]', a => a.length), await m.textContent('[data-mlg^="memonew|"] .mlgN')], [3, '2건']); await shot(m, '5-모바일-컨디션');
   await ranges(m, '모바일 컨디션', '[data-mlgc=cond]', [['m', inM], ['all', ds.length], ['3m', from3]]);
   T('모바일 가로 넘침 없음', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (SHOT) await m.screenshot({ path: SHOT + '/6-모바일-3개월.png' });
-  await m.evaluate(() => tab(2)); await m.waitForTimeout(150); const mp = await heads(m, 'pain');
-  const both = cnt(hist.map(h => h.d).concat(sp.filter(x => !x[1]).map(x => add(today, -x[0])))); eq('모바일 통증 로그 월·건수(확인 전 포함)', mp.map(x => [x.ym, x.n]), both); eq('모바일 통증 미확인 배지', mp.reduce((a, x) => a + x.w, 0), 2); await shot(m, '7-모바일-통증');
+  await m.evaluate(() => tab(2)); await m.waitForTimeout(150);
+  const both = cnt(hist.map(h => h.d).concat(sp.filter(x => !x[1]).map(x => add(today, -x[0])))); await walk(m, '모바일 통증', 'pain', [['기록', both]]); eq('모바일 확인 전 통증 = 모두 버튼 있음', await m.$$eval('main button', a => a.filter(b => b.textContent === '확인만').length), 2); await shot(m, '7-모바일-통증');
   await ranges(m, '모바일 통증', '[data-mlgc=pain]', [['all', hist.length], ['14', 14]]);
   for (const vw of [360, 375]) { await m.setViewportSize({ width: vw, height: 780 }); T(`모바일 ${vw} 넘침 없음`, await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.mlgR')].every(e => e.scrollWidth <= e.clientWidth))); }
-  T('모바일 펼침·기간 바꾸기에 저장 요청 없음', !(await (await fetch(B + '/log')).json()).some(x => /batch|put|patch|del|tmemo/.test(x.op)));
+  T('모바일 달·기간 바꾸기에 저장 요청 없음', !(await (await fetch(B + '/log')).json()).some(x => /batch|put|patch|del|tmemo/.test(x.op)));
   T('보기만 한 뒤 기록 그대로', await snap() === s0);
   /* ⑤ 고정 메모에서 바로 확인·답장 → 월 묶음으로 */
   await m.setViewportSize({ width: 393, height: 852 }); await m.evaluate(() => tab(0)); await m.click('main > [data-memo] .btn.ok >> nth=0'); await m.waitForFunction(() => !document.querySelector('[data-mlg^="memonew|"] .mlgN') || document.querySelector('[data-mlg^="memonew|"] .mlgN').textContent === '1건', null, { timeout: 8000 });
-  T('모바일 상세에서 확인 → 미확인 4건', (await heads(m, 'memo')).reduce((a, x) => a + x.w, 0) === 4);
+  T('모바일 상세에서 확인 → 미확인 4건', (await opts(m, 'cond')).reduce((a, x) => a + x[1], 0) === 4);
   await pg.click('.dtabs [data-t=cond]'); await pg.waitForFunction(() => { const e = document.querySelector('[data-mlg^="memonew|"] .mlgN'); return e && e.textContent === '1건'; }, null, { timeout: 30000 }); T('PC 자동 반영', true);
-  await pg.fill('.panel > [data-memo] textarea >> nth=0', '확인했어요. 내일 봬요'); await pg.click('.panel > [data-memo] [data-act=memoReply] >> nth=0'); await pg.waitForFunction(() => document.querySelectorAll('.panel > [data-memo]').length === 3 && !document.querySelector('[data-mlg^="memonew|"]'), null, { timeout: 8000 });
-  T('PC 고정 메모 답장 → 월 묶음으로 이동·건수 그대로', JSON.stringify((await heads(pg, 'memo')).map(x => [x.ym, x.n])) === JSON.stringify(want.memo));
+  await pg.fill('.panel:not(.mlgG *) > [data-memo] textarea >> nth=0', '확인했어요. 내일 봬요'); await pg.click('.panel:not(.mlgG *) > [data-memo] [data-act=memoReply] >> nth=0'); await pg.waitForFunction(() => document.querySelectorAll('.panel:not(.mlgG *) > [data-memo]').length === 3 && !document.querySelector('[data-mlg^="memonew|"]'), null, { timeout: 8000 });
+  T('PC 고정 메모 답장 → 미확인 3건', (await opts(pg, 'cond')).reduce((a, x) => a + x[1], 0) === 3); await pg.selectOption(G('cond') + ' select', today.slice(0, 7)); eq('PC 그 달 메모 건수 그대로', await count(pg, 'cond', '회원 메모'), want.memo[0][1]);
   const pick = s => JSON.parse(s), s1 = pick(await snap()), a0 = pick(s0); T('컨디션·통증 기록은 끝까지 그대로', JSON.stringify([s1[0], s1[2], s1[3]]) === JSON.stringify([a0[0], a0[2], a0[3]]));
   T('화면 오류 없음', !errs.length, errs); await br.close(); console.log(`\n${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

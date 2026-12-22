@@ -37,12 +37,12 @@
     return { norm, cho, isCho, rank, hit, order };
   })();
   /* KOSEARCH END */
-  /* MONTHLOG BEGIN — [12-22 진우님] 월별 묶음 목록·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
+  /* MONTHLOG BEGIN — [12-22 진우님] 월 넘겨 보기·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
      · 화면에서만 묶어요. 기록을 바꾸거나 지우지 않고 서버 요청도 없어요
-     · months: 'YYYY년 MM월' 묶음. 처음엔 기록이 있는 가장 최근 월만 펼침, 접힌 월은 머리글만 그리고 누를 때 내용을 만들어요
+     · pager: 위의 ‹ YYYY년 MM월 › 로 고른 한 달만 그려요. 기록이 있는 달끼리 넘기고, 가운데를 누르면 달을 바로 골라요. 처음엔 가장 최근 달
      · pick·axis: 최근 14회(횟수 기준, 같은 간격) / 이번 달 / 3개월 / 전체(날짜 간격대로) */
   const MLOG = (() => {
-    const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {};
+    const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {}, cur = {}, page = {};
     const at = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const num = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
     const label = ym => ym.slice(0, 4) + '년 ' + ym.slice(5, 7) + '월';
@@ -74,11 +74,17 @@
       const on = isOpen(key, def); body[key] = html;
       return `<div class="mlgM"><button type="button" class="mlgH" data-mlg="${at(key)}" aria-expanded="${on}"><b>${title}</b><span class="mlgN">${count}</span>${badge || ''}</button><div class="mlgB"${on ? '' : ' hidden'}>${on ? html() : ''}</div></div>`;
     }
-    // rows = 최신순, o = { day, html(rows), badge(rows), unit }
-    function months(id, rows, o) {
-      const g = new Map(); rows.forEach(r => { const ym = o.day(r).slice(0, 7); if (!g.has(ym)) g.set(ym, []); g.get(ym).push(r); });
-      return `<div class="mlg">${[...g.keys()].sort().reverse().map((ym, i) => { const l = g.get(ym); return fold(id + '|' + ym, label(ym), l.length + (o.unit || '건'), o.badge ? o.badge(l) : '', i === 0, () => o.html(l)); }).join('')}</div>`;
+    // ms = 기록이 있는 달(순서·중복 상관없음), wait(ym) = 그 달 미확인 수, html(ym) = 그 달 내용
+    function pager(id, ms, wait, html) {
+      const l = [...new Set(ms)].sort().reverse(); if (!l.length) return '';
+      const inner = () => {
+        const ym = l.includes(cur[id]) ? cur[id] : (cur[id] && l.find(x => x < cur[id])) || l[0], i = l.indexOf(ym);
+        const b = (to, t, a) => `<button type="button" data-mlgto="${to || ''}" aria-label="${a}"${to ? '' : ' disabled'}>${t}</button>`;
+        return `<div class="mlgP">${b(l[i + 1], '‹', '이전 달')}<label><b>${label(ym)}</b><select data-mlgs aria-label="볼 달 고르기">${l.map(x => { const n = wait(x); return `<option value="${x}"${x === ym ? ' selected' : ''}>${label(x)}${n ? ' · 미확인 ' + n : ''}</option>`; }).join('')}</select></label>${b(l[i - 1], '›', '다음 달')}</div>${html(ym)}`;
+      };
+      page[id] = inner; return `<div class="mlgG" data-mlgp="${at(id)}">${inner()}</div>`;
     }
+    function turn(el, ym, dir) { const g = el.closest('[data-mlgp]'), id = g.dataset.mlgp; if (!ym) return; cur[id] = ym; g.innerHTML = page[id](); if (dir) { const b = g.querySelectorAll('.mlgP button'), f = b[dir > 0 ? 1 : 0]; (f.disabled ? b[dir > 0 ? 0 : 1] : f).focus({ preventScroll: true }); } }
     const rangeOf = kind => range[kind] || '14';
     // 추이 그래프 + 기간 고르기. svg(rows, k) = 그래프, rows 는 고른 기간만 오래된 순
     function trend(kind, title, rows, day, today, svg) {
@@ -86,12 +92,14 @@
       draw[kind] = inner; return `<div class="mlgC" data-mlgc="${at(kind)}">${inner()}</div>`;
     }
     if (typeof document !== 'undefined') document.addEventListener('click', e => {   // 누른 칸만 다시 그려요 (화면 전체를 다시 그리지 않음)
-      const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]');
+      const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]'), p = e.target.closest && e.target.closest('[data-mlgto]');
+      if (p) turn(p, p.dataset.mlgto, p === p.parentNode.lastElementChild ? 1 : -1);
       if (h && body[h.dataset.mlg]) { const k = h.dataset.mlg, on = h.getAttribute('aria-expanded') !== 'true', b = h.nextElementSibling; open[k] = on; h.setAttribute('aria-expanded', on); b.hidden = !on; b.innerHTML = on ? body[k]() : ''; }
       if (r) { const c = r.closest('[data-mlgc]'), kind = c.dataset.mlgc; range[kind] = r.dataset.mlgr; c.innerHTML = draw[kind](); const f = c.querySelector('[aria-pressed=true]'); if (f) f.focus({ preventScroll: true }); }
     });
-    const reset = () => { [open, body].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 최근 월만 펼침으로
-    return { RANGES, pick, axis, months, fold, trend, rangeOf, reset, label };
+    if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-mlgs]')) turn(e.target, e.target.value); });
+    const reset = () => { [open, body, cur, page].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로
+    return { RANGES, pick, axis, pager, fold, trend, rangeOf, reset, label };
   })();
   /* MONTHLOG END */
   window.MLOG = MLOG;
@@ -2237,12 +2245,19 @@
   }
   function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'migrate' || kind === 'pay') return false; return people[i] && own(i) === me(); }
   const mlgBadge = n => n ? '<span class=warn>미확인 ' + n + '</span>' : '';
-  T.memoHistory = i => {   // [12-22] 회원 메모: 미확인은 월과 상관없이 맨 위(그 자리에서 답장·확인), 나머지는 월별로 접어요 (PC 컨디션 탭과 같음)
-    const cid = cidOf(i), list = (T.raw && T.raw.msgs || []).filter(x => x.clientId === cid && (x.text || x.reply)).sort((p, q) => String(q.date).localeCompare(String(p.date)));
+  const ymOf = d => String(d).slice(0, 7), cntH = (t, n, w) => '<h2 class=mlgH2>' + t + ' <small>' + n + '</small> ' + mlgBadge(w) + '</h2>';
+  T.memoHistory = i => {   // [12-22] 미확인 메모는 고른 달과 상관없이 맨 위(그 자리에서 답장·확인). 고른 달의 메모는 T.condLog (PC 컨디션 탭과 같음)
+    const cid = cidOf(i), list = memosOf(cid), wait = list.filter(memoWait);
     if (!list.length) return box('<p class=muted>메모 기록이 없어요.</p>');
-    const wait = list.filter(x => x.text && !x.read), one = x => '<div class=mlgI><small>' + md(x.date) + ' · 회원</small><p>' + (x.text ? esc(x.text) : '<span class=muted>회원이 메모를 지웠어요</span>') + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : '확인 완료') + (x.read && T.memoWho(x) ? ' · ' + T.memoWho(x) : '') + '</p></div>';
-    return wait.slice(0, 3).map(T.memoCard).join('') + (wait.length > 3 ? box(MLOG.fold('memonew|' + cid, '미확인 더 보기', wait.length - 3 + '건', '', false, () => wait.slice(3).map(T.memoCard).join(''))) : '') +
-      box(MLOG.months('memo|' + cid, list, { day: x => String(x.date), badge: l => mlgBadge(l.filter(x => wait.includes(x)).length), html: l => { const n = l.filter(x => wait.includes(x)).length; return (n ? '<small>미확인 ' + n + '건은 위에 있어요.</small>' : '') + l.filter(x => !wait.includes(x)).map(one).join(''); } }));
+    return wait.slice(0, 3).map(T.memoCard).join('') + (wait.length > 3 ? box(MLOG.fold('memonew|' + cid, '미확인 더 보기', wait.length - 3 + '건', '', false, () => wait.slice(3).map(T.memoCard).join(''))) : '') || box('<p class=muted>확인할 메모가 없어요.</p>');
+  };
+  const memosOf = cid => (T.raw && T.raw.msgs || []).filter(x => x.clientId === cid && (x.text || x.reply)).sort((p, q) => String(q.date).localeCompare(String(p.date))), memoWait = x => !!x.text && !x.read;
+  T.condPager = (cid, days, list) => {   // 위에서 고른 달의 회원 메모 + 날짜별 기록
+    const ms = memosOf(cid), one = x => '<div class=mlgI><small>' + md(x.date) + ' · 회원</small><p>' + (x.text ? esc(x.text) : '<span class=muted>회원이 메모를 지웠어요</span>') + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : '확인 완료') + (x.read && T.memoWho(x) ? ' · ' + T.memoWho(x) : '') + '</p></div>';
+    return MLOG.pager('cond|' + cid, days.map(ymOf).concat(ms.map(x => ymOf(x.date))), ym => ms.filter(x => memoWait(x) && ymOf(x.date) === ym).length, ym => {
+      const a = ms.filter(x => ymOf(x.date) === ym), w = a.filter(memoWait).length, l = days.filter(d => ymOf(d) === ym);
+      return (a.length ? box(cntH('회원 메모', a.length + '건', w) + (w ? '<small>미확인 ' + w + '건은 위에 있어요.</small>' : '') + a.filter(x => !memoWait(x)).map(one).join('')) : '') + (l.length ? box(cntH('날짜별 기록', l.length + '일', 0) + list(l)) : '');
+    });
   };
   // 추이 그래프 (kind c = 컨디션 3줄 · 어두운 카드, p = 통증 1줄). rows 는 {d, …}
   T.trend = (kind, rows, keys, titles) => {
@@ -2261,8 +2276,12 @@
     const h = MLOG.trend(dark ? 'cond' : 'pain', dark ? '<h2>컨디션 추이</h2>' : '', rows, o => o.d, T.today, svg);
     return dark ? '<div class=chartbox>' + h + '</div>' : h;
   };
-  // 통증 로그(고른 부위): 월별로 접고, 회원이 알린 확인 전 통증은 그 줄에서 바로 반영·확인
-  T.painLog = hist => MLOG.months('pain|' + cidOf(u) + '|' + part, hist, { day: x => x.d, badge: l => mlgBadge(l.filter(x => x.state === '대기').length), html: l => l.map(x => { const j = m.p.indexOf(x), w = x.state === '대기'; return '<div class=mlgI>' + row(md(x.d) + ' · ' + x.v + '점', w ? '<span class=warn>미확인</span>' : change('p', j)) + '<small>' + x.by + ' · ' + x.state + '</small>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') + (w ? '<p>' + bt('기록에 반영', 'reflect(' + j + ',1)') + ' ' + bt('확인만', 'reflect(' + j + ',0)') + '</p>' : '') + '</div>'; }).join('') });
+  // 통증 로그(고른 부위): 고른 달만. 회원이 알린 확인 전 통증은 달·부위와 상관없이 위에 고정 ('현재 통증'에 이미 버튼이 있는 것은 빼요)
+  T.painLog = hist => {
+    const top = latest(), un = m.p.filter(x => x.state === '대기' && !top.includes(x)), n = ym => hist.filter(x => x.state === '대기' && ymOf(x.d) === ym).length;
+    return un.map(x => { const j = m.p.indexOf(x); return '<div class=mlgI>' + row(md(x.d) + ' · ' + esc(x.name) + ' ' + x.v + '점', '<span class=warn>미확인</span>') + '<p>' + bt('기록에 반영', 'reflect(' + j + ',1)') + ' ' + bt('확인만', 'reflect(' + j + ',0)') + '</p></div>'; }).join('') +
+      MLOG.pager('pain|' + cidOf(u), hist.map(x => ymOf(x.d)), n, ym => { const l = hist.filter(x => ymOf(x.d) === ym); return cntH('기록', l.length + '건', n(ym)) + l.map(x => '<div class=mlgI>' + row(md(x.d) + ' · ' + x.v + '점', x.state === '대기' ? '<span class=warn>미확인</span>' : change('p', m.p.indexOf(x))) + '<small>' + x.by + ' · ' + x.state + '</small>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') + '</div>').join(''); });
+  };
   /* ── 수업 확인 (자필서명 대체) ── */
   // 확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 따로예요. 서버 TeamApp lessonStatus_ 참고.
   const LS_CLS = { '확인 대기': 'stage', '확인 완료': 'done', '재확인 필요': 'warn', '문의 접수': 'warn', '답변 완료': 'done' };
@@ -2512,7 +2531,7 @@
       '.lessonBar{display:flex;gap:8px;margin-top:14px;align-items:stretch}.lessonBar button{margin:0;border-radius:15px;font-weight:800;padding:15px 12px;font-size:15px}.lessonBar .draftBtn{flex:0 0 auto;background:#fff;color:#3a3a3d;border:1px solid #d9d5c8;font-weight:700}.lessonBar .doneBtn{flex:1;background:#ffe17a;color:#232326}.lessonBar .plainBtn{flex:1;background:#272729;color:#ffe582}' +
       '.lessonBar[data-plain="1"] .draftBtn,.lessonBar[data-plain="1"] .doneBtn,.lessonBar[data-plain="0"] .plainBtn{display:none}' +
       '.condDay summary{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;list-style:none;padding:6px 0}.condDay summary::-webkit-details-marker{display:none}.condDay summary::before{display:none}.condDay summary span::before{content:"＋ "}.condDay[open] summary span::before{content:"− "}.condDay summary small{color:#8a877f;font-weight:600;padding-left:18px}.condDay+.condDay{border-top:1px solid #eeece6}.condDay dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:6px 0 10px;font-size:14px}.condDay dt{color:#8a877f}.condDay dd{margin:0;text-align:right;overflow-wrap:anywhere}' +
-      '.condDay summary small{display:inline-block}.mlgM+.mlgM{border-top:1px solid #eeece6}.mlgH{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left}.mlgH b{font-size:15px;font-weight:650}.mlgN{color:#8a877f;font-size:13px}.mlgH::after{content:"";width:7px;height:7px;margin:0 5px 4px auto;border:solid #8a877f;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.mlgH[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-4px}.mlgB{padding-bottom:8px}.mlgB[hidden]{display:none}.mlgB>.box{border:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important}.mlgI{padding:9px 0}.mlgI+.mlgI{border-top:1px solid #f3f1ea}.mlgI p{margin:4px 0 0}.mlgW{color:#aa530c;font-size:12px;font-weight:600}.mlgT h2{margin:0 0 10px}.mlgR{display:flex;gap:2px;background:#eceae3;border-radius:12px;padding:3px;margin:0 0 8px}.mlgR button{flex:1 1 auto;min-height:36px;padding:0 4px;font-size:13px;font-weight:600;color:#686661;border-radius:9px;white-space:nowrap}.mlgR [aria-pressed=true]{background:#26262a;color:#ffe37a}.chartbox .mlgR{background:#3a3a3e}.chartbox .mlgR button{color:#d8d5cc}.chartbox .mlgR [aria-pressed=true]{background:#ffe17a;color:#232326}.mlgE{color:#8a877f;text-align:center;padding:36px 0;margin:0}.chartbox .mlgE{color:#cbc9c3}' +
+      '.condDay summary small{display:inline-block}.mlgM+.mlgM{border-top:1px solid #eeece6}.mlgH{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left}.mlgH b{font-size:15px;font-weight:650}.mlgN{color:#8a877f;font-size:13px}.mlgH::after{content:"";width:7px;height:7px;margin:0 5px 4px auto;border:solid #8a877f;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.mlgH[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-4px}.mlgB{padding-bottom:8px}.mlgB[hidden]{display:none}.mlgB>.box{border:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important}.mlgI{padding:9px 0}.mlgI+.mlgI{border-top:1px solid #f3f1ea}.mlgI p{margin:4px 0 0}.mlgW{color:#aa530c;font-size:12px;font-weight:600}.mlgT h2{margin:0 0 10px}.mlgR{display:flex;gap:2px;background:#eceae3;border-radius:12px;padding:3px;margin:0 0 8px}.mlgR button{flex:1 1 auto;min-height:36px;padding:0 4px;font-size:13px;font-weight:600;color:#686661;border-radius:9px;white-space:nowrap}.mlgR [aria-pressed=true]{background:#26262a;color:#ffe37a}.chartbox .mlgR{background:#3a3a3e}.chartbox .mlgR button{color:#d8d5cc}.chartbox .mlgR [aria-pressed=true]{background:#ffe17a;color:#232326}.mlgP{display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 4px}.mlgP button{width:46px;height:46px;font-size:27px;line-height:1;border-radius:50%}.mlgP button:disabled{opacity:.22}.mlgP label{position:relative;min-width:150px;margin:0;text-align:center;font-size:18px}.mlgP label b{font-weight:700}.mlgP select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.mlgH2{margin:0 0 4px;font-size:17px}.mlgH2 small{font-size:13px;font-weight:500}.mlgH2 .warn{font-size:13px;font-weight:500}.mlgE{color:#8a877f;text-align:center;padding:36px 0;margin:0}.chartbox .mlgE{color:#cbc9c3}' +
       '.dietPick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}.dietPick label{flex:1 1 30%;margin:0}.dietPick input{position:absolute;opacity:0}.dietPick span{display:block;text-align:center;padding:10px 6px;border:1px solid #d9d5c8;border-radius:12px;background:#fff;font-size:13px;font-weight:650}.dietPick input:checked+span{background:#272729;color:#ffe582;border-color:#272729}' +
       '.passBox{padding:14px}.passHead{gap:8px;align-items:center;margin-bottom:8px}.passHead strong{font-size:20px}.passAlert{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:#fff1be;color:#503b10;font-weight:750;font-size:13.5px}.passNext{margin:4px 0 8px;font-size:13px;color:#5f5c55}.passBox .passCard{margin-top:8px}.passBox .pc_up{outline:2px dashed #e8cf6a;outline-offset:-2px;background:#3a3a3d}' +
       '#busyPill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-16px);opacity:0;pointer-events:none;z-index:99;background:#272729;color:#ffe582;font-size:13px;font-weight:750;padding:8px 14px;border-radius:99px;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:opacity .15s,transform .15s}#busyPill.on{opacity:1;transform:translate(-50%,0)}#busyPill::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border:2px solid #ffe582;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:bspin .7s linear infinite}@keyframes bspin{to{transform:rotate(360deg)}}' +
@@ -2552,7 +2571,7 @@
     };
     W.saveForm = e => { if (T.saving) { e.preventDefault(); return; } if (edit === 'l') T.lessonMode = (e.submitter && e.submitter.value) || 'done'; e.target.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (e.submitter) e.submitter.textContent = '저장하는 중…'; T.saving = true; setTimeout(() => { T.saving = false; }, 1500); return origSave(e); };   // 저장 중 표시 · 중복 클릭 막기
     W.syncLesson = f => { origSync(f); const bar = f.querySelector('.lessonBar'); if (bar) bar.dataset.plain = f.elements.kind.value === '일반 운동기록' ? 1 : 0; };
-    // 컨디션 탭: 날짜별 기록을 월별로 묶고, 날짜를 펼치면 수면 시간·식단·회원 메모까지
+    // 컨디션 탭: 위에서 고른 달만 보여 주고, 날짜를 펼치면 수면 시간·식단·회원 메모까지
     T.condLog = () => {
       const cid = cidOf(u), msgs = {}; (T.raw.msgs || []).forEach(x => { if (x.clientId === cid) msgs[x.date] = x; });
       const legacy = {}; m.l.forEach(x => { if (x.hours != null || x.sleep || x.diet || x.food) legacy[x.d] = x; });
@@ -2568,7 +2587,7 @@
           (g ? dd('예전 수업일지 수면·식단', [g.hours != null ? g.hours + '시간' : '', g.sleep, g.diet, g.food].filter(Boolean).map(esc).join(' · ')) : '') + '</dl>' +
           (j >= 0 ? change('c', j) : bt('이 날짜 컨디션 입력', "start('c');datePick('" + d + "')")) + '</details>';
       }).join('');
-      return title('날짜별 기록') + box(days.length ? MLOG.months('day|' + cid, days, { day: d => d, unit: '일', badge: l => mlgBadge(l.filter(wait).length), html: list }) : empty);
+      return T.condPager(cid, days, list);
     };
     // 수업일지 탭: 임시저장 목록(이어서 작성·삭제) + 수업 카드에서 수면·식단 접힘 제거 (컨디션 탭에서 봐요)
     const origLogs = W.logs;
