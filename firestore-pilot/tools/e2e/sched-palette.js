@@ -57,7 +57,7 @@ const CHIP = { reg: '#666666', svc: '#487c6b', try: '#7d64a6' };
     return { bg: s.backgroundColor, bl: s.borderLeftColor, bw: s.borderLeftWidth, bt: s.borderTopWidth, sh: s.boxShadow, fw: getComputedStyle(b).fontWeight, tbBg: ts && ts.backgroundColor, tbFg: ts && ts.color, tbSh: ts && ts.boxShadow, tbW: ts && ts.fontWeight, cls: e.className }; }, id);
   for (const [mode, span] of [['mine'], ['all', 'day'], ['all', 'week']]) {
     await go(mode, span);
-    const L = await pc.evaluate(() => [...document.querySelectorAll('.sc.cc:not(.t-cx):not(.t-meet):not(.t-own)')].map(e => e.dataset.id));
+    const L = await pc.evaluate(() => [...document.querySelectorAll('.sc.cc:not(.t-cx):not(.t-meet):not(.t-own):not(.snext)')].map(e => e.dataset.id));   // 다음 수업(연노랑)은 sched-next 에서 따로 확인
     const R = await Promise.all(L.map(look));
     const pairOk = await pc.evaluate(L => L.every(id => { const e = document.querySelector(`.sc[data-id="${id}"]`), b = SX.bookings.find(x => x._id === id), p = sPair(b.coach), s = getComputedStyle(e); const h = c => { const n = parseInt(c.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; }; return s.backgroundColor === h(p[1]) && s.borderLeftColor === h(p[0]); }), L);
     ok(R.length >= 6 && pairOk, `PC ${mode}${span ? '·' + span : ''}: 카드 배경 = 강사 연한 색, 왼쪽 선 = 강사 색 (${R.length}장)`);
