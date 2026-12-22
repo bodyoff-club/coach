@@ -25,7 +25,7 @@ const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   const go = async (id, tab) => { await pc.evaluate(([i, t]) => { CP = null; openClient(i, t); }, [id, tab]); await wait(500); };
   // 1. 탭
   await go(env.wl, 'train'); ok(!(await pc.$('.dtabs [data-t=comp]')), '웰니스러버: 시합 탭 없음');
-  await go(A, 'comp'); ok((await pc.$$eval('.dtabs button', b => b.map(x => x.innerText).join('/'))) === '트레이닝/컨디션/통증/과제/시합/기능평가/결과 리포트/수강권', '선수: 탭 순서');
+  await go(A, 'comp'); ok(!(await pc.$('.cpnotes')), '기존 특이사항은 접혀 있음'); await pc.click('[data-act=compNotes]'); ok((await pc.$$eval('.dtabs button', b => b.map(x => x.innerText).join('/'))) === '트레이닝/컨디션/통증/과제/시합/기능평가/결과 리포트/수강권', '선수: 탭 순서');
   ok(/예정된 시합이 없어요/.test(await txt('.cptwo')) && /가을 오픈/.test(await txt('.cpnotes')) && !(await pc.$('.pills .cpb')), '예정 없음 → 배지 없음, 예전 특이사항 시합 기록은 따로 보임');
   // 2. 등록
   const reg = async (o, clickAdd) => { if (clickAdd !== false) await pc.click('[data-act=compAdd]'); await pc.waitForSelector('.cpsheet [data-cp=name]'); for (const k of Object.keys(o)) { if (k === 'level') await pc.click(`.cpseg [data-v="${o[k]}"]`); else await pc.fill(`[data-cp=${k}]`, o[k]); } await pc.click('[data-act=compSave]'); };
@@ -40,7 +40,7 @@ const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   ok(/D-5 · 동계 테니스 대회/.test(await txt('.pills .cpb')), '회원명 아래 D-day 배지');
   await reg({ name: '연습 경기 1', start: d5 }); await wait(700); await reg({ name: '연습 경기 2', start: d5 }); await wait(700);
   ok((await pc.$$('.cplist .cprow')).length === 2 && /주요 시합/.test(await txt('.cpmain')), '같은 날 여러 경기 등록, 이후 예정 목록 2건');
-  ok(await pc.evaluate(() => { const m = document.querySelector('.cpm').innerText, s = stat(selId); return s.latest ? m.includes(String(s.latest.sleep)) && m.includes(md(s.latest.date)) : /미기록/.test(m); }), '컨디션 = 기존 기록·기록일 (' + (await txt('.cpm')) + ')');
+  ok(await pc.evaluate(() => { const m = document.querySelector('.cpm').innerText, s = stat(selId); return s.latest ? m.includes(String(s.latest.sleep)) && document.querySelector('.cpmh').innerText.includes(cpMd(s.latest.date)) : /미기록/.test(m); }), '컨디션 = 기존 기록·기록일 (' + (await txt('.cpm')) + ')');
   await shot('1-회원상세-시합');
   // 3. 수정·취소·이력
   await pc.click('.cplist .cprow'); await pc.click('[data-act=compEdit]'); await pc.fill('[data-cp=start]', d6); await pc.click('[data-act=compSave]'); await pc.waitForSelector('.cpdl'); await pc.click('.cplog summary');
