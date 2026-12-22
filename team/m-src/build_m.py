@@ -52,8 +52,11 @@ js = sub1("o.by='코치';if(idx>=0)a[idx]=o;else a.push(o)", "o.by='코치';TEAM
 js = sub1("edit='';idx=-1;show('시안에 저장했어요')}", "TEAM.persist(z,o,u);edit='';idx=-1;show('저장하는 중이에요…')}", js)
 # 과제 주간표: 시안은 오늘(12/15)이 화요일이라 '오늘-1일'을 월요일로 썼어요 → 실제 이번 주 월요일
 js = sub1('let dates=seq(7).map(j=>add(D,w*7-1+j))', 'let dates=seq(7).map(j=>add(D,w*7-(new Date(D).getUTCDay()+6)%7+j))', js)
-# 컨디션 탭의 '메모 기록': 시안 고정 문구(12/14, 11/22 샘플) → 실제 메모·답장 기록
-js = sub1("box((msgs[u]?'<small>12/14 · 회원</small><p>'+msgs[u]+'</p><p class=muted>'+(answers[u]?'답장 · '+esc(answers[u]):'답장 대기')+'</p><hr>':'')+older(u))", "box(TEAM.memoHistory(u))", js)
+# 컨디션·통증 탭 (12-22): 그래프 기간 고르기(TEAM.trend), 메모·날짜별 기록·통증 로그는 월별 묶음 (공통 코드 MLOG)
+js = sub1("chart(a,['x','y','z'],['수면의 질','근육 피로','스트레스'])+box(fold('날짜별 전체 기록 · '+a.length+'회',table(['날짜','수면','피로','스트레스',''],a.map((x,j)=>[md(x.d)+' '+x.by,x.x,x.y,x.z,change('c',j)]))))+title('메모 기록',", "TEAM.trend('c',a,['x','y','z'],['수면의 질','근육 피로','스트레스'])+title('회원 메모',", js)
+js = sub1("box((msgs[u]?'<small>12/14 · 회원</small><p>'+msgs[u]+'</p><p class=muted>'+(answers[u]?'답장 · '+esc(answers[u]):'답장 대기')+'</p><hr>':'')+older(u))", "TEAM.memoHistory(u)+TEAM.condLog()", js)
+js = sub1("chart(hist.filter(x=>x.state==='반영'),['v'],['반영한 통증 VAS'])+hist.map(x=>'<div class=more>'+row(md(x.d)+' · '+x.v+'점',change('p',a.indexOf(x)))+'<small>'+x.by+' · '+x.state+'</small><p>'+esc(x.note)+'</p></div>').join('')", "TEAM.trend('p',hist.filter(x=>x.state==='반영'),['v'],['반영한 통증 VAS'])+TEAM.painLog(hist)", js)
+js = sub1("function openMember(i){init(i);", "function openMember(i){MLOG.reset();init(i);", js)
 # 수업 유형에 '일반 운동기록'(차감·급여 미반영) 추가 — PC 와 같은 4가지 구분
 js = sub1("options('수업 유형','kind',['정규 PT','서비스','체험 PT'],o.kind||'정규 PT',true)", "options('수업 유형','kind',['정규 PT','서비스','체험 PT','일반 운동기록'],o.kind||'정규 PT',true)", js)
 js = sub1("a.use.value=off?'':a.kind.value==='체험 PT'?'미차감':'차감';a.salary.value=off||a.kind.value==='서비스'?'':'인정'}", "a.use.value=off?'':a.kind.value==='체험 PT'||a.kind.value==='일반 운동기록'?'미차감':'차감';a.salary.value=a.kind.value==='일반 운동기록'?'제외':off||a.kind.value==='서비스'?'':'인정'}", js)
