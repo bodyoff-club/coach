@@ -71,7 +71,7 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--accent-soft)
 .empty { text-align: center; padding: 32px 16px; color: var(--muted); } .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
 .fgrid label, .f label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 500; } .fgrid input, .fgrid select { width: 100%; color: var(--ink); font-size: 14px; }
-.pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; } .pill { border-radius: 8px; padding: 6px 12px; font-size: 13px; } .pill b { font-size: 18px; margin-left: 6px; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; } .pills > .chip { display: inline-flex; align-items: center; justify-content: center; } .pill { border-radius: 8px; padding: 6px 12px; font-size: 13px; } .pill b { font-size: 18px; margin-left: 6px; }
 .pill.danger { background: var(--danger-soft); color: var(--danger); } .pill.warn { background: var(--warn-soft); color: var(--warn); } .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.none { background: var(--none-soft); color: var(--muted); }
 .dtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; } .dtabs button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; padding: 6px 14px; border-radius: 16px; cursor: pointer; }
 .dtabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
