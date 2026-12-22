@@ -2474,9 +2474,19 @@ function pfPays() {
     <div class="bar" style="margin:6px 0 0"><button class="btn small" data-act="pfPayAdd">＋ 결제수단 추가</button><span id="pfSum" class="small muted">${pfSumText()}</span></div></fieldset>`;
 }
 // [12-22 진우님] 결제금액을 넣고 결제수단을 고르면 그 줄 금액을 자동으로 채워요(결제금액 − 다른 줄 합계). 이미 적은 금액은 그대로, 채운 뒤 고칠 수 있어요
+//   자동으로 채운 줄(auto)은 결제금액을 바꾸거나 다른 줄을 지우면 다시 맞추고, 직접 고친 줄은 그대로 둬요
 function pfPayAuto(k) {
   const x = PF && PF.pays[k], cost = +((PF && PF.v && PF.v.cost) || 0); if (!x || !(x.amount === '' || x.amount == null) || !(cost > 0)) return;
-  const rest = cost - PF.pays.reduce((a, y, j) => j === k ? a : a + (+y.amount || 0), 0); if (rest > 0) x.amount = String(rest);
+  const rest = cost - PF.pays.reduce((a, y, j) => j === k ? a : a + (+y.amount || 0), 0); if (rest > 0) { x.amount = String(rest); x.auto = true; }
+}
+function pfPayRefill(dom) {
+  if (!PF || !PF.pays) return; const cost = +((PF.v && PF.v.cost) || 0);
+  PF.pays.forEach((x, k) => {
+    if (!x.auto) return;
+    const rest = cost - PF.pays.reduce((a, y, j) => j === k ? a : a + (+y.amount || 0), 0); x.amount = rest > 0 ? String(rest) : '';
+    if (dom) { const el = document.querySelector(`[data-pp="${k}.amount"]`); if (el) el.value = moneyFmt(x.amount); }
+  });
+  if (dom) { const sm = $('pfSum'); if (sm) sm.textContent = pfSumText(); }
 }
 const pfReadPays = () => PF.pays.map(x => ({ method: x.method || '', amount: x.amount === '' || x.amount == null ? 0 : +x.amount })).filter(x => x.method || x.amount);
 const pfFlag = v => `<div class="bar" style="margin:6px 0 0"><label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-pf="flag"${v.flag ? ' checked' : ''} style="width:auto">정산 예외</label>${v.flag ? `<input data-pf="flagMemo" maxlength="100" value="${esc(v.flagMemo || '')}" placeholder="메모 (선택)" style="max-width:280px">` : '<span class="small muted">체크하면 급여 정산에 확인필요로 보여요 (계산은 그대로)</span>'}</div>`;
@@ -2987,7 +2997,7 @@ function passAction(a, t, c) {
     case 'pfPrev': if (PF && PF.kind === 'add') { pfPrevLoad(c._id); renderAll(); } return true;
     case 'pfDurReset': if (PF) { PF.v.durLock = false; pfDurDefault(PF.v); renderAll(); } return true;
     case 'pfPayAdd': if (PF) { PF.pays.push({ method: '', amount: '' }); renderAll(); } return true;
-    case 'pfPayDel': if (PF) { PF.pays.splice(+t.dataset.n, 1); renderAll(); } return true;
+    case 'pfPayDel': if (PF) { PF.pays.splice(+t.dataset.n, 1); pfPayRefill(false); renderAll(); } return true;
     case 'passGoLesson': dtab = 'train'; renderAll(); return true;
   }
   return false;
@@ -7266,9 +7276,9 @@ document.addEventListener('input', e => {
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
   if (t.dataset.le && LF && LF.ent && LF.ent.v) { LF.ent.v[t.dataset.le] = t.value; if (t.dataset.le === 'stage') renderAll(); return; }   // [12-22] 지난 상담 기록 수정
   if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; if (t.dataset.lf === 'stage') ['trialDate', 'time'].forEach(k => { const el = document.querySelector('.lform [data-lf=' + k + ']'); if (el) { el.disabled = t.value !== '체험 PT 예정'; if (el.disabled) { el.value = ''; LF.v[k] = ''; } } }); return; }   // [12-21] 상담 추가·기록·전환 양식
-  if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
+  if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'cost') pfPayRefill(true); if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
   if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
-  if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (t.type === 'radio') { pfPayAuto(+k); renderAll(); } else pfLive(); return; }
+  if (t.dataset.pp && PF) { const [k, f] = t.dataset.pp.split('.'); if (PF.pays[+k]) { PF.pays[+k][f] = t.dataset.money ? moneyRaw(t.value) : t.value; if (f === 'amount') PF.pays[+k].auto = false; } if (t.type === 'radio') { pfPayAuto(+k); renderAll(); } else pfLive(); return; }
   if (t.id === 'vasRange') { painSheet.vas = Number(t.value); $('vasVal').textContent = t.value; return; }
   if (t.id === 'painMemo') { painSheet.memo = t.value; return; }
   if (t.id === 'painDate') { painSheet.date = t.value; return; }
