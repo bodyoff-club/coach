@@ -1996,7 +1996,8 @@
       if (d.dob) d.age = ageOn(d.dob, D);   // [12-20] 생년월일을 넣으면 나이(만)도 같이 저장 · 비우면 기존 나이 칸은 그대로 (나이만 있는 회원 호환)
       if (i < 0) {
         const id = newId(); Object.assign(d, { createdAt: D }); if (!d.dob) d.age = null; if (admin) d.owner = T.codes[Number(p.coach)] || 'admin';
-        sheet.close(); save([{ op: 'put', col: 'clients', id, data: d }], '회원을 추가했어요');
+        const next = e.submitter && e.submitter.value === 'pass';
+        sheet.close(); save([{ op: 'put', col: 'clients', id, data: d }], '회원을 추가했어요').then(() => { if (next) passAfter(id); });
       } else {
         const ck = e.target.elements.closed, was = people[i] && people[i].closed;
         if (ck) { if (ck.checked && !was) d.closed = { date: D, by: T.codes[me()] || '' }; else if (!ck.checked && was) d.closed = null; }   // null = 칸 지우기 (patch)
@@ -2083,6 +2084,8 @@
         }
       }
       const fm = sheet.querySelector('form'), btn = fm && fm.querySelector('button.btn');
+      // [12-22 진우님] 새 회원: '추가 후 수강권 등록' = 회원을 먼저 저장하고 그 회원의 수강권 등록 화면(passForm, PC와 같은 tpass add)을 바로 열어요
+      if (fm && btn && i < 0) btn.insertAdjacentHTML('afterend', '<button class=btn name=next value=pass style="background:#fff;color:#272729;border:1px solid #dcd7cb">추가 후 수강권 등록</button>');
       if (fm && btn && i >= 0 && people[i] && !people[i].prospect) btn.insertAdjacentHTML('beforebegin', '<label style="display:flex;align-items:center;gap:8px"><input type=checkbox name=closed style="width:auto"' + (people[i].closed ? ' checked' : '') + '> 수강 종료로 표시</label><small>수강권 없이 \'종료\'로 분류해요. 이용 중·예정 수강권이 생기면 진행 중이 우선해요.</small>');   // [12-18] 수동 종료
     };
     // 담당 이관 (대표)
@@ -2410,6 +2413,7 @@
       else if (!mig) { d.startMode = 'date'; if (!f.start || !f.end || f.end < f.start || f.end < D) return alert('시작일과 만료일을 확인해 주세요. (만료일은 오늘 이후)'); }
       if (f.payFlag) d.payFlag = { on: true, memo: String(f.payFlagMemo || '').trim() };
       if (mig) { Object.assign(d, { from: f.from, leftRegular: +f.leftRegular, leftService: +f.leftService }); if (d.leftRegular > d.regular || d.leftService > d.service) return alert('남은 횟수가 최초 횟수보다 많아요.'); if (f.from < f.start || f.from > f.end) return alert('이관 기준일은 이용기간 안이어야 해요.'); }
+      T.passTried = cidOf(i);   // [12-22] passAfter: 등록을 눌렀으면 '미등록' 안내를 띄우지 않아요
       try { await teamOp({ op: 'tpass', act: 'add', clientId: cidOf(i), data: d, reqId: T.passReq = T.passReq || newId() }, mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요'); T.passReq = null; await reload(); fromInfo ? info(i) : sheet.close(); }
       catch (e) { if (e.message !== 'NO_SERVER') T.passReq = null; alert(errMsg(e)); }
     };
@@ -2470,8 +2474,17 @@
         const r = await T.rpc({ op: 'tconvert', id: p.leadId, owner: T.codes[c], force: !!force }).catch(e => e.r || Promise.reject(e));
         if (r && r.error === 'DUP_NAME') { if (confirm('같은 이름의 회원이 ' + r.count + '명 있어요. 다른 사람이 맞으면 새 회원으로 만들까요?')) return W.doConvert(i, form, true); return; }
         toast('수강 회원으로 전환했어요'); sheet.close(); consulting = 0; await reload();
+        if (r && r.clientId) passAfter(r.clientId);   // [12-22] 전환하면 같은 수강권 등록 화면을 바로 (등록 권한이 없으면 예전처럼 목록)
       } catch (e) { alert(errMsg(e)); }
     };
+  }
+  // [12-22 진우님] 회원 추가·상담 전환 뒤 수강권 등록: 그 회원으로 등록 화면을 바로 열고, 등록 없이 닫으면 회원은 그대로 '수강권 미등록'
+  function passAfter(cid) {
+    const i = T.cIdx ? T.cIdx[cid] : -1;
+    if (i == null || i < 0 || !people[i] || !canPass(i, 'new')) return;
+    T.passTried = null; window.passForm(i);
+    const on = () => { sheet.removeEventListener('close', on); setTimeout(() => { const j = T.cIdx[cid]; if (T.passTried !== cid && j != null && people[j] && !(passes.get(j) || []).length) toast('회원은 저장돼 있어요 · 수강권 미등록 (전체 탭에서 보여요)'); }, 600); };
+    sheet.addEventListener('close', on);
   }
   function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'migrate' || kind === 'pay') return false; return people[i] && own(i) === me(); }
   const mlgBadge = n => n ? '<span class=warn>미확인 ' + n + '</span>' : '';
