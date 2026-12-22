@@ -11,7 +11,7 @@ const COL2TITLE = { training: '트레이닝기록', apub: '기능검사발행' }
 const OPS_COLS = ['clients', 'checkins', 'pains', 'rx', 'exercises', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'reports', 'apub', 'creds', 'pushsubs', 'settings', 'memberstate'];
 const TEAM_COLS = ['staff', 'leads', 'notices', 'passes', 'lessondrafts', 'lessonpub', 'lessonacks', 'bookings', 'agenda', 'mdaily'];
 // [12-18] 새 서버에서 생긴 탭 (알림함·회원앱 이용 상태·급여 정산). 백업 → 복구 때 빠지지 않게 알아보는 탭에 넣어요
-const NEW_COLS = ['inbox', 'appstate', 'payroll'];
+const NEW_COLS = ['inbox', 'appstate', 'payroll', 'comps'];
 // 회원 기록이 어느 회원 것인지 (engine2 memberOf 와 같은 규칙)
 const memberOf = (col, id, o) => String((o && o.clientId) || ((col === 'results' || col === 'memberstate' || col === 'creds') ? id : '') || '');
 

@@ -21,7 +21,7 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
     D.checkins = D.checkins.filter(x => x.clientId !== vis[0]._id); D.checkins.push({ _id: 'z1', clientId: vis[0]._id, date: td, sleep: 5, fatigue: 9, stress: 5 });
     D.selfpain.push({ _id: 'z2', clientId: vis[1]._id, date: td, items: [{ region: 'shoulder_r', v: 8 }] });
     D.tasks.push({ _id: 'z3', clientId: vis[2]._id, name: '시험 과제', start: addDays(td, -10), end: addDays(td, 2), days: [0, 1, 2, 3, 4, 5, 6] });
-    D.notes.push({ _id: 'z4', clientId: vis[3]._id, date: addDays(td, 3), match: true, matchTitle: '시험 대회', text: '' });
+    vis[3].type = '선수'; D.comps.push({ _id: 'cpz4', clientId: vis[3]._id, name: '시험 대회', start: addDays(td, 3), end: addDays(td, 3), status: '예정', level: '일반 시합', rev: 1 });   // [12-22] 시합 = comps 탭 (특이사항 체크 아님)
     renderAll();
   });
   const L = await rect(pg, '#listSum .dcard'), R = await rect(pg, '.ckcard');
@@ -39,8 +39,7 @@ const rect = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect
   T('과제 펼침 → openTask 버튼(D-2)', (await pg.$$('.ckmore [data-act=openTask]')).length >= 1 && (await pg.textContent('.ckmore')).includes('D-2'));
   await pg.click('.ckrow[data-v=danger]'); await pg.waitForTimeout(150);
   T('컨디션 주의 펼침 → 피로 9', (await pg.textContent('.ckmore')).includes('피로 9'));
-  await pg.click('.ckrow[data-v=match]'); await pg.waitForTimeout(150);
-  T('시합 펼침 → 대회 이름', (await pg.textContent('.ckmore')).includes('시험 대회'));
+  T('7일 내 시합 예정 1명', (await pg.textContent('.ckrow[data-v=match] .ckn')) === '1명');   // 누르면 그 선수만 보기: pc-comp.js
   if (await pg.$('.ckrow[data-v=ls]')) { await pg.click('.ckrow[data-v=ls]'); await pg.waitForTimeout(150); T('수업 확인 펼침 → lsGo·다시 알림 버튼', (await pg.$$('.ckmore [data-act=lsGo]')).length >= 1); }
   if (SHOT) await pg.screenshot({ path: SHOT + '/2-확인할사항-펼침.png' });
   await pg.click('.ckmore .ckx'); await pg.waitForTimeout(150);

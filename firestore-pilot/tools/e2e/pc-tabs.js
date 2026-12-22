@@ -3,8 +3,8 @@
 const { chromium } = require('playwright');
 const B = 'http://127.0.0.1:8090';
 let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ? 'OK  ' : 'FAIL') + ' ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')); };
-const WANT = ['트레이닝', '컨디션', '통증', '과제', '기능평가', '결과 리포트', '수강권'];
-const KEYS = ['train', 'cond', 'pain', 'task', 'assess', 'report', 'pass'];
+const WANT0 = ['트레이닝', '컨디션', '통증', '과제', '시합', '기능평가', '결과 리포트', '수강권'];   // [12-22] 시합 = 선수만
+const KEYS0 = ['train', 'cond', 'pain', 'task', 'comp', 'assess', 'report', 'pass'];
 const tabs = pg => pg.$$eval('.dtabs button', bs => bs.map(b => ({ t: b.dataset.t, x: b.textContent.trim(), s: b.getAttribute('aria-selected') })));
 const sel = async pg => (await tabs(pg)).filter(b => b.s === 'true').map(b => b.t);
 const body = pg => pg.evaluate(() => { const d = document.querySelector('.dtabs'); let s = ''; for (let n = d.nextElementSibling; n; n = n.nextElementSibling) s += n.innerText; return s.slice(0, 400); });
@@ -16,7 +16,7 @@ const body = pg => pg.evaluate(() => { const d = document.querySelector('.dtabs'
     await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]');
     await pg.waitForSelector('tr[data-act=open]', { timeout: 20000 }); await pg.waitForTimeout(500);
     await pg.click('tr[data-act=open]'); await pg.waitForSelector('.dtabs');
-    const tb = await tabs(pg);
+    const tb = await tabs(pg), ath = await pg.evaluate(() => sClient(selId).type === '선수'), WANT = WANT0.filter(x => ath || x !== '시합'), KEYS = KEYS0.filter(x => ath || x !== 'comp');
     T(who + ' 탭 이름 순서', tb.map(b => b.x).join('>') === WANT.join('>'), tb.map(b => b.x));
     T(who + ' 탭 키 순서', tb.map(b => b.t).join() === KEYS.join(), tb.map(b => b.t));
     T(who + ' 처음 열면 트레이닝 선택', (await sel(pg)).join() === 'train', await sel(pg));

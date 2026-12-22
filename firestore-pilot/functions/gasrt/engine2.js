@@ -16,7 +16,7 @@ const vm = require('vm');
 const { makeGlobals } = require('./shims');
 
 // 회원별로 나누는 탭 (나머지는 센터 공통)
-const MEMBER_COLS = ['inbox', 'appstate', 'passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate'];
+const MEMBER_COLS = ['inbox', 'appstate', 'passes', 'lessondrafts', 'training', 'lessonpub', 'lessonacks', 'checkins', 'tlogs', 'tasks', 'msgs', 'notes', 'pains', 'selfpain', 'rx', 'snapshots', 'assessments', 'results', 'reports', 'apub', 'memberstate', 'comps'];
 const MEMBER_SET = new Set(MEMBER_COLS);
 // 기간을 나눠 읽는 탭: 수업 관련은 '아직 끝나지 않은 수강권 시작일'부터(차감 계산에 필요), 일상 기록은 최근 90일
 const LESSON_COLS = new Set(['training', 'lessonpub', 'lessonacks']);

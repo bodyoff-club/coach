@@ -54,4 +54,4 @@ http.createServer(async (req, res) => {
   if (req.url === '/log') { res.end(JSON.stringify(LOG.splice(0))); return; }
   let f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
   fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(d); });
-}).listen(8090, () => console.log('up'));
+}).listen(+process.env.PORT || 8090, () => console.log('up'));

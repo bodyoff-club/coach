@@ -92,6 +92,17 @@ js = sub1("let ls=prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(
 js = sub1("staffIds().filter(i=>names[i].includes(v.trim()))", "KO.order(staffIds().filter(i=>KO.hit(v,names[i],[people[i].number])),v,i=>names[i])", js)
 # [12-22 진우님] 상담 기록: 체험 PT 예정 + 체험 예약 시간(선택) → 저장하면서 스케줄 체험 예약도 같이 (team.js saveLead → tlead book)
 js = sub1("</select></label></div><label>상담 내용<textarea required name=body", "</select></label></div><label>체험 예약 날짜 (체험 PT 예정일 때)<input type=date name=trialDate max=\"'+add(D,365)+'\"></label><label>체험 예약 시간 (선택)<input type=time name=time step=600></label><label>상담 내용<textarea required name=body", js)
+# [12-22 진우님] 선수 시합: 시합 탭 내용·목록 배지·선수 시합 필터(이름·대회명·장소 검색)·홈 '7일 내 시합 예정' (team.js compUi)
+js = sub1("+[cond,logs,pain,exams,jobs][t]()", "+[cond,logs,pain,exams,jobs,compTab][t]()", js)
+js = sub1("<span class=kind>'+esc(p.kind)+'</span>'+", "<span class=kind>'+esc(p.kind)+'</span>'+TEAM.cpBadge(i)+", js)
+js = sub1("<span class=grow>'+esc(names[i])+'<small>'+(page===2?", "<span class=grow>'+esc(names[i])+TEAM.cpBadge(i)+'<small>'+(page===2?", js)
+js = sub1("function go(n){passRosterFilter='';", "function go(n){passRosterFilter='';TEAM.cpF='';", js)
+js = sub1("const base=page===2?staffIds():allIds().filter(i=>!admin||ownerFilter<0||ownerFilter===own(i));", "const all0=page===2?staffIds():allIds().filter(i=>!admin||ownerFilter<0||ownerFilter===own(i)),base=page===1?TEAM.cpBase(all0):all0;", js)
+js = sub1("base.filter(i=>KO.hit(q,names[i],[people[i].number]))", "base.filter(i=>KO.hit(q,names[i],[people[i].number])||page===1&&TEAM.cpHit(i,q))", js)
+js = sub1("passMemberTabs(searched,false)+'</div>'", "passMemberTabs(searched,false)+'</div>'+TEAM.cpSel()", js)
+js = sub1("list(KO.order(orderedMembers(visible),", "list(KO.order(TEAM.cpSort(orderedMembers(visible)),", js)
+js = sub1('placeholder="회원 이름 검색"></label>', 'placeholder="\'+(page===1&&!consulting&&TEAM.cpF?\'이름 · 대회명 · 장소 검색\':\'회원 이름 검색\')+\'"></label>', js)
+js = sub1("todo.length+'명'+I(6)+'</button></div>'+passNotices()", "todo.length+'명'+I(6)+'</button>'+TEAM.cpHome(ids)+'</div>'+passNotices()", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 

@@ -63,8 +63,8 @@ const PUSH = {
 };
 
 const APP_TITLE = '코치 관리 대시보드';
-const COLS = ['clients', 'checkins', 'pains', 'rx', 'exercises', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'reports', 'apub', 'creds', 'pushsubs', 'settings'];   // apub = 회원 앱에 발행한 기능검사 (검사별 발행본)
-const COACH_COLS = COLS.filter(function (x) { return x !== 'creds' && x !== 'pushsubs'; });   // creds(로그인 정보)·pushsubs(알림 등록)는 코치 화면이 직접 쓰지 못해요. 전용 호출(cred·push)로만 바뀌어요
+const COLS = ['clients', 'checkins', 'pains', 'rx', 'exercises', 'snapshots', 'assessments', 'notes', 'tasks', 'tlogs', 'msgs', 'selfpain', 'training', 'results', 'reports', 'apub', 'creds', 'pushsubs', 'settings', 'comps'];   // comps = [12-22] 선수 시합 (전용 요청 tcomp 로만 저장) · apub = 회원 앱에 발행한 기능검사 (검사별 발행본)
+const COACH_COLS = COLS.filter(function (x) { return x !== 'creds' && x !== 'pushsubs' && x !== 'comps'; });   // creds(로그인 정보)·pushsubs(알림 등록)는 코치 화면이 직접 쓰지 못해요. 전용 호출(cred·push)로만 바뀌어요
 const TZ = 'Asia/Seoul';        // 날짜 기준(오늘)을 한국 시간으로
 const CUSTOMER_BACKFILL = 2;   // 고객이 오늘 포함 며칠 전까지 체크할 수 있는지 (오늘·어제·그제)
 const MAX_FAILS = 20;          // 10분 안에 비밀번호를 이만큼 틀리면 잠시 막아요
@@ -978,6 +978,8 @@ function batch_(ops, who) {
     PROPS_ = null; MEMO_ = {}; MEMV_ = {}; MEMJ_ = {};   // 잠금 뒤에는 최신 버전으로 다시 확인해요
     if (who && typeof memoStamp_ === 'function') memoStamp_(ops, who);   // [12-22] 메모 확인·답장의 처리자·시각 (TeamApp.gs)
     if (who) guardOps_(ops, who);     // 코치 화면 요청이면 담당 범위를 확인해요 (고객 화면 요청은 who 가 없어요)
+    if (who) { const gone = {}; ops.forEach(function (o) { if (o.col === 'clients' && o.op === 'del') gone[o.id] = 1; });   // [12-22] 회원 삭제('모든 기록 삭제')면 그 회원 시합도 함께
+      if (Object.keys(gone).length) crow_('comps').forEach(function (x) { if (gone[x.clientId]) (byCol.comps = byCol.comps || []).push({ op: 'del', col: 'comps', id: x._id }); }); }
     Object.keys(byCol).forEach(function (col) { try { crow_(col); } catch (e) { /* 미리 읽기 실패해도 저장은 해요 */ } applyOps_(col, byCol[col]); if (col === 'training') mirrorTraining_(byCol[col]); });
     return { ok: true, ver: bumpCols_(Object.keys(byCol)) };
   } finally {

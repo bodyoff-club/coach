@@ -37,6 +37,33 @@
     return { norm, cho, isCho, rank, hit, order };
   })();
   /* KOSEARCH END */
+  /* COMP BEGIN — [12-22] 선수 시합 공통 계산 (PC·모바일 같은 코드. 원본 team/shared/comp.js, 시험 functions/test/comp-shared.test.js 가 세 곳이 같은지 확인해요)
+     · 날짜 기준은 늘 한국 시간. 저장된 상태(예정·완료·취소)는 바꾸지 않고, '시합 진행 중'·'결과 미기록'·D-day 는 볼 때마다 계산해요
+     · 다음 시합 = 예정이면서 종료일이 오늘 이후 (취소·완료·끝난 시합 제외). 진행 중 > 빠른 시작일 > 주요 시합 순 */
+  const COMP = (() => {
+    const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const days = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+    const endOf = m => m.end || m.start, multi = m => endOf(m) > m.start, major = m => m.level === '주요 시합';
+    const state = (m, on) => { const t = on || today(); return m.status === '완료' || m.status === '취소' ? m.status : endOf(m) < t ? '결과 미기록' : m.start <= t && multi(m) ? '진행 중' : '예정'; };
+    // on 날짜에서 본 D-day: 'D-5' · '오늘 시합' · '시합 진행 중' (끝났으면 '')
+    const dday = (m, on) => { const t = on || today(); return m.start > t ? 'D-' + days(t, m.start) : endOf(m) < t ? '' : multi(m) ? '시합 진행 중' : '오늘 시합'; };
+    const byStart = (a, b) => a.start.localeCompare(b.start) || major(b) - major(a) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+    const upcoming = (list, on) => { const t = on || today(); return list.filter(m => m.status === '예정' && endOf(m) >= t).sort(byStart); };
+    const past = (list, on) => { const t = on || today(); return list.filter(m => m.status !== '예정' || endOf(m) < t).sort((a, b) => b.start.localeCompare(a.start) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))); };
+    const next = (list, on) => upcoming(list, on)[0] || null;
+    const within = (list, n, on) => { const t = on || today(); return upcoming(list, t).filter(m => m.start >= t && days(t, m.start) <= n); };   // n일 안에 시작 (오늘 포함)
+    const missing = (list, on) => list.filter(m => state(m, on) === '결과 미기록');
+    const soon = (list, on) => list.filter(m => m.status !== '취소' && m.start > on && days(on, m.start) <= 7).sort(byStart);   // 작성 중인 날짜(on) 기준 D-7 ~ D-1
+    const on = (list, d) => list.filter(m => m.status !== '취소' && m.start <= d && endOf(m) >= d).sort(byStart);   // 스케줄: 그 날짜의 시합
+    const norm = s => String(s == null ? '' : s).normalize('NFC').toLowerCase().replace(/\s+/g, '');
+    const hit = (m, q) => { const k = norm(q); return !!k && (norm(m.name).includes(k) || norm(m.place).includes(k)); };
+    const wd = d => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()], md = d => +d.slice(5, 7) + '월 ' + +d.slice(8, 10) + '일';
+    const range = m => { const y = m.start.slice(0, 4) !== today().slice(0, 4) ? m.start.slice(0, 4) + '년 ' : ''; return y + md(m.start) + ' (' + wd(m.start) + ')' + (multi(m) ? ' ~ ' + (m.end.slice(0, 7) === m.start.slice(0, 7) ? +m.end.slice(8, 10) + '일' : md(m.end)) + ' (' + wd(m.end) + ')' : ''); };
+    const newId = () => 'cp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+    const ERR = { NO_NAME: '대회명을 적어 주세요.', BAD_DATE: '날짜를 확인해 주세요. 종료일은 시작일부터 60일 안이에요.', TOO_LONG: '글자 수가 너무 많아요. 조금 줄여 주세요.', NOT_STARTED: '아직 시작하지 않은 시합은 완료할 수 없어요.', CANCELED: '취소한 시합이에요. 예정으로 되돌린 뒤 기록해 주세요.', BAD_LINK: '연결한 기록의 날짜를 확인해 주세요.', LINK_BEFORE: '연결한 컨디션·통증 기록이 새 시작일보다 앞이에요. 결과 기록에서 연결을 먼저 풀어 주세요.', CHANGED: '다른 기기에서 먼저 바뀌었어요. 최신 내용을 확인하고 다시 저장해 주세요.', NOT_ATHLETE: '구분이 선수인 회원만 시합을 관리할 수 있어요.', NOT_FOUND: '시합이나 회원을 찾지 못했어요. 화면을 새로 불러와 주세요.', FORBIDDEN: '담당 선수의 시합만 볼 수 있어요.', BAD_OP: '서버가 아직 이 기능을 지원하지 않아요.' };
+    return { today, days, endOf, multi, major, state, dday, upcoming, past, next, within, missing, soon, on, hit, range, newId, ERR };
+  })();
+  /* COMP END */
   window.KO = KO;   // v37 화면 코드(회원 목록·상담·수업 추가)도 같은 검색을 써요
   const API = String(window.TEAM_API || '');
   const PASS_KEY = 'teamPass';
@@ -148,11 +175,160 @@
     if (!started) {
       const src = document.getElementById('v37src').textContent;
       const s = document.createElement('script'); s.textContent = src; document.body.appendChild(s);   // v37 화면 코드 실행 (샘플 데이터는 아래에서 지워요)
-      started = true; overrides(); lessonUi(); schedUi();
+      started = true; overrides(); lessonUi(); schedUi(); compUi();
     }
     apply(all, team);
     $('nav').hidden = false;
     go(0);
+  }
+
+  /* ══════════ [12-22 진우님] 선수 시합 (서버 tcomp, 계산은 공통 COMP — PC 와 같은 데이터·규칙) ══════════
+     회원 상세 '시합' 탭(선수만)·목록 배지·선수 시합 필터·스케줄 마커와 카드·임박 안내.
+     수업 건수·빈 시간·겹침·수강권·정산에는 넣지 않고, 컨디션·통증은 복사하지 않고 날짜로 연결만 해요 */
+  const TROPHY = '<svg class=cpI viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8.5 20.5h7"/></svg>';
+  function compUi() {
+    const W = window, OLD = {};   // OLD = 90일이 지난 기록 (버튼을 눌렀을 때만): 회원 ID → { notes, checkins, pains } | 'busy'
+    const all = () => (T.raw && T.raw.comps) || [], byId = id => all().find(x => x._id === id) || null, idxOf = cid => T.cIdx[cid];
+    const ath = i => { const p = people[i]; return !!p && !p.gone && !p.prospect && p.kind === '선수'; };
+    const compsOf = i => ath(i) ? all().filter(x => x.clientId === cidOf(i)) : [];
+    const TONE = { '예정': 'plan', '진행 중': 'now', '결과 미기록': 'miss', '완료': 'done', '취소': 'off' };
+    const chip = x => { const s = COMP.state(x); return '<span class="cpC cp-' + TONE[s] + '">' + s + '</span>'; }, major = x => COMP.major(x) ? '<span class="cpC cp-major">주요 시합</span>' : '';
+    const rows = (col, cid) => { const o = OLD[cid], ids = new Set(), out = []; (T.raw[col] || []).concat(o && o !== 'busy' ? o[col] : []).forEach(x => { if (x.clientId === cid && !ids.has(x._id)) { ids.add(x._id); out.push(x); } }); return out; };
+    const hist = p => { const h = Array.isArray(p.hist) ? p.hist.filter(e => e && e.d) : []; return h.length ? h.slice().sort((a, b) => a.d.localeCompare(b.d)) : [{ d: p.updatedAt || '', v: Number(p.vas) || 0 }]; };
+
+    /* 목록 배지 · 선수 시합 필터 */
+    T.cpF = '';
+    const FILTERS = [['', '전체 회원'], ['all', '전체 선수'], ['7', '7일 내 시합 예정'], ['14', '14일 내 시합 예정'], ['major', '주요 시합'], ['miss', '시합 결과 미기록']];
+    const filtered = i => { const l = compsOf(i), f = T.cpF; return f === '7' || f === '14' ? COMP.within(l, +f) : f === 'major' ? COMP.upcoming(l).filter(COMP.major) : f === 'miss' ? COMP.missing(l).sort((a, b) => b.start.localeCompare(a.start)) : COMP.upcoming(l); };
+    const found = (i, q) => T.cpF && q ? (T.cpF === 'all' ? compsOf(i).filter(x => x.status !== '취소') : filtered(i)).filter(x => COMP.hit(x, q)).sort((a, b) => (COMP.endOf(a) < COMP.today()) - (COMP.endOf(b) < COMP.today()) || a.start.localeCompare(b.start)) : [];
+    T.cpBadge = i => {
+      const on = page === 1 && !stack.length, x = on ? found(i, q)[0] || filtered(i)[0] : COMP.next(compsOf(i)); if (!x) return '';
+      return '<span class=cpB>' + TROPHY + '<b>' + (COMP.dday(x) && x.status === '예정' ? COMP.dday(x) : COMP.state(x)) + '</b><span>· ' + esc(x.name) + '</span></span>';
+    };
+    T.cpBase = list => !T.cpF ? list : list.filter(i => T.cpF === 'all' ? ath(i) : filtered(i).length);
+    T.cpHit = (i, q) => found(i, q).length > 0;
+    T.cpSort = list => !T.cpF || q ? list : list.slice().sort((a, b) => { const x = filtered(a)[0], y = filtered(b)[0]; return !x || !y ? !x - !y : T.cpF === 'miss' ? y.start.localeCompare(x.start) : x.start.localeCompare(y.start); });
+    T.cpSel = () => '<select class=cpSel aria-label="선수 시합 필터" onchange="TEAM.cpSet(this.value)">' + FILTERS.map(([v, l]) => '<option value="' + v + '"' + (v === T.cpF ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+    T.cpSet = v => { T.cpF = v; q = ''; draw(); };
+    T.cpNear = () => { consulting = 0; if (admin) ownerFilter = me(); go(1); T.cpSet('7'); };
+    T.cpHome = list => { const n = list.filter(i => COMP.within(compsOf(i), 7).length).length; return n ? '<button class=row onclick="TEAM.cpNear()"><span class="badge cpBg">' + TROPHY + '</span><span class=grow>7일 내 시합 예정</span>' + n + '명' + I(6) + '</button>' : ''; };
+
+    /* 회원 상세 > 시합 (세로 배치) */
+    const cut = x => [x.event, x.rival ? 'vs ' + x.rival : '', x.place].filter(Boolean).map(esc).join(' · ');
+    const ago = d => { const n = COMP.days(d, COMP.today()); return n === 0 ? '오늘' : n === 1 ? '어제' : n > 0 ? n + '일 전' : ''; };
+    const metrics = cid => {   // 최근 기록 그대로 (없으면 미기록), PC 와 같은 값
+      const L = (T.raw.checkins || []).filter(x => x.clientId === cid).sort((a, b) => b.date.localeCompare(a.date))[0], ps = (T.raw.pains || []).filter(p => p.clientId === cid), lastD = p => hist(p).pop().d;
+      const top = ps.filter(p => +p.vas > 0).sort((a, b) => b.vas - a.vas)[0], pd = top ? lastD(top) : ps.map(lastD).sort().pop() || '';
+      const cell = (l, v, d) => '<div><span>' + l + '</span>' + (v == null || v === '' ? '<b class=z>미기록</b>' : '<b>' + v + (typeof v === 'number' ? '<small>/10</small>' : '') + '</b>') + '<em>' + (d ? md(d) + ' 기록<br>' + ago(d) : '&nbsp;') + '</em></div>';
+      return '<div class=cpM>' + cell('수면의 질', L ? L.sleep : null, L && L.sleep != null ? L.date : '') + cell('근육 피로도', L ? L.fatigue : null, L && L.fatigue != null ? L.date : '') + cell(top ? '통증 · ' + esc(labelOf(top.regionId)) : '통증', top ? +top.vas : ps.length ? '없음' : null, pd) + '</div>';
+    };
+    const oldBtn = cid => OLD[cid] === 'busy' ? '<p class=muted>불러오는 중이에요…</p>' : OLD[cid] ? '' : bt('90일 지난 기록 불러오기', "TEAM.cpOld('" + cid + "')");
+    const line = (x, left, more) => '<button type=button class=cpR onclick="TEAM.cpView(\'' + x._id + '\')">' + left + '<span class=grow><b>' + esc(x.name) + '</b><small>' + COMP.range(x) + (cut(x) ? ' · ' + cut(x) : '') + '</small>' + (more || '') + '</span>' + (left.includes('cpC') ? '' : major(x)) + I(6) + '</button>';
+    W.compTab = () => {
+      const cid = cidOf(u), L = compsOf(u), up = COMP.upcoming(L), past = COMP.past(L), x = up[0];
+      const ns = rows('notes', cid).filter(n => n.match || n.cat === '시합·일정').sort((a, b) => b.date.localeCompare(a.date));
+      const main = x ? '<div class=cpMain><div class=cpH><span class=cpD>' + TROPHY + COMP.dday(x) + '</span>' + major(x) + chip(x) + '</div><h3>' + esc(x.name) + '</h3><p>' + COMP.range(x) + '</p>' + (cut(x) ? '<p class=muted>' + cut(x) + '</p>' : '') + metrics(cid) +
+        '<small>시합 전 관리 메모</small><p class="keep' + (x.prep ? '' : ' muted') + '">' + (x.prep ? esc(x.prep) : '미기록') + '</p>' + bt('상세 · 수정', "TEAM.cpView('" + x._id + "')", 'mini cpWide') + '</div>' : '<p class=muted>예정된 시합이 없어요.</p>';
+      return title('다가오는 시합', bt('+ 시합 추가', 'TEAM.cpForm()', 'mini hot')) + box(main + (up.length > 1 ? '<h4 class=cpS>이후 예정</h4>' + up.slice(1).map(y => line(y, '<b class=cpDD>' + COMP.dday(y) + '</b>')).join('') : '')) +
+        title('지난 시합', '<small>' + past.length + '건</small>') + box(past.map(y => { const r = y.result; return line(y, chip(y), (r && r.outcome ? '<span class=cpO>' + esc(r.outcome) + '</span>' : '') + (r && r.memo ? '<span class=cpO2>' + esc(r.memo) + '</span>' : '')) + (COMP.state(y) === '결과 미기록' ? bt('결과 기록', "TEAM.cpResult('" + y._id + "')", 'mini cpWide') : ''); }).join('') || '<p class=muted>지난 시합이 없어요.</p>') +
+        title('특이사항에 적은 시합 기록', '<small>' + ns.length + '건</small>') + box((ns.map(n => { const reg = L.find(y => y.noteId === n._id); return '<div class=entry><div class=line><b class=grow>' + md(n.date) + (n.matchTitle ? ' · ' + esc(n.matchTitle) : '') + '</b>' + (reg ? bt('등록한 시합', "TEAM.cpView('" + reg._id + "')") : bt('시합으로 등록', "TEAM.cpForm('',{note:'" + n._id + "'})")) + '</div>' + (n.text ? '<p class=keep>' + esc(n.text) + '</p>' : '') + '</div>'; }).join('') || '<p class=muted>최근 90일 안에 적은 기록이 없어요.</p>') + oldBtn(cid));
+    };
+    T.cpOld = async (cid, id) => {   // 누를 때만 그 회원 것 한 번. id 가 있으면 열려 있는 결과·상세 화면도 다시
+      if (OLD[cid]) return; OLD[cid] = 'busy';
+      try { const d = (await rpc({ op: 'tmember', clientId: cid })).data || {}; OLD[cid] = { notes: d.notes || [], checkins: d.checkins || [], pains: d.pains || [] }; } catch (e) { delete OLD[cid]; alert(errMsg(e)); }
+      draw(); if (id && sheet.open) { const f = $('#cpF'), v = f && read(f); f ? T.cpResult(id, v) : T.cpView(id); }
+    };
+    const pf = W.profile;
+    W.profile = i => { if (t === 5 && !ath(i)) t = 1; const x = COMP.next(compsOf(i)), h = pf(i); return x ? h.replace('</small></div>', () => '</small><button type=button class=cpHd onclick="tab(5)">' + T.cpBadge(i) + '</button></div>') : h; };
+
+    /* 등록·수정 / 상세 / 결과·취소 */
+    const inp = (l, n, v, x) => '<label>' + l + (x && x.rows ? '<textarea name=' + n + ' rows=' + x.rows + ' maxlength=' + x.max + '>' + esc(v || '') + '</textarea>' : '<input name=' + n + ' type=' + (x && x.type || 'text') + ' maxlength=' + (x && x.max || 80) + ' placeholder="' + esc(x && x.ph || '') + '" value="' + esc(v || '') + '">') + '</label>';
+    const err = m => { const e = $('#cpErr'); if (e) { e.textContent = m; e.scrollIntoView({ block: 'nearest' }); } };
+    const read = f => { const F = new FormData(f), o = Object.fromEntries(F); o.pains = F.getAll('pain'); return o; };
+    T.cpForm = (id, o) => {
+      const x = id ? byId(id) : null, cid = x ? x.clientId : cidOf(u), i = idxOf(cid), n = o && o.note ? rows('notes', cid).find(y => y._id === o.note) : null; if (!ath(i)) return;
+      const v = x || { name: n && n.matchTitle || '', start: n ? n.date : COMP.today(), event: people[i].goal || '', level: '일반 시합' };   // 특이사항에서는 날짜·적어 둔 대회명만 채워요 (본문은 해석하지 않아요)
+      T.cpS = { id: x ? x._id : COMP.newId(), cid, rev: x ? x.rev : 0, isNew: !x, noteId: n ? n._id : '' };
+      panel(x ? '시합 수정' : '시합 등록', '<form id=cpF novalidate onsubmit="event.preventDefault();TEAM.cpSave(this)"><small>' + esc(names[i]) + '</small>' + inp('대회명 *', 'name', v.name, { ph: '예: 동계 테니스 대회' }) +
+        '<div class=pair>' + inp('시작일 *', 'start', v.start, { type: 'date' }) + inp('종료일 (선택)', 'end', v.end && v.end !== v.start ? v.end : '', { type: 'date' }) + '</div><div class=pair>' + inp('종목·부문', 'event', v.event) + inp('상대 선수·팀', 'rival', v.rival) + '</div>' + inp('장소', 'place', v.place) +
+        '<fieldset class=pick role=radiogroup><legend>대회 중요도</legend>' + ['일반 시합', '주요 시합'].map(l => '<label><input type=radio name=level value="' + l + '"' + (l === v.level ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</fieldset>' +
+        inp('시합 전 관리 메모 · 코치만 봐요', 'prep', v.prep, { rows: 3, max: 1000 }) + '<div class=warn role=alert id=cpErr></div><button class=btn>' + (x ? '수정 저장' : '시합 등록') + '</button></form>');
+    };
+    const send = async (req, msg, done) => {
+      const S = T.cpS; if (!S || T.cpBusy) return; T.cpBusy = true; err('');
+      sheet.querySelectorAll('button.btn').forEach(b => { b.disabled = true; });
+      try { await teamOp(Object.assign({ op: 'tcomp', id: S.id, clientId: S.cid, rev: S.rev }, req)); await reload(); toast(msg); done(); }
+      catch (e) {
+        if (e.message === 'BAD_PASS') return;
+        if (e.message === 'CHANGED') { await reload(); const x = byId(S.id), l = x && (x.log || []).slice(-1)[0]; if (x) S.rev = x.rev; err(COMP.ERR.CHANGED + (l ? ' (' + (l.byName || '') + ' ' + l.act + ((l.changes || []).length ? ': ' + l.changes.map(c => c[0] + ' ' + (c[2] || '없음')).join(', ') : '') + ')' : '')); }
+        else err(COMP.ERR[e.message] || errMsg(e));
+      } finally { T.cpBusy = false; sheet.querySelectorAll('button.btn').forEach(b => { b.disabled = false; }); }
+    };
+    T.cpSave = f => {
+      const S = T.cpS, r = read(f); delete r.pains;
+      if (!r.name.trim()) return err(COMP.ERR.NO_NAME); if (!r.start) return err('시작일을 골라 주세요.'); if (r.end && r.end < r.start) return err('종료일이 시작일보다 빨라요.');
+      return send({ act: 'save', rec: r, noteId: S.noteId || undefined }, S.isNew ? '시합을 등록했어요' : '시합을 수정했어요', () => S.isNew ? sheet.close() : T.cpView(S.id));
+    };
+    const conds = x => rows('checkins', x.clientId).filter(c => c.date >= x.start && c.date <= COMP.today()).sort((a, b) => a.date.localeCompare(b.date));
+    const pains = x => rows('pains', x.clientId).flatMap(p => hist(p).filter(h => h.v >= 1 && h.d >= x.start && h.d <= COMP.today()).map(h => ({ k: h.d + '|' + p.regionId, d: h.d, r: p.regionId, v: h.v }))).sort((a, b) => a.d.localeCompare(b.d));
+    const cTxt = c => '수면 ' + (c.sleep ?? '-') + ' · 피로 ' + (c.fatigue ?? '-') + ' · 스트레스 ' + (c.stress ?? '-'), aged = x => COMP.days(x.start, COMP.today()) > 85;
+    const oldIn = x => aged(x) && !OLD[x.clientId] ? bt('90일 지난 기록 불러오기', "TEAM.cpOld('" + x.clientId + "','" + x._id + "')") : '';
+    T.cpResult = (id, keep) => {
+      const x = byId(id); if (!x) return; const r = x.result || {}, cs = conds(x), ps = pains(x), after = cs.find(c => c.date >= COMP.endOf(x));
+      const v = keep || { outcome: r.outcome, memo: r.memo, plan: r.plan, cond: x.result ? r.cond || '' : after ? after.date : '', pains: (r.pains || []).map(p => p.d + '|' + p.r) }, known = new Set(ps.map(p => p.k));
+      if (!keep || !T.cpS || T.cpS.id !== id) T.cpS = { id, cid: x.clientId, rev: x.rev };
+      const pk = v.pains.filter(k => !known.has(k)).map(k => ({ k, d: k.split('|')[0], r: k.split('|')[1], v: '' })).concat(ps);
+      panel(x.status === '완료' ? '결과 수정' : '결과 기록', '<form id=cpF novalidate onsubmit="event.preventDefault();TEAM.cpDone(this)"><small>' + esc(x.name) + ' · ' + COMP.range(x) + '</small>' + inp('경기 결과', 'outcome', v.outcome, { max: 200, ph: '순위, 승패, 스코어 등' }) +
+        '<label>경기 후 컨디션 (기존 기록 연결)<select name=cond><option value="">연결 안 함</option>' + (v.cond && !cs.some(c => c.date === v.cond) ? '<option selected value="' + esc(v.cond) + '">' + md(v.cond) + ' 기록</option>' : '') + cs.map(c => '<option value="' + c.date + '"' + (c.date === v.cond ? ' selected' : '') + '>' + md(c.date) + ' · ' + cTxt(c) + '</option>').join('') + '</select></label>' +
+        '<fieldset class=cpK><legend>통증·불편 사항 (기존 기록 연결)</legend>' + (pk.map(p => '<label><input type=checkbox name=pain value="' + esc(p.k) + '"' + (v.pains.includes(p.k) ? ' checked' : '') + '><span>' + md(p.d) + ' ' + esc(labelOf(p.r)) + (p.v ? ' ' + p.v + '점' : '') + '</span></label>').join('') || '<small>시합 시작일 뒤에 적은 통증 기록이 없어요.</small>') + '</fieldset>' + oldIn(x) +
+        inp('경기 복기', 'memo', v.memo, { rows: 4, max: 2000 }) + inp('이후 트레이닝 관리 방향', 'plan', v.plan, { rows: 3, max: 1000 }) + '<div class=warn role=alert id=cpErr></div><button class=btn>' + (x.status === '완료' ? '수정 저장' : '저장하고 완료') + '</button></form>');
+    };
+    T.cpDone = f => { const r = read(f), id = T.cpS.id; return send({ act: 'result', result: { outcome: r.outcome, memo: r.memo, plan: r.plan, cond: r.cond, pains: r.pains.map(k => ({ d: k.split('|')[0], r: k.split('|')[1] })) } }, '결과를 저장했어요', () => T.cpView(id)); };
+    T.cpView = id => {
+      const x = byId(id); if (!x) return; const i = idxOf(x.clientId), r = x.result, dl = a => '<dl class=cpL>' + a.map(([l, v]) => v ? '<dt>' + l + '</dt><dd>' + v + '</dd>' : '').join('') + '</dl>', keep = s => s ? '<span class=keep>' + esc(s) + '</span>' : '';
+      const ck = r && r.cond ? conds(x).find(c => c.date === r.cond) : null, pk = r ? pains(x) : [], when = s => { const k = new Date(Date.parse(s) + 9 * 3600e3).toISOString(); return k.slice(0, 10).replace(/-/g, '.') + ' ' + k.slice(11, 16); };
+      T.cpS = { id, cid: x.clientId, rev: x.rev };
+      panel(esc(x.name), '<div class=cpH>' + (x.status === '예정' && COMP.dday(x) ? '<span class=cpD>' + TROPHY + COMP.dday(x) + '</span>' : '') + major(x) + chip(x) + '</div>' +
+        dl([['선수', '<button type=button class=cpGo onclick="TEAM.cpGo(\'' + x.clientId + '\')">' + esc(names[i]) + ' 〉</button>'], ['일정', COMP.range(x)], ['종목·부문', esc(x.event || '')], ['상대', esc(x.rival || '')], ['장소', esc(x.place || '')], ['시합 전 메모', keep(x.prep)], ['취소 사유', x.status === '취소' ? esc(x.cancelWhy || '') : '']]) +
+        (r ? '<h4 class=cpS>결과 · 복기</h4>' + dl([['경기 결과', esc(r.outcome || '')], ['경기 후 컨디션', r.cond ? md(r.cond) + ' · ' + (ck ? cTxt(ck) : '기록을 불러오지 않았거나 지워졌어요') : ''], ['통증·불편', (r.pains || []).map(p => { const y = pk.find(z => z.k === p.d + '|' + p.r); return md(p.d) + ' ' + esc(labelOf(p.r)) + (y ? ' ' + y.v + '점' : ''); }).join(', ')], ['경기 복기', keep(r.memo)], ['이후 방향', keep(r.plan)]]) + (r.cond || (r.pains || []).length ? oldIn(x) : '') : '') +
+        fold('변경 이력 ' + (x.log || []).length + '건', (x.log || []).slice().reverse().map(l => '<div class=entry><b>' + esc(l.act) + '</b> <small>' + esc(l.byName || '') + ' · ' + when(l.at) + (l.why ? ' · ' + esc(l.why) : '') + '</small>' + (l.changes || []).map(c => '<br><small>' + esc(c[0]) + ': ' + esc(c[1] || '없음') + ' → ' + esc(c[2] || '없음') + '</small>').join('') + '</div>').join('')) +
+        '<div class=warn role=alert id=cpErr></div>' + (x.status !== '취소' && x.start <= COMP.today() ? bt(x.status === '완료' ? '결과 수정' : '결과 기록', "TEAM.cpResult('" + id + "')", 'btn svHot') : '') + '<div class=pair>' + bt('수정', "TEAM.cpForm('" + id + "')", 'btn') + (x.status === '취소' ? bt('예정으로 되돌리기', 'TEAM.cpStatus()', 'btn') : bt('시합 취소', "TEAM.cpCancel('" + id + "')", 'btn cancelBooking')) + '</div>');
+    };
+    T.cpCancel = id => { const x = byId(id); if (x) panel('시합 취소', '<form id=cpF onsubmit="event.preventDefault();TEAM.cpStatus(this)"><small>' + esc(x.name) + ' · ' + COMP.range(x) + '</small>' + inp('취소 사유 (선택)', 'why', '', { max: 200 }) + '<div class=warn role=alert id=cpErr></div><button class="btn cancelBooking">시합 취소</button>' + bt('그대로 두기', "TEAM.cpView('" + id + "')", 'btn') + '</form>'); };
+    T.cpStatus = f => { const id = T.cpS.id; return send(f ? { act: 'status', status: '취소', why: read(f).why } : { act: 'status', status: '예정' }, f ? '시합을 취소했어요' : '예정으로 되돌렸어요', () => T.cpView(id)); };
+    T.cpGo = cid => { sheet.close(); go(1); openMember(idxOf(cid)); tab(5); };
+
+    /* 스케줄: 날짜 아래 마커 + 그날 시합 카드. 받은 데이터(대표 전체, 강사 담당 선수) 중 보고 있는 강사 것만 */
+    const day = (d, cs) => COMP.on(all(), d).filter(x => { const i = idxOf(x.clientId); return ath(i) && cs.includes(own(i)); });
+    T.cpMark = (d, cs) => { const n = day(d, cs).length; return n ? '<span class=cpDot aria-label="시합 ' + n + '건">' + TROPHY + (n > 1 ? n : '') + '</span>' : ''; };
+    T.cpDay = (d, cs) => { const l = day(d, cs); return l.length ? '<div class=cpDay>' + l.map(x => '<button type=button class=cpCard onclick="TEAM.cpView(\'' + x._id + '\')">' + TROPHY + '<span class=grow><b>' + esc(x.name) + '</b><small>' + esc(names[idxOf(x.clientId)]) + (x.place ? ' · ' + esc(x.place) : '') + '</small></span>' + (COMP.state(x) === '예정' ? '<span class="cpC cp-now">' + COMP.dday(x) + '</span>' : chip(x)) + '</button>').join('') + '</div>' : ''; };
+
+    /* 임박 안내: 작성 중인 수업·훈련 날짜 기준 D-7 ~ D-1 (예약 추가·수정, 수업일지, 과제) */
+    const guide = (i, d) => ath(i) && /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? COMP.soon(compsOf(i), d).map(x => '<div class=cpG>' + TROPHY + '<span>시합 <b>' + COMP.dday(x, d) + '</b> · ' + esc(x.name) + '</span></div>').join('') : '';
+    const live = () => document.querySelectorAll('[data-cpg]').forEach(el => {
+      const f = el.closest('form'); if (!f) return; const a = f.elements, k = el.dataset.cpg, tp = k === 'book' ? (f.querySelector('input[name=type]:checked') || {}).value : '';
+      const i = k !== 'book' ? u : tp === '개인일정' || !a.member || a.member.value === '' ? -1 : Number(a.member.value), td = COMP.today(); let d = a.d ? a.d.value : '';
+      if (k === 'a' && d < td) d = td;   // 이미 시작한 과제는 오늘(다음 훈련)부터
+      const h = guide(i, d); if (el.innerHTML !== h) el.innerHTML = h;
+    });
+    T.cpLive = live;
+    ['input', 'change'].forEach(e => document.addEventListener(e, () => setTimeout(live, 0)));
+    const fl = W.fields;
+    W.fields = z => { const h = fl(z); if ((z !== 'l' && z !== 'a') || !ath(u)) return h; setTimeout(live, 0); return h.replace(/<form onsubmit="saveForm\(event\)">/, s => s + '<div data-cpg=' + z + '></div>'); };
+    const bk = W.booking;
+    W.booking = (id = 0) => { bk(id); const f = sheet.querySelector('form'), d = f && f.elements.d, l = d && d.closest('label'); if (l) { l.insertAdjacentHTML('afterend', '<div data-cpg=book></div>'); live(); } };
+
+    if (!document.getElementById('teamComp')) document.head.insertAdjacentHTML('beforeend', '<style id=teamComp>' +
+      '.cpI{width:14px;height:14px;flex:none}.cpB{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;box-sizing:border-box;padding:3px 8px 3px 6px;border-radius:9px;background:#efeeeb;color:#4a4843;font-size:12px;font-weight:500;line-height:1.4;white-space:nowrap}.cpB b{flex:none;font-weight:600}.cpB>span{min-width:0;overflow:hidden;text-overflow:ellipsis}' +
+      '.roster .memberDetailsLine .cpB{flex:none;max-width:calc(100% - 50px)}.person .grow>.cpB,.row .grow>.cpB{margin-left:6px;max-width:62%;vertical-align:middle}.cpHd{display:block;max-width:100%;margin-top:7px;min-height:0;text-align:left}.cpHd .cpB{padding:5px 10px 5px 8px;font-size:13px}.cpBg{background:#efeeeb!important;color:#4a4843}.cpBg svg{width:18px;height:18px}' +
+      '#app select.cpSel{display:block;width:auto!important;height:40px!important;min-height:40px!important;margin:0 0 12px!important;padding:8px 34px 8px 13px!important;font-size:14px!important}' +
+      '.cpC{flex:none;display:inline-block;font-size:12px;font-weight:500;line-height:1;padding:5px 8px;border-radius:9px;white-space:nowrap}.cp-plan{background:#efeeeb;color:#4a4843}.cp-now{background:#dedcd6;color:#2f2d2a}.cp-done{background:#e4f4ea;color:#2b7450}.cp-miss{background:#fdf0d6;color:#8a5a0c}.cp-off{background:#f1f1f0;color:#7d7a73}.cp-major{background:#fff;color:#3a3834;box-shadow:inset 0 0 0 1px #c9c6be}' +
+      '.cpMain{background:#f6f5f2;border-radius:16px;padding:15px}.cpMain h3{font-size:18px;font-weight:650;margin:10px 0 2px;overflow-wrap:anywhere}.cpMain p{margin:2px 0;overflow-wrap:anywhere}.cpMain>small{color:#77736a}.cpH{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.cpD{display:inline-flex;align-items:center;gap:6px;font-size:20px;font-weight:700;margin-right:4px}.cpD svg{width:20px;height:20px}' +
+      '.cpM{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:13px 0}.cpM>div{background:#fff;border-radius:12px;padding:10px 9px;min-width:0}.cpM span{display:block;font-size:12px;color:#77736a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpM b{display:block;font-size:21px;font-weight:700;line-height:30px}.cpM b small{font-size:12px;font-weight:400;color:#77736a}.cpM b.z{font-size:14px;font-weight:500;color:#8d897f}.cpM em{display:block;font-style:normal;font-size:11.5px;line-height:1.45;color:#85817a}' +
+      '.cpWide{display:block;width:100%;margin-top:12px;min-height:44px}.cpMain .cpWide{background:#fff;border:1px solid #e2dfd8}.cpS{font-size:14px;font-weight:600;color:#5f5b53;margin:18px 0 4px}.cpR{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;text-align:left;min-width:0}.cpR+.cpR,.cpWide+.cpR{border-top:1px solid #eeece6}.cpR+.cpWide{margin:0 0 12px}.cpR .grow{min-width:0}.cpR .grow>*{display:block;overflow-wrap:anywhere}.cpR .grow b{font-weight:600}.cpR .grow small{color:#77736a;margin-top:3px;line-height:1.45}.cpR>svg{flex:none;width:18px;height:18px;color:#aaa69c}.cpDD{flex:none;min-width:44px;font-weight:600}.cpO{margin-top:4px;font-size:14px}.cpR .grow .cpO2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;color:#5f5b53;margin-top:2px}' +
+      '.cpL{display:grid;grid-template-columns:86px minmax(0,1fr);gap:9px 10px;margin:14px 0 0;font-size:14.5px}.cpL dt{color:#77736a}.cpL dd{margin:0;overflow-wrap:anywhere}.cpL:empty{display:none}.cpGo{font-weight:600;text-decoration:underline;text-underline-offset:3px}#sheet .cpH{margin-top:8px}#sheet details{margin-top:16px}.cpK{border:0;margin:14px 0 0;padding:0;display:grid;gap:4px}.cpK legend{font-weight:600;padding:0 0 4px}#sheet .cpK legend{color:#5f5b53;font-size:14px}#sheet .cpK label{display:flex;align-items:center;gap:9px;margin:0;min-height:36px;font-weight:400}.cpK input{width:20px;height:20px;margin:0;flex:none}' +
+      '.svD{align-content:start}.svDayH{flex-wrap:wrap}.cpDot{display:inline-flex;align-items:center;gap:1px;height:13px;margin-top:-1px;font-size:10.5px;font-weight:600;line-height:1;color:#5b5851}.cpDot svg{width:13px;height:13px}.cpDay{display:grid;gap:7px;margin:0 0 10px}.cpCard{display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;padding:12px 14px;border-radius:16px;background:#efeeeb;color:#2f2d2a;text-align:left;min-width:0}.cpCard>svg{width:19px;height:19px}.cpCard .grow{min-width:0}.cpCard .grow>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpCard b{font-size:15.5px;font-weight:600}.cpCard small{margin-top:3px;font-size:13px;color:#6a665e}.cpCard .cp-now{background:#fff}' +
+      '.cpG{display:flex;align-items:center;gap:8px;background:#f1f0ec;color:#3d3b37;border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:14px;line-height:1.4}.cpG svg{width:16px;height:16px}.cpG b{font-weight:600}.cpG span{min-width:0;overflow-wrap:anywhere}</style>');
   }
 
   /* ── 서버 데이터 → v37 구조 ── */
@@ -1113,11 +1289,11 @@
       const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
         '<div class=svWk>' + seq(7).map(j => {
           const d = add(chosen, j - off), dot = cs.some(c => dayOff(c, d)) ? 'off' : ((shared ? W.overlayRows(d) : bookings(d)).length || meetingRows(d).length) ? 'on' : '';
-          return '<button type=button data-d="' + d + '" class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i></button>';
+          return '<button type=button data-d="' + d + '" class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + '"' + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b><i class="' + dot + '"></i>' + T.cpMark(d, cs) + '</button>';
         }).join('') + '</div></section>';
       const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
       const dh = '<div class=svDayH><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
-      return '<div class=sv2>' + top + cal + dh + offNotice() + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
+      return '<div class=sv2>' + top + cal + dh + offNotice() + T.cpDay(chosen, cs) + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
     };
 
     /* [12-21 2차] 월별 현황 순서: 월 선택 → 요약(정산 인정) → 달력 → 이미지 저장·공유 → 회원별 수업 횟수 → 세전 급여·상세 → 정산 횟수 확인
@@ -1477,9 +1653,9 @@
     T.rem0 = W.payReminder; W.payReminder = () => '';   // 정산 마감 알림: schedUi 의 정산 연결이 서버 마감 상태로 다시 켜요
     W.stopActions = () => ''; W.dailyCard = () => '';
     // [12-21] 회원 상세 탭 순서: 트레이닝 · 컨디션 · 통증 · 과제 · 운동검사 (PC 와 같은 흐름). 내부 번호(t)는 그대로라 tab(1) 같은 바로가기는 그대로, 처음 열면 트레이닝
-    const TAB_ORD = [1, 0, 2, 4, 3], TAB_LBL = ['트레이닝', '컨디션', '통증', '과제', '운동검사'];
+    const TAB_ORD = [1, 0, 2, 4, 5, 3], TAB_LBL = ['트레이닝', '컨디션', '통증', '과제', '시합', '운동검사'];   // [12-22] 시합(5)은 선수 회원만
     const pf0 = W.profile;
-    W.profile = i => pf0(i).replace(/<div class="tabs ">(?:<button[^>]*onclick="tab\(\d\)"[^>]*>[^<]*<\/button>){5}<\/div>/, () => '<div class="tabs memberTabs">' + TAB_ORD.map((n, j) => bt(TAB_LBL[j], 'tab(' + n + ')', n === t ? 'sel' : '')).join('') + '</div>');
+    W.profile = i => pf0(i).replace(/<div class="tabs ">(?:<button[^>]*onclick="tab\(\d\)"[^>]*>[^<]*<\/button>){5}<\/div>/, () => '<div class="tabs memberTabs">' + TAB_ORD.map((n, j) => n === 5 && people[i].kind !== '선수' ? '' : bt(TAB_LBL[j], 'tab(' + n + ')', n === t ? 'sel' : '')).join('') + '</div>');
     const in0 = W.init;
     W.init = i => { in0(i); if (t === 0) t = 1; };
     W.nextCard = i => people[i] && people[i].prospect ? (people[i].history ? box(fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i))) : '') : box(row('다음 예약', '') + '<div class=next>' + upcoming(i) + '</div>' + (people[i] && people[i].history ? fold('상담 · 체험 PT 기록 ' + people[i].history.length + '건', timeline(i)) : ''));

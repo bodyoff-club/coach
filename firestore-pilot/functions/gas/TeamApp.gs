@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true, tmemo: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true, tmemo: true, tcomp: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -51,6 +51,7 @@ function teamOp_(req, who) {
       case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
       case 'tmemo': return memoOp_(req, who);
+      case 'tcomp': return compOp_(req, who);
       case 'tsched': return schedOp_(req, who);
     }
     throw new Error('BAD_OP');
@@ -1189,6 +1190,77 @@ function memoStamp_(ops, who) {
     else if (d.read === true && !m.read) { e.act = '확인'; e.memo = String(m.text || ''); }
     if (e.act) d.log = memoLog_(m, e);
   });
+}
+/* ── [12-22 진우님] 선수 시합 (comps 탭, 회원 기록) ───────────────────────────
+   시합 하나 = 문서 하나 { clientId, name, start, end, event, rival, place, level, prep, noteId, status, result, rev, createdAt/createdBy, updatedAt/updatedBy, log[] }.
+   · 저장은 tcomp 로만 (batch 로는 못 써요). 대표 = 전체, 강사 = 본인 담당 선수만 (lessonOwned_). 회원앱 응답에는 나가지 않아요
+   · 상태는 예정·완료·취소만 저장. '결과 미기록'·'시합 진행 중'·D-day 는 화면이 날짜로 계산하고, 날짜가 지나도 서버가 상태를 바꾸지 않아요
+   · 컨디션·통증은 복사하지 않고 연결(기록 날짜·부위)만 저장. 특이사항(notes)·예약·수강권·수업일지·정산 데이터는 읽지도 쓰지도 않아요 */
+const COMP_LEVELS_ = ['일반 시합', '주요 시합'], COMP_STATUS_ = ['예정', '완료', '취소'], COMP_MAX_DAYS_ = 60;
+const COMP_KEYS_ = [['name', '대회명', 80], ['start', '시작일', 10], ['end', '종료일', 10], ['event', '종목·부문', 80], ['rival', '상대', 80], ['place', '장소', 80], ['level', '중요도', 10], ['prep', '시합 전 관리 메모', 1000]];
+const COMP_RESULT_ = [['outcome', '경기 결과', 200], ['memo', '경기 복기', 2000], ['plan', '이후 트레이닝 방향', 1000]];
+function compText_(v, n) { const t = String(v == null ? '' : v).replace(/\r/g, '').trim(); if (t.length > n) throw new Error('TOO_LONG'); return t; }
+function compClean_(rec) {
+  rec = rec || {}; const o = {};
+  COMP_KEYS_.forEach(function (k) { o[k[0]] = compText_(rec[k[0]], k[2]); });
+  if (!o.name) throw new Error('NO_NAME');
+  if (!o.end) o.end = o.start;   // 종료일을 비우면 하루 일정
+  const real = function (d) { return isDate_(d) && addDay_(d, 0) === d; };   // 2월 31일 같은 없는 날짜 막기
+  if (!real(o.start) || !real(o.end) || o.end < o.start || o.end > addDay_(o.start, COMP_MAX_DAYS_)) throw new Error('BAD_DATE');
+  if (!o.level) o.level = COMP_LEVELS_[0];
+  if (COMP_LEVELS_.indexOf(o.level) < 0) throw new Error('BAD_VALUE');
+  return o;
+}
+function compResult_(r, start) {
+  r = r || {}; const o = {};
+  COMP_RESULT_.forEach(function (k) { o[k[0]] = compText_(r[k[0]], k[2]); });
+  const day = function (d) { if (!isDate_(d) || d < start || d > today_()) throw new Error('BAD_LINK'); return String(d); };   // 연결 = 시합 시작일부터 오늘까지의 기록
+  o.cond = r.cond ? day(r.cond) : '';
+  if (r.pains != null && !Array.isArray(r.pains)) throw new Error('BAD_LINK');
+  const seen = {}; o.pains = [];
+  (r.pains || []).slice(0, 20).forEach(function (x) { const p = { r: String((x && x.r) || ''), d: day(x && x.d) }; if (PAIN_IDS.indexOf(p.r) < 0) throw new Error('BAD_LINK'); if (!seen[p.r + p.d]) { seen[p.r + p.d] = 1; o.pains.push(p); } });
+  return o;
+}
+function compShow_(v) { return Array.isArray(v) ? v.map(function (x) { return x.d + ' ' + x.r; }).join(', ') : String(v == null ? '' : v); }
+function compDiff_(a, b, keys) { const out = []; keys.forEach(function (k) { const x = compShow_(a && a[k[0]]), y = compShow_(b && b[k[0]]); if (x !== y) out.push([k[1], x, y]); }); return out; }
+function compOp_(req, who) {
+  const act = String(req.act || ''), id = String(req.id || ''), cid = String(req.clientId || '');
+  if (['save', 'result', 'status'].indexOf(act) < 0) throw new Error('BAD_OP');
+  if (!/^cp[A-Za-z0-9]{6,40}$/.test(id)) throw new Error('BAD_REQ');   // 화면이 만든 고유 ID → 두 번 눌러도 한 건
+  const c = lessonOwned_(cid, who), prev = crow_('comps').filter(function (x) { return x._id === id; })[0] || null;
+  if (prev && prev.clientId !== cid) throw new Error('FORBIDDEN');
+  if (!prev && act !== 'save') throw new Error('NOT_FOUND');
+  if (['웰니스러버', '일반'].indexOf(String(c.type || '')) >= 0) throw new Error('NOT_ATHLETE');
+  if (!prev && Number(req.rev)) throw new Error('NOT_FOUND');
+  if (prev && act === 'save' && !Number(req.rev)) return { ok: true, id: id, rev: prev.rev, dup: true };   // 같은 등록이 두 번 온 것 (재전송)
+  if (prev && Number(req.rev) !== Number(prev.rev)) throw new Error('CHANGED');          // 다른 기기에서 먼저 바꿈 → 덮어쓰지 않아요
+  const now = new Date().toISOString(), by = who.slot, byName = staffRow_(who.slot).alias, e = { at: now, by: by, byName: byName };
+  const o = prev ? Object.assign({}, prev) : { clientId: cid, status: COMP_STATUS_[0], createdAt: now, createdBy: by, createdByName: byName, log: [] }; delete o._id;
+  if (act === 'save') {
+    const n = compClean_(req.rec); e.act = prev ? '수정' : '등록';
+    if (o.status === '완료' && n.start > today_()) throw new Error('NOT_STARTED');
+    if (o.result && [o.result.cond].concat((o.result.pains || []).map(function (x) { return x.d; })).some(function (d) { return d && d < n.start; })) throw new Error('LINK_BEFORE');   // 연결한 기록보다 뒤로는 못 옮겨요
+    if (prev) { e.changes = compDiff_(prev, n, COMP_KEYS_); if (!e.changes.length) return { ok: true, id: id, rev: prev.rev, same: true }; }
+    else if (/^[^\s]{1,120}$/.test(String(req.noteId || ''))) o.noteId = String(req.noteId);   // 예전 특이사항 기록에서 등록했을 때 (원문은 그대로)
+    Object.assign(o, n);
+  } else if (act === 'result') {
+    if (o.status === '취소') throw new Error('CANCELED');
+    if (o.start > today_()) throw new Error('NOT_STARTED');
+    const n = compResult_(req.result, o.start); e.act = o.status === '완료' ? '결과 수정' : '완료';
+    e.changes = compDiff_(o.result, n, COMP_RESULT_.concat([['cond', '경기 후 컨디션 연결'], ['pains', '통증 연결']]));
+    if (o.status === '완료' && !e.changes.length) return { ok: true, id: id, rev: prev.rev, same: true };
+    o.result = n; o.status = '완료';
+  } else {
+    const to = String(req.status || ''); if (to !== '예정' && to !== '취소') throw new Error('BAD_VALUE');   // 완료는 결과 기록(result)으로만
+    if (to === o.status) return { ok: true, id: id, rev: prev.rev, same: true };
+    e.act = to === '취소' ? '취소' : '예정으로 되돌림'; e.changes = [['상태', o.status, to]]; const why = compText_(req.why, 200); if (why) e.why = why;
+    o.status = to; if (to === '취소') o.cancelWhy = why; else delete o.cancelWhy;   // 결과·복기는 지우지 않아요
+  }
+  o.rev = (Number(prev && prev.rev) || 0) + 1; o.updatedAt = now; o.updatedBy = by; o.updatedByName = byName;
+  o.log = (Array.isArray(o.log) ? o.log : []).concat([e]);
+  if (JSON.stringify(o).length > MAX_JSON * 4) throw new Error('TOO_BIG');
+  teamSave_('comps', id, o);
+  return { ok: true, id: id, rev: o.rev };
 }
 function lessonAnswer_(req, who) {   // 담당 강사·대표가 문의에 답변 (확인 기록은 그대로)
   const id = String(req.id || ''), qid = String(req.qid || ''), text = String(req.text || '').trim().slice(0, 500);
