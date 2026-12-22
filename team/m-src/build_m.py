@@ -131,10 +131,11 @@ js = sub1("todo.length+'명'+I(6)+'</button></div>'+passNotices()", "todo.length
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 
-title = 'BODY OFF TEAM' + (' · 테스트' if env == 'test' else '')
+# [12-22 진우님] 홈 화면·즐겨찾기 이름 = 한글 '바디오프팀' (PC 와 같게)
+title = '바디오프팀' + (' · 테스트' if env == 'test' else '')
 head = head.replace('BODY OFF TEAM · 강사용 시안', 'BODY OFF TEAM · 강사용').replace('회원 수강권, 수업일지, 스케줄과 정산을 샘플 데이터로 체험해 보세요.', '바디오프짐 강사용 앱')
 head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head, count=1, flags=re.S) if '<title>' in head else head
-ICON_LINKS = '<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="BODY OFF TEAM"><meta name="apple-mobile-web-app-capable" content="yes">'
+ICON_LINKS = '<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="바디오프팀"><meta name="apple-mobile-web-app-capable" content="yes">'
 head = head.replace('<title>', ICON_LINKS + '<title>', 1)
 # [12-18] 상단 상태바 색 = 앱 맨 위 배경색 (theme-color·홈 화면 앱). 팝업·전체 화면일 때는 team.js 가 바꿔요
 head = sub1('<meta name=theme-color content="#ffffff">', '<meta name=theme-color content="#fcf9ef">', head)
@@ -146,7 +147,7 @@ out_dir.mkdir(parents=True, exist_ok=True)
 import json, shutil
 for f in ['icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']:   # 홈 화면 아이콘 = 바디오프짐 B 로고
     shutil.copyfile(HERE.parent / 'icons' / f, out_dir / f)
-(out_dir / 'manifest.webmanifest').write_text(json.dumps({'name': 'BODY OFF TEAM', 'short_name': 'BODY OFF TEAM', 'lang': 'ko', 'id': './', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#000000', 'theme_color': '#fcf9ef',
+(out_dir / 'manifest.webmanifest').write_text(json.dumps({'name': '바디오프팀', 'short_name': '바디오프팀', 'lang': 'ko', 'id': './', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#000000', 'theme_color': '#fcf9ef',
     'icons': [{'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'}, {'src': 'maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}, ensure_ascii=False, indent=1), encoding='utf-8')
 (out_dir / 'team.js').write_text((HERE / 'team.js').read_text(encoding='utf-8'), encoding='utf-8')
 # 운동 라이브러리 기본 운동 (PC 코치 대시보드 BASE_EX·BASE_DOSE 그대로) → 과제 작성 때 검색·선택하면 이름·하는 방법·느낌·중단 기준·권장 횟수를 불러와요
