@@ -72,6 +72,14 @@ js = sub1("<p>내 스케줄 · 7일간 · 08:00–22:00<br>", "<p>내 스케줄 
 js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코치 전원 · 7일 · '+TEAM.hoursLabel()+'</p>", js)
 # [12-18 진우님] 회원관리 목록 제목: 위 담당 코치 칸에 이미 '대표 직속 21명'이 있으니 아래는 '회원 21명' (어느 강사를 골라도 같게)
 js = sub1("(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명'", "(admin?'회원 ':'내 회원 ')+base.length+'명'", js)
+# [12-22 진우님] 회원 목록 횟수 칩(고른 달 수업일지 수): 대표가 '전체 회원'을 볼 때만 '강사 이름 · N회', 강사 한 명을 골랐거나 강사 계정이면 'N회'만
+js = sub1("(admin?'<span class=ownerchip style=\"background:'+tints[own(i)]+'\">'+esc(crew[own(i)])+' · '+data[i]", "('<span class=ownerchip title=\"'+labelMonth()+' 수업\" style=\"'+(admin&&ownerFilter<0?'':'flex:none;')+'background:'+tints[own(i)]+'\">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i]", js)
+js = sub1(".length+'회</span>':'')+", ".length+'회</span>')+", js)
+# 강사도 횟수가 몇 월 것인지 보이게 월 이동 줄을 같이 보여 줘요
+js = sub1("(admin&&page===1&&!consulting?monthbar():'')", "(page===1&&!consulting?monthbar():'')", js)
+# 대표의 담당 코치 칸 처음 값 = 대표 (로그인 때는 team.js start). 강사 화면 미리보기에서 돌아올 때·권한 중지 뒤에도 대표부터
+js = sub1("admin=v;detail=-1;ownerFilter=-1;", "admin=v;detail=-1;ownerFilter=v?me():-1;", js)
+js = sub1("refreshNames();ownerFilter=-1;stack=[];draw();settings()}", "refreshNames();ownerFilter=me();stack=[];draw();settings()}", js)
 # [12-22 진우님] 메모·문의 탭: 문의(수업일지와 연결)와 메모를 따로, 미확인 배지 (team.js T.inboxPage)
 js = sub1("page===3?'<h1>회원 메모</h1>'+Object.keys(msgs).filter(i=>own(i)===me()).sort((a,b)=>!!answers[a]-!!answers[b]).map(memo).join(''):", "page===3?TEAM.inboxPage():", js)
 js = sub1("['홈','회원','수업기록','메모','스케줄'][n]+'</button>'", "['홈','회원','수업기록','메모·문의','스케줄'][n]+(n===3?TEAM.inbBadge():'')+'</button>'", js)

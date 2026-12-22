@@ -178,6 +178,7 @@
       started = true; overrides(); lessonUi(); schedUi(); compUi();
     }
     apply(all, team);
+    ownerFilter = admin ? me() : -1;   // [12-22 진우님] 대표는 회원 목록이 '전체 회원'이 아니라 대표 담당부터
     $('nav').hidden = false;
     go(0);
   }

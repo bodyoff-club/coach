@@ -86,3 +86,6 @@
 
 메모·문의 (12-22): `PROJ=demo-inb<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/inbox.js` (SHOT=폴더 면 화면 저장)
    PC 확인할 사항에서 문의/메모 따로 펼쳐 처리(메뉴 없음) · 모바일 탭 분리·필터 → 모바일 '확인' → PC 자동 반영 → PC 답장 → 모바일 자동 반영 → 이력에서 확인/답장 구분 → 회원이 고치면 다시 미확인 → 수강권·일지·정산 값 그대로
+
+모바일 회원 목록 횟수 칩 (12-22): `PROJ=demo-oc<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/m-owner-count.js` (SHOT=폴더 면 화면 저장)
+   대표 처음 값 = 대표 담당 · 전체 회원 = 강사 이름 · N회 · 강사 한 명/강사 계정 = N회만 · 강사 화면에도 월 이동 줄 (15항목)
