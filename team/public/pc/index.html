@@ -92,7 +92,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 .share { font-family: var(--font); font-size: 13px; min-height: 140px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 6px; z-index: 50; max-width: 90vw; }
 .muted { color: var(--muted); } .small { font-size: 12px; }
-.lib-g { margin-bottom: 14px; } .lib-i { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; } .lib-i .t { flex: 1; } .tordR.drag { background: #fff6cf; box-shadow: 0 2px 10px rgba(0,0,0,.12); border-radius: 10px; } .tordH { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: #a8a59c; padding: 4px 8px 12px 2px; line-height: 0; border-radius: 6px; } .tordH:hover { color: var(--ink); } .tordR.drag .tordH { cursor: grabbing; }
+.lib-g { margin-bottom: 14px; } .lib-i { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; } .lib-i .t { flex: 1; } .tordR.drag { background: #fff6cf; box-shadow: 0 2px 10px rgba(0,0,0,.12); border-radius: 10px; } .tordH { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: #a8a59c; padding: 4px 8px 12px 2px; line-height: 0; border-radius: 6px; } .tordH:hover { color: var(--ink); } .tordR.drag .tordH { cursor: grabbing; } .slotTbl .slotLab { white-space: nowrap; } .slotTbl .slotLab .tordH { display: inline-block; vertical-align: middle; padding: 4px 8px 4px 0; margin-left: -4px; } .slotTbl tbody.tordR.drag td { background: #fff6cf; } .slotTbl .gripSp { display: inline-block; width: 16px; }
 .paper-wrap { overflow-x: auto; padding-bottom: 6px; }
 .paper { background: #fff; color: #1d2b33; width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 30px; border: 1px solid #cfd8dc; border-radius: 4px; font-family: var(--font); line-height: 1.55; }
 .paper h1 { font-size: 22px; margin: 0 0 2px; color: #1f3864; text-align: center; }
@@ -5034,8 +5034,9 @@ function tOrdMove() {   // 끄는 줄은 그대로 두고 옆 줄을 옮겨요 (
   const g = tOrdDrag; if (!g) return;
   if (!g.row.isConnected) { const n = [...document.querySelectorAll('.tordR')].find(x => x.dataset.id === g.key); if (!n) { tOrdDrag = null; return; } g.row = n; n.classList.add('drag'); }   // 그 사이 화면이 다시 그려졌으면 이어서
   const r = g.row, mid = x => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; };
-  let p; while ((p = r.previousElementSibling) && g.y < mid(p)) r.after(p);
-  while ((p = r.nextElementSibling) && g.y > mid(p)) r.before(p);
+  const isR = x => x && x.classList.contains('tordR');   // 같은 묶음의 줄끼리만 (강사 설정 표의 대표·＋ 강사 추가 줄은 그대로)
+  let p; while (isR(p = r.previousElementSibling) && g.y < mid(p)) r.after(p);
+  while (isR(p = r.nextElementSibling) && g.y > mid(p)) r.before(p);
   tOrdNum(r.parentNode);
 }
 function tOrdScroll() {   // 화면 끝까지 끌면 천천히 스크롤
@@ -5050,17 +5051,19 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => { if (tOrdDrag && e.pointerId === tOrdDrag.id) { tOrdDrag.y = e.clientY; tOrdDrag.moved = true; tOrdMove(); } });
 const tOrdDrop = e => {
   if (!tOrdDrag || e.pointerId !== tOrdDrag.id) return;
-  const box = tOrdDrag.row.parentNode; tOrdDrag = null; pendingRender = false;
+  const box = tOrdDrag.row.parentNode; tOrdDrag = null; pendingRender = false; ordDropAt = Date.now();
   if (e.type === 'pointercancel' || !box) return renderAll();   // 끊기면 원래 순서로
-  tOrdSave([...box.querySelectorAll('.tordR')].map(x => x.dataset.id));
+  ordSave(box, [...box.querySelectorAll('.tordR')].map(x => x.dataset.id));
 };
+let ordDropAt = 0;   // 끌어 놓은 직후의 클릭(줄 펼치기)은 무시해요
+const ordSave = (box, ids) => box && box.dataset && box.dataset.ord === 'slots' ? slotOrdSave(ids) : tOrdSave(ids);   // [12-22] 강사 설정 순서도 같은 손잡이
 document.addEventListener('pointerup', tOrdDrop); document.addEventListener('pointercancel', tOrdDrop);
 document.addEventListener('keydown', e => {   // 키보드: 손잡이에서 위·아래 화살표
   const h = e.target.closest && e.target.closest('.tordH'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  e.preventDefault(); const row = h.closest('.tordR'), id = row.dataset.id, o = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling; if (!o) return;
+  e.preventDefault(); const row = h.closest('.tordR'), id = row.dataset.id, o = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling; if (!o || !o.classList.contains('tordR')) return;
   if (e.key === 'ArrowUp') row.after(o); else row.before(o);
   const back = () => { const n = [...document.querySelectorAll('.tordR')].find(x => x.dataset.id === id); if (n && (!document.activeElement || document.activeElement === document.body)) n.querySelector('.tordH').focus(); };   // 다시 그려도 손잡이 선택 유지
-  tOrdSave([...row.parentNode.querySelectorAll('.tordR')].map(x => x.dataset.id)).then(back); back();
+  ordSave(row.parentNode, [...row.parentNode.querySelectorAll('.tordR')].map(x => x.dataset.id)).then(back); back();
 });
 // 과제 세트: 한 날 기록(tlogs)의 setsDone = 끝낸 세트 수. setsDone이 없는 예전 기록은 전부 한 것으로 봐요. 세트 수를 나중에 바꿔도 그때그때 다시 계산해요.
 const taskSets = t => Math.max(1, Math.min(6, Math.round(+(t && t.sets)) || 1));
@@ -6771,6 +6774,7 @@ const slotState = x => x.stopped ? ['중지', 'muted'] : !x.on || !x.hasPass ? [
 function vStaffSet() {
   if (!SLOTS_UI) { if (!SLOT_LOADING) { SLOT_LOADING = true; rpc({ op: 'tslots' }).then(r => { SLOTS_UI = r.slots; }, () => { SLOTS_UI = []; }).finally(() => { SLOT_LOADING = false; renderAll(); }); } return '<div class="panel"><h3>강사 설정</h3><p class="muted">불러오는 중이에요…</p></div>'; }
   const nos = SLOTS_UI.map(x => Number((/^강사 (\d+)$/.exec(x.label) || [])[1]) || 0), next = Math.max(0, ...nos) + 1;
+  const nTeach = SLOTS_UI.filter(x => x.code !== 'admin').length;
   const rows = SLOTS_UI.map(x => {
     const [t, cls] = slotState(x), open = SLOT_OPEN === x.code;
     const body = !open ? '' : x.code === 'admin' ? `<tr><td colspan="5" style="background:#faf9f6">${slotColors('admin')}<p class="muted small" style="margin:8px 0 0">대표 이름·비밀번호는 위 '내 계정'에서 바꿔요.</p></td></tr>` : `<tr><td colspan="5" style="background:#faf9f6">${x.stopped ? '' : slotColors(x.code)}<div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end">
@@ -6778,15 +6782,32 @@ function vStaffSet() {
       <label>${x.hasPass ? '비밀번호 초기화 (임시 비밀번호)' : '임시 비밀번호 설정'}<input id="slPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small" data-act="slotReset" data-id="${esc(x.code)}">${x.hasPass ? '임시 비밀번호로 초기화' : '임시 비밀번호 설정'}</button></div></div>
       <p class="muted small">지금 비밀번호는 대표도 볼 수 없어요. 임시 비밀번호를 강사에게 직접 알려 주면, 강사가 첫 로그인 때 새 비밀번호로 바꿔요. 급여 설정은 '급여 정산' 탭에서 해요.</p>
       <div class="bar" style="margin:6px 0 0">${x.stopped ? `<button class="btn small primary" data-act="slotResume" data-id="${esc(x.code)}">다시 사용 (같은 강사)</button>` : `<button class="btn small danger" data-act="slotStop" data-id="${esc(x.code)}">권한 중지</button>`}<span class="muted small">${x.stopped ? '새로 온 강사는 ＋ 강사 추가로 등록해 주세요.' : '중지하면 바로 로그인할 수 없어요. 담당 회원 ' + x.members + '명은 그대로 보류돼요(이관은 모바일 강사 설정에서).'}</span></div></td></tr>`;
-    return `<tr data-act="slotOpen" data-id="${esc(x.code)}" style="cursor:pointer"><td>${esc(x.label)}</td><td>${x.stopped ? '<span class="muted">—</span>' : `<i class="sdot scdot" style="${sTone(x.code)}" title="스케줄 색"></i>`}</td><td><b>${esc(x.name)}</b></td><td><span class="${cls}">${t}</span></td><td class="muted small">회원 ${x.members}명</td></tr>${body}`;
+    const grip = x.code !== 'admin' && nTeach > 1 ? `<span class="tordH" data-act="slotGrip" tabindex="0" role="button" aria-label="${esc(x.name)} 끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">${ORD_GRIP}</span>` : '';
+    const lab = x.code === 'admin' ? (nTeach > 1 ? '<span class="gripSp"></span>' : '') + esc(x.label) : /^강사 \d+$/.test(x.label) ? '강사 <span class="tordN">' + x.label.slice(3) + '</span>' : esc(x.label);
+    const tr = `<tr data-act="slotOpen" data-id="${esc(x.code)}" style="cursor:pointer"><td class="slotLab">${grip}${lab}</td><td>${x.stopped ? '<span class="muted">—</span>' : `<i class="sdot scdot" style="${sTone(x.code)}" title="스케줄 색"></i>`}</td><td><b>${esc(x.name)}</b></td><td><span class="${cls}">${t}</span></td><td class="muted small">회원 ${x.members}명</td></tr>${body}`;
+    return x.code === 'admin' ? `<tbody>${tr}</tbody>` : `<tbody class="tordR" data-id="${esc(x.code)}">${tr}</tbody>`;   // 강사마다 한 묶음(펼친 줄 포함) → 손잡이로 묶음째 옮겨요
   }).join('');
-  return `<div class="panel"><h3>강사 설정 <span class="muted small">등록한 강사만 보여요. 줄을 누르면 스케줄 색·이름·비밀번호 초기화·상태를 관리해요</span></h3>
-    <table class="grid"><thead><tr><th>강사 구분</th><th>색</th><th>이름</th><th>상태</th><th></th></tr></thead><tbody>${rows}
+  return `<div class="panel"><h3>강사 설정 <span class="muted small">등록한 강사만 보여요. 줄을 누르면 스케줄 색·이름·비밀번호 초기화·상태를 관리해요${nTeach > 1 ? ' · 왼쪽 손잡이를 끌면 순서가 바뀌어요 (스케줄도 같은 순서)' : ''}</span></h3>
+    <table class="grid slotTbl" data-ord="slots"><thead><tr><th>강사 구분</th><th>색</th><th>이름</th><th>상태</th><th></th></tr></thead>${rows}<tbody>
     <tr data-act="slotAddOpen" style="cursor:pointer"><td colspan="5"><b>＋ 강사 추가</b></td></tr>
     ${SLOT_OPEN === '+' ? `<tr><td colspan="5" style="background:#faf9f6"><p class="muted small" style="margin:4px 0">강사 ${next}(으)로 등록돼요. 화면에는 아래 이름이 보여요.</p><div class="fgrid in" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:end"><label>이름<input id="addName" maxlength="10" placeholder="예: 김민지"></label><label>임시 비밀번호<input id="addPass" type="text" autocomplete="off" placeholder="6자 이상"></label><div><button class="btn small primary" data-act="slotAdd">강사 추가</button></div></div></td></tr>` : ''}
     </tbody></table></div>`;
 }
+const ORD_GRIP = '<svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
+/* [12-22 진우님] 강사 설정 순서: 손잡이를 끌어 놓으면 바로 저장(tslotOrder). 강사 번호(강사 1·2…)가 새 순서로 바뀌고, PC·모바일 스케줄·강사 칩이 같은 순서로 보여요 */
+async function slotOrdSave(codes) {
+  const cur = (SLOTS_UI || []).filter(x => x.code !== 'admin').map(x => x.code);
+  if (codes.join() === cur.join()) return renderAll();
+  const prev = SLOTS_UI; SLOTS_UI = SLOTS_UI.filter(x => x.code === 'admin').concat(codes.map(c => prev.find(x => x.code === c)).filter(Boolean));
+  try {
+    // 색을 아직 정하지 않은 강사는 '순서대로 정해지는 색'이라 순서를 바꾸면 색이 바뀌어요 → 지금 보이는 색을 먼저 저장해서 그대로 유지
+    for (const st of PX.staff.filter(x => (x.code === 'admin' || x.active !== false) && !S_PAL.some(p => p[0] === String(x.color || '').toLowerCase()))) { try { await rpc({ op: 'tstaff', code: st.code, color: sColor(st.code) }); } catch (e) { /* 색 저장이 안 돼도 순서는 바꿔요 */ } }
+    const r = await rpc({ op: 'tslotOrder', codes }); SLOTS_UI = r.slots || null; toast('강사 순서를 바꿨어요. 스케줄도 이 순서로 보여요'); await teamFull().catch(() => {}); }
+  catch (e) { SLOTS_UI = null; toast(e.message === 'CHANGED' ? '그 사이 강사 정보가 바뀌었어요. 새 목록에서 다시 해 주세요' : '순서를 저장하지 못했어요. 다시 해 주세요'); }
+  renderAll();
+}
 async function slotAct(a, t) {
+  if (a === 'slotGrip' || (a === 'slotOpen' && Date.now() - ordDropAt < 600)) return true;   // 손잡이를 누르거나 끌어 놓았을 때 줄이 펼쳐지지 않게
   const code = t.dataset.id, x = (SLOTS_UI || []).find(s => s.code === code);
   const done = async m => { toast(m); SLOTS_UI = null; SLOT_OPEN = ''; await teamFull().catch(() => {}); renderAll(); };
   if (a === 'slotOpen') { SLOT_OPEN = SLOT_OPEN === code ? '' : code; renderAll(); return true; }

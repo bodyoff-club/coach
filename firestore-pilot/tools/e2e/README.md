@@ -92,3 +92,5 @@
 
 모바일 회원 목록 횟수 칩 (12-22): `PROJ=demo-oc<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/m-owner-count.js` (SHOT=폴더 면 화면 저장)
    대표 처음 값 = 대표 담당 · 전체 회원 = 강사 이름 · N회 · 강사 한 명/강사 계정 = N회만 · 강사 화면에도 월 이동 줄 (15항목)
+27. 강사 순서 (12-22): `PLATFORM=1 PROJ=demo-so<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/staff-order.js` (SHOT=폴더 면 화면 저장)
+   스케줄 강사 순서 = 강사 설정 순서(대표 먼저·강사 번호순) · tslotOrder(대표만, 빠진/없는 강사 CHANGED) · 번호 다시 매김·로그인·권한·색 그대로 · PC 강사 설정 손잡이 끌기/키보드 ↓ → 바로 저장·줄 안 펼쳐짐 · PC 스케줄 전체 칩·줄 순서 · 모바일 강사 설정 손잡이 끌기 → 모바일·PC 스케줄 같은 순서 (33항목)

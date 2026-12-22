@@ -32,6 +32,10 @@ function loadSources(dir, opts) {
     const body = keys.map(k => '  ' + k + ': { name: ' + JSON.stringify(String(opts.slotDefs[k].name || k).slice(0, 20)) + ', pass: ' + JSON.stringify(slots[k] || '여기에-비밀번호-입력') + ', on: ' + (opts.slotDefs[k].on !== false) + (opts.slotDefs[k].old ? ', old: ' + JSON.stringify(String(opts.slotDefs[k].old).slice(0, 20)) : '') + ' }').join(',\n');
     code = code.replace(/const SLOTS = \{[\s\S]*?\n\};/, () => 'const SLOTS = {\n' + body + '\n};');
     code = code.replace(/const SLOT_ORDER = \[[^\]]*\];/, () => 'const SLOT_ORDER = ' + JSON.stringify(keys) + ';');
+    // [12-22 진우님] 화면에 보이는 강사 순서 = 강사 설정 순서(대표 먼저, 그다음 강사 번호 no). 로그인 확인 순서(SLOT_ORDER)는 그대로 둬요
+    const noOf = k => { const d = opts.slotDefs[k] || {}; if (Number.isInteger(d.no) && d.no > 0) return d.no; const m = /^강사\s*(\d{1,3})$/.exec(String(d.name || '')); return m ? Number(m[1]) : 999; };
+    const view = keys.slice().sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : noOf(a) - noOf(b) || keys.indexOf(a) - keys.indexOf(b)));
+    code += '\nvar SLOT_VIEW_ = ' + JSON.stringify(view) + ';\n';
   }
   const setConst = (name, val) => { code = code.replace(new RegExp('const ' + name + " = '[^']*'"), 'const ' + name + ' = ' + JSON.stringify(val)); };
   if (opts.customerSite != null) setConst('CUSTOMER_SITE', opts.customerSite);

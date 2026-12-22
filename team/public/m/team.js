@@ -1972,15 +1972,51 @@
       let sl = null; try { const r = await rpc({ op: 'tslots' }); sl = r.slots; T.slotList = sl; } catch (e) { sl = null; }
       if (!sheet.open) return;
       if (!sl) sl = T.slotList = T.staff.map((x, k) => ({ code: x.code, label: x.defName, name: x.alias, on: true, hasPass: true, stopped: x.stopped, members: ids.filter(i => own(i) === k).length, leads: 0 }));   // 예전 서버(강사 계정 관리 없음): 지금 목록으로
-      const rows = sl.map((x, j) => { const [t, cls] = ST(x), k = T.codes.indexOf(x.code); return '<tr onclick="' + (x.code === 'admin' ? 'myAccount()' : 'staffDetail(' + j + ')') + '" style="cursor:pointer"><td style="text-align:left">' + esc(x.label) + '</td><td>' + (k >= 0 ? staffDot(k) : '') + '<b>' + esc(x.name) + '</b></td><td><span class="pill ' + cls + '">' + t + '</span></td></tr>'; }).join('');
+      const nT = sl.filter(x => x.code !== 'admin').length, grip = nT > 1 && T.slotOrdOk !== false;   // [12-22] 손잡이로 끌어 순서 바꾸기 (PC 와 같은 순서·스케줄도 같은 순서)
+      const rows = sl.map((x, j) => { const [t, cls] = ST(x), k = T.codes.indexOf(x.code), h = grip && x.code !== 'admin' ? '<span class=slotH role=img aria-label="끌어서 순서 바꾸기" onclick="event.stopPropagation()"><svg viewBox="0 0 12 18"><circle cx=3 cy=3 r=1.6 /><circle cx=9 cy=3 r=1.6 /><circle cx=3 cy=9 r=1.6 /><circle cx=9 cy=9 r=1.6 /><circle cx=3 cy=15 r=1.6 /><circle cx=9 cy=15 r=1.6 /></svg></span>' : grip ? '<span class=slotSp></span>' : '';
+        return '<tr' + (x.code === 'admin' ? '' : ' class=slotR data-code="' + esc(x.code) + '"') + ' onclick="' + (x.code === 'admin' ? 'myAccount()' : 'TEAM.slotTap(' + j + ')') + '" style="cursor:pointer"><td style="text-align:left;white-space:nowrap">' + h + esc(x.label) + '</td><td>' + (k >= 0 ? staffDot(k) : '') + '<b>' + esc(x.name) + '</b></td><td><span class="pill ' + cls + '">' + t + '</span></td></tr>'; }).join('');
       panel('강사 설정', '<table class=staffTable><tr><th style="text-align:left">강사 구분</th><th>이름</th><th>상태</th></tr>' + rows +
         '<tr onclick="addStaffForm()" style="cursor:pointer"><td style="text-align:left" colspan=3><b>＋ 강사 추가</b></td></tr></table>' +
-        '<small>줄을 누르면 이름·비밀번호 초기화·급여 설정·상태를 관리해요. 대표도 강사의 비밀번호는 볼 수 없어요.</small>' +
+        '<small>줄을 누르면 이름·비밀번호 초기화·급여 설정·상태를 관리해요. ' + (grip ? '왼쪽 손잡이를 끌면 순서가 바뀌어요(스케줄도 같은 순서). ' : '') + '대표도 강사의 비밀번호는 볼 수 없어요.</small>' +
         '<button type=button class="row accountMenuItem chipEntry" onclick="TEAM.chipD=null;TEAM.chipSet()"><b>수업형태 칩</b><span class=muted>정규·서비스·체험 칩 모양·색</span></button>' +
         fold('변경 이력', accounts.map(x => '<p>' + esc(x) + '</p>').join('') || empty) + '<div id=notifyBox></div>');
       notifyBox();
       sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '</details>');
     };
+    /* [12-22 진우님] 강사 설정 순서: 손잡이를 끌어 놓으면 바로 저장 (tslotOrder → 강사 번호가 새 순서, PC·모바일 스케줄·강사 칩 같은 순서). 손잡이 밖은 평소처럼 스크롤 */
+    if (!document.getElementById('teamSlotOrd')) document.head.insertAdjacentHTML('beforeend', '<style id=teamSlotOrd>.slotH{display:inline-block;vertical-align:middle;margin:-12px 2px -12px -12px;padding:12px 8px 12px 12px;line-height:0;color:#a8a59c;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.slotH svg{width:12px;height:18px}.slotH circle{fill:currentColor;stroke:none}.slotSp{display:inline-block;width:22px}tr.slotR.drag td{background:#fff6cf}</style>');
+    let slotDrag = null, slotDropAt = 0;
+    T.slotTap = j => { if (Date.now() - slotDropAt > 600) W.staffDetail(j); };   // 끌어 놓은 직후의 누름은 무시 (상세가 열리지 않게)
+    const slotMove = () => {
+      const g = slotDrag; if (!g || !g.row.isConnected) return;
+      const r = g.row, mid = x => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; }, ok = x => x && x.classList && x.classList.contains('slotR');
+      let p; while (ok(p = r.previousElementSibling) && g.y < mid(p)) r.after(p);
+      while (ok(p = r.nextElementSibling) && g.y > mid(p)) r.before(p);
+    };
+    const slotSave = async codes => {
+      const cur = (T.slotList || []).filter(x => x.code !== 'admin').map(x => x.code);
+      if (codes.join() === cur.join()) return W.settings();
+      T.busy++;
+      try {
+        // 색을 아직 정하지 않은 강사는 순서대로 정해지는 색이라, 지금 보이는 색을 먼저 저장해서 순서를 바꿔도 색이 그대로예요
+        for (let k = 0; k < T.staff.length; k++) { const st = T.staff[k]; if ((st.code === 'admin' || st.active !== false) && !staffPalette.some(p => p[1] === String(st.color || '').toLowerCase())) { try { await rpc({ op: 'tstaff', code: st.code, color: paint[k] }); } catch (e) { /* 순서는 그대로 바꿔요 */ } } }
+        const r = await rpc({ op: 'tslotOrder', codes }); T.slotList = r.slots || T.slotList; toast('강사 순서를 바꿨어요. 스케줄도 이 순서로 보여요');
+      } catch (e) { alert(e.message === 'CHANGED' ? '그 사이 강사 정보가 바뀌었어요. 새 목록에서 다시 해 주세요.' : e.message === 'BAD_OP' || e.message === 'FORBIDDEN' ? '이 서버에서는 순서를 바꿀 수 없어요.' : errMsg(e)); if (e.message === 'BAD_OP') T.slotOrdOk = false; }
+      finally { T.busy--; }
+      await reload(); if (sheet.open) W.settings();
+    };
+    document.addEventListener('pointerdown', e => {
+      const h = e.target.closest && e.target.closest('.slotH'); if (!h || e.button > 0 || slotDrag) return;
+      e.preventDefault(); const row = h.closest('.slotR'); if (!row) return; slotDrag = { row, id: e.pointerId, y: e.clientY }; row.classList.add('drag'); T.busy++;
+    });
+    document.addEventListener('pointermove', e => { if (slotDrag && e.pointerId === slotDrag.id) { slotDrag.y = e.clientY; slotMove(); } });
+    const slotDrop = e => {
+      if (!slotDrag || e.pointerId !== slotDrag.id) return;
+      const g = slotDrag; slotDrag = null; T.busy--; g.row.classList.remove('drag'); slotDropAt = Date.now();
+      if (e.type === 'pointercancel' || !g.row.isConnected) return W.settings();
+      slotSave([...g.row.parentNode.querySelectorAll('.slotR')].map(x => x.dataset.code));
+    };
+    document.addEventListener('pointerup', slotDrop); document.addEventListener('pointercancel', slotDrop);
     W.staffDetail = j => {
       const x = (T.slotList || [])[j]; if (!admin || !x) return;
       const c = T.codes.indexOf(x.code), n = c >= 0 ? ids.filter(i => own(i) === c).length : x.members, [t, cls] = ST(x);
