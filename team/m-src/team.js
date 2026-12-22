@@ -2469,15 +2469,28 @@
         '<p id=passTypeNote class=muted>결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.') + '</p>' +
         '<div class=pair>' + f('최초 유료 횟수', 'regular', 20, 'number', 'min=1') + f('서비스 횟수', 'service', 0) + '</div>' +
         f('결제금액 (원)', 'cost', '') + '<div id=payWrap>' + payBlock() + '</div>' + f('결제일', 'paid', D, 'date', 'max="' + D + '"') +
-        '<fieldset class=payChoices name=modeBox><legend>이용 시작</legend><label><input type=radio name=startMode value=after ' + (hasOpen ? 'checked' : '') + '><span>기존 수강권 소진 후 자동 시작</span></label><label><input type=radio name=startMode value=date ' + (hasOpen ? '' : 'checked') + '><span>지정한 날짜부터 시작</span></label></fieldset>' +
-        '<div id=afterBox>' + f('이용기간 (일)', 'days', 90, 'number', 'min=1 max=1000') + '<div class=line>' + [30, 60, 90, 180].map(n => bt(n + '일', 'passDays(this,' + n + ')', 'mini')).join('') + '</div><small>실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</small></div>' +
-        '<div class=pair id=dateBox>' + f('시작일 (이용기간)', 'start', D, 'date', 'max="' + add(D, 366) + '"') + f('만료일 (유효기간)', 'end', add(D, 90), 'date', 'min="' + D + '"') + '</div>' +
+        '<fieldset class=payChoices name=modeBox><legend>이용 시작</legend><label><input type=radio name=startMode value=after ' + (hasOpen ? 'checked' : '') + '><span>소진 후 자동</span></label><label><input type=radio name=startMode value=date ' + (hasOpen ? '' : 'checked') + '><span>지정한 날짜부터</span></label></fieldset>' +
+        '<div id=afterBox>' + f('이용기간 (일)', 'days', pdDaysM(20), 'number', 'min=1 max=1000') + pdBtns() + '<small>실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</small></div>' +
+        '<div class=pair id=dateBox>' + f('시작일 (이용기간)', 'start', D, 'date', 'max="' + add(D, 366) + '"') + f('만료일 (유효기간)', 'end', add(D, pdDaysM(20) - 1), 'date', 'min="' + D + '"') + '</div><div id=dateDur>' + pdBtns() + '<small>만료일 = 시작일부터 고른 일수(시작일 포함)</small></div>' +
         '<fieldset name=mig hidden disabled><legend>이관 정보</legend>' + f('이관 기준일', 'from', D, 'date', 'max="' + D + '"') + '<div class=pair>' + f('남은 유료 횟수', 'leftRegular', '') + f('남은 서비스 횟수', 'leftService', 0) + '</div><small>기준일 수업을 차감하기 전 기준으로 입력해 주세요. 기준일 당일 수업부터 차감·급여 집계되고, 그 전 일지는 과거 기록으로만 남아요. 이관 결제금액은 매출에 들어가지 않고, 결제금액 ÷ 최초 유료 횟수가 급여 회당 기준이 돼요. 결제수단은 아는 경우에만 입력해 주세요.</small><p id=migUsed aria-live=polite></p></fieldset>' +
         flagRow(null) + '<p class=muted><small>결제 건마다 따로 등록돼요. 기존 수강권 횟수에 합치지 않고, 기존 수강권은 그대로 이어서 써요.</small></p><button class=btn>등록</button></form>' + (fromInfo ? bt('회원 정보로 돌아가기', 'info(' + i + ')', 'btn') : ''));
       const form = sheet.querySelector('form'); form.dataset.i = i;
-      form.addEventListener('input', () => passTypeChange(form)); form.addEventListener('change', () => passTypeChange(form)); passTypeChange(form);
+      form.addEventListener('input', e => { pdInput(form, e.target); passTypeChange(form); }); form.addEventListener('change', () => passTypeChange(form)); passTypeChange(form); pdMark(form);
     };
-    W.passDays = (b, n) => { const f = b.closest('form'); f.elements.days.value = n; };
+    /* [12-22 진우님] 이용기간 버튼 = PC 설정의 '수강권 유효기간 기준'(settings/passdays) 일수. 횟수를 바꾸면 그 횟수의 기준 일수로 맞추고(버튼·일수·만료일을 직접 고치면 그대로 둠), 지정한 날짜부터 시작일 때도 같은 버튼으로 만료일을 정해요. */
+    const PD_DEF = [{ n: 8, days: 60 }, { n: 10, days: 60 }, { n: 16, days: 90 }, { n: 20, days: 90 }, { n: 24, days: 120 }, { n: 30, days: 150 }];
+    function pdRows() { const st = (T.lastAll && T.lastAll.data && T.lastAll.data.settings) || [], r = st.find(x => x && x._id === 'passdays'), out = [], seen = {};
+      ((r && Array.isArray(r.rows)) ? r.rows : []).forEach(x => { const n = Math.round(+(x && x.n)), d = Math.round(+(x && x.days)); if (n >= 1 && n <= 1000 && d >= 1 && d <= 1000 && !seen[n]) { seen[n] = 1; out.push({ n, days: d }); } });
+      return out.length ? out.sort((a, b) => a.n - b.n) : PD_DEF; }
+    function pdDaysM(n) { n = +n; const R = pdRows(), eq = R.find(x => x.n === n); if (eq) return eq.days; const lo = R.filter(x => x.n < n); return (lo.length ? lo[lo.length - 1] : R[0]).days; }
+    function pdBtns() { const R = pdRows(), ds = [...new Set(R.map(x => x.days))].sort((a, b) => a - b);
+      return '<div class="line pdLine">' + ds.map(d => '<button type=button class="mini pdB" data-d=' + d + ' onclick="passDays(this,' + d + ')" title="' + R.filter(x => x.days === d).map(x => x.n + '회').join('·') + ' 기준">' + d + '일</button>').join('') + '</div>'; }
+    function pdNow(f) { const after = !f.elements.days.disabled; if (after) return +f.elements.days.value; const s0 = f.elements.start.value, e0 = f.elements.end.value; return s0 && e0 ? Math.round((new Date(e0) - new Date(s0)) / 864e5) + 1 : 0; }
+    function pdMark(f) { const n = pdNow(f); f.querySelectorAll('.pdB').forEach(b => b.classList.toggle('hot', +b.dataset.d === n)); }
+    function pdSet(f, n) { f.elements.days.value = n; if (f.elements.start.value) f.elements.end.value = add(f.elements.start.value, n - 1); pdMark(f); }
+    function pdInput(f, t) { if (!t || !t.name) return; if (t.name === 'regular') { if (!f.dataset.durLock && +t.value >= 1) pdSet(f, pdDaysM(t.value)); }
+      else if (t.name === 'days' || t.name === 'end') { f.dataset.durLock = 1; pdMark(f); } else if (t.name === 'start') { const n = +f.elements.days.value; if (n >= 1 && t.value) f.elements.end.value = add(t.value, n - 1); pdMark(f); } }
+    W.passDays = (b, n) => { const f = b.closest('form'); f.dataset.durLock = 1; pdSet(f, n); };
     W.passTypeChange = form => {
       const mig = form.elements.type.value === 'migrate', fs = form.querySelector('[name=mig]');
       fs.hidden = fs.disabled = !mig; paySum(form);
@@ -2485,6 +2498,7 @@
       if (mb) mb.hidden = mb.disabled = mig;
       const ab = form.querySelector('#afterBox'), db = form.querySelector('#dateBox');
       if (ab) { ab.hidden = !after; ab.style.display = after ? '' : 'none'; ab.querySelectorAll('input').forEach(x => { x.disabled = !after; }); }
+      const dd = form.querySelector('#dateDur'); if (dd) dd.style.display = after ? 'none' : ''; pdMark(form);
       if (db) { db.hidden = after; db.style.display = after ? 'none' : ''; db.querySelectorAll('input').forEach(x => { x.disabled = after; }); if (!mig) { form.elements.start.max = add(D, 366); } else form.elements.start.max = D; }
       $('#passTypeNote').textContent = mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.') : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.');
       if (!mig) return;
@@ -2769,7 +2783,7 @@
       return '<details class="passCard pc_' + (p.state === '예정' ? 'up' : 'live') + '"' + (open ? ' open' : '') + '><summary>' + row(esc(pname(p)), '<span class=stage>' + esc(label) + (p.state === '홀딩 중' ? ' · 홀딩' : '') + ' ▾</span>') +
         '<div class="line balance"><span class=grow>잔여 <strong>' + b.left + '</strong>회</span><span>사용 ' + b.used + ' / 총 ' + total + '회</span></div><div class=passTrack><i style="width:' + (total ? 100 * b.left / total : 0) + '%"></i></div>' +
         '<small>' + esc(period(p)) + ' · 유료 잔여 ' + b.leftRegular + '회 · 서비스 잔여 ' + b.leftService + '회' + (p.type === 'migrate' ? ' · 기존 수강권 이관 (기준일 ' + p.from + ', 매출 제외)' : '') + '</small></summary>' +
-        '<div class=passBody>' + row('결제일', p.paid + (p.state === '예정' ? ' (결제일 매출 반영)' : '')) + payBox(p) + row('시작 방식', p.mode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터') + row('담당', esc(p.coachName || '')) + row('홀딩 기간', p.hold ? p.hold.join(' ~ ') : '없음') + (p.holdReason ? '<p class=keep>홀딩 사유 · ' + esc(p.holdReason) + '</p>' : '') +
+        '<div class=passBody>' + row('결제일', p.paid + (p.state === '예정' ? ' (결제일 매출 반영)' : '')) + payBox(p) + row('시작 방식', p.mode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터') + row('담당', esc(p.coachName || '')) + row('홀딩 기간', p.hold ? p.hold.join(' ~ ') : '없음') + (p.holdReason ? '<p class=keep>홀딩 사유 · ' + esc(p.holdReason) + '</p>' : '') +
         '<div class="line passActions">' + acts + '</div></div></details>';
     }
     W.passCard = (i, fromInfo) => {

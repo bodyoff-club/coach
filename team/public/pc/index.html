@@ -2441,7 +2441,7 @@ function passRow(c, p, label, liveOrUp) {
   const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
   const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
   return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
-    <td>${esc(pPeriodD(p))}<div class="muted small">${p.startMode === 'after' ? '기존 수강권 소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
+    <td>${esc(pPeriodD(p))}<div class="muted small">${p.startMode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
     <td class="num"><b>${u.left}</b>회<div class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService}</div></td><td class="num">${u.used} / ${total}회</td>
     <td>${pWait(p) ? `${waitChip}<div class="muted small">예정 ${won(p.cost)} · ${esc(p.reg || '')} 등록 · 매출 제외</div>` : `${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div>`}</td><td>${esc(staffName(p.coach))}</td>
     <td>${chip(tone, esc(state))}${holdTxt}${stopTxt}</td><td><div class="bar" style="margin:0;gap:4px;flex-wrap:wrap">${acts.join('')}</div></td></tr>`;
@@ -2619,7 +2619,7 @@ function pfView(c) {
       <p class="small muted" style="margin:0 0 8px">${mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' + (wait ? ' 미결제로 등록하고, 입금이 확인되면 "결제 완료"로 바꿔 주세요. 결제 완료 뒤에도 매출에는 넣지 않아요.' : '') : wait ? '결제 전이에요. 수업 차감은 바로 되고 매출에는 넣지 않아요. 입금이 확인되면 대표가 "결제 완료"에서 결제일·결제수단·금액을 넣으면 그 결제일 매출로 들어가요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.'}${isAdminView() ? '' : ' 등록하면 대표에게 바로 알림이 가요.'}</p>
       <div class="fgrid in">${f('최초 유료 횟수', 'regular', '', 'min="1"')}${f('서비스 횟수', 'service')}${f(wait ? '예정 금액 (원)' : '결제금액 (원)', 'cost')}${wait ? f('기준일 (미결제 등록일)', 'reg', 'date', 'max="' + td + '"') : f('결제일', 'paid', 'date', 'max="' + td + '"')}</div>${wait ? '<p class="small muted" style="margin:0 0 6px">기준일은 결제일 대신 차감 순서와 "소진 후 자동 시작"의 시작 가능 날짜로 써요. 기본은 오늘이고, 지난 수업부터 이 수강권으로 차감하려면 그 날짜로 바꿔 주세요.</p>' : ''}
       ${wait ? '' : pfPays()}
-      ${mig ? '' : `<div class="pfrow" style="margin-top:10px"><span class="pfk">이용 시작</span>${radio('startMode', 'after', '기존 수강권 소진 후 자동 시작')}${radio('startMode', 'date', '지정한 날짜부터 시작')}</div>`}
+      ${mig ? '' : `<div class="pfrow" style="margin-top:10px"><span class="pfk">이용 시작</span>${radio('startMode', 'after', '소진 후 자동')}${radio('startMode', 'date', '지정한 날짜부터')}</div>`}
       ${after ? `<div class="fgrid in">${pfDurUi(v)}</div>${pfDurFoot(v)}<p class="small muted" style="margin:0">실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</p>`
         : `<div class="fgrid in">${f('시작일 (이용기간)', 'start', 'date', 'max="' + (mig ? td : addDays(td, 366)) + '"')}${pfDurUi(v)}${f('만료일 (유효기간)', 'end', 'date', 'min="' + td + '"')}</div>${pfDurFoot(v)}`}
       ${mig ? `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">이관 정보</legend><div class="fgrid in">${f('이관 기준일', 'from', 'date', 'max="' + td + '"')}${f('남은 유료 횟수', 'leftRegular')}${f('남은 서비스 횟수', 'leftService')}</div>
