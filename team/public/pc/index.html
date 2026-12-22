@@ -716,9 +716,8 @@ main.ds { container: dsmain / inline-size; }
 /* 일정 카드: 유형 색(연한 배경) + 차콜 왼쪽 선. 회원명/일정명 · 시작–종료 · 유형 배지 · 수업일지 상태(✓ 완료 / 주황 점 미작성) */
 .sc { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 9px; border-left: 3px solid var(--ds-ink); padding: 5px 8px 4px 9px; overflow: hidden; color: var(--ds-ink); background: #f3f0ea; font-size: 13px; line-height: 1.35; min-width: 0; }
 /* [12-21] 카드 = 강사 색 (모바일 '전체'와 같은 서버 강사 설정 값): 배경 = 연한 색(--tint), 테두리 = 진한 색(--c) 톤. 유형은 배지로 구분 */
-.sc.cc:not(.t-cx):not(.t-meet) { background: var(--tint); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); border-left: 4px solid var(--c); }
+.sc.cc:not(.t-cx):not(.t-meet) { background: var(--tint); border: 0; border-left: 4px solid var(--c); }   /* [12-22] 바깥 테두리 없이 왼쪽 선만 */
 .sc.cc:not(.t-cx):not(.t-meet) .r2 { color: #3f3d39; }
-.sc.cc .tb { box-shadow: 0 0 0 1px rgba(255, 255, 255, .75); }
 .sc.cc.t-own { background: #f1f1ef; border-color: #e2e1dd; border-left-color: #a9a7a2; }   /* 개인일정 = 모바일처럼 연회색 */
 .sc.click { cursor: pointer; } .sc.click:hover { box-shadow: 0 0 0 1.5px rgba(33, 33, 36, .35) inset; } .sc:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
 .sc { container-type: inline-size; }
@@ -726,9 +725,9 @@ main.ds { container: dsmain / inline-size; }
 .sc .tbs { display: none; }
 @container (max-width: 118px) { .sc .tb { padding: 1px 5px; } .sc .tbl { display: none; } .sc .tbs { display: inline; } }
 .sc .r1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.sc .r1 b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+.sc .r1 b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
 .sc .r1 b .sdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; }
-.sc .tb { flex: none; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; background: #e7e1d5; color: #5f584b; white-space: nowrap; }
+.sc .tb { flex: none; font-size: 11.5px; font-weight: 500; padding: 0 7px; line-height: 17px; border-radius: 9px; background: #e7e1d5; color: #5f584b; white-space: nowrap; }
 .sc .r2 { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: #57544e; font-size: 12.5px; white-space: nowrap; min-width: 0; }
 .sc .r2 .tm { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-variant-numeric: tabular-nums; }
 .sc .r2 em .rsn { font-weight: 600; }
@@ -736,7 +735,7 @@ main.ds { container: dsmain / inline-size; }
 .sc .slg { flex: none; display: inline-grid; place-items: center; }
 .sc .slg.ok { width: 15px; height: 15px; border-radius: 50%; background: #2f9d6a; color: #fff; } .sc .slg.ok svg { width: 10px; height: 10px; }
 .sc .slg.miss { width: 8px; height: 8px; border-radius: 50%; background: #ff9a1f; box-shadow: 0 0 0 2px rgba(255, 154, 31, .22); }
-.sc.miss { box-shadow: inset 0 0 0 1.5px rgba(255, 154, 31, .55); }
+.sc.on { box-shadow: 0 0 0 2px #f2c94c; }   /* [12-22] 미작성 = 작은 주황 점만(테두리 없음), 선택(편집 중) = 노란 테두리 */
 .sc.tiny { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; gap: 6px; }
 .sc.tiny .r1 { flex: 1; min-width: 0; } .sc.tiny .r2 { margin: 0; flex: none; } .sc.tiny .r2 .tm { display: none; } .sc.tiny .tb { padding: 1px 5px; } .sc.tiny .tbl { display: none; } .sc.tiny .tbs { display: inline; }
 .sc.t-reg .tb { background: #fff1bf; color: #6e5300; }   /* 유형 배지 = 모바일 칩 색 (정규 연노랑·서비스 민트·체험 연보라·개인일정 연회색) */
@@ -1053,7 +1052,7 @@ html:not(.embed) { --pfw6: 600; --pfw7: 700; }
 :where(html:not(.embed)) .sghost span { font-weight: 600; }
 :where(html:not(.embed)) .sfree span { font-weight: 600; }
 :where(html:not(.embed)) .sc .r1 b { font-weight: 600; }
-:where(html:not(.embed)) .sc .tb { font-weight: 600; }
+:where(html:not(.embed)) .sc .tb { font-weight: 500; }
 :where(html:not(.embed)) .sc .r2 em .rsn { font-weight: 500; }
 :where(html:not(.embed)) .sc .r2 em { font-weight: 600; }
 :where(html:not(.embed)) .sc.t-meet .r1 b { font-weight: 600; }
@@ -1106,13 +1105,13 @@ function pdClean(rows) {
 }
 /* [12-22] 수업형태 칩(정규·서비스·체험) 테마: 센터 설정 settings/chips (대표만 저장, PC·모바일 같은 값).
    기본 = 흰 칩 + 색 테두리 + 진한 글자 → 어떤 강사 색 배경 위에서도 칩이 묻히지 않아요 (예전 연한 칩은 같은 계열 강사 색에서 거의 같은 색이었어요) */
-const CHIP_PRE = [['골드', '#7a5a00', '#fff1bf'], ['그린', '#1f6b45', '#d6f0e2'], ['퍼플', '#5b3d92', '#e9defa'], ['블루', '#1f5f99', '#dbeafb'], ['코랄', '#a8432f', '#fde0d8'], ['그레이', '#55534e', '#ececec']];
+const CHIP_PRE = [['그레이', '#666666', '#ececec'], ['그린', '#487c6b', '#dcebe5'], ['퍼플', '#7d64a6', '#ebe5f4'], ['블루', '#3f6f9f', '#dde8f3'], ['코랄', '#b05a45', '#f7e1da'], ['골드', '#8a6a12', '#f6ecd0']];   // [12-22] 진우님 시안: 정규 회색·서비스 그린·체험 퍼플
 const CHIP_TYPES = [['reg', '정규'], ['svc', '서비스'], ['try', '체험']];
 const CHIP_DEF = { theme: 'outline', reg: 0, svc: 1, try: 2 };
 let CHIP = Object.assign({}, CHIP_DEF);
 function chipCss(c, sel) {   // sel(k) = 그 유형 칩 선택자
   return CHIP_TYPES.map(([k]) => { const p = CHIP_PRE[c[k]] || CHIP_PRE[CHIP_DEF[k]], [ink, soft] = [p[1], p[2]];
-    const st = c.theme === 'solid' ? `background:${ink};color:#fff;box-shadow:none` : c.theme === 'soft' ? `background:${soft};color:${ink};box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)` : `background:#fff;color:${ink};box-shadow:inset 0 0 0 1.5px ${ink}`;
+    const st = c.theme === 'solid' ? `background:${ink};color:#fff;box-shadow:none` : c.theme === 'soft' ? `background:${soft};color:${ink};box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)` : `background:#fff;color:${ink};box-shadow:inset 0 0 0 1px ${ink}`;
     return `${sel(k)}{${st}}`; }).join('');
 }
 function chipApply() {
@@ -3177,16 +3176,21 @@ const sClient = id => D.clients.find(x => x._id === id);
 const sName = b => { if (sPriv(b)) return b.title || '개인일정'; const c = sClient(b.clientId); return c ? c.name : (b.name || (b.leadId ? '상담 회원' : '회원')); };
 /* [12-20] 강사 색 = 모바일과 같은 값. 서버 강사 설정 color(TEAM_PALETTE_ 10가지) → [진한 색, 연한 배경].
    색을 아직 안 정한 강사는 모바일(team.js)처럼 강사 순서대로 팔레트를 돌려 써요. 웹 전용 색은 없어요 */
-const S_PAL = [['#aa91dd', '#e9dffd'], ['#68bc98', '#cef6e2'], ['#ee9986', '#ffdbd2'], ['#77bade', '#dff3fe'], ['#bea050', '#faedbd'], ['#d481aa', '#f8deeb'], ['#88a668', '#e1edcc'], ['#b5916d', '#f2e2d0'], ['#7d8fbd', '#dfe7fa'], ['#d79a55', '#fbe3c9']];
+/* [12-22] 강사 팔레트 7색 (진우님 시안): 버터 옐로는 강사 색에서 빼고 '다음 수업·선택' 강조 전용. 샌드·살구도 노란 계열이라 뺌.
+   [왼쪽 선 = 예전 진한 색 그대로, 카드 배경 = 예전보다 연하고 채도 낮은 색]. 예전 색(버터·샌드·살구)이 저장된 강사는 남는 색으로 보여 줘요 (모바일 team.js 와 같은 규칙) */
+const S_PAL = [['#aa91dd', '#ede8f9'], ['#68bc98', '#e5f3ec'], ['#ee9986', '#f8e9e3'], ['#77bade', '#e6f2f9'], ['#d481aa', '#f4e6ed'], ['#88a668', '#e9efe0'], ['#7d8fbd', '#e6e9f4']];
 const sPair = code => {
   let k = PX.staff.findIndex(x => x.code === code); if (k < 0) k = PX.staff.findIndex(x => x.code === 'admin');
   if (k < 0) return ['#8a97a0', '#eef0f1'];
-  const c = PX.staff[k].color, pal = PX.palette || [], of = x => x && (S_PAL.find(p => p[0] === String(x).toLowerCase()) || S_PAL[pal.indexOf(x)]);
-  if (of(c)) return of(c);
+  const of = x => x && S_PAL.find(p => p[0] === String(x).toLowerCase());
   // [12-21] 색을 아직 안 정한 강사(대표 등): 예전처럼 강사 순서 색(모바일과 같음)을 쓰되, 그 색을 다른 강사가 지정해 쓰고 있으면(대표·민지 같은 보라) 남는 색으로
-  const used = PX.staff.map(x => of(x.color)).filter(Boolean), auto = {};
-  PX.staff.forEach((x, i) => { if (!of(x.color) && !used.includes(S_PAL[i % S_PAL.length])) { auto[i] = S_PAL[i % S_PAL.length]; used.push(auto[i]); } });
-  PX.staff.forEach((x, i) => { if (!of(x.color) && !auto[i]) { auto[i] = S_PAL.find(p => !used.includes(p)) || S_PAL[i % S_PAL.length]; used.push(auto[i]); } });
+  const sig = PX.staff.map(x => x.code + ':' + (x.color || '')).join(',');
+  if (sPair.memo && sPair.memo.sig === sig && sPair.memo.v[k]) return sPair.memo.v[k];
+  const used = [], auto = {};
+  PX.staff.forEach((x, i) => { const p = of(x.color); if (p && !used.includes(p)) { auto[i] = p; used.push(p); } });   // 저장된 7색 (먼저 정한 강사 우선)
+  PX.staff.forEach((x, i) => { if (!auto[i] && !used.includes(S_PAL[i % S_PAL.length])) { auto[i] = S_PAL[i % S_PAL.length]; used.push(auto[i]); } });
+  PX.staff.forEach((x, i) => { if (!auto[i]) { auto[i] = S_PAL.find(p => !used.includes(p)) || S_PAL[i % S_PAL.length]; used.push(auto[i]); } });
+  sPair.memo = { sig, v: auto };
   return auto[k];
 };
 const sColor = code => sPair(code)[0];
@@ -3319,7 +3323,7 @@ function sCard(b, o) {
   const pos = `${sTone(b.coach)};top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
-  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
+  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}${typeof SF !== 'undefined' && SF && SF.id === b._id ? ' on' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
     <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
@@ -6676,9 +6680,9 @@ function vAccount() {
     <div class="bar" style="margin:10px 0 0"><button class="btn primary" data-act="myPassSave">비밀번호 변경</button></div></div>`;
 }
 /* [12-21] 강사 색 다시 고르기: 서버 강사 설정(staff.color, 모바일과 같은 값) 10색. 다른 강사가 쓰는 색 = '사용 중 · 이름' */
-const S_PAL_NM = ['라벤더', '민트', '피치', '스카이블루', '버터 옐로', '로즈', '세이지', '샌드', '더스티 블루', '살구'];
+const S_PAL_NM = ['라벤더', '민트', '피치', '스카이블루', '로즈', '세이지', '더스티 블루'];
 function slotColors(code) {
-  const pal = (PX.palette && PX.palette.length === S_PAL.length ? PX.palette : S_PAL.map(p => p[0])), cur = sColor(code);
+  const pal = S_PAL.map(p => p[0]), cur = sColor(code);
   const who = c => PX.staff.filter(s => s.code !== code && s.active !== false && sColor(s.code) === c).map(s => staffName(s.code));
   return `<div class="scolors"><div class="sclab">스케줄 색 <span class="muted small">스케줄 카드·강사 칩에 쓰여요 (PC·모바일 같은 값)</span></div><div class="scsw">${pal.map((c, i) => {
     const p = S_PAL[i] || [c, '#fff'], u = who(p[0]), on = p[0] === cur, nm = S_PAL_NM[i] || '';
@@ -6742,7 +6746,7 @@ function vChipSet() {
   const seg = `<div class="sseg" role="group" aria-label="칩 테마">${[['outline', '흰 칩 + 테두리 (권장)'], ['solid', '진한 칩'], ['soft', '연한 칩 (예전)']].map(([v, l]) => `<button aria-pressed="${c.theme === v}" data-act="chipTheme" data-v="${v}">${l}</button>`).join('')}</div>`;
   const rows = CHIP_TYPES.map(([k, l]) => `<div class="chiprow"><b>${l}</b>${CHIP_PRE.map((p, i) => `<button type="button" class="chipsw${c[k] === i ? ' on' : ''}" style="--ink:${p[1]};--soft:${p[2]}" data-act="chipColor" data-k="${k}" data-v="${i}" title="${p[0]}" aria-pressed="${c[k] === i}"><i></i>${p[0]}</button>`).join('')}</div>`).join('');
   const grid = S_PAL.map((p, i) => `<div class="chipcard" style="--c:${p[0]};--tint:${p[1]}"><b>${esc(nm[i] || '')}</b><span>${CHIP_TYPES.map(([k, l]) => `<em class="schip schip-${k}">${l}</em>`).join('')}</span></div>`).join('');
-  return `<h3 style="margin-top:22px">수업형태 칩</h3><p class="lead">스케줄 카드의 '정규·서비스·체험' 칩 모양과 색이에요. 강사 색(카드 배경) 10가지 위에서 어떻게 보이는지 아래에서 미리 볼 수 있어요. PC·모바일 같은 값이에요.</p>
+  return `<h3 style="margin-top:22px">수업형태 칩</h3><p class="lead">스케줄 카드의 '정규·서비스·체험' 칩 모양과 색이에요. 강사 색(카드 배경) 7가지 위에서 어떻게 보이는지 아래에서 미리 볼 수 있어요. PC·모바일 같은 값이에요.</p>
     <div class="panel"><style>${prev}</style><div class="bar" style="margin:0 0 10px">${seg}</div>${rows}
     <div class="chipprev">${grid}</div>
     <div class="bar" style="margin:12px 0 0"><span class="grow"></span><button class="btn primary" data-act="chipSave"${canWrite ? '' : ' disabled'}>저장</button><button class="btn" data-act="chipReset">기본값으로</button></div></div>`;

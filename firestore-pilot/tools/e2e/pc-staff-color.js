@@ -26,7 +26,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   const pair = c => pc.evaluate(c => sPair(c), c);
   // 1. 내 스케줄(주간): 카드 배경 = 강사 연한 색, 왼쪽 = 진한 색
   await go('mine'); const pA = await pair('admin'); let L = await look(a1);
-  ok(L && L.bg === rgb(pA[1]) && L.bl === rgb(pA[0]) && L.bw === '4px' && L.bt === 'solid', '내 스케줄: 카드 전체 배경 = 강사 색(연한), 왼쪽 선 = 진한 색 (' + JSON.stringify(L) + ' ' + pA + ')');
+  ok(L && L.bg === rgb(pA[1]) && L.bl === rgb(pA[0]) && L.bw === '4px' && L.bt === 'none', '내 스케줄: 카드 전체 배경 = 강사 색(연한), 왼쪽 선 = 진한 색, 바깥 테두리 없음 [12-22] (' + JSON.stringify(L) + ' ' + pA + ')');
   ok(contrast(L.fg, L.bg) >= 7 && contrast(L.tm, L.bg) >= 4.5, '글자 대비: 회원명 ' + contrast(L.fg, L.bg).toFixed(1) + ' · 시간 ' + contrast(L.tm, L.bg).toFixed(1) + ' (4.5 이상)');
   const L2 = await look(a2);
   ok(L2.bg === rgb(pA[1]) && L2.tbFg !== L.tbFg && contrast(L2.tbFg, L2.tbBg) >= 4.5 && contrast(L.tbFg, L.tbBg) >= 4.5, '유형은 배지 색으로 구분 (정규 ' + L.tbFg + ' · 서비스 ' + L2.tbFg + '), 배지 글자 대비 4.5 이상');
@@ -44,7 +44,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   ok(await pc.locator('[data-act=slotOpen][data-id=step1] .scdot').count() === 1, '강사 설정 줄마다 지금 색 점');
   await pc.click('[data-act=slotOpen][data-id=step1]'); await wait(300);
   const sw = await pc.evaluate(() => [...document.querySelectorAll('.scsw button')].map(b => ({ v: b.dataset.v, on: b.classList.contains('on'), used: b.classList.contains('used'), t: b.innerText.replace(/\s+/g, ' ') })));
-  ok(sw.length === 10 && sw.filter(x => x.on).length === 1 && sw.find(x => x.on).v === p1[0], '색 10개 · 지금 색 표시 (' + sw.map(x => x.t).join(' / ') + ')');
+  ok(sw.length === 7 && sw.filter(x => x.on).length === 1 && sw.find(x => x.on).v === p1[0], '색 7개(버터 옐로 제외) · 지금 색 표시 (' + sw.map(x => x.t).join(' / ') + ')');
   const usedA = sw.find(x => x.v === pA[0]);
   ok(usedA && usedA.used && /사용 중/.test(usedA.t), "다른 강사(대표) 색 = '사용 중 · 이름' 표시");
   if (SHOT) { await pc.locator('.scolors').scrollIntoViewIfNeeded(); await pc.screenshot({ path: SHOT + '/3-설정-색.png' }); }

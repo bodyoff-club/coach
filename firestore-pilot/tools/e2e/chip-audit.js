@@ -8,9 +8,9 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL')
 const lum = s => { const [r, g, b] = s.match(/[\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 const AFTER = !!process.env.AFTER;
-const PAL = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];
+const PAL = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#d481aa', '#88a668', '#7d8fbd'];   // [12-22] 강사 7색
 // 실제 화면용 강사 색: 칩과 같은 계열이라 걱정되는 색 위주 (대표 = 버터 옐로, 스탭1 = 민트, staff2 = 라벤더, 체험PT = 더스티 블루)
-const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
+const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[6] };
 (async () => {
   require('fs').mkdirSync(SHOT, { recursive: true });
   for (let i = 0; i < 40; i++) { const s = JSON.parse(await (await fetch(B + '/seed')).text()); if (s) break; await wait(500); }
@@ -23,7 +23,7 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
   await pc.waitForSelector('table.grid tbody tr.click', { timeout: 20000 });
   // 준비: 강사 색 지정 + 오늘·내일 예약 (정규·서비스·체험·개인일정·겹침·30분·취소·노쇼)
   const env = await pc.evaluate(async COL => {
-    for (const [code, color] of Object.entries(COL)) await rpc({ op: 'tstaff', code, color });
+    for (let r = 0; r < 3; r++) for (const [code, color] of Object.entries(COL)) await rpc({ op: 'tstaff', code, color }).catch(() => {});   // 겹침(DUP_COLOR)은 다음 바퀴에
     const td = todayISO(), own = k => D.clients.filter(c => ownerCode(c) === k && !c.heldAsLead).map(c => c._id);
     const A = own('admin'), S1 = own('step1'), S2 = own('staff2'), P = own('staff1');
     const add = async o => (await rpc(Object.assign({ op: 'tsched', act: 'add', len: 50 }, o))).ids[0];
@@ -119,20 +119,20 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
     await go('all', 'day'); await pc.screenshot({ path: SHOT + '/pc-2-전체-일간.png' });
     // 기본(아웃라인): 칩 테두리 = 진한 글자색 → 카드 배경과 대비 3 이상 (10색 모두)
     const edge = await pc.evaluate(() => S_PAL.map(p => p[1]));
-    const ink = ['#7a5a00', '#1f6b45', '#5b3d92'];
+    const ink = ['#666666', '#487c6b', '#7d64a6'];
     ok(edge.every(t => ink.every(c => contrast('rgb(' + [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)).join(',') + ')', 'rgb(' + [1, 3, 5].map(i => parseInt(t.substr(i, 2), 16)).join(',') + ')') >= 3)), '아웃라인 칩 테두리 vs 강사 색 배경 10가지: 대비 3 이상');
     // 설정 화면: 칩 형태·색 + 10색 미리 보기
     await pc.click('#tabs [data-v=set]'); await pc.waitForSelector('[data-act=chipTheme]', { timeout: 10000 }); await pc.locator('.chipprev').scrollIntoViewIfNeeded(); await wait(200);
-    ok(await pc.locator('[data-act=chipTheme]').count() === 3 && await pc.locator('[data-act=chipColor]').count() === 18 && await pc.locator('.chipcard').count() === 10, 'PC 설정: 칩 형태 3 · 유형별 색 6×3 · 강사 색 10가지 미리 보기');
+    ok(await pc.locator('[data-act=chipTheme]').count() === 3 && await pc.locator('[data-act=chipColor]').count() === 18 && await pc.locator('.chipcard').count() === 7, 'PC 설정: 칩 형태 3 · 유형별 색 6×3 · 강사 색 10가지 미리 보기');
     await pc.locator('.chipprev').locator('xpath=..').screenshot({ path: SHOT + '/pc-5-설정-칩.png' });
     await pc.click('[data-act=chipTheme][data-v=solid]'); await wait(150); await pc.click('[data-act=chipColor][data-k=svc][data-v="3"]'); await wait(150);
     const pv = await pc.evaluate(() => getComputedStyle(document.querySelector('.chipprev .schip-svc')).backgroundColor);
-    ok(pv === 'rgb(31, 95, 153)', '고르면 미리 보기 바로 바뀜 (서비스 = 블루 솔리드 ' + pv + ')');
+    ok(pv === 'rgb(63, 111, 159)', '고르면 미리 보기 바로 바뀜 (서비스 = 블루 솔리드 ' + pv + ')');
     await pc.locator('.chipprev').locator('xpath=..').screenshot({ path: SHOT + '/pc-6-설정-칩-솔리드.png' });
     await pc.click('[data-act=chipSave]'); await wait(1200);
     await pc.click('#tabs [data-v=sched]'); await pc.waitForSelector('.sched .dsh h2'); await go('all', 'day');
     const sv = await pc.evaluate(id => getComputedStyle(document.querySelector(`.sc[data-id="${id}"] .tb`)).backgroundColor, env.T[1]);
-    ok(sv === 'rgb(31, 95, 153)', 'PC 저장 → 스케줄 서비스 칩 바로 반영 (' + sv + ')');
+    ok(sv === 'rgb(63, 111, 159)', 'PC 저장 → 스케줄 서비스 칩 바로 반영 (' + sv + ')');
     await pc.screenshot({ path: SHOT + '/pc-7-솔리드-저장후-전체.png' });
   }
   // ── 모바일: 실제 화면 + 실제 카드(복제)로 10색 시트
@@ -152,8 +152,8 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
   await m2.goto(B + '/m/index.html'); await m2.fill('#teamPw', 'adminPW1'); await m2.click('#loginForm button');
   await m2.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await wait(300); await m2.evaluate(() => go(4)); await wait(300);
   const mh = await m2.evaluate(PAL => {
-    const tints = ['#e9dffd', '#cef6e2', '#ffdbd2', '#dff3fe', '#faedbd', '#f8deeb', '#e1edcc', '#f2e2d0', '#dfe7fa', '#fbe3c9'];
-    const NM = ['라벤더', '민트', '피치', '스카이블루', '버터 옐로', '로즈', '세이지', '샌드', '더스티 블루', '살구'];
+    const tints = ['#ede8f9', '#e5f3ec', '#f8e9e3', '#e6f2f9', '#f4e6ed', '#e9efe0', '#e6e9f4'];
+    const NM = ['라벤더', '민트', '피치', '스카이블루', '로즈', '세이지', '더스티 블루'];
     const src = document.querySelector('.svc:not(.cx):not(.meet):not(.priv)'); if (!src) return 0;
     const mk = (i, ty, cls) => { const e = src.cloneNode(true); e.removeAttribute('onclick'); e.className = 'svc ' + (cls || ''); e.style.setProperty('--c', PAL[i]); e.style.setProperty('--tint', tints[i]);
       const ch = e.querySelector('.svChip'); ch.className = 'svChip sv-' + ({ 정규: 'reg', 서비스: 'svc', 체험: 'trial' })[ty]; ch.textContent = ty; const bd = e.querySelector('.svBadge'); if (bd && cls !== 'svNext') bd.remove(); return e.outerHTML; };
@@ -172,21 +172,21 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
     await m.reload(); await m.fill('#teamPw', 'adminPW1').catch(() => {}); await m.click('#loginForm button').catch(() => {});
     await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await m.evaluate(() => go(4)); await wait(300);
     const mc = await m.evaluate(() => Object.fromEntries(['reg', 'svc', 'trial'].map(k => { const e = document.querySelector('.svc .svChip.sv-' + k); return [k, e && getComputedStyle(e).backgroundColor + '|' + getComputedStyle(e).color]; })));
-    ok(mc.svc === 'rgb(31, 95, 153)|rgb(255, 255, 255)', '모바일 내 스케줄 칩 = PC 저장 값 (서비스 ' + mc.svc + ')');
+    ok(mc.svc === 'rgb(63, 111, 159)|rgb(255, 255, 255)', '모바일 내 스케줄 칩 = PC 저장 값 (서비스 ' + mc.svc + ')');
     await m.screenshot({ path: SHOT + '/m-3-솔리드-내스케줄.png', fullPage: true });
     await m.evaluate(() => scheduleView(2)); await wait(300);
     const bc = await m.evaluate(() => [...document.querySelectorAll('.svbEv:not(.cx) .svChip.svS')].map(e => e.innerText + ':' + getComputedStyle(e).backgroundColor));
     ok(bc.length >= 8 && bc.every(x => /^(정|서|체):/.test(x)), "모바일 '전체' 칸마다 한 글자 칩 (" + bc.length + '개)');
-    ok(bc.filter(x => x[0] === '서').every(x => x.endsWith('rgb(31, 95, 153)')), "모바일 '전체' 서비스 칩도 같은 값");
+    ok(bc.filter(x => x[0] === '서').every(x => x.endsWith('rgb(63, 111, 159)')), "모바일 '전체' 서비스 칩도 같은 값");
     await m.screenshot({ path: SHOT + '/m-4-솔리드-전체.png', fullPage: true });
     // 모바일 설정에서 다시 기본(아웃라인)으로 → PC 반영
     await m.evaluate(() => settings()); await m.waitForSelector('.chipEntry', { timeout: 10000 }); await m.click('.chipEntry'); await wait(300);
-    ok(await m.locator('#sheet .chipCard').count() === 10 && await m.locator('#sheet .chipB').count() === 21, '모바일 설정: 수업형태 칩 (형태 3 · 색 6×3 · 10색 미리 보기)');
+    ok(await m.locator('#sheet .chipCard').count() === 7 && await m.locator('#sheet .chipB').count() === 21, '모바일 설정: 수업형태 칩 (형태 3 · 색 6×3 · 10색 미리 보기)');
     await m.screenshot({ path: SHOT + '/m-5-설정-칩.png', fullPage: true });
     await m.evaluate(() => TEAM.chipReset()); await wait(200); await m.evaluate(() => TEAM.chipSave()); await wait(1500);
     await pc.evaluate(async () => { await teamFull(); renderAll(); }); await wait(300);
     const back = await pc.evaluate(id => { const e = document.querySelector(`.sc[data-id="${id}"] .tb`); return e && getComputedStyle(e).backgroundColor + '|' + getComputedStyle(e).color; }, env.T[1]);
-    ok(back === 'rgb(255, 255, 255)|rgb(31, 107, 69)', '모바일 저장(기본값) → PC 칩도 돌아옴 (' + back + ')');
+    ok(back === 'rgb(255, 255, 255)|rgb(72, 124, 107)', '모바일 저장(기본값) → PC 칩도 돌아옴 (' + back + ')');
     const mo = await m.evaluate(() => { scheduleView(0); const e = document.querySelector('.svc .svChip.sv-svc'); return e && getComputedStyle(e).backgroundColor + '|' + getComputedStyle(e).color; });
     ok(mo === back, 'PC·모바일 칩 같은 값 (' + mo + ')');
     ok(pcChip && pcChip['t-svc'] === back, 'PC 처음 기본값과도 같음');
