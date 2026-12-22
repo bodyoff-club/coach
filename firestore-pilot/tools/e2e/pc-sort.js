@@ -25,6 +25,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
     D.checkins.push({ _id: 's2', clientId: vis[7]._id, date: addDays(td, -3), sleep: 9, fatigue: 1, stress: 9 });
     renderAll();
   });
+  await pg.selectOption('#listType', ''); await pg.waitForTimeout(150);   // [12-22] 처음 값은 진행중 (list-default.js) → 전체로 바꿔서 시험
   const truth = await pg.evaluate(() => { const R0 = { danger: 0, warn: 1, ok: 2 }; return visClients().map(c => { const s = stat(c._id), v = s.latest ? s.latest.sleep : null; return { name: c.name, end: memberState(c) === '종료' ? 1 : 0, type: typeLabel(c), k: s.k, date: s.latest ? Date.parse(s.latest.date) : null, fat: s.latest ? +s.latest.fatigue : null, str: s.latest ? +s.latest.stress : null, pain: +s.maxPain || 0, avg: s.avg7, status: s.k === 'none' ? null : R0[s.k], pass: liveOf(c._id).length || upOf(c._id).length ? passTotalLeft(c._id) : null, sleep: v === null || v === undefined || v === '' ? null : +v }; }); });
   console.log('members', truth.length, 'nopass', truth.filter(x => x.pass === null).length, 'nosleep', truth.filter(x => x.sleep === null).length, 'types', truth.filter(x => x.type === '웰니스러버').length);
   const col = new Intl.Collator('ko', { numeric: true }).compare, R = { danger: 0, warn: 1, ok: 2, none: 3 };

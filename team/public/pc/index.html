@@ -3090,7 +3090,7 @@ const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-<
 /* ───────── 화면 상태 ───────── */
 let view = 'list', selId = null, dtab = 'train', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
 const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, ans: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
-let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null, listStat = '', listChk = '', listExp = new Set();   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
+let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = null, listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null, listStat = '', listChk = '', listExp = new Set();   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, showSend = false;
 const WEBAPP = true; let SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
 let rxFor = null, rxDirty = false, busy = false, vidEditId = null;
@@ -4132,8 +4132,8 @@ function renderAll() {
 
 /* ───────── 고객 목록: 구분 필터 · 이름 검색 · 정렬 (12-18) ─────────
    구분은 두 갈래로 따로 봐요 (한 번에 하나만 골라서 겹치거나 빠지지 않아요)
-   - 수강권 상태: 진행중 = 이용 중·홀딩 중 수강권이 있음 / 종료 = 수강권 이력은 있는데 이용 중·홀딩 중·예정이 하나도 없음 (모바일 강사 앱 '진행 중·종료'와 같은 기준)
-     예정 수강권만 있는 회원·수강권 미등록 회원은 둘 다 아니라서 '전체'에서만 보여요
+   - 수강권 상태: 진행중 = 이용 중·홀딩 중·예정 수강권이 하나라도 있음 (예정 포함은 12-22 진우님) / 종료 = 수강권 이력은 있는데 이용 중·홀딩 중·예정이 하나도 없음 (모바일 강사 앱 '진행 중·종료'와 같은 기준)
+     수강권 미등록 회원은 둘 다 아니라서 '전체'에서만 보여요
    - 회원 유형: 웰니스러버(예전 '일반' 포함) / 선수 — 고객 정보의 구분 값 */
 const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종료', '종료', 'pass'], ['웰니스러버', '웰니스러버', 'type'], ['선수', '선수', 'type']];
 const LIST_RISK = { danger: 0, warn: 1, ok: 2, none: 3 };   // 주의 > 관찰 > 양호 > 미입력
@@ -4179,11 +4179,15 @@ const memberExtra = c => !c ? [] : [c.phone, c.tel, c.contact, ((D.creds || []).
 const memberState = c => { const id = c._id; return liveOf(id).length ? '진행중' : upOf(id).length ? '예정' : passesOf(id).length ? '종료' : c.closed ? '종료' : '미등록'; };
 const closedNoPass = c => !!(c && c.closed && !passesOf(c._id).length);   // 수강권 없이 수동 종료 → '종료 · 수강권 없음' 배지
 const listPassState = cid => { const c = D.clients.find(x => x._id === cid); return c ? memberState(c) : ''; };
+/* [12-22 진우님] 구분 처음 값 = 진행중. listType null = 직접 고르지 않은 처음 상태 → 평소엔 진행중, 이름을 검색하는 동안은 전체(종료·미등록 회원도 이름으로 찾게), 지우면 다시 진행중.
+   직접 고른 구분은 검색 중에도 그대로(AND). 수강권 정보를 못 받으면 진행중·종료는 쓰지 않아요 */
+const listTypeNow = () => { const v = listType === null ? (KO.norm(listQ) ? '' : '진행중') : listType; return TEAMX.off && (v === '진행중' || v === '종료') ? '' : v; };
 const listFilterOk = c => {
-  const f = LIST_FILTERS.find(x => x[0] === listType);
+  const f = LIST_FILTERS.find(x => x[0] === listTypeNow());
   if (!f || !f[0]) return true;
   if (f[2] === 'type') return typeLabel(c) === f[0];
-  return !TEAMX.off && memberState(c) === f[0];
+  const st = memberState(c);
+  return !TEAMX.off && (st === f[0] || (f[0] === '진행중' && st === '예정'));   // [12-22 진우님] 예정 수강권만 있는 회원도 진행중 (모바일과 같은 기준)
 };
 const listSearchOk = c => KO.hit(listQ, c.name, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
 /* [12-20] 정렬: 상단 '정렬' 드롭다운 = 표 머리글 클릭 (같은 값 listSort 하나). 머리글을 누를 때마다 방향이 바뀌고, 다른 칸을 누르면 그 칸의 첫 방향부터.
@@ -4269,6 +4273,7 @@ function listRefresh() {
   const p = vListParts(); sum.innerHTML = p.sum; tbl.innerHTML = p.tbl; const cap = $('listCap'); if (cap) cap.innerHTML = p.cap || '';
   const x = $('listQx'); if (x) x.hidden = !listQ;
   const so = $('listSort'); if (so && so.value !== listSortDef()[0]) so.value = listSortDef()[0];   // 머리글로 바꿔도 드롭다운이 같은 값
+  const ty = $('listType'); if (ty && ty.value !== listTypeNow()) ty.value = listTypeNow();   // 검색하면 전체, 지우면 진행중
 }
 
 // [12-21] 확인할 사항 목록 (회원 관리 오른쪽 카드 · 머리글 알림 공통). 이미 받은 데이터만 써요 (서버 요청 없음)
@@ -4310,8 +4315,7 @@ function vList() {
   const warn = !store ? '<div class="msg">저장 기능을 쓸 수 없는 화면이에요. 입력한 내용은 이 창을 닫으면 사라져요.</div>' : '';
   const td = todayISO(), dn = doneSet();
   const vis = visClients(), visIds = new Set(vis.map(c => c._id));
-  if (TEAMX.off && (listType === '진행중' || listType === '종료')) listType = '';   // 수강권 정보를 못 받으면 상태 필터는 쓰지 않아요
-  const P = vListParts(), CK = listChecks(P.filtered, vis);
+  const P = vListParts(), CK = listChecks(listType === null ? vis.map(c => ({ c, s: stat(c._id) })) : P.filtered, vis);   // [12-22] 처음 값(진행중)에서도 확인할 사항은 종료·미등록 회원까지 전부
   if (listChk && !CK.some(x => x.k === listChk && x.n)) listChk = '';
   const ckCard = `<div class="ckcard${CK.length > 3 ? ' many' : ''}" role="group" aria-label="확인할 사항">${CK.map(x => `<button type="button" class="ckrow" data-act="listChk" data-v="${x.k}" aria-expanded="${listChk === x.k}"${x.n ? '' : ' disabled'}><span class="ckic ${x.tone}">${DSI[x.ic]}</span><span class="ckl">${x.label}</span><span class="ckn${x.n ? (x.soft ? ' soft' : '') : ' zero'}">${x.n}${x.u}</span><span class="ckgo" aria-hidden="true">›</span></button>`).join('')}</div>`;
   const ckOpen = CK.find(x => x.k === listChk);
@@ -4339,7 +4343,7 @@ function vList() {
   const dayUi = `<div class="daynav" role="group" aria-label="특이사항·과제 날짜"><button class="btn small" data-act="listDay" data-n="-1" aria-label="전날">‹</button><label class="dpick" title="특이사항·과제 날짜 · 눌러서 날짜 고르기"><b>${dlab}</b><input type="date" id="listDateIn" value="${listDate}" aria-label="특이사항·과제 날짜 선택"></label><button class="btn small" data-act="listDay" data-n="1" aria-label="다음날">›</button><button class="btn small dnow" data-act="listDay" data-n="0" aria-pressed="${listDate === td}">오늘</button></div>`;
   return `${head}${add}${tabsUi}${warn}${LITE && listDate < LITE.logFrom ? `<div class="msg">목록은 최근 ${Math.round((Date.parse(todayISO()) - Date.parse(LITE.logFrom)) / 864e5)}일 과제 완료 기록만 받아요. 그보다 오래된 날짜의 완료 여부는 회원을 열면 정확히 보여요.</div>` : ''}
     <div class="ltop"><div id="listSum">${P.sum}</div>${ckCard}</div>${ckMore}
-    <div class="bar listbar ltool"><div class="bar-l">${qUi}<label class="lsel">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listType === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="lsel"><select id="listSort" aria-label="정렬">${listSortOpts()}</select></label><span class="vsep" aria-hidden="true"></span>${dayUi}</div><div class="bar-r">${WEBAPP ? `<button class="btn" data-act="toggleSend">${DSI.bell}과제 알림 보내기</button>` : ''}</div></div>${sendPanel}
+    <div class="bar listbar ltool"><div class="bar-l">${qUi}<label class="lsel">구분 <select id="listType">${LIST_FILTERS.filter(f => !(TEAMX.off && f[2] === 'pass')).map(f => `<option value="${f[0]}"${listTypeNow() === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select></label><label class="lsel"><select id="listSort" aria-label="정렬">${listSortOpts()}</select></label><span class="vsep" aria-hidden="true"></span>${dayUi}</div><div class="bar-r">${WEBAPP ? `<button class="btn" data-act="toggleSend">${DSI.bell}과제 알림 보내기</button>` : ''}</div></div>${sendPanel}
     <div id="listCap" class="lcap">${P.cap || ''}</div><div id="listTbl" class="ltbl">${P.tbl}</div>`;
 }
 
@@ -6911,7 +6915,7 @@ document.addEventListener('change', e => {
     if (!confirm(`진행 단계를 '${now || '-'}' → '${t.value}'(으)로 바꿀까요?\n지난 기록은 그대로 두고 '진행 단계 변경' 기록이 하나 더해져요.`)) { renderAll(); return; }
     leadStageSet([t.dataset.id], t.value); return;
   }   // [12-21] 상담 회원 진행 단계 바로 바꾸기
-  if (t.id === 'listType') { listType = t.value; renderAll(); return; }
+  if (t.id === 'listType') { listType = t.value === '진행중' && !KO.norm(listQ) ? null : t.value; renderAll(); return; }
   if (t.id === 'listSort') { listSort = listSortOk(t.value); listRefresh(); return; }
   if (t.id === 'listDateIn') { if (t.value) { listDate = t.value; renderAll(); } return; }
   if (t.id === 'taskLib') { const e = getEx().find(x => x._id === t.value); if (e) { drafts.task.libSid = exSid(e); drafts.task.name = e.name; drafts.task.how = e.how || ''; drafts.task.feel = e.feel || ''; drafts.task.stop = e.stop || ''; drafts.task.video = e.video || ''; drafts.task.dose = e.dose || ''; if (e.dsets) drafts.task.sets = e.dsets; } renderAll(); return; }

@@ -102,6 +102,16 @@ js = sub1("let ls=prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(
 js = sub1("staffIds().filter(i=>names[i].includes(v.trim()))", "KO.order(staffIds().filter(i=>KO.hit(v,names[i],[people[i].number])),v,i=>names[i])", js)
 # [12-22 진우님] 상담 기록: 체험 PT 예정 + 체험 예약 시간(선택) → 저장하면서 스케줄 체험 예약도 같이 (team.js saveLead → tlead book)
 js = sub1("</select></label></div><label>상담 내용<textarea required name=body", "</select></label></div><label>체험 예약 날짜 (체험 PT 예정일 때)<input type=date name=trialDate max=\"'+add(D,365)+'\"></label><label>체험 예약 시간 (선택)<input type=time name=time step=600></label><label>상담 내용<textarea required name=body", js)
+# [12-22 진우님] 회원 탭 처음 값 = 진행 중. null = 직접 고르지 않은 처음 상태 → 평소엔 진행 중, 검색하는 동안은 전체(종료·미등록 회원도 이름으로 찾게). 직접 누른 탭은 검색 중에도 그대로 (PC listTypeNow 와 같은 규칙)
+js = sub1("let passRosterFilter='';", "let passRosterFilter=null,rosterNow=()=>passRosterFilter===null?(KO.norm(q)?'':'active'):passRosterFilter;", js)
+js = sub1("function go(n){passRosterFilter='';", "function go(n){passRosterFilter=null;", js)
+js = sub1("function setRosterCoach(value){passRosterFilter='';", "function setRosterCoach(value){passRosterFilter=null;", js)
+js = sub1("function setConsult(n){passRosterFilter='';", "function setConsult(n){passRosterFilter=null;", js)
+js = sub1("const visible=passRosterFilter?searched.filter(i=>memberPassState(i)===passRosterFilter):searched;", "const rf=rosterNow(),visible=rf?searched.filter(i=>memberPassState(i)===rf):searched;", js)
+js = sub1("const current=fromHome?'':passRosterFilter;", "const current=fromHome?'':rosterNow();", js)
+js = sub1(" passRosterFilter=key;", " passRosterFilter=key==='active'&&!KO.norm(q)?null:key;", js)
+# [12-22 진우님] 예정 수강권만 있는 회원도 '진행 중' (인원수·목록 모두, PC listFilterOk 와 같은 기준)
+js = sub1("return passOn(i)?'active':'scheduled';", "return 'active';", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 
