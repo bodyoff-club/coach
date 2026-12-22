@@ -736,6 +736,8 @@ main.ds { container: dsmain / inline-size; }
 .sc .slg { flex: none; display: inline-grid; place-items: center; }
 .sc .slg.ok { width: 15px; height: 15px; border-radius: 50%; background: #2f9d6a; color: #fff; } .sc .slg.ok svg { width: 10px; height: 10px; }
 .sc .slg.miss { width: 8px; height: 8px; border-radius: 50%; background: #ff9a1f; box-shadow: 0 0 0 2px rgba(255, 154, 31, .22); }
+.sc.cc.snext:not(.t-cx):not(.t-meet) { background: #fdf1c4; }   /* [12-22] 다음 수업 = 모바일과 같은 연노랑 (왼쪽 선은 강사 색 그대로) */
+.sc .snx { flex: none; margin-left: auto; font-style: normal; background: #28282c; color: #ffe37c; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; white-space: nowrap; }
 .sc.on { box-shadow: 0 0 0 2px #f2c94c; }   /* [12-22] 미작성 = 작은 주황 점만(테두리 없음), 선택(편집 중) = 노란 테두리 */
 .sc.tiny { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; gap: 6px; }
 .sc.tiny .r1 { flex: 1; min-width: 0; } .sc.tiny .r2 { margin: 0; flex: none; } .sc.tiny .r2 .tm { display: none; } .sc.tiny .tb { padding: 1px 5px; } .sc.tiny .tbl { display: none; } .sc.tiny .tbs { display: inline; }
@@ -3366,6 +3368,10 @@ function sView() {
   const miss = items.filter(b => sMiss(b, td, nm)).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time));
   return { dayV, monV, td, nm, codes, days, items, lessons, miss };
 }
+/* [12-22] 다음 수업 = 모바일 '내 스케줄'과 같은 기준: 내 스케줄·오늘, 아직 시작 전인 첫 수업 (개인일정·노쇼·취소 제외). '전체'는 표시 없음(모바일 전체와 같음) */
+const sNextId = () => { if (schedMode !== 'mine') return ''; const td = todayISO(), nm = sNowMin(), cs = sCoaches(); const L = sAll().filter(b => b.date === td && cs.includes(b.coach) && sIsLesson(b) && sMin(b.time) > nm).sort((p, q) => sMin(p.time) - sMin(q.time)); return L.length ? L[0]._id : ''; };
+const S_NX = '<em class="snx">다음 수업</em>';
+function sNextPaint() { const g = document.getElementById('sgrid'); if (!g) return; const id = sNextId(); g.querySelectorAll('.sc.snext').forEach(e => { if (e.dataset.id !== id) { e.classList.remove('snext'); e.querySelectorAll('.snx').forEach(x => x.remove()); } }); const c = id && g.querySelector(`.sc[data-id="${CSS.escape(id)}"]`); if (c && !c.classList.contains('snext')) { c.classList.add('snext'); const t = c.querySelector('.r2 .tm'); if (t && !c.classList.contains('tiny')) t.insertAdjacentHTML('afterend', S_NX); } }
 function sCard(b, o) {
   const cx = !!b.del, ns = b.state === '노쇼', x = sStat(b), a = sMin(b.time), len = Number(b.len), mine = sMine(b), ty = sType(b);
   const off = sOff(b.coach, b.date), done = !sPriv(b) && !cx && sLogged(b), miss = !cx && sMiss(b, o.td, o.nm);
@@ -3376,8 +3382,8 @@ function sCard(b, o) {
   const pos = `${sTone(b.coach)};top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
-  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}${typeof SF !== 'undefined' && SF && SF.id === b._id ? ' on' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
-    <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
+  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}${typeof SF !== 'undefined' && SF && SF.id === b._id ? ' on' : ''}${o.nx && o.nx === b._id ? ' snext' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
+    <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${o.nx && o.nx === b._id && !tiny ? S_NX : ''}${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
 /* 시간표 한 장: cols = [{d, codes(카드에 쓸 강사), coach(빈 칸 누를 때 넣을 강사), head, ok(빈 칸 추가 가능), who(카드에 강사 점)}] */
@@ -3387,7 +3393,7 @@ function sGrid(cols, V, cw) {
   let a0 = Math.min(...ds.map(d => sMin(sHours(d)[0]))), e0 = Math.max(...ds.map(d => sMin(sHours(d)[1])));
   evs.concat(...ds.map(sMeets)).forEach(x => { a0 = Math.min(a0, sMin(x.time)); e0 = Math.max(e0, sMin(x.time) + Number(x.len)); });
   const st = Math.floor(a0 / 60) * 60, en = Math.min(1440, Math.ceil(e0 / 60) * 60), y = v => Math.round((v - st) * S_HH / 60), H = y(en);
-  const o = { y, td: V.td, nm: V.nm };
+  const o = { y, td: V.td, nm: V.nm, nx: sNextId() };
   const lines = Array.from({ length: (en - st) / 30 }, (_, j) => j ? `<i class="hl${j % 2 ? ' h' : ''}" style="top:${y(st + j * 30)}px"></i>` : '').join('');
   const times = Array.from({ length: (en - st) / 60 }, (_, j) => `<time style="top:${y(st + j * 60)}px">${sClock(st + j * 60)}</time>`).join('');
   const lane = (c, ci) => {
@@ -3508,7 +3514,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.sc[data-act],.sfree[data-act]')) { e.preventDefault(); e.target.click(); }
 });
 /* 현재 시간선: 브라우저 시계로 1분마다 위치만 옮겨요 */
-setInterval(() => { const g = document.getElementById('sgrid'); if (!g) return; const st = +g.dataset.s, en = +g.dataset.e, nm = sNowMin(); g.querySelectorAll('.snow').forEach(el => { el.style.top = Math.round((nm - st) * S_HH / 60) + 'px'; el.hidden = nm < st || nm > en; }); }, 60000);
+setInterval(() => { const g = document.getElementById('sgrid'); if (!g) return; const st = +g.dataset.s, en = +g.dataset.e, nm = sNowMin(); g.querySelectorAll('.snow').forEach(el => { el.style.top = Math.round((nm - st) * S_HH / 60) + 'px'; el.hidden = nm < st || nm > en; }); sNextPaint(); }, 60000);   // 다음 수업도 시간이 지나면 그다음으로
 /* 시간표 높이 = 화면 남은 높이 (시간표 안에서만 스크롤, 요일·강사 머리글과 시간축 고정) · 처음 열 때·오늘 누를 때 지금 시간대로 */
 function sLayout(keep) {
   const g = document.getElementById('sgrid'), sb = document.querySelector('.sbody'); if (!g || !sb) return;
