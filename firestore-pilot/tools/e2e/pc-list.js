@@ -32,6 +32,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
     return vis.map(c => ({ name: c.name, type: typeLabel(c), live: liveOf(c._id).length, up: upOf(c._id).length, all: passesOf(c._id).length, k: stat(c._id).k, st: memberState(c) }));
   });
   console.log('members', truth.length, 'live', truth.filter(x => x.live).length, 'ended', truth.filter(x => x.all && !x.live && !x.up).length, 'uponly', truth.filter(x => !x.live && x.up).length, 'nopass', truth.filter(x => !x.all).length, 'types', [...new Set(truth.map(x => x.type))], 'k', truth.map(x => x.k).join(''));
+  await pg.selectOption('#listType', ''); await pg.waitForTimeout(150);   // [12-22] 처음 값은 진행중 (list-default.js) → 전체로 바꿔서 시험
   const n0 = await names(); T('기본 전체 인원', n0.length === truth.length, n0.length);
   // 기본 정렬: 위험도(주의>관찰>양호>미입력) + 가나다
   const R = { danger: 0, warn: 1, ok: 2, none: 3 }, col = new Intl.Collator('ko', { numeric: true }).compare;

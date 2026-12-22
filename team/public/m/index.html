@@ -281,8 +281,8 @@ return '<div class="line member"><i class="signal" title="'+labels[n]+'" aria-la
  (p.note?'<span class=snippet title="'+esc(p.note).replaceAll('"','&quot;')+'">'+esc(p.note)+'</span>':'')+
  '</small></button>'+bt('정보','info('+i+')','mini')+'</div>'
 }).join('')+'</div>';return '<div class=box>'+(arr.map(i=>'<button class="row member" onclick="openMember('+i+')"><i class=signal style="background:'+colors[status(i)]+'" title="'+labels[status(i)]+'"></i><span class=grow>'+esc(names[i])+'<small>'+(page===2?(draft[i]?'작성 중':'수업기록 작성'):filter===4&&page===0?tasks[i]:reasons[i]||'오늘 컨디션 미입력')+'</small></span>'+(msgs[i]&&!answers[i]?'<span class=count>새 메모</span>':'')+I(6)+'</button>').join('')||'<p class=muted>해당 회원이 없어요.</p>')+'</div>'}
-let passRosterFilter='';
-function go(n){passRosterFilter='';if(n===4){pay=false;detail=-1;shared=false;monthly=false};page=n;stack=[];q='';filter=0;draw();scrollTo(0,0);}
+let passRosterFilter=null,rosterNow=()=>passRosterFilter===null?(KO.norm(q)?'':'active'):passRosterFilter;
+function go(n){passRosterFilter=null;if(n===4){pay=false;detail=-1;shared=false;monthly=false};page=n;stack=[];q='';filter=0;draw();scrollTo(0,0);}
 function push(t,i){stack.push({t,i,y:scrollY});draw();scrollTo(0,0)}
 function back(){let a=stack.pop();draw();scrollTo(0,a.y)}
 function openMember(i){init(i);if(page===2)idx=m.l.findIndex(o=>o.d===D);if(page===0&&filter===4)t=4;push(page===2?'write':'profile',i)}
@@ -294,7 +294,7 @@ function results(){
  const base=page===2?staffIds():allIds().filter(i=>!admin||ownerFilter<0||ownerFilter===own(i));
  const searched=q?KO.order(base.filter(i=>KO.hit(q,names[i],[people[i].number])),q,i=>names[i],i=>[people[i].number]):base;
  if(page===1){
-   const visible=passRosterFilter?searched.filter(i=>memberPassState(i)===passRosterFilter):searched;
+   const rf=rosterNow(),visible=rf?searched.filter(i=>memberPassState(i)===rf):searched;
    const label=q?'검색 결과 '+searched.length+'명':(admin?'회원 ':'내 회원 ')+base.length+'명';
    return '<div class=memberPassTotals>'+title(label)+passMemberTabs(searched,false)+'</div>'+list(KO.order(orderedMembers(visible),q,i=>names[i],i=>[people[i].number]));
  }
@@ -314,7 +314,7 @@ function passMemberTabs(members,fromHome){
    const state=memberPassState(i);
    if(state==='active'||state==='ended')counts[state]++;
  });
- const current=fromHome?'':passRosterFilter;
+ const current=fromHome?'':rosterNow();
  return '<div class=passMemberTabs role=group aria-label="수강권 상태">'+
    [['','전체',members.length],['active','진행 중',counts.active],['ended','종료',counts.ended]]
    .map(([key,label,count])=>'<button type=button data-pass-tab="'+key+'" aria-pressed="'+(current===key)+
@@ -326,7 +326,7 @@ function selectPassMembers(key,fromHome){
    if(admin)ownerFilter=me();
    go(1);
  }
- passRosterFilter=key;
+ passRosterFilter=key==='active'&&!KO.norm(q)?null:key;
  const resultsRegion=$('#results');
  resultsRegion.innerHTML=results();
  resultsRegion.querySelector('[data-pass-tab="'+key+'"]')?.focus({preventScroll:true});
@@ -999,7 +999,7 @@ let blob=await new Promise(resolve=>can.toBlob(resolve));if(!blob)return alert('
 if(share&&navigator.share&&window.File){try{let files=[new File([blob],name,{type:'image/png'})];if(navigator.canShare?.({files})){await navigator.share({files});return}}catch(e){if(e.name==='AbortError')return}}
 downloadFile(blob,name);if(share)alert('직접 공유를 지원하지 않아 이미지 저장으로 전환했어요.')}
 function staffCaption(c){return c===-1?'전체 회원':c===TEAM.adminIdx?'대표 직속':!live[c]?defaults[c]+' · 중지':defaults[c]===crew[c]?crew[c]:defaults[c]+' · '+crew[c]}
-function setRosterCoach(value){passRosterFilter='';ownerFilter=Number(value);q='';draw()}
+function setRosterCoach(value){passRosterFilter=null;ownerFilter=Number(value);q='';draw()}
 function filterBar(){
 return '<div class=pickOwner><label for=ownerChoice>담당 코치</label><select id=ownerChoice onchange="setRosterCoach(this.value)">'+[-1,...seq(crew.length)].map(c=>'<option value="'+c+'" '+(c===ownerFilter?'selected':'')+'>'+staffCaption(c)+'　'+(consulting?prospects():ids).filter(i=>c===-1||own(i)===c).length+'명</option>').join('')+'</select></div>'}
 function ownSafe(i){return i<0?-1:own(i)}
@@ -1447,7 +1447,7 @@ function prospect(name,coach){
  if(j!==4)p.history.unshift({date:D,stage:j%2?'체험 PT 완료':'체험 PT 예정',body:j%2?'체험 완료 · 목요일 저녁 시간 문의':'다음 주 체험 예정'})
 })
 let prospects=()=>people.flatMap((p,i)=>p.prospect?[i]:[])
-function setConsult(n){passRosterFilter='';consulting=n;q='';draw()}
+function setConsult(n){passRosterFilter=null;consulting=n;q='';draw()}
 function leadList(){
  let ls=KO.order(prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&KO.hit(q,names[i])),q,i=>names[i])
  return title('상담 · 체험 PT '+ls.length+'명')+ (ls.map(i=>{
