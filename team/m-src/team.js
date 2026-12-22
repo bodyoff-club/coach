@@ -1959,7 +1959,10 @@
       if (f.date > T.today && f.stage !== '체험 PT 예정') return alert(ERR.BAD_LEAD_DATE);   // 앞으로의 날짜 = 체험 예약일 ('체험 PT 예정'만)
       const p = people[i], req = { op: 'tlead', id: p && p.leadId || undefined, name: i < 0 ? f.full.trim() : undefined, entry: { date: f.date, stage: f.stage, body: f.body.trim() }, reqId: newId() };
       if (i < 0 && admin && f.coach != null) req.owner = T.codes[Number(f.coach)];
-      try { await teamOp(req, '상담 기록을 저장했어요'); sheet.close(); await reload(); } catch (e) { alert(errMsg(e)); }
+      const bookT = f.stage === '체험 PT 예정' && /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '';
+      if (bookT) req.book = { time: bookT, len: 50 };   // [12-22] 상담 저장 + 체험 예약 같이 (겹치면 둘 다 저장 안 함)
+      try { await teamOp(req, bookT ? '상담 기록을 저장하고 체험 예약을 잡았어요' : '상담 기록을 저장했어요'); sheet.close(); await reload(); }
+      catch (e) { alert(e.message === 'BOOK_CONFLICT' ? '그 시간엔 체험 예약을 잡을 수 없어요 (' + ((e.r && e.r.why) || '다른 일정과 겹쳐요') + '). 상담 기록도 저장하지 않았어요. 시간을 바꿔 주세요.' : errMsg(e)); }
     };
     W.convertForm = i => {
       const p = people[i]; if (!p || !p.prospect) return;

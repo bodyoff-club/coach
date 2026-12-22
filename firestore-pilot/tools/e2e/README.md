@@ -81,3 +81,4 @@
    (12-22) 상담 회원 삭제(대표만, tleaddel): 상담 기록 화면 '상담 회원 삭제' → 목록·모바일에서 빠짐, 서버엔 deleted {at,by,why} 표시로 보관·기존 체험PT 회원 문서 heldDeleted · 앞으로의 체험 예약 있으면 HAS_TRIAL · 지운 기록 수정 NOT_FOUND · 강사 버튼 없음/FORBIDDEN (pc-lead-hold 32항목)
 28. 회원 검색 초성·연락처 (12-21): 단위 `node tools/e2e/ko-search.js` (공통 KO 코드가 team/shared/kosearch.js = PC = 모바일 같은지 + 초성·쌍자음·겹자음·섞인 입력·숫자·순위, 31항목)
    화면 `PROJ=demo-ks<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-kosearch.js` — PC 회원 관리·상담 회원·일정 회원 고르기·수강권 표·수강권 등록 회원 고르기·회원앱 탭, 모바일 회원 목록·상담·일정 회원 고르기 (21항목)
+28. 상담 등록 + 체험 예약 시간 (12-22): `PLATFORM=1 PROJ=demo-lb<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-book.js` — 체험 PT 예정 + 체험 예약 시간 → 상담 저장과 담당 강사 체험 예약(50분) 같이(tlead book) · 겹치면 BOOK_CONFLICT 로 둘 다 저장 안 함 · 보류면 시간 칸 꺼짐 · 시간 없으면 상담만 · 기존 상담 기록에도 · 모바일 같음 (11항목)

@@ -333,10 +333,21 @@ function leadSave_(req, who) {
   if (!name) throw new Error('BAD_REQ');
   const hist = leadHistSort_((cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen, at: new Date().toISOString() }]));
   const nid = id || ('L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36));
+  // [12-22 진우님] 체험 PT 예정 + 시간 → 그 날짜·시간에 체험 예약도 같이 (담당 강사 일정). 겹치면 상담도 저장하지 않고 이유를 알려요
+  var book = null;
+  if (req.book && req.book.time) {
+    if (e.stage !== '체험 PT 예정') throw new Error('BAD_REQ');
+    const bt = String(req.book.time); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(bt)) throw new Error('BAD_TIME');
+    book = { type: '체험', clientId: '', leadId: nid, title: '', coach: owner, time: bt, len: intIn_(req.book.len == null ? 50 : req.book.len, 10, 600), note: '' };
+    if (schedMin_(bt) + book.len > 1440) throw new Error('BAD_TIME');
+    const why = schedConflict_(Object.assign({ date: date }, book), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
+    if (why) return { ok: false, error: 'BOOK_CONFLICT', why: why };
+  }
   const o = {}; if (cur) Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });   // [12-21] 기존 체험PT 이관 표시(fromClient 등)를 지우지 않게 그대로 두고 바뀐 값만 덮어요
   Object.assign(o, { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() });
   if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);
   teamSave_('leads', nid, o);
+  if (book) { const r = schedOp_({ act: 'add', type: '체험', leadId: nid, date: date, time: book.time, len: book.len, reqId: req.reqId ? 'L' + String(req.reqId).slice(0, 38) : '' }, who); return { ok: true, id: nid, booking: r.ids || [] }; }
   return { ok: true, id: nid };
 }
 /* [12-21 진우님] 진행 단계만 바꾸기 (상담 내용 없이): 목록·상담 기록에서 바로 '보류' ↔ '체험 PT 예정', 대표는 여러 명 한 번에.
