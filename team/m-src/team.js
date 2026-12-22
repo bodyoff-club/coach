@@ -68,6 +68,79 @@
     return { today, days, endOf, multi, major, state, dday, upcoming, past, next, within, missing, soon, on, hit, range, newId, span, moveEnd, began, savedMsg, ERR };
   })();
   /* COMP END */
+  /* MONTHLOG BEGIN — [12-22 진우님] 월 넘겨 보기·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
+     · 화면에서만 묶어요. 기록을 바꾸거나 지우지 않고 서버 요청도 없어요
+     · pager: 위의 ‹ YYYY년 MM월 › 로 고른 한 달만 그려요. 기록이 있는 달끼리 넘기고, 가운데를 누르면 달을 바로 골라요. 처음엔 가장 최근 달
+     · pick·axis: 최근 14회(횟수 기준, 같은 간격) / 이번 달 / 3개월 / 전체(날짜 간격대로) */
+  const MLOG = (() => {
+    const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {}, cur = {}, page = {};
+    const at = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const num = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+    const label = ym => ym.slice(0, 4) + '년 ' + ym.slice(5, 7) + '월';
+    // 3개월 전 같은 날 (그 달에 없는 날이면 말일)
+    const back3 = d => { const t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 4, 1)), y = t.getUTCFullYear(), m = t.getUTCMonth(), e = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(+d.slice(8, 10), e))).toISOString().slice(0, 10); };
+    // 기록 → 고른 기간만, 오래된 순
+    function pick(rows, day, k, today) {
+      const l = rows.slice().sort((a, b) => day(a).localeCompare(day(b)));
+      if (k === 'all') return l;
+      if (k === 'm') return l.filter(r => day(r).slice(0, 7) === today.slice(0, 7));
+      if (k === '3m') { const from = back3(today); return l.filter(r => day(r) >= from); }
+      return l.slice(-14);
+    }
+    // 가로축: pos[i] = i번째 점 위치(0~1), ticks = [{p, t, line}] (line = 달이 바뀌는 자리)
+    function axis(days, k) {
+      const n = days.length, md = d => d.slice(5).replace('-', '/');
+      if (!n) return { pos: [], ticks: [] };
+      const t0 = num(days[0]), span = num(days[n - 1]) - t0;
+      if (k === '14' || !span) { const pos = days.map((_, i) => n === 1 ? .5 : i / (n - 1)), st = Math.ceil(n / 7); return { pos, ticks: days.map((d, i) => ({ p: pos[i], t: md(d), i })).filter(x => (n - 1 - x.i) % st === 0) }; }
+      const pos = days.map(d => (num(d) - t0) / span);
+      if (span <= 45) { const out = []; for (let i = n - 1; i >= 0; i--) if (!out.length || out[0].p - pos[i] >= .15) out.unshift({ p: pos[i], t: md(days[i]) }); return { pos, ticks: out }; }
+      const ms = []; let y = +days[0].slice(0, 4), m = +days[0].slice(5, 7);
+      for (;;) { if (++m > 12) { m = 1; y++; } const p = (num(`${y}-${String(m).padStart(2, '0')}-01`) - t0) / span; if (p > 1) break; ms.push({ p, m, y }); }
+      const st = Math.ceil(ms.length / 7), all = ms.filter((_, i) => i % st === 0);
+      return { pos, ticks: all.map((x, i) => ({ p: x.p, line: 1, t: !i || x.y !== all[i - 1].y ? `${String(x.y).slice(2)}.${x.m}월` : x.m + '월' })) };
+    }
+    const isOpen = (key, def) => open[key] === undefined ? def : open[key];
+    function fold(key, title, count, badge, def, html) {   // 접힘 한 칸. html = 펼칠 때 부르는 함수
+      const on = isOpen(key, def); body[key] = html;
+      return `<div class="mlgM"><button type="button" class="mlgH" data-mlg="${at(key)}" aria-expanded="${on}"><b>${title}</b><span class="mlgN">${count}</span>${badge || ''}</button><div class="mlgB"${on ? '' : ' hidden'}>${on ? html() : ''}</div></div>`;
+    }
+    // ms = 기록이 있는 달(순서·중복 상관없음), wait(ym) = 그 달 미확인 수, html(ym) = 그 달 내용
+    function pager(id, ms, wait, html) {
+      const l = [...new Set(ms)].sort().reverse(); if (!l.length) return '';
+      const inner = () => {
+        const ym = l.includes(cur[id]) ? cur[id] : (cur[id] && l.find(x => x < cur[id])) || l[0], i = l.indexOf(ym);
+        const b = (to, t, a) => `<button type="button" data-mlgto="${to || ''}" aria-label="${a}"${to ? '' : ' disabled'}>${t}</button>`;
+        return `<div class="mlgP">${b(l[i + 1], '‹', '이전 달')}<label><b>${label(ym)}</b><select data-mlgs aria-label="볼 달 고르기">${l.map(x => { const n = wait(x); return `<option value="${x}"${x === ym ? ' selected' : ''}>${label(x)}${n ? ' · 미확인 ' + n : ''}</option>`; }).join('')}</select></label>${b(l[i - 1], '›', '다음 달')}</div>${html(ym)}`;
+      };
+      page[id] = inner; return `<div class="mlgG" data-mlgp="${at(id)}">${inner()}</div>`;
+    }
+    function turn(el, ym, dir) { const g = el.closest('[data-mlgp]'), id = g.dataset.mlgp; if (!ym) return; cur[id] = ym; g.innerHTML = page[id](); if (dir) { const b = g.querySelectorAll('.mlgP button'), f = b[dir > 0 ? 1 : 0]; (f.disabled ? b[dir > 0 ? 0 : 1] : f).focus({ preventScroll: true }); } }
+    const rangeOf = kind => range[kind] || '14';
+    // 추이 그래프 + 기간 고르기. svg(rows, k) = 그래프, rows 는 고른 기간만 오래된 순
+    function trend(kind, title, rows, day, today, svg) {
+      const inner = () => { const k = rangeOf(kind), l = pick(rows, day, k, today); return `<div class="mlgT">${title}<div class="mlgR" role="group" aria-label="그래프 기간">${RANGES.map(r => `<button type="button" data-mlgr="${r[0]}" aria-pressed="${r[0] === k}">${r[1]}</button>`).join('')}</div></div>${l.length ? svg(l, k) : '<p class="mlgE">이 기간에는 기록이 없어요.</p>'}`; };
+      draw[kind] = inner; return `<div class="mlgC" data-mlgc="${at(kind)}">${inner()}</div>`;
+    }
+    if (typeof document !== 'undefined') document.addEventListener('click', e => {   // 누른 칸만 다시 그려요 (화면 전체를 다시 그리지 않음)
+      const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]'), p = e.target.closest && e.target.closest('[data-mlgto]');
+      if (p) turn(p, p.dataset.mlgto, p === p.parentNode.lastElementChild ? 1 : -1);
+      if (h && body[h.dataset.mlg]) { const k = h.dataset.mlg, on = h.getAttribute('aria-expanded') !== 'true', b = h.nextElementSibling; open[k] = on; h.setAttribute('aria-expanded', on); b.hidden = !on; b.innerHTML = on ? body[k]() : ''; }
+      if (r) { const c = r.closest('[data-mlgc]'), kind = c.dataset.mlgc; range[kind] = r.dataset.mlgr; c.innerHTML = draw[kind](); const f = c.querySelector('[aria-pressed=true]'); if (f) f.focus({ preventScroll: true }); }
+    });
+    if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-mlgs]')) turn(e.target, e.target.value); });
+    // 통증 이력(부위 1곳) 저장: 건수 제한 없이 서버가 받는 크기(45,000자)까지 모두 보관. 넘칠 때만 '처음 기록'은 남기고 두 번째로 오래된 것부터 빼요 (12-22 진우님: 처음 기록이 가장 중요)
+    const KEEP_MAX = 43000;
+    function keep(hist) {
+      const h = hist.slice().sort((a, b) => a.d.localeCompare(b.d)), size = h.map(e => JSON.stringify(e).length + 1); let sum = size.reduce((a, b) => a + b, 0), n = 0;
+      while (sum > KEEP_MAX && h.length - n > 2) sum -= size[++n];
+      return n ? [h[0], ...h.slice(n + 1)] : h;
+    }
+    const reset = () => { [open, body, cur, page].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로
+    return { RANGES, pick, axis, pager, keep, fold, trend, rangeOf, reset, label };
+  })();
+  /* MONTHLOG END */
+  window.MLOG = MLOG;
   window.KO = KO;   // v37 화면 코드(회원 목록·상담·수업 추가)도 같은 검색을 써요
   const API = String(window.TEAM_API || '');
   const PASS_KEY = 'teamPass';
@@ -566,7 +639,7 @@
       if (!region) { alert('몸 그림에서 부위를 골라 주세요.'); return reload(); }
       const ex = (T.raw.pains || []).find(p => p.clientId === cid && p.regionId === region);
       const hist = ex ? (Array.isArray(ex.hist) && ex.hist.length ? ex.hist.slice() : [{ d: ex.updatedAt, v: ex.vas, s: ex.symptoms || [], m: ex.memo || '' }]) : [];
-      const nh = hist.filter(e => !(e.d === o.d && (e.pt || '') === pt.id) && !(e.d === o.d && !e.pt)).concat([{ d: o.d, v: +o.v, s: [], m: String(o.note || '').trim(), by: 'coach', pt: pt.id }]).sort((p, q) => p.d.localeCompare(q.d)).slice(-150);
+      const nh = MLOG.keep(hist.filter(e => !(e.d === o.d && (e.pt || '') === pt.id) && !(e.d === o.d && !e.pt)).concat([{ d: o.d, v: +o.v, s: [], m: String(o.note || '').trim(), by: 'coach', pt: pt.id }]));
       const l = nh[nh.length - 1];
       ops.push({ op: 'put', col: 'pains', id: cid + '_' + region, data: { clientId: cid, regionId: region, vas: l.v, symptoms: l.s || [], memo: l.m || '', updatedAt: l.d, hist: nh } });
     } else {
@@ -1857,7 +1930,7 @@
           const ex = (T.raw.pains || []).find(p => p.clientId === cid && p.regionId === it.r);
           const hist = ex ? (Array.isArray(ex.hist) && ex.hist.length ? ex.hist.slice() : [{ d: ex.updatedAt, v: ex.vas, s: ex.symptoms || [], m: ex.memo || '' }]) : [];
           const same = hist.find(e => e.d === sp.date); if (same && same.by !== 'client') return;
-          const nh = hist.filter(e => e.d !== sp.date).concat([{ d: sp.date, v: it.v, s: [], m: '고객 직접 입력', by: 'client' }]).sort((p, q) => p.d.localeCompare(q.d)).slice(-150), l = nh[nh.length - 1];
+          const nh = MLOG.keep(hist.filter(e => e.d !== sp.date).concat([{ d: sp.date, v: it.v, s: [], m: '고객 직접 입력', by: 'client' }])), l = nh[nh.length - 1];
           ops.push({ op: 'put', col: 'pains', id: cid + '_' + it.r, data: { clientId: cid, regionId: it.r, vas: l.v, symptoms: l.s || [], memo: l.m || '', updatedAt: l.d, hist: nh } });
         });
       }
@@ -2365,9 +2438,43 @@
     };
   }
   function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'migrate' || kind === 'pay') return false; return people[i] && own(i) === me(); }
-  T.memoHistory = i => {   // 회원 메모와 코치 답장 (최근 10건)
-    const cid = cidOf(i), list = (T.raw && T.raw.msgs || []).filter(x => x.clientId === cid && x.text).sort((p, q) => String(q.date).localeCompare(String(p.date))).slice(0, 10);
-    return list.length ? list.map(x => '<small>' + md(x.date) + ' · 회원</small><p>' + esc(x.text) + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : x.read ? '확인 완료' : '미확인') + (x.read && T.memoWho(x) ? ' · ' + T.memoWho(x) : '') + '</p>').join('<hr>') : '<p class=muted>메모 기록이 없어요.</p>';
+  const mlgBadge = n => n ? '<span class=warn>미확인 ' + n + '</span>' : '';
+  const ymOf = d => String(d).slice(0, 7), cntH = (t, n, w) => '<h2 class=mlgH2>' + t + ' <small>' + n + '</small> ' + mlgBadge(w) + '</h2>';
+  T.memoHistory = i => {   // [12-22] 미확인 메모는 고른 달과 상관없이 맨 위(그 자리에서 답장·확인). 고른 달의 메모는 T.condLog (PC 컨디션 탭과 같음)
+    const cid = cidOf(i), list = memosOf(cid), wait = list.filter(memoWait);
+    if (!list.length) return box('<p class=muted>메모 기록이 없어요.</p>');
+    return wait.slice(0, 3).map(T.memoCard).join('') + (wait.length > 3 ? box(MLOG.fold('memonew|' + cid, '미확인 더 보기', wait.length - 3 + '건', '', false, () => wait.slice(3).map(T.memoCard).join(''))) : '') || box('<p class=muted>확인할 메모가 없어요.</p>');
+  };
+  const memosOf = cid => (T.raw && T.raw.msgs || []).filter(x => x.clientId === cid && (x.text || x.reply)).sort((p, q) => String(q.date).localeCompare(String(p.date))), memoWait = x => !!x.text && !x.read;
+  T.condPager = (cid, days, list) => {   // 위에서 고른 달의 회원 메모 + 날짜별 기록
+    const ms = memosOf(cid), one = x => '<div class=mlgI><small>' + md(x.date) + ' · 회원</small><p>' + (x.text ? esc(x.text) : '<span class=muted>회원이 메모를 지웠어요</span>') + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : '확인 완료') + (x.read && T.memoWho(x) ? ' · ' + T.memoWho(x) : '') + '</p></div>';
+    return MLOG.pager('cond|' + cid, days.map(ymOf).concat(ms.map(x => ymOf(x.date))), ym => ms.filter(x => memoWait(x) && ymOf(x.date) === ym).length, ym => {
+      const a = ms.filter(x => ymOf(x.date) === ym), w = a.filter(memoWait).length, l = days.filter(d => ymOf(d) === ym);
+      return (a.length ? box(cntH('회원 메모', a.length + '건', w) + (w ? '<small>미확인 ' + w + '건은 위에 있어요.</small>' : '') + a.filter(x => !memoWait(x)).map(one).join('')) : '') + (l.length ? box(cntH('날짜별 기록', l.length + '일', 0) + list(l)) : '');
+    });
+  };
+  // 추이 그래프 (kind c = 컨디션 3줄 · 어두운 카드, p = 통증 1줄). rows 는 {d, …}
+  T.trend = (kind, rows, keys, titles) => {
+    if (!rows.length) return empty;
+    const dark = kind === 'c', pal = dark ? ['#ffdb59', '#c2cbd6', '#f59c86'] : ['#ae741d'], n1 = v => +v.toFixed(1);
+    const svg = (a, k) => {
+      const ax = MLOG.axis(a.map(o => o.d), k), X = p => n1(32 + p * 270), Y = v => n1(120 - v * 9.5), gl = dark ? '#535257' : '#dedbd3', big = a.length > 45;
+      return '<svg class=plot viewBox="0 0 334 148" role=img aria-label="추이 그래프 · 기록 ' + a.length + '회"><defs><linearGradient id=soft x2="0%" y2="100%"><stop stop-color="#ffdb59" stop-opacity=".19"/><stop offset="1" stop-color="#ffdb59" stop-opacity="0"/></linearGradient></defs>' + seq(5).map(j => '<path stroke="' + gl + '" stroke-dasharray="3 4" stroke-width=".7" d="M24 ' + (25 + j * 23.75) + 'h290"/>').join('') +
+        ax.ticks.map(t => (t.line ? '<path stroke="' + gl + '" stroke-width=".7" d="M' + X(t.p) + ' 25V120"/>' : '') + '<text x="' + X(t.p) + '" y="141" text-anchor="middle">' + t.t + '</text>').join('') +
+        keys.map((z, n) => {
+          const pts = a.map((o, j) => [X(ax.pos[j]), Y(+o[z]), o[z]]).filter(p => p[2] != null && p[2] !== ''); if (!pts.length) return '';
+          const path = big ? 'M' + pts.map(p => p[0] + ' ' + p[1]).join('L') : curve(pts);
+          return (dark && !n ? '<path fill="url(#soft)" d="' + path + ' L' + pts.at(-1)[0] + ' 120 L' + pts[0][0] + ' 120Z"/>' : '') + '<path fill=none stroke="' + pal[n] + '" stroke-width="' + (big ? 1.6 : 2.4) + '" stroke-dasharray="' + (n === 1 ? '5 5' : 'none') + '" d="' + path + '"/>' + (big ? '' : pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r=3 fill="' + (dark ? '#262629' : 'white') + '" stroke="' + pal[n] + '"/>').join(''));
+        }).join('') + '<text x=1 y=28>10</text><text x=6 y=124>0</text></svg><div class=legend>' + titles.map((v, j) => '<span><i class=pin style="background:' + pal[j] + '"></i>' + v + '</span>').join('') + '</div>';
+    };
+    const h = MLOG.trend(dark ? 'cond' : 'pain', dark ? '<h2>컨디션 추이</h2>' : '', rows, o => o.d, T.today, svg);
+    return dark ? '<div class=chartbox>' + h + '</div>' : h;
+  };
+  // 통증 로그(고른 부위): 고른 달만. 회원이 알린 확인 전 통증은 달·부위와 상관없이 위에 고정 ('현재 통증'에 이미 버튼이 있는 것은 빼요)
+  T.painLog = hist => {
+    const top = latest(), un = m.p.filter(x => x.state === '대기' && !top.includes(x)), n = ym => hist.filter(x => x.state === '대기' && ymOf(x.d) === ym).length;
+    return un.map(x => { const j = m.p.indexOf(x); return '<div class=mlgI>' + row(md(x.d) + ' · ' + esc(x.name) + ' ' + x.v + '점', '<span class=warn>미확인</span>') + '<p>' + bt('기록에 반영', 'reflect(' + j + ',1)') + ' ' + bt('확인만', 'reflect(' + j + ',0)') + '</p></div>'; }).join('') +
+      MLOG.pager('pain|' + cidOf(u), hist.map(x => ymOf(x.d)), n, ym => { const l = hist.filter(x => ymOf(x.d) === ym); return cntH('기록', l.length + '건', n(ym)) + l.map(x => '<div class=mlgI>' + row(md(x.d) + ' · ' + x.v + '점', x.state === '대기' ? '<span class=warn>미확인</span>' : change('p', m.p.indexOf(x))) + '<small>' + x.by + ' · ' + x.state + '</small>' + (x.note ? '<p>' + esc(x.note) + '</p>' : '') + '</div>').join(''); });
   };
   /* ── 수업 확인 (자필서명 대체) ── */
   // 확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 따로예요. 서버 TeamApp lessonStatus_ 참고.
@@ -2434,13 +2541,14 @@
   const memoHist = x => (x.log || []).length ? '<details><summary>처리 이력 ' + x.log.length + '건</summary>' + x.log.slice().reverse().map(e => '<p><span class=' + (isRep(e.act) ? 'done' : e.by === 'member' ? 'warn' : 'stage') + '>' + esc(e.act) + '</span> ' + when(e.at) + ' · ' + esc(e.byName || e.by) + (e.text ? ' · ' + esc(e.text) : '') + (e.before ? '<br><small>' + (e.by === 'member' ? '바꾸기 전 메모' : '바꾸기 전 답장') + ': ' + esc(e.before) + '</small>' : '') + '</p>').join('') + '</details>' : '';
   const nameB = (cid, n) => { const i = T.cIdx[cid]; return '<button type=button class=nm onclick="go(1);openMember(' + i + ');tab(' + n + ')">' + esc(names[i] || '') + '</button>' + (INB.all ? '<small>' + esc(crew[own(i)] || '') + '</small>' : ''); };
   const area = (key, val, ph) => '<textarea data-inb="' + esc(key) + '" aria-label="' + ph + '" placeholder="' + ph + '을 입력하세요" rows=2 maxlength=500>' + esc(INB.draft[key] !== undefined ? INB.draft[key] : val) + '</textarea>';
-  const mCard = x => {
+  const mCard = (x, here) => {   // here = 회원 상세 안 (이름 줄 생략)
     const d = x.read ? memoDone(x) : null, w = !x.read || INB.edit[x._id], at = ' data-id="' + esc(x._id) + '" data-at="' + esc(x.at || '') + '" data-was="' + esc(x.replyAt || '') + '"';
-    return '<section class="box pad inbC" data-memo="' + esc(x._id) + '"><div class=line>' + nameB(x.clientId, 0) + '<small class=grow>' + md(x.date) + '</small>' + (d ? '<span class=' + (d.rep ? 'done' : 'stage') + '>' + d.label + '</span>' : '<span class=warn>' + (x.reply ? '메모 바뀜 · 다시 확인' : '미확인') + '</span>') + '</div>' +
+    return '<section class="box pad inbC" data-memo="' + esc(x._id) + '"><div class=line>' + (here ? '<b>' + md(x.date) + ' · 회원 메모</b><span class=grow></span>' : nameB(x.clientId, 0) + '<small class=grow>' + md(x.date) + '</small>') + (d ? '<span class=' + (d.rep ? 'done' : 'stage') + '>' + d.label + '</span>' : '<span class=warn>' + (x.reply ? '메모 바뀜 · 다시 확인' : '미확인') + '</span>') + '</div>' +
       (d && d.who ? '<small>' + d.who + '</small>' : '') + '<p>' + esc(x.text) + '</p>' + (x.reply && !(w && x.read) ? '<p class=inbR><small>보낸 답장' + (x.replyAt ? ' · ' + when(x.replyAt) : '') + '</small><br>' + esc(x.reply) + '</p>' : '') +
       (w ? area(x._id, x.reply || '', '답장') + '<div class=inbA><button type=button class=btn' + at + ' onclick="memoReply(this)">' + (x.reply ? '답장 고쳐 보내기' : '답장 보내기') + '</button>' + (x.read ? '' : '<button type=button class="btn ok"' + at + ' onclick="memoOk(this)">확인</button>') + '</div>' : '') +
       (x.read ? '<div class=line>' + '<button type=button class=mini data-id="' + esc(x._id) + '" onclick="memoEdit(this.dataset.id)">' + (w ? '닫기' : x.reply ? '답장 고치기' : '답장 쓰기') + '</button></div>' : '') + memoHist(x) + '</section>';
   };
+  T.memoCard = x => mCard(x, 1);
   const aCard = x => '<section class="box pad inbC" data-ask="' + esc(x.q.id) + '"><div class=line>' + nameB(x.st.clientId, 1) + '<small class=grow>' + md(x.st.date) + ' 수업' + (x.st.sub ? ' (대체 · 진행 ' + esc(x.st.teach) + ')' : '') + '</small>' + (x.q.answer ? '<span class=done>답변 완료</span>' : '<span class=warn>미확인</span>') + '</div><p><span class=' + (x.q.cat === '차감' ? 'warn' : 'stage') + '>' + (x.q.cat === '차감' ? '차감 문의' : '수업 문의') + '</span> ' + esc(x.q.text) + '</p><small>' + when(x.q.at) + '</small>' +
     (x.q.answer ? '<p class=inbR><small>보낸 답변 · ' + esc(x.q.answer.by || '') + ' · ' + when(x.q.answer.at) + '</small><br>' + esc(x.q.answer.text) + '</p>' : area(x.q.id, '', '답변') + '<button type=button class=btn data-id="' + esc(x.lid) + '" data-q="' + esc(x.q.id) + '" onclick="askAnswer(this)">답변 보내기</button>') +
     '<div class=line>' + bt('확인 기록 보기', "lessonView('" + x.lid + "')", 'mini') + '</div></section>';
@@ -2617,6 +2725,7 @@
       '.lessonBar{display:flex;gap:8px;margin-top:14px;align-items:stretch}.lessonBar button{margin:0;border-radius:15px;font-weight:800;padding:15px 12px;font-size:15px}.lessonBar .draftBtn{flex:0 0 auto;background:#fff;color:#3a3a3d;border:1px solid #d9d5c8;font-weight:700}.lessonBar .doneBtn{flex:1;background:#ffe17a;color:#232326}.lessonBar .plainBtn{flex:1;background:#272729;color:#ffe582}' +
       '.lessonBar[data-plain="1"] .draftBtn,.lessonBar[data-plain="1"] .doneBtn,.lessonBar[data-plain="0"] .plainBtn{display:none}' +
       '.condDay summary{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;list-style:none;padding:6px 0}.condDay summary::-webkit-details-marker{display:none}.condDay summary::before{display:none}.condDay summary span::before{content:"＋ "}.condDay[open] summary span::before{content:"− "}.condDay summary small{color:#8a877f;font-weight:600;padding-left:18px}.condDay+.condDay{border-top:1px solid #eeece6}.condDay dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:6px 0 10px;font-size:14px}.condDay dt{color:#8a877f}.condDay dd{margin:0;text-align:right;overflow-wrap:anywhere}' +
+      '.condDay summary small{display:inline-block}.mlgM+.mlgM{border-top:1px solid #eeece6}.mlgH{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left}.mlgH b{font-size:15px;font-weight:650}.mlgN{color:#8a877f;font-size:13px}.mlgH::after{content:"";width:7px;height:7px;margin:0 5px 4px auto;border:solid #8a877f;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.mlgH[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-4px}.mlgB{padding-bottom:8px}.mlgB[hidden]{display:none}.mlgB>.box{border:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important}.mlgI{padding:9px 0}.mlgI+.mlgI{border-top:1px solid #f3f1ea}.mlgI p{margin:4px 0 0}.mlgW{color:#aa530c;font-size:12px;font-weight:600}.mlgT h2{margin:0 0 10px}.mlgR{display:flex;gap:2px;background:#eceae3;border-radius:12px;padding:3px;margin:0 0 8px}.mlgR button{flex:1 1 auto;min-height:36px;padding:0 4px;font-size:13px;font-weight:600;color:#686661;border-radius:9px;white-space:nowrap}.mlgR [aria-pressed=true]{background:#26262a;color:#ffe37a}.chartbox .mlgR{background:#3a3a3e}.chartbox .mlgR button{color:#d8d5cc}.chartbox .mlgR [aria-pressed=true]{background:#ffe17a;color:#232326}.mlgP{display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 4px}.mlgP button{width:46px;height:46px;font-size:27px;line-height:1;border-radius:50%}.mlgP button:disabled{opacity:.22}.mlgP label{position:relative;min-width:150px;margin:0;text-align:center;font-size:18px}.mlgP label b{font-weight:700}.mlgP select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.mlgH2{margin:0 0 4px;font-size:17px}.mlgH2 small{font-size:13px;font-weight:500}.mlgH2 .warn{font-size:13px;font-weight:500}.mlgE{color:#8a877f;text-align:center;padding:36px 0;margin:0}.chartbox .mlgE{color:#cbc9c3}' +
       '.dietPick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}.dietPick label{flex:1 1 30%;margin:0}.dietPick input{position:absolute;opacity:0}.dietPick span{display:block;text-align:center;padding:10px 6px;border:1px solid #d9d5c8;border-radius:12px;background:#fff;font-size:13px;font-weight:650}.dietPick input:checked+span{background:#272729;color:#ffe582;border-color:#272729}' +
       '.passBox{padding:14px}.passHead{gap:8px;align-items:center;margin-bottom:8px}.passHead strong{font-size:20px}.passAlert{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:#fff1be;color:#503b10;font-weight:750;font-size:13.5px}.passNext{margin:4px 0 8px;font-size:13px;color:#5f5c55}.passBox .passCard{margin-top:8px}.passBox .pc_up{outline:2px dashed #e8cf6a;outline-offset:-2px;background:#3a3a3d}' +
       '#busyPill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-16px);opacity:0;pointer-events:none;z-index:99;background:#272729;color:#ffe582;font-size:13px;font-weight:750;padding:8px 14px;border-radius:99px;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:opacity .15s,transform .15s}#busyPill.on{opacity:1;transform:translate(-50%,0)}#busyPill::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border:2px solid #ffe582;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:bspin .7s linear infinite}@keyframes bspin{to{transform:rotate(360deg)}}' +
@@ -2656,24 +2765,23 @@
     };
     W.saveForm = e => { if (T.saving) { e.preventDefault(); return; } if (edit === 'l') T.lessonMode = (e.submitter && e.submitter.value) || 'done'; e.target.querySelectorAll('button').forEach(b => { b.disabled = true; }); if (e.submitter) e.submitter.textContent = '저장하는 중…'; T.saving = true; setTimeout(() => { T.saving = false; }, 1500); return origSave(e); };   // 저장 중 표시 · 중복 클릭 막기
     W.syncLesson = f => { origSync(f); const bar = f.querySelector('.lessonBar'); if (bar) bar.dataset.plain = f.elements.kind.value === '일반 운동기록' ? 1 : 0; };
-    // 컨디션 탭: 그래프 그대로 + 날짜별 기록을 펼치면 수면 시간·식단·회원 메모까지
-    const origCond = W.cond;
-    W.cond = () => {
-      if (edit) return origCond();
+    // 컨디션 탭: 위에서 고른 달만 보여 주고, 날짜를 펼치면 수면 시간·식단·회원 메모까지
+    T.condLog = () => {
       const cid = cidOf(u), msgs = {}; (T.raw.msgs || []).forEach(x => { if (x.clientId === cid) msgs[x.date] = x; });
       const legacy = {}; m.l.forEach(x => { if (x.hours != null || x.sleep || x.diet || x.food) legacy[x.d] = x; });
       const days = [...new Set(m.c.map(x => x.d).concat(Object.keys(legacy)))].sort((p, q) => q.localeCompare(p));
       const dd = (l, v) => v === '' || v == null ? '' : '<dt>' + l + '</dt><dd>' + v + '</dd>';
-      const list = days.map(d => {
-        const j = m.c.findIndex(x => x.d === d), c = m.c[j], g = legacy[d], ms = msgs[d];
-        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + '</small></summary><dl>' +
+      const jOf = {}; m.c.forEach((x, j) => { if (jOf[x.d] == null) jOf[x.d] = j; });
+      const wait = d => !!(msgs[d] && msgs[d].text && !msgs[d].read);
+      const list = l => l.map(d => {
+        const j = jOf[d] == null ? -1 : jOf[d], c = m.c[j], g = legacy[d], ms = msgs[d];
+        return '<details class=condDay><summary><span>' + md(d) + (c ? ' · ' + esc(c.by) : ' · 예전 수업일지') + (wait(d) ? ' <b class=mlgW>메모 미확인</b>' : '') + '</span><small>' + (c ? '수면 ' + c.x + ' · 피로 ' + c.y + ' · 스트레스 ' + c.z : '') + (c && c.sleepH !== '' ? ' · ' + c.sleepH + '시간' : '') + '</small></summary><dl>' +
           (c ? dd('수면 시간', c.sleepH !== '' ? c.sleepH + '시간' : '–') + dd('수면의 질', c.x) + dd('근육 피로도', c.y) + dd('스트레스', c.z) + dd('식단 관리', c.diet ? esc(DIET[c.diet]) : '–') + dd('식단 메모', esc(c.dietMemo)) : '') +
           dd('회원 메모', ms && ms.text ? esc(ms.text) : '') +
           (g ? dd('예전 수업일지 수면·식단', [g.hours != null ? g.hours + '시간' : '', g.sleep, g.diet, g.food].filter(Boolean).map(esc).join(' · ')) : '') + '</dl>' +
           (j >= 0 ? change('c', j) : bt('이 날짜 컨디션 입력', "start('c');datePick('" + d + "')")) + '</details>';
       }).join('');
-      const h = origCond();
-      return h.replace(/<details><summary>날짜별 전체 기록[\s\S]*?<\/details>/, fold('날짜별 전체 기록 · ' + days.length + '일', list || empty));
+      return T.condPager(cid, days, list);
     };
     // 수업일지 탭: 임시저장 목록(이어서 작성·삭제) + 수업 카드에서 수면·식단 접힘 제거 (컨디션 탭에서 봐요)
     const origLogs = W.logs;
