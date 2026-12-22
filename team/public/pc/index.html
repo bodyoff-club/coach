@@ -2977,7 +2977,7 @@ function passAction(a, t, c) {
     case 'passUnstop': if (p && confirm('수강 중단을 취소할까요? 중단 기록은 이력에 남아요.')) passOp({ op: 'tpass', act: 'unstop', clientId: c._id, id }, '중단을 취소했어요'); return true;
     case 'passHist': case 'passLog': { const w = a === 'passHist' ? 'hist' : 'log'; passSel = passSel && passSel.id === id && passSel.what === w ? null : { id, what: w }; renderAll(); return true; }
     case 'passSelClose': passSel = null; renderAll(); return true;
-    case 'pfCancel': PF = null; renderAll(); return true;
+    case 'pfCancel': { const nw = PF && PF.fromNew; PF = null; renderAll(); if (nw) toast('회원은 저장돼 있어요 · 수강권 미등록'); return true; }   // [12-22] 회원 추가·상담 전환 뒤 등록을 취소해도 회원은 그대로
     case 'pfSave': if (PF) pfSave(c); return true;
     case 'pfPrev': if (PF && PF.kind === 'add') { pfPrevLoad(c._id); renderAll(); } return true;
     case 'pfDurReset': if (PF) { PF.v.durLock = false; pfDurDefault(PF.v); renderAll(); } return true;
@@ -4193,7 +4193,17 @@ function renderAll() {
    - 수강권 상태: 진행중 = 이용 중·홀딩 중·예정 수강권이 하나라도 있음 (예정 포함은 12-22 진우님) / 종료 = 수강권 이력은 있는데 이용 중·홀딩 중·예정이 하나도 없음 (모바일 강사 앱 '진행 중·종료'와 같은 기준)
      수강권 미등록 회원은 둘 다 아니라서 '전체'에서만 보여요
    - 회원 유형: 웰니스러버(예전 '일반' 포함) / 선수 — 고객 정보의 구분 값 */
-const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종료', '종료', 'pass'], ['웰니스러버', '웰니스러버', 'type'], ['선수', '선수', 'type']];
+const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종료', '종료', 'pass'], ['미등록', '수강권 미등록', 'pass'], ['웰니스러버', '웰니스러버', 'type'], ['선수', '선수', 'type']];   // [12-22] 수강권 미등록 = 수강권 없음 + 수동 종료 아님 (회원 추가 뒤 등록을 미룬 회원 찾기)
+/* [12-22 진우님] 수강권 등록 한 곳으로: '수강권' 메뉴 ＋ 수강권 등록(phPick)·회원 상세 ＋ 새 수강권·'추가 후 수강권 등록'·상담 회원 전환 모두 passAction('passNew') 같은 양식(PF)·같은 검증·같은 서버 요청(tpass add).
+   회원 추가·전환 뒤에는 그 회원 상세의 수강권 탭에서 바로 열려요(회원 다시 고르기 없음). 취소해도 회원은 저장돼 있고 '수강권 미등록'으로 보여요 */
+let addBusy = false;
+function passStartFor(cid, from) {
+  const c = D.clients.find(x => x._id === cid);
+  if (!c || TEAMX.off || !canPass(c, 'new')) return false;
+  openClient(cid, 'pass'); passAction('passNew', { dataset: {} }, c); if (PF) PF.fromNew = from;
+  window.scrollTo(0, 0);   // 회원 이름(머리)과 등록 양식이 함께 보여요
+  return true;
+}
 const LIST_RISK = { danger: 0, warn: 1, ok: 2, none: 3 };   // 주의 > 관찰 > 양호 > 미입력
 const koCmp = (() => { try { return new Intl.Collator('ko', { numeric: true }).compare; } catch (_) { return (a, b) => String(a).localeCompare(String(b)); } })();
 const nameKey = s => String(s || '').toLowerCase().replace(/\s+/g, '');
@@ -4421,7 +4431,7 @@ function vList() {
       ${sexPick('newC', drafts.newC.sex)}
       ${dobAgeFields('newC', drafts.newC)}
       <label>메모<input data-d="newC.note" value="${esc(drafts.newC.note || '')}"></label>${isAdminView() ? ownerSel('newC.owner', drafts.newC.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin'), '') : ''}</div>
-      <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button><button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
+      <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="addClient"${canWrite ? '' : ' disabled'}>추가</button>${TEAMX.off ? '' : `<button class="btn" data-act="addClientPass"${canWrite ? '' : ' disabled'}>추가 후 수강권 등록</button>`}<button class="btn" data-act="toggleAdd">취소</button></div></div>` : '';
   const todays = vis.map(c => ({ c, ts: tasksOf(c._id).filter(t => sched(t, td)) })).filter(x => x.ts.length);
   const sendPanel = (showSend && WEBAPP) ? `<div class="panel"><h3>오늘 과제 앱 푸시 · ${fmtMD(td)}</h3><p class="muted small" style="margin:0 0 8px">오늘 과제는 회원앱에 자동으로 떠요. 필요할 때만 알림을 한 번 더 보낼 수 있어요.</p>${pushHead(todays)}${todays.length ? todays.map(({ c, ts }) => { const k = ts.filter(t => dn.has(t._id + '_' + td)).length; return `<div class="lib-i"><div class="t"><b>${esc(c.name)}</b> <span class="muted small">오늘 ${ts.length}개 · 완료 ${k}</span></div>${pushBtn(c)}</div>${pushNote(c)}`; }).join('') : '<p class="muted">오늘 예정된 과제가 있는 고객이 없어요. 고객을 열어 "과제" 탭에서 등록하세요.</p>'}${pushFoot()}</div>` : '';
   const nLead = visLeads().length, isLead = listMode === 'lead';
@@ -4487,7 +4497,7 @@ function vLeadForm() {
   if (LF.conv && l) {
     const o = leadOwnerOpts(v.owner);
     return `<div class="panel lform" role="region" aria-label="수강 회원 전환"><h3>${esc(l.name)} · 수강 회원 전환</h3><div class="fgrid in"><label>담당 강사<select data-lf="owner" required>${o.map(x => `<option value="${esc(x.code)}"${x.code === v.owner ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>
-      <p class="muted small" style="margin:10px 0 0">상담 기록은 전환 뒤에도 회원 정보에서 볼 수 있어요. 수강권 등록은 다음 단계에서 연결해요.</p>
+      <p class="muted small" style="margin:10px 0 0">상담 기록은 전환 뒤에도 회원 정보에서 볼 수 있어요. 전환하면 바로 수강권 등록 화면이 열려요. 등록을 미뤄도 회원은 저장되고 '수강권 미등록'으로 보여요.</p>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadConvGo"${dis}>수강 회원으로 전환</button><button class="btn" data-act="leadCancel">취소</button></div></div>`;
   }
   const h = leadHist(l);
@@ -4600,15 +4610,19 @@ async function leadAction(a, t) {
     const l = leadRec(LF.id); if (!l) { LF = null; renderAll(); return true; }
     const owner = LF.v.owner; if (!owner) { toast('담당 강사를 골라 주세요.'); return true; }
     const go = async force => {
-      try { await teamOp({ op: 'tconvert', id: l._id, owner, force: !!force }, '수강 회원으로 전환했어요'); return true; }
+      try { const r = await rpc({ op: 'tconvert', id: l._id, owner, force: !!force }); toast('수강 회원으로 전환했어요'); if (!takeSync()) await teamLoad(); return (r && r.clientId) || true; }
       catch (e) {
         if (e.r && e.r.error === 'DUP_NAME') { if (!force && confirm('같은 이름의 회원이 ' + (e.r.count || 1) + '명 있어요. 다른 사람이 맞으면 새 회원으로 만들까요?')) return go(true); return false; }
         toast(LEAD_ERR[e.message] || werr(e)); return false;
       }
     };
     leadBusy = true; renderAll();
-    try { if (await go(false)) { LF = null; leadOpenId = null; listMode = 'member'; } }   // 모바일처럼 전환 뒤 수강 회원 목록으로
-    finally { leadBusy = false; renderAll(); }
+    let cid = null;
+    try { const r = await go(false); if (r) { LF = null; leadOpenId = null; listMode = 'member'; cid = typeof r === 'string' ? r : null; } }   // 전환 뒤 수강 회원 목록으로
+    finally { leadBusy = false; }
+    // [12-22 진우님] 전환하면 같은 수강권 등록 화면을 그 회원으로 바로 열어요 (다른 강사에게 넘겨 등록 권한이 없으면 예전처럼 목록)
+    if (cid && !D.clients.some(x => x._id === cid)) await teamFull().catch(() => {});
+    if (!(cid && passStartFor(cid, 'convert'))) renderAll();
     return true;
   }
   return false;
@@ -4778,7 +4792,7 @@ function vDetail() {
     <span class="muted">${typeLabel(c)}${c.sport ? ' · ' + esc(c.sport) : ''}${clientAge(c) !== null ? ' · ' + clientAge(c) + '세' : ''}${c.sex ? ' · ' + esc(c.sex) : ''}${c.note ? ' · ' + esc(c.note) : ''}</span><span class="grow"></span>
     <button class="btn small" data-act="editInfo">정보 수정</button>
     ${confirmDel ? '<span class="msg" style="margin:0;padding:4px 10px">이 고객과 모든 기록을 지울까요? 되돌릴 수 없어요.</span><button class="btn small danger" data-act="delYes">삭제</button><button class="btn small" data-act="delNo">취소</button>' : '<button class="btn small danger" data-act="delAsk">고객 삭제</button>'}</div>
-    <div class="pills">${chip(s.k, s.label)}${L && s.recent ? pill(toneBad(L.fatigue), '피로', L.fatigue) + pill(toneBad(L.stress), '스트레스', L.stress) + pill(toneSleep(L.sleep), '수면의 질', L.sleep) : '<span class="muted small" style="align-self:center">최근 체크인이 없어요</span>'}${pill(s.maxPain ? tonePain(s.maxPain) : 'ok', '통증', s.maxPain || '없음')}${(m => m ? cpBadge(m, 'button').replace('<button ', '<button type="button" data-act="dtab" data-t="comp" ') : '')(compNext(c._id))}</div>`;
+    <div class="pills">${chip(s.k, s.label)}${!TEAMX.off && memberState(c) === '미등록' ? '<span class="chip none dnopass">수강권 미등록</span>' : ''}${L && s.recent ? pill(toneBad(L.fatigue), '피로', L.fatigue) + pill(toneBad(L.stress), '스트레스', L.stress) + pill(toneSleep(L.sleep), '수면의 질', L.sleep) : '<span class="muted small" style="align-self:center">최근 체크인이 없어요</span>'}${pill(s.maxPain ? tonePain(s.maxPain) : 'ok', '통증', s.maxPain || '없음')}${(m => m ? cpBadge(m, 'button').replace('<button ', '<button type="button" data-act="dtab" data-t="comp" ') : '')(compNext(c._id))}</div>`;
   // 탭 순서 (12-20 진우님): 트레이닝 > 컨디션 > 통증 > 과제 > 기능평가 > 결과 리포트 > 수강권. 처음 열면 맨 앞 트레이닝
   const tabs = [['train', '트레이닝'], ['cond', '컨디션'], ['pain', '통증'], ['task', '과제']].concat(cpAth(c) ? [['comp', '시합']] : [], [['assess', '기능평가'], ['report', '결과 리포트']]).concat(TEAMX.off ? [] : [['pass', '수강권']]);
   if (dtab === 'comp' && !cpAth(c)) dtab = 'train';
@@ -7351,12 +7365,15 @@ document.addEventListener('click', async e => {
       case 'back': view = 'list'; selId = null; renderAll(); break;
       case 'slotTab': slotTab = t.dataset.v; renderAll(); break;
       case 'toggleAdd': showAdd = !showAdd; renderAll(); break;
-      case 'addClient': {
+      case 'addClient': case 'addClientPass': {   // [12-22 진우님] '추가 후 수강권 등록' = 회원을 먼저 저장하고 같은 수강권 등록 화면(passNew)을 그 회원으로 열어요
+        if (addBusy) break;
         const n = drafts.newC; if (!n.name || !n.name.trim()) { toast('이름을 입력해 주세요'); break; }
         if (n.dob && ageFromDob(n.dob) === null) { toast('생년월일을 확인해 주세요 (오늘 이전 날짜)'); break; }
         const nAge = n.dob ? ageFromDob(n.dob) : num(n.age);   // 생년월일 = 선택. 넣으면 나이는 자동 계산해서 같이 저장
-        const rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: nAge }, n.dob ? { dob: n.dob } : {}, { note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin') } : {}));   // [12-21] '전체' 탭에서 담당을 안 바꾸고 추가하면 화면에 보이는 '대표'로 (예전엔 'all' 을 보내 저장 실패)
-        drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요'); selId = rid; view = 'detail'; dtab = 'train'; renderAll(); break;
+        addBusy = true; let rid; try { rid = await put('clients', null, Object.assign({ name: n.name.trim(), type: n.type || '선수', sport: (n.sport === undefined ? ((n.type || '선수') === '선수' ? '테니스' : '') : n.sport).trim(), sex: n.sex || '', age: nAge }, n.dob ? { dob: n.dob } : {}, { note: (n.note || '').trim(), createdAt: todayISO() }, isAdminView() ? { owner: n.owner || (slotTab === '_none' || slotTab === 'all' ? 'admin' : slotTab || 'admin') } : {})); } finally { addBusy = false; }   // [12-21] '전체' 탭에서 담당을 안 바꾸고 추가하면 화면에 보이는 '대표'로 (예전엔 'all' 을 보내 저장 실패)
+        drafts.newC = { sex: '남', type: '선수' }; showAdd = false; toast('추가했어요');
+        if (a === 'addClientPass' && passStartFor(rid, 'add')) break;
+        selId = rid; view = 'detail'; dtab = 'train'; renderAll(); break;
       }
       case 'dtab': dtab = t.dataset.t; renderAll(); break;
       case 'delAsk': confirmDel = true; renderAll(); break;
