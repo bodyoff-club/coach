@@ -72,10 +72,8 @@ js = sub1("<p>내 스케줄 · 7일간 · 08:00–22:00<br>", "<p>내 스케줄 
 js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코치 전원 · 7일 · '+TEAM.hoursLabel()+'</p>", js)
 # [12-18 진우님] 회원관리 목록 제목: 위 담당 코치 칸에 이미 '대표 직속 21명'이 있으니 아래는 '회원 21명' (어느 강사를 골라도 같게)
 js = sub1("(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명'", "(admin?'회원 ':'내 회원 ')+base.length+'명'", js)
-# [12-22 진우님] 등록된 과제 순서 편집 (team.js T.ord*)
-js = sub1("title('등록된 과제',edit?'':plus('a','과제 추가'))", "title('등록된 과제',edit?'':TEAM.ordBar()||plus('a','과제 추가'))", js)
-js = sub1("+m.a.map((x,j)=>box(row(esc(x.name),'<span class=pill>'", "+(!edit&&TEAM.ordRows()||m.a.map((x,j)=>box(row(esc(x.name),'<span class=pill>'", js)
-js = sub1("bt(v,'action('+j+','+(n+1)+')')).join('')+'</div>')).join('')}", "bt(v,'action('+j+','+(n+1)+')')).join('')+'</div>')).join(''))}", js)
+# [12-22 진우님] 등록된 과제: 이름 왼쪽 손잡이를 끌어 순서 바꾸기 (team.js T.ord*)
+js = sub1("m.a.map((x,j)=>box(row(esc(x.name),'<span class=pill>'", "m.a.map((x,j)=>TEAM.ordRow(x,row(TEAM.ordH()+esc(x.name),'<span class=pill>'", js)
 # [12-22 진우님] 회원 목록 횟수 칩(고른 달 수업일지 수): 대표가 '전체 회원'을 볼 때만 '강사 이름 · N회', 강사 한 명을 골랐거나 강사 계정이면 'N회'만
 js = sub1("(admin?'<span class=ownerchip style=\"background:'+tints[own(i)]+'\">'+esc(crew[own(i)])+' · '+data[i]", "('<span class=ownerchip title=\"'+labelMonth()+' 수업\" style=\"flex:none;background:'+tints[own(i)]+'\">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i]", js)
 js = sub1(".length+'회</span>':'')+", ".length+'회</span>')+", js)
