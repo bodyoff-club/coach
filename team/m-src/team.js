@@ -71,6 +71,7 @@
   /* MONTHLOG BEGIN — [12-22 진우님] 월 넘겨 보기·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
      · 화면에서만 묶어요. 기록을 바꾸거나 지우지 않고 서버 요청도 없어요
      · pager: 위의 ‹ YYYY년 MM월 › 로 고른 한 달만 그려요. 기록이 있는 달끼리 넘기고, 가운데를 누르면 달을 바로 골라요. 처음엔 가장 최근 달
+     · cond: 컨디션 추이 그래프(지표 칩·부드러운 곡선·값 말풍선). 하단 그라데이션은 지표 1개일 때만
      · pick·axis: 최근 14회(횟수 기준, 같은 간격) / 이번 달 / 3개월 / 전체(날짜 간격대로) */
   const MLOG = (() => {
     const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {}, cur = {}, page = {};
@@ -122,6 +123,53 @@
       const inner = () => { const k = rangeOf(kind), l = pick(rows, day, k, today); return `<div class="mlgT">${title}<div class="mlgR" role="group" aria-label="그래프 기간">${RANGES.map(r => `<button type="button" data-mlgr="${r[0]}" aria-pressed="${r[0] === k}">${r[1]}</button>`).join('')}</div></div>${l.length ? svg(l, k) : '<p class="mlgE">이 기간에는 기록이 없어요.</p>'}`; };
       draw[kind] = inner; return `<div class="mlgC" data-mlgc="${at(kind)}">${inner()}</div>`;
     }
+    /* 컨디션 추이 그래프: 지표 칩으로 켜고 끄고, 누르거나 마우스를 올리면 그날 값. o = { get: {지표: r => 값}, day, W, H, L, R, T, B(여백), grid: [눈금] }
+       선이 겹쳐도 보이게 먼저 그리는 선이 굵어요(수면 > 피로 > 스트레스). 값이 같으면 겹친 띠·동심원으로 보여요 */
+    const METRICS = [['sleep', '수면의 질', '#38BDF8'], ['fatigue', '근육 피로', '#A855F7'], ['stress', '스트레스', '#F59E0B']], off = {}, plot = {};
+    const r1 = v => +v.toFixed(1), WD = '일월화수목금토', dayText = d => `${d.replace(/-/g, '.')} (${WD[new Date(num(d) * 864e5).getUTCDay()]})`;
+    // 단조 곡선(monotone cubic): 부드럽게 잇되 실제 값보다 높거나 낮게 튀지 않아요
+    function smooth(p) {
+      const n = p.length; if (n < 2) return n ? `M${p[0][0]} ${p[0][1]}` : '';
+      const h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h[i] = p[i + 1][0] - p[i][0] || .1; s[i] = (p[i + 1][1] - p[i][1]) / h[i]; }
+      m[0] = s[0]; m[n - 1] = s[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = s[i - 1] * s[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i]);
+      let d = `M${p[0][0]} ${p[0][1]}`; for (let i = 0; i < n - 1; i++) d += `C${r1(p[i][0] + h[i] / 3)} ${r1(p[i][1] + m[i] * h[i] / 3)} ${r1(p[i + 1][0] - h[i] / 3)} ${r1(p[i + 1][1] - m[i + 1] * h[i] / 3)} ${p[i + 1][0]} ${p[i + 1][1]}`;
+      return d;
+    }
+    function cond(rows, k, o) {
+      const { W, H, L, R, T, B } = o, n = rows.length, ax = axis(rows.map(o.day), k), X = p => r1(L + 6 + p * (W - L - R - 12)), Y = v => r1(T + (10 - v) * (H - T - B) / 10);
+      const on = METRICS.filter(m => !off[m[0]]), one = on.length === 1, big = n > 45, xs = ax.pos.map(X), y0 = H - B;
+      const val = (m, r) => { const v = o.get[m[0]](r); return v == null || v === '' || isNaN(v) ? null : +v; };
+      plot.cond = { W, xs, days: rows.map(o.day), on, vals: rows.map(r => on.map(m => val(m, r))), Y };
+      const width = i => (one ? 2.6 : [4.2, 3, 1.9][i]) * (big ? .7 : 1);
+      const line = m => { const i = METRICS.indexOf(m), pts = rows.map((r, j) => { const v = val(m, r); return v === null ? null : [xs[j], Y(v)]; }).filter(Boolean); if (!pts.length) return ''; const d = smooth(pts);
+        return (one ? `<defs><linearGradient id="mlgGrad" x2="0" y2="1"><stop stop-color="${m[2]}" stop-opacity=".34"/><stop offset="1" stop-color="${m[2]}" stop-opacity="0"/></linearGradient></defs><path data-area fill="url(#mlgGrad)" stroke="none" d="${d}L${pts[pts.length - 1][0]} ${y0}L${pts[0][0]} ${y0}Z"/>` : '') +
+          `<path data-line="${m[0]}" fill="none" stroke="${m[2]}" stroke-width="${r1(width(i))}" stroke-opacity="${one ? 1 : [.75, .9, 1][i]}" stroke-linejoin="round" stroke-linecap="round" d="${d}"/>` + (big && pts.length > 1 ? '' : pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${one ? 3.4 : [4.8, 3.5, 2.3][i]}" fill="${m[2]}"/>`).join('')); };
+      const grid = o.grid.map(v => `<line class="mlgL" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+      const ticks = ax.ticks.map(t => (t.line ? `<line class="mlgL" x1="${X(t.p)}" x2="${X(t.p)}" y1="${T}" y2="${y0}" stroke-dasharray="3 4"/>` : '') + `<text x="${X(t.p)}" y="${H - 8}" text-anchor="middle">${t.t}</text>`).join('');
+      const chips = METRICS.map(m => `<button type="button" data-mlgm="${m[0]}" aria-pressed="${!off[m[0]]}" style="--c:${m[2]}"><i></i>${m[1]}</button>`).join('');
+      return `<div class="mlgK" role="group" aria-label="그래프에 볼 지표">${chips}<button type="button" class="mlgAll" data-mlgm=""${on.length === METRICS.length ? ' disabled' : ''}>전체 보기</button></div>
+        <div class="mlgV" data-mlgv="cond" tabindex="0" aria-label="그래프 값 보기. 좌우 화살표로 날짜를 옮겨요"><svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="컨디션 추이 그래프 · 기록 ${n}회 · ${on.map(m => m[1]).join(', ') || '고른 지표 없음'}">${grid}${ticks}${on.map(line).join('')}<g class="mlgX"></g></svg>${on.length ? '' : '<p class="mlgNo">위에서 볼 지표를 골라 주세요.</p>'}<div class="mlgTip" role="status" hidden></div></div>`;
+    }
+    // 말풍선: i 번째 기록의 날짜와 켜진 지표 값. i 가 없으면 숨겨요
+    function tip(v, i) {
+      const p = plot[v.dataset.mlgv], g = v.querySelector('.mlgX'), t = v.querySelector('.mlgTip'); if (i == null || !p.on.length) { g.innerHTML = ''; t.hidden = true; delete v.dataset.i; return; }
+      if (v.dataset.i === String(i)) return; v.dataset.i = i; const x = p.xs[i], svg = v.querySelector('svg'), top = p.Y(10), end = p.Y(0);
+      g.innerHTML = `<line class="mlgCur" x1="${x}" x2="${x}" y1="${top}" y2="${end}"/>` + p.on.map((m, j) => p.vals[i][j] === null ? '' : `<circle cx="${x}" cy="${p.Y(p.vals[i][j])}" r="${p.on.length === 1 ? 5.5 : [7, 5, 3][METRICS.indexOf(m)]}" fill="${m[2]}"/>`).join('');
+      t.innerHTML = `<b>${dayText(p.days[i])}</b>` + p.on.map((m, j) => `<span><i style="background:${m[2]}"></i>${m[1]}<em>${p.vals[i][j] === null ? '기록 없음' : p.vals[i][j]}</em></span>`).join(''); t.hidden = false;
+      const s = svg.getBoundingClientRect(), b = v.getBoundingClientRect(), px = s.left - b.left + x * s.width / p.W, w = t.offsetWidth; t.style.left = Math.max(0, Math.min(b.width - w, px + 14 + w > b.width ? px - 14 - w : px + 14)) + 'px';
+    }
+    if (typeof document !== 'undefined') {
+      const over = e => e.target.closest && e.target.closest('[data-mlgv]'), hide = x => document.querySelectorAll('[data-mlgv][data-i]').forEach(v => v !== x && tip(v));
+      const at = e => { const v = over(e); hide(v); if (!v) return; const p = plot[v.dataset.mlgv], s = v.querySelector('svg').getBoundingClientRect(), x = (e.clientX - s.left) * p.W / s.width; let i = 0; p.xs.forEach((q, j) => { if (Math.abs(q - x) < Math.abs(p.xs[i] - x)) i = j; }); tip(v, i); };
+      document.addEventListener('pointermove', at); document.addEventListener('pointerdown', at);
+      document.addEventListener('focusout', e => { const v = over(e); if (v) tip(v); });
+      document.addEventListener('keydown', e => { const v = over(e); if (!v) return; const n = plot[v.dataset.mlgv].xs.length, i = v.dataset.i === undefined ? n : +v.dataset.i; if (e.key === 'Escape') tip(v); else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); tip(v, Math.max(0, Math.min(n - 1, i + (e.key === 'ArrowLeft' ? -1 : 1)))); } });
+      document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-mlgm]'); if (!b) return; const c = b.closest('[data-mlgc]'), m = b.dataset.mlgm;
+        if (m) off[m] = !off[m]; else METRICS.forEach(x => { off[x[0]] = false; });
+        c.innerHTML = draw[c.dataset.mlgc](); c.querySelector(`[data-mlgm="${m || METRICS[0][0]}"]`).focus({ preventScroll: true });
+      });
+    }
     if (typeof document !== 'undefined') document.addEventListener('click', e => {   // 누른 칸만 다시 그려요 (화면 전체를 다시 그리지 않음)
       const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]'), p = e.target.closest && e.target.closest('[data-mlgto]');
       if (p) turn(p, p.dataset.mlgto, p === p.parentNode.lastElementChild ? 1 : -1);
@@ -136,8 +184,8 @@
       while (sum > KEEP_MAX && h.length - n > 2) sum -= size[++n];
       return n ? [h[0], ...h.slice(n + 1)] : h;
     }
-    const reset = () => { [open, body, cur, page].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로
-    return { RANGES, pick, axis, pager, keep, fold, trend, rangeOf, reset, label };
+    const reset = () => { [open, body, cur, page, off].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로, 그래프 지표는 모두 켜기
+    return { RANGES, pick, axis, pager, keep, fold, trend, cond, smooth, rangeOf, reset, label };
   })();
   /* MONTHLOG END */
   window.MLOG = MLOG;
@@ -2453,22 +2501,20 @@
       return (a.length ? box(cntH('회원 메모', a.length + '건', w) + (w ? '<small>미확인 ' + w + '건은 위에 있어요.</small>' : '') + a.filter(x => !memoWait(x)).map(one).join('')) : '') + (l.length ? box(cntH('날짜별 기록', l.length + '일', 0) + list(l)) : '');
     });
   };
-  // 추이 그래프 (kind c = 컨디션 3줄 · 어두운 카드, p = 통증 1줄). rows 는 {d, …}
+  // 추이 그래프 (kind c = 컨디션 · 어두운 카드 · PC 와 같은 코드 MLOG.cond, p = 통증 1줄). rows 는 {d, …}
   T.trend = (kind, rows, keys, titles) => {
     if (!rows.length) return empty;
-    const dark = kind === 'c', pal = dark ? ['#ffdb59', '#c2cbd6', '#f59c86'] : ['#ae741d'], n1 = v => +v.toFixed(1);
-    const svg = (a, k) => {
-      const ax = MLOG.axis(a.map(o => o.d), k), X = p => n1(32 + p * 270), Y = v => n1(120 - v * 9.5), gl = dark ? '#535257' : '#dedbd3', big = a.length > 45;
-      return '<svg class=plot viewBox="0 0 334 148" role=img aria-label="추이 그래프 · 기록 ' + a.length + '회"><defs><linearGradient id=soft x2="0%" y2="100%"><stop stop-color="#ffdb59" stop-opacity=".19"/><stop offset="1" stop-color="#ffdb59" stop-opacity="0"/></linearGradient></defs>' + seq(5).map(j => '<path stroke="' + gl + '" stroke-dasharray="3 4" stroke-width=".7" d="M24 ' + (25 + j * 23.75) + 'h290"/>').join('') +
+    const day = o => o.d;
+    if (kind === 'c') return '<div class=chartbox>' + MLOG.trend('cond', '<h2>컨디션 추이</h2>', rows, day, T.today, (a, k) => MLOG.cond(a, k, { day, get: { sleep: o => o[keys[0]], fatigue: o => o[keys[1]], stress: o => o[keys[2]] }, W: 334, H: 178, L: 24, R: 14, T: 12, B: 28, grid: [0, 5, 10] })) + '</div>';
+    const n1 = v => +v.toFixed(1), c = '#ae741d', gl = '#dedbd3';
+    return MLOG.trend('pain', '', rows, day, T.today, (a, k) => {
+      const ax = MLOG.axis(a.map(day), k), X = p => n1(32 + p * 270), Y = v => n1(120 - v * 9.5), big = a.length > 45, z = keys[0];
+      const pts = a.map((o, j) => [X(ax.pos[j]), Y(+o[z]), o[z]]).filter(p => p[2] != null && p[2] !== ''), path = big ? 'M' + pts.map(p => p[0] + ' ' + p[1]).join('L') : pts.length ? curve(pts) : '';
+      return '<svg class=plot viewBox="0 0 334 148" role=img aria-label="추이 그래프 · 기록 ' + a.length + '회">' + seq(5).map(j => '<path stroke="' + gl + '" stroke-dasharray="3 4" stroke-width=".7" d="M24 ' + (25 + j * 23.75) + 'h290"/>').join('') +
         ax.ticks.map(t => (t.line ? '<path stroke="' + gl + '" stroke-width=".7" d="M' + X(t.p) + ' 25V120"/>' : '') + '<text x="' + X(t.p) + '" y="141" text-anchor="middle">' + t.t + '</text>').join('') +
-        keys.map((z, n) => {
-          const pts = a.map((o, j) => [X(ax.pos[j]), Y(+o[z]), o[z]]).filter(p => p[2] != null && p[2] !== ''); if (!pts.length) return '';
-          const path = big ? 'M' + pts.map(p => p[0] + ' ' + p[1]).join('L') : curve(pts);
-          return (dark && !n ? '<path fill="url(#soft)" d="' + path + ' L' + pts.at(-1)[0] + ' 120 L' + pts[0][0] + ' 120Z"/>' : '') + '<path fill=none stroke="' + pal[n] + '" stroke-width="' + (big ? 1.6 : 2.4) + '" stroke-dasharray="' + (n === 1 ? '5 5' : 'none') + '" d="' + path + '"/>' + (big ? '' : pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r=3 fill="' + (dark ? '#262629' : 'white') + '" stroke="' + pal[n] + '"/>').join(''));
-        }).join('') + '<text x=1 y=28>10</text><text x=6 y=124>0</text></svg><div class=legend>' + titles.map((v, j) => '<span><i class=pin style="background:' + pal[j] + '"></i>' + v + '</span>').join('') + '</div>';
-    };
-    const h = MLOG.trend(dark ? 'cond' : 'pain', dark ? '<h2>컨디션 추이</h2>' : '', rows, o => o.d, T.today, svg);
-    return dark ? '<div class=chartbox>' + h + '</div>' : h;
+        (pts.length ? '<path fill=none stroke="' + c + '" stroke-width="' + (big ? 1.6 : 2.4) + '" d="' + path + '"/>' + (big ? '' : pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r=3 fill="white" stroke="' + c + '"/>').join('')) : '') +
+        '<text x=1 y=28>10</text><text x=6 y=124>0</text></svg><div class=legend><span><i class=pin style="background:' + c + '"></i>' + titles[0] + '</span></div>';
+    });
   };
   // 통증 로그(고른 부위): 고른 달만. 회원이 알린 확인 전 통증은 달·부위와 상관없이 위에 고정 ('현재 통증'에 이미 버튼이 있는 것은 빼요)
   T.painLog = hist => {
@@ -2725,7 +2771,7 @@
       '.lessonBar{display:flex;gap:8px;margin-top:14px;align-items:stretch}.lessonBar button{margin:0;border-radius:15px;font-weight:800;padding:15px 12px;font-size:15px}.lessonBar .draftBtn{flex:0 0 auto;background:#fff;color:#3a3a3d;border:1px solid #d9d5c8;font-weight:700}.lessonBar .doneBtn{flex:1;background:#ffe17a;color:#232326}.lessonBar .plainBtn{flex:1;background:#272729;color:#ffe582}' +
       '.lessonBar[data-plain="1"] .draftBtn,.lessonBar[data-plain="1"] .doneBtn,.lessonBar[data-plain="0"] .plainBtn{display:none}' +
       '.condDay summary{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;list-style:none;padding:6px 0}.condDay summary::-webkit-details-marker{display:none}.condDay summary::before{display:none}.condDay summary span::before{content:"＋ "}.condDay[open] summary span::before{content:"− "}.condDay summary small{color:#8a877f;font-weight:600;padding-left:18px}.condDay+.condDay{border-top:1px solid #eeece6}.condDay dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:6px 0 10px;font-size:14px}.condDay dt{color:#8a877f}.condDay dd{margin:0;text-align:right;overflow-wrap:anywhere}' +
-      '.condDay summary small{display:inline-block}.mlgM+.mlgM{border-top:1px solid #eeece6}.mlgH{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left}.mlgH b{font-size:15px;font-weight:650}.mlgN{color:#8a877f;font-size:13px}.mlgH::after{content:"";width:7px;height:7px;margin:0 5px 4px auto;border:solid #8a877f;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.mlgH[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-4px}.mlgB{padding-bottom:8px}.mlgB[hidden]{display:none}.mlgB>.box{border:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important}.mlgI{padding:9px 0}.mlgI+.mlgI{border-top:1px solid #f3f1ea}.mlgI p{margin:4px 0 0}.mlgW{color:#aa530c;font-size:12px;font-weight:600}.mlgT h2{margin:0 0 10px}.mlgR{display:flex;gap:2px;background:#eceae3;border-radius:12px;padding:3px;margin:0 0 8px}.mlgR button{flex:1 1 auto;min-height:36px;padding:0 4px;font-size:13px;font-weight:600;color:#686661;border-radius:9px;white-space:nowrap}.mlgR [aria-pressed=true]{background:#26262a;color:#ffe37a}.chartbox .mlgR{background:#3a3a3e}.chartbox .mlgR button{color:#d8d5cc}.chartbox .mlgR [aria-pressed=true]{background:#ffe17a;color:#232326}.mlgP{display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 4px}.mlgP button{width:46px;height:46px;font-size:27px;line-height:1;border-radius:50%}.mlgP button:disabled{opacity:.22}.mlgP label{position:relative;min-width:150px;margin:0;text-align:center;font-size:18px}.mlgP label b{font-weight:700}.mlgP select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.mlgH2{margin:0 0 4px;font-size:17px}.mlgH2 small{font-size:13px;font-weight:500}.mlgH2 .warn{font-size:13px;font-weight:500}.mlgE{color:#8a877f;text-align:center;padding:36px 0;margin:0}.chartbox .mlgE{color:#cbc9c3}' +
+      '.condDay summary small{display:inline-block}.mlgM+.mlgM{border-top:1px solid #eeece6}.mlgH{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left}.mlgH b{font-size:15px;font-weight:650}.mlgN{color:#8a877f;font-size:13px}.mlgH::after{content:"";width:7px;height:7px;margin:0 5px 4px auto;border:solid #8a877f;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.mlgH[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-4px}.mlgB{padding-bottom:8px}.mlgB[hidden]{display:none}.mlgB>.box{border:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important}.mlgI{padding:9px 0}.mlgI+.mlgI{border-top:1px solid #f3f1ea}.mlgI p{margin:4px 0 0}.mlgW{color:#aa530c;font-size:12px;font-weight:600}.mlgT h2{margin:0 0 10px}.mlgR{display:flex;gap:2px;background:#eceae3;border-radius:12px;padding:3px;margin:0 0 8px}.mlgR button{flex:1 1 auto;min-height:36px;padding:0 4px;font-size:13px;font-weight:600;color:#686661;border-radius:9px;white-space:nowrap}.mlgR [aria-pressed=true]{background:#26262a;color:#ffe37a}.chartbox .mlgR{background:#3a3a3e}.chartbox .mlgR button{color:#d8d5cc}.chartbox .mlgR [aria-pressed=true]{background:#ffe17a;color:#232326}.mlgP{display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 4px}.mlgP button{width:46px;height:46px;font-size:27px;line-height:1;border-radius:50%}.mlgP button:disabled{opacity:.22}.mlgP label{position:relative;min-width:150px;margin:0;text-align:center;font-size:18px}.mlgP label b{font-weight:700}.mlgP select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.mlgH2{margin:0 0 4px;font-size:17px}.mlgH2 small{font-size:13px;font-weight:500}.mlgH2 .warn{font-size:13px;font-weight:500}.mlgE{color:#8a877f;text-align:center;padding:36px 0;margin:0}.chartbox .mlgE{color:#cbc9c3}.mlgK{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 4px}.mlgK button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 11px;border:1.5px solid #4a4a50;border-radius:99px;font-size:13px;color:#a9a69e;white-space:nowrap}.mlgK i{width:9px;height:9px;border-radius:50%;box-sizing:border-box;border:2px solid var(--c)}.mlgK [aria-pressed=true]{border-color:var(--c);color:#fff;font-weight:600;background:color-mix(in srgb,var(--c) 16%,transparent)}.mlgK [aria-pressed=true] i{background:var(--c)}.chartbox .mlgC{position:relative}.mlgK .mlgAll{position:absolute;top:-8px;right:0;border-color:transparent;padding:0 4px;color:#ebe9df;text-decoration:underline;text-underline-offset:4px}.mlgK .mlgAll:disabled{display:none}.mlgV{position:relative;touch-action:pan-y;outline-offset:2px}.mlgV .plot{margin:0 auto}.mlgL{stroke:#47464b;stroke-width:.7}.mlgCur{stroke:#a9a69e;stroke-dasharray:3 3}.mlgNo{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#cbc9c3}.mlgTip{position:absolute;top:0;min-width:132px;padding:9px 12px;border-radius:12px;background:#fff;color:#26262a;font-size:13px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}.mlgTip[hidden]{display:none}.mlgTip b{display:block;margin-bottom:4px}.mlgTip span{display:flex;align-items:center;gap:7px;line-height:1.7;white-space:nowrap}.mlgTip i{width:9px;height:9px;border-radius:50%}.mlgTip em{margin-left:auto;padding-left:12px;font-style:normal;font-weight:700}' +
       '.dietPick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}.dietPick label{flex:1 1 30%;margin:0}.dietPick input{position:absolute;opacity:0}.dietPick span{display:block;text-align:center;padding:10px 6px;border:1px solid #d9d5c8;border-radius:12px;background:#fff;font-size:13px;font-weight:650}.dietPick input:checked+span{background:#272729;color:#ffe582;border-color:#272729}' +
       '.passBox{padding:14px}.passHead{gap:8px;align-items:center;margin-bottom:8px}.passHead strong{font-size:20px}.passAlert{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:#fff1be;color:#503b10;font-weight:750;font-size:13.5px}.passNext{margin:4px 0 8px;font-size:13px;color:#5f5c55}.passBox .passCard{margin-top:8px}.passBox .pc_up{outline:2px dashed #e8cf6a;outline-offset:-2px;background:#3a3a3d}' +
       '#busyPill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-16px);opacity:0;pointer-events:none;z-index:99;background:#272729;color:#ffe582;font-size:13px;font-weight:750;padding:8px 14px;border-radius:99px;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:opacity .15s,transform .15s}#busyPill.on{opacity:1;transform:translate(-50%,0)}#busyPill::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border:2px solid #ffe582;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:bspin .7s linear infinite}@keyframes bspin{to{transform:rotate(360deg)}}' +

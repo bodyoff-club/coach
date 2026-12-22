@@ -25,7 +25,7 @@
   --bg: #ffffff; --surface: #ffffff; --soft: #f6f8f9; --ink: #16212a; --muted: #66757f; --line: #e5eaed;
   --accent: #0e7c66; --accent-ink: #ffffff; --accent-soft: #e6f4f0;
   --danger: #c4314b; --danger-soft: #fdecef; --warn: #b4580b; --warn-soft: #fff1e0; --ok: #1f7a3a; --ok-soft: #e6f5ea; --none-soft: #eef1f3;
-  --c1: #2563eb; --c2: #e11d48; --c3: #d97706; --input-bg: #fbfcfc; --blue: #3b6fe0; --blue-soft: #edf2ff;
+  --input-bg: #fbfcfc; --blue: #3b6fe0; --blue-soft: #edf2ff;
   --font: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -569,6 +569,11 @@ main.ds { container: dsmain / inline-size; }
 .mlgR { display: inline-flex; background: var(--ds-soft2); border-radius: 10px; padding: 3px; } .mlgR button { border: 0; background: none; font: inherit; font-size: 13px; color: #4f4c46; padding: 5px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap; } .mlgR button[aria-pressed="true"] { background: var(--ds-ink); color: #fff; font-weight: 600; } .mlgR button:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
 .mlgP { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 12px; } .mlgP button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; font: inherit; font-size: 26px; line-height: 1; color: var(--ink); cursor: pointer; } .mlgP button:hover:not(:disabled) { background: var(--ds-soft2); } .mlgP button:disabled { opacity: .25; cursor: default; }
 .mlgP label { position: relative; min-width: 150px; text-align: center; font-size: 18px; } .mlgP label b { font-weight: 600; } .mlgP label:hover b { text-decoration: underline; text-underline-offset: 4px; } .ds .mlgP select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .mlgP button:focus-visible, .mlgP label:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 1px; border-radius: 10px; }
+/* 컨디션 추이: 지표 칩(점·테두리 = 선 색)·값 말풍선 */
+.mlgK { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; } .mlgK button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border: 1.5px solid var(--line); border-radius: 999px; background: none; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; } .mlgK i { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--c); }
+.mlgK button[aria-pressed="true"] { border-color: var(--c); color: var(--ink); font-weight: 600; background: color-mix(in srgb, var(--c) 9%, transparent); } .mlgK [aria-pressed="true"] i { background: var(--c); } .mlgK .mlgAll { border-color: transparent; padding: 0 8px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; } .mlgK .mlgAll:disabled { visibility: hidden; } .mlgK button:focus-visible, .mlgV:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
+.mlgV { position: relative; border-radius: 8px; touch-action: pan-y; } .mlgV svg { display: block; width: 100%; height: auto; } .mlgL { stroke: var(--line); } .mlgCur { stroke: var(--muted); stroke-dasharray: 3 3; } .mlgNo { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); } .mlgTip { position: absolute; top: 6px; min-width: 138px; padding: 9px 12px; border-radius: 10px; background: #26262a; color: #fff; font-size: 13px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.18); } .mlgTip[hidden] { display: none; }
+.mlgTip b { display: block; margin-bottom: 4px; font-weight: 600; } .mlgTip span { display: flex; align-items: center; gap: 7px; line-height: 1.7; white-space: nowrap; } .mlgTip i { width: 9px; height: 9px; border-radius: 50%; } .mlgTip em { margin-left: auto; padding-left: 14px; font-style: normal; font-weight: 600; }
 .mlgG .panel > .lib-i:last-child { border-bottom: 0; } .mlgE { color: var(--muted); padding: 34px 0; text-align: center; margin: 0; } .painLog td:nth-child(1) { width: 64px; } .painLog td:nth-child(2) { width: 56px; } .painLog td:last-child { width: 40px; text-align: right; white-space: nowrap; } .spOld { align-items: center; }
 .mcard .mh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .mcard .mh .sp { flex: 1; }
 .mcard .mh .nm { all: unset; cursor: pointer; font-weight: 700; font-size: 16px; } .mcard .mh .nm:hover { text-decoration: underline; } .mcard .mh .nm:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
@@ -4793,6 +4798,7 @@ function vDetail() {
 /* MONTHLOG BEGIN — [12-22 진우님] 월 넘겨 보기·추이 그래프 기간 (PC·모바일 같은 코드. 원본 team/shared/monthlog.js, 시험 tools/e2e/cond-month.js 가 세 곳이 같은지 확인해요)
    · 화면에서만 묶어요. 기록을 바꾸거나 지우지 않고 서버 요청도 없어요
    · pager: 위의 ‹ YYYY년 MM월 › 로 고른 한 달만 그려요. 기록이 있는 달끼리 넘기고, 가운데를 누르면 달을 바로 골라요. 처음엔 가장 최근 달
+   · cond: 컨디션 추이 그래프(지표 칩·부드러운 곡선·값 말풍선). 하단 그라데이션은 지표 1개일 때만
    · pick·axis: 최근 14회(횟수 기준, 같은 간격) / 이번 달 / 3개월 / 전체(날짜 간격대로) */
 const MLOG = (() => {
   const RANGES = [['14', '최근 14회'], ['m', '이번 달'], ['3m', '3개월'], ['all', '전체']], range = {}, open = {}, body = {}, draw = {}, cur = {}, page = {};
@@ -4844,6 +4850,53 @@ const MLOG = (() => {
     const inner = () => { const k = rangeOf(kind), l = pick(rows, day, k, today); return `<div class="mlgT">${title}<div class="mlgR" role="group" aria-label="그래프 기간">${RANGES.map(r => `<button type="button" data-mlgr="${r[0]}" aria-pressed="${r[0] === k}">${r[1]}</button>`).join('')}</div></div>${l.length ? svg(l, k) : '<p class="mlgE">이 기간에는 기록이 없어요.</p>'}`; };
     draw[kind] = inner; return `<div class="mlgC" data-mlgc="${at(kind)}">${inner()}</div>`;
   }
+  /* 컨디션 추이 그래프: 지표 칩으로 켜고 끄고, 누르거나 마우스를 올리면 그날 값. o = { get: {지표: r => 값}, day, W, H, L, R, T, B(여백), grid: [눈금] }
+     선이 겹쳐도 보이게 먼저 그리는 선이 굵어요(수면 > 피로 > 스트레스). 값이 같으면 겹친 띠·동심원으로 보여요 */
+  const METRICS = [['sleep', '수면의 질', '#38BDF8'], ['fatigue', '근육 피로', '#A855F7'], ['stress', '스트레스', '#F59E0B']], off = {}, plot = {};
+  const r1 = v => +v.toFixed(1), WD = '일월화수목금토', dayText = d => `${d.replace(/-/g, '.')} (${WD[new Date(num(d) * 864e5).getUTCDay()]})`;
+  // 단조 곡선(monotone cubic): 부드럽게 잇되 실제 값보다 높거나 낮게 튀지 않아요
+  function smooth(p) {
+    const n = p.length; if (n < 2) return n ? `M${p[0][0]} ${p[0][1]}` : '';
+    const h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h[i] = p[i + 1][0] - p[i][0] || .1; s[i] = (p[i + 1][1] - p[i][1]) / h[i]; }
+    m[0] = s[0]; m[n - 1] = s[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = s[i - 1] * s[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i]);
+    let d = `M${p[0][0]} ${p[0][1]}`; for (let i = 0; i < n - 1; i++) d += `C${r1(p[i][0] + h[i] / 3)} ${r1(p[i][1] + m[i] * h[i] / 3)} ${r1(p[i + 1][0] - h[i] / 3)} ${r1(p[i + 1][1] - m[i + 1] * h[i] / 3)} ${p[i + 1][0]} ${p[i + 1][1]}`;
+    return d;
+  }
+  function cond(rows, k, o) {
+    const { W, H, L, R, T, B } = o, n = rows.length, ax = axis(rows.map(o.day), k), X = p => r1(L + 6 + p * (W - L - R - 12)), Y = v => r1(T + (10 - v) * (H - T - B) / 10);
+    const on = METRICS.filter(m => !off[m[0]]), one = on.length === 1, big = n > 45, xs = ax.pos.map(X), y0 = H - B;
+    const val = (m, r) => { const v = o.get[m[0]](r); return v == null || v === '' || isNaN(v) ? null : +v; };
+    plot.cond = { W, xs, days: rows.map(o.day), on, vals: rows.map(r => on.map(m => val(m, r))), Y };
+    const width = i => (one ? 2.6 : [4.2, 3, 1.9][i]) * (big ? .7 : 1);
+    const line = m => { const i = METRICS.indexOf(m), pts = rows.map((r, j) => { const v = val(m, r); return v === null ? null : [xs[j], Y(v)]; }).filter(Boolean); if (!pts.length) return ''; const d = smooth(pts);
+      return (one ? `<defs><linearGradient id="mlgGrad" x2="0" y2="1"><stop stop-color="${m[2]}" stop-opacity=".34"/><stop offset="1" stop-color="${m[2]}" stop-opacity="0"/></linearGradient></defs><path data-area fill="url(#mlgGrad)" stroke="none" d="${d}L${pts[pts.length - 1][0]} ${y0}L${pts[0][0]} ${y0}Z"/>` : '') +
+        `<path data-line="${m[0]}" fill="none" stroke="${m[2]}" stroke-width="${r1(width(i))}" stroke-opacity="${one ? 1 : [.75, .9, 1][i]}" stroke-linejoin="round" stroke-linecap="round" d="${d}"/>` + (big && pts.length > 1 ? '' : pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${one ? 3.4 : [4.8, 3.5, 2.3][i]}" fill="${m[2]}"/>`).join('')); };
+    const grid = o.grid.map(v => `<line class="mlgL" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+    const ticks = ax.ticks.map(t => (t.line ? `<line class="mlgL" x1="${X(t.p)}" x2="${X(t.p)}" y1="${T}" y2="${y0}" stroke-dasharray="3 4"/>` : '') + `<text x="${X(t.p)}" y="${H - 8}" text-anchor="middle">${t.t}</text>`).join('');
+    const chips = METRICS.map(m => `<button type="button" data-mlgm="${m[0]}" aria-pressed="${!off[m[0]]}" style="--c:${m[2]}"><i></i>${m[1]}</button>`).join('');
+    return `<div class="mlgK" role="group" aria-label="그래프에 볼 지표">${chips}<button type="button" class="mlgAll" data-mlgm=""${on.length === METRICS.length ? ' disabled' : ''}>전체 보기</button></div>
+      <div class="mlgV" data-mlgv="cond" tabindex="0" aria-label="그래프 값 보기. 좌우 화살표로 날짜를 옮겨요"><svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="컨디션 추이 그래프 · 기록 ${n}회 · ${on.map(m => m[1]).join(', ') || '고른 지표 없음'}">${grid}${ticks}${on.map(line).join('')}<g class="mlgX"></g></svg>${on.length ? '' : '<p class="mlgNo">위에서 볼 지표를 골라 주세요.</p>'}<div class="mlgTip" role="status" hidden></div></div>`;
+  }
+  // 말풍선: i 번째 기록의 날짜와 켜진 지표 값. i 가 없으면 숨겨요
+  function tip(v, i) {
+    const p = plot[v.dataset.mlgv], g = v.querySelector('.mlgX'), t = v.querySelector('.mlgTip'); if (i == null || !p.on.length) { g.innerHTML = ''; t.hidden = true; delete v.dataset.i; return; }
+    if (v.dataset.i === String(i)) return; v.dataset.i = i; const x = p.xs[i], svg = v.querySelector('svg'), top = p.Y(10), end = p.Y(0);
+    g.innerHTML = `<line class="mlgCur" x1="${x}" x2="${x}" y1="${top}" y2="${end}"/>` + p.on.map((m, j) => p.vals[i][j] === null ? '' : `<circle cx="${x}" cy="${p.Y(p.vals[i][j])}" r="${p.on.length === 1 ? 5.5 : [7, 5, 3][METRICS.indexOf(m)]}" fill="${m[2]}"/>`).join('');
+    t.innerHTML = `<b>${dayText(p.days[i])}</b>` + p.on.map((m, j) => `<span><i style="background:${m[2]}"></i>${m[1]}<em>${p.vals[i][j] === null ? '기록 없음' : p.vals[i][j]}</em></span>`).join(''); t.hidden = false;
+    const s = svg.getBoundingClientRect(), b = v.getBoundingClientRect(), px = s.left - b.left + x * s.width / p.W, w = t.offsetWidth; t.style.left = Math.max(0, Math.min(b.width - w, px + 14 + w > b.width ? px - 14 - w : px + 14)) + 'px';
+  }
+  if (typeof document !== 'undefined') {
+    const over = e => e.target.closest && e.target.closest('[data-mlgv]'), hide = x => document.querySelectorAll('[data-mlgv][data-i]').forEach(v => v !== x && tip(v));
+    const at = e => { const v = over(e); hide(v); if (!v) return; const p = plot[v.dataset.mlgv], s = v.querySelector('svg').getBoundingClientRect(), x = (e.clientX - s.left) * p.W / s.width; let i = 0; p.xs.forEach((q, j) => { if (Math.abs(q - x) < Math.abs(p.xs[i] - x)) i = j; }); tip(v, i); };
+    document.addEventListener('pointermove', at); document.addEventListener('pointerdown', at);
+    document.addEventListener('focusout', e => { const v = over(e); if (v) tip(v); });
+    document.addEventListener('keydown', e => { const v = over(e); if (!v) return; const n = plot[v.dataset.mlgv].xs.length, i = v.dataset.i === undefined ? n : +v.dataset.i; if (e.key === 'Escape') tip(v); else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); tip(v, Math.max(0, Math.min(n - 1, i + (e.key === 'ArrowLeft' ? -1 : 1)))); } });
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-mlgm]'); if (!b) return; const c = b.closest('[data-mlgc]'), m = b.dataset.mlgm;
+      if (m) off[m] = !off[m]; else METRICS.forEach(x => { off[x[0]] = false; });
+      c.innerHTML = draw[c.dataset.mlgc](); c.querySelector(`[data-mlgm="${m || METRICS[0][0]}"]`).focus({ preventScroll: true });
+    });
+  }
   if (typeof document !== 'undefined') document.addEventListener('click', e => {   // 누른 칸만 다시 그려요 (화면 전체를 다시 그리지 않음)
     const h = e.target.closest && e.target.closest('[data-mlg]'), r = e.target.closest && e.target.closest('[data-mlgr]'), p = e.target.closest && e.target.closest('[data-mlgto]');
     if (p) turn(p, p.dataset.mlgto, p === p.parentNode.lastElementChild ? 1 : -1);
@@ -4858,25 +4911,16 @@ const MLOG = (() => {
     while (sum > KEEP_MAX && h.length - n > 2) sum -= size[++n];
     return n ? [h[0], ...h.slice(n + 1)] : h;
   }
-  const reset = () => { [open, body, cur, page].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로
-  return { RANGES, pick, axis, pager, keep, fold, trend, rangeOf, reset, label };
+  const reset = () => { [open, body, cur, page, off].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로, 그래프 지표는 모두 켜기
+  return { RANGES, pick, axis, pager, keep, fold, trend, cond, smooth, rangeOf, reset, label };
 })();
 /* MONTHLOG END */
 /* ── 컨디션 ── */
 function slider(label, key, v, goodHigh, lo, hi) {
   return `<div class="slide"><div class="row"><span>${label}</span><b class="val">${v}</b></div><input type="range" min="1" max="10" step="1" value="${v}" data-d="cond.${key}" aria-label="${label}"><div class="row muted small"><span>${lo}</span><span>${hi}</span></div></div>`;
 }
-function lineSVG(rows, k) {   // rows = 오래된 순, k = 고른 기간 (MLOG)
-  const W = 520, H = 230, L = 28, R = 12, T = 12, B = 30, n = rows.length, ax = MLOG.axis(rows.map(r => r.date), k), f1 = v => +v.toFixed(1);
-  const px = p => f1(L + 6 + p * (W - L - R - 12)), y = v => f1(T + (10 - v) * (H - T - B) / 10);
-  const ser = [['sleep', 'var(--c1)'], ['fatigue', 'var(--c2)'], ['stress', 'var(--c3)']];
-  const grid = [0, 2, 4, 6, 8, 10].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
-  const lines = ser.map(s => { const pts = rows.map((r, i) => r[s[0]] == null ? null : [px(ax.pos[i]), y(r[s[0]])]).filter(Boolean);
-    return `<polyline fill="none" stroke="${s[1]}" stroke-width="2" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>${n > 45 ? '' : pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${s[1]}"/>`).join('')}`; }).join('');
-  const labels = ax.ticks.map(t => `${t.line ? `<line x1="${px(t.p)}" x2="${px(t.p)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="3 4"/>` : ''}<text x="${px(t.p)}" y="${H - 10}" text-anchor="middle">${t.t}</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="컨디션 추이 그래프 · 기록 ${n}회">${grid}${lines}${labels}</svg>
-    <div class="legend"><span><i style="background:var(--c1)"></i>수면의 질</span><span><i style="background:var(--c2)"></i>근육 피로</span><span><i style="background:var(--c3)"></i>스트레스</span></div>`;
-}
+// rows = 오래된 순, k = 고른 기간. 색·곡선·지표 칩·말풍선은 모바일과 같은 코드(MLOG.cond)
+const lineSVG = (rows, k) => MLOG.cond(rows, k, { day: r => String(r.date), get: { sleep: r => r.sleep, fatigue: r => r.fatigue, stress: r => r.stress }, W: 520, H: 230, L: 28, R: 12, T: 12, B: 30, grid: [0, 2, 4, 6, 8, 10] });
 // 고객이 과제 링크에서 남긴 메모 (웹앱에서만 들어와요)
 const msgsOf = cid => D.msgs.filter(m => m.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 const msgUnread = cid => msgsOf(cid).filter(m => m.text && !m.read).length;
