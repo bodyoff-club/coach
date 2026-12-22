@@ -4144,7 +4144,7 @@ function vList() {
 const LEAD_STAGES = ['체험 PT 예정', '보류'];
 const leadStageNow = s => ({ '상담 중': '체험 PT 예정', '체험 PT 완료': '보류' })[s] || s;
 const leadMaxDate = () => addDays(todayISO(), 365);   // 체험 예약일은 1년 안 (서버와 같음)
-const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·진행 단계·상담 내용을 확인해 주세요.', BAD_TIME: '체험 예약 시간을 확인해 주세요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', HAS_TRIAL: '앞으로의 체험 예약이 있어요. 스케줄에서 예약을 먼저 취소한 뒤 삭제해 주세요.' };
+const LEAD_ERR = { CONVERTED: '이미 수강 회원으로 전환됐어요. 화면을 새로 불러와 주세요.', NOT_FOUND: '상담 기록을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_REQ: '이름·상담일·진행 단계·상담 내용을 확인해 주세요.', BAD_TIME: '체험 예약 시간을 확인해 주세요.', CHANGED: '그 사이 상담 기록이 바뀌었어요. 화면을 새로 불러와 주세요.', LAST_ENTRY: '마지막 상담 기록은 지울 수 없어요. 상담 회원 삭제를 써 주세요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', HAS_TRIAL: '앞으로의 체험 예약이 있어요. 스케줄에서 예약을 먼저 취소한 뒤 삭제해 주세요.' };
 let LF = null, leadBusy = false;   // LF = { id: 상담 기록 id('' = 새 상담 회원), conv: 전환 화면, v: 입력값, reqId }
 const leadRec = id => PX.leads.find(l => l._id === id && !l.clientId) || null;
 // 최근 순 = 저장한 순서 (서버 leadHistSort_ 와 같음): 저장 시각(at)이 있는 새 기록이 위, 그다음 날짜 내림차순, 같은 날이면 나중에 더한 기록이 위.
@@ -4153,7 +4153,7 @@ const leadHist = l => (l && Array.isArray(l.history) ? l.history.map((x, k) => [
   const A = a[0], B = b[0]; if (!!A.at !== !!B.at) return A.at ? -1 : 1;
   if (A.at && B.at && A.at !== B.at) return String(B.at).localeCompare(String(A.at));
   return String(B.date).localeCompare(String(A.date)) || b[1] - a[1];
-}).map(x => x[0]);
+}).map(x => x[0]).filter(x => !x.deleted);   // [12-22] 삭제한 기록은 보관만 (목록·건수·지금 단계에서 빠져요)
 const leadOwnerOpts = cur0 => {   // 전환 때 담당 강사: 모바일처럼 사용 중인 강사 전체(강사도 다른 강사에게 넘길 수 있어요). 목록을 못 받으면 SLOT_LIST
   const L = (PX.staff || []).filter(s => s && s.code && !s.stopped && s.active !== false).map(s => ({ code: s.code, name: staffName(s.code) || s.code }));
   const o = L.length ? L : ownerOpts(''); if (cur0 && !o.some(x => x.code === cur0)) o.unshift({ code: '', name: '담당 강사 선택' }); return o;
@@ -4186,9 +4186,58 @@ function vLeadForm() {
       <label class="lbody">상담 내용 *<textarea data-lf="body" rows="3" maxlength="1000" placeholder="운동 목표, 희망 시간, 체험 내용">${esc(v.body)}</textarea></label></div>
       <p class="muted small" style="margin:8px 0 0">체험 PT 예정이면 상담일에 체험 예약일(앞으로의 날짜)을 고를 수 있고, 체험 예약 시간을 고르면 그 날짜·시간에 스케줄 체험 예약(50분)이 같이 잡혀요. 수업 뒤 등록하지 않으면 '보류'로 기록하고, 등록하면 '수강 회원 전환'을 눌러 주세요.</p>
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span>${adm && canWrite && !TEAMX.off ? `<button class="btn danger" data-act="leadDel" data-id="${esc(l._id)}"${dis}>상담 회원 삭제</button>` : ''}<button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
-      ${l ? `<div class="lhist"><h4>지난 상담 ${h.length}건</h4>${h.length ? h.map(x => `<div class="lent"><small class="muted">${esc(x.date || '')} · ${esc(x.stage || '')}</small><p class="keep">${esc(x.body || '')}</p></div>`).join('') : '<p class="muted small">상담 기록이 없어요.</p>'}</div>` : ''}</div>`;
+      ${l ? leadHistBox(l, h) : ''}</div>`;
+}
+// [12-22 진우님] 지난 상담 기록마다 [수정]·[삭제]. 수정 = 상담일·진행 단계·체험 예약 시간·내용 (서버 tleadentry, 바꾸기 전 값은 기록의 edits 에 보관)
+//   체험 예약: 시간을 넣으면 스케줄 체험 예약을 만들거나 연결, 연결된 예약을 바꾸면 '예약도 옮기기 / 연결만 해제 / 예약 취소'를 물어요
+const leadBk = id => id ? sAll().find(b => b._id === id) || null : null;
+function leadHistBox(l, h) {
+  const can = canWrite && !TEAMX.off, E = LF && LF.ent;
+  const row = x => {
+    const k = l.history.indexOf(x), bk = leadBk(x.bookingId), ed = E && E.k === k;
+    const meta = `<small class="muted">${esc(x.date || '')} · ${esc(x.stage || '')}${x.time ? ' · ' + esc(x.time) : ''}${bk ? ` · <span class="chip ok" title="스케줄 체험 예약과 연결돼 있어요">체험 예약 ${md(bk.date)} ${esc(bk.time || '')}</span>` : ''}${(x.edits || []).length ? ` · <span title="${esc(x.edits.map(e => (e.at || '').slice(0, 16).replace('T', ' ') + ' 수정 전: ' + [e.before.date, e.before.stage, e.before.time, (e.before.body || '').slice(0, 40)].filter(Boolean).join(' · ')).join('\n'))}">수정됨</span>` : ''}</small>`;
+    const btns = can && !ed ? `<span class="lops" style="float:right"><button type="button" class="btn small" data-act="leadEntEdit" data-k="${k}">수정</button><button type="button" class="btn small danger" data-act="leadEntDel" data-k="${k}">삭제</button></span>` : '';
+    if (!ed) return `<div class="lent" data-k="${k}">${btns}${meta}<p class="keep">${esc(x.body || '')}</p></div>`;
+    const v = E.v, ask = E.ask, dis = leadBusy ? ' disabled' : '';
+    const askUi = ask ? `<div class="panel" style="margin:8px 0;padding:10px;background:var(--surface)"><p class="small" style="margin:0 0 8px">이 기록에 연결된 체험 예약(${md(ask.date)} ${esc(ask.time || '')})이 있어요. ${ask.kind === 'move' ? '예약도 새 날짜·시간으로 옮길까요?' : '예약은 어떻게 할까요?'}</p><div class="bar">${ask.kind === 'move' ? `<button class="btn primary small" data-act="leadEntMode" data-v="move"${dis}>예약도 옮기기</button>` : `<button class="btn danger small" data-act="leadEntMode" data-v="cancel"${dis}>예약 취소</button>`}<button class="btn small" data-act="leadEntMode" data-v="unlink"${dis}>예약은 그대로 두고 연결만 해제</button><button class="btn small" data-act="leadEntMode" data-v=""${dis}>돌아가기</button></div></div>` : '';
+    if (E.del) return `<div class="lent" data-k="${k}">${meta}<p class="keep">${esc(x.body || '')}</p>${askUi}</div>`;
+    return `<div class="lent lent-ed" data-k="${k}"><div class="fgrid in"><label>상담일<input type="date" data-le="date" max="${v.stage === '체험 PT 예정' ? leadMaxDate() : todayISO()}" value="${esc(v.date)}"></label>
+      <label>진행 단계<select data-le="stage">${LEAD_STAGES.map(s2 => `<option${s2 === v.stage ? ' selected' : ''}>${s2}</option>`).join('')}</select></label>
+      <label>체험 예약 시간<input type="time" step="600" data-le="time" value="${esc(v.time || '')}"${v.stage === '체험 PT 예정' ? '' : ' disabled'}></label>
+      <label class="lbody">상담 내용 *<textarea data-le="body" rows="3" maxlength="1000">${esc(v.body)}</textarea></label></div>${askUi}
+      <div class="bar" style="margin:8px 0 0"><button class="btn primary small" data-act="leadEntSave"${dis}>수정 저장</button><button class="btn small" data-act="leadEntCancel">취소</button><span class="muted small">바꾸기 전 내용은 기록에 남아요</span></div></div>`;
+  };
+  return `<div class="lhist"><h4>지난 상담 ${h.length}건</h4>${h.length ? h.map(row).join('') : '<p class="muted small">상담 기록이 없어요.</p>'}</div>`;
+}
+async function leadEntSend(mode) {
+  const E = LF && LF.ent, l = E && leadRec(LF.id); if (!E || !l || leadBusy) return;
+  const x = l.history[E.k]; if (!x) { toast(LEAD_ERR.CHANGED); return; }
+  const req = Object.assign({ op: 'tleadentry', id: l._id, act: E.del ? 'del' : 'edit' }, x.eid ? { eid: x.eid } : { idx: E.k, fp: { date: x.date, stage: x.stage, body: x.body } }, mode ? { bookMode: mode } : {});
+  if (!E.del) {
+    const v = E.v, body = String(v.body || '').trim();
+    if (!body) { toast('상담 내용을 적어 주세요.'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || '')) { toast('상담일을 골라 주세요.'); return; }
+    if (v.date > (v.stage === '체험 PT 예정' ? leadMaxDate() : todayISO())) { toast(LEAD_ERR.BAD_LEAD_DATE); return; }
+    req.entry = { date: v.date, stage: v.stage, body, time: v.stage === '체험 PT 예정' && /^\d{2}:\d{2}$/.test(v.time || '') ? v.time : '' };
+  }
+  leadBusy = true; renderAll();
+  try { await teamOp(req, E.del ? '상담 기록을 삭제했어요 (내용은 보관돼요)' : '상담 기록을 수정했어요'); if (LF) LF.ent = null; }
+  catch (e) {
+    if (e.message === 'NEED_BOOK_MODE' && e.r && e.r.booking) { const v = E.v || {}; E.ask = { date: e.r.booking.date, time: e.r.booking.time, kind: !E.del && v.stage === '체험 PT 예정' && v.time ? 'move' : 'cancel' }; }
+    else toast(e.message === 'BOOK_CONFLICT' ? `그 시간엔 체험 예약을 잡을 수 없어요 (${(e.r && e.r.why) || '다른 일정과 겹쳐요'}). 아무것도 바뀌지 않았어요.` : LEAD_ERR[e.message] || werr(e));
+  }
+  finally { leadBusy = false; renderAll(); }
 }
 async function leadAction(a, t) {
+  if (a === 'leadEntEdit' && LF) { const l = leadRec(LF.id), x = l && l.history[+t.dataset.k]; if (x) { LF.ent = { k: +t.dataset.k, v: { date: x.date || todayISO(), stage: LEAD_STAGES.includes(x.stage) ? x.stage : leadStageNow(x.stage), time: x.time || (leadBk(x.bookingId) || {}).time || '', body: x.body || '' } }; renderAll(); } return true; }
+  if (a === 'leadEntCancel') { if (LF) LF.ent = null; renderAll(); return true; }
+  if (a === 'leadEntSave') { await leadEntSend(''); return true; }
+  if (a === 'leadEntMode') { const E = LF && LF.ent; if (!E) return true; if (!t.dataset.v) { E.ask = null; if (E.del) LF.ent = null; renderAll(); return true; } await leadEntSend(t.dataset.v); return true; }
+  if (a === 'leadEntDel' && LF) {
+    const l = leadRec(LF.id), x = l && l.history[+t.dataset.k]; if (!x) return true;
+    if (!confirm(`이 상담 기록(${x.date} · ${x.stage})을 삭제할까요?\n목록과 건수에서 빠지고, 내용은 서버에 보관돼요.`)) return true;
+    LF.ent = { k: +t.dataset.k, del: true }; await leadEntSend(''); return true;
+  }
   if (a === 'leadAdd') { leadStart('', false); renderAll(); setTimeout(() => { const el = document.querySelector('[data-lf="full"]'); if (el) el.focus(); }, 0); return true; }
   if (a === 'leadEdit' || a === 'leadConv') { leadStart(t.dataset.id, a === 'leadConv'); renderAll(); const el = document.querySelector('.lform'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return true; }
   if (a === 'leadCancel') { LF = null; renderAll(); return true; }
@@ -6494,6 +6543,7 @@ document.addEventListener('input', e => {
   if (t.id === 'libQ') { libQ = t.value; libListRefresh(); return; }   // [12-21] 운동사전 검색: 목록만 다시 (서버 요청 없음)
   if (t.id === 'tlQ') { TL.q = t.value; tlRefresh(); return; }
   if (t.id === 'appQ') { appQ = t.value; renderAll(); return; }   // 회원앱 탭 이름 검색 (서버 요청 없음)   // 이름 검색: 칠 때마다 바로 (서버 요청 없음)
+  if (t.dataset.le && LF && LF.ent && LF.ent.v) { LF.ent.v[t.dataset.le] = t.value; if (t.dataset.le === 'stage') { const tm = document.querySelector('.lent-ed [data-le=time]'), d = document.querySelector('.lent-ed [data-le=date]'); if (tm) tm.disabled = t.value !== '체험 PT 예정'; if (d) d.max = t.value === '체험 PT 예정' ? leadMaxDate() : todayISO(); } return; }   // [12-22] 지난 상담 기록 수정
   if (t.dataset.lf && LF) { LF.v[t.dataset.lf] = t.value; if (t.dataset.lf === 'stage') { const d = document.querySelector('.lform [data-lf=date]'); if (d) d.max = t.value === '체험 PT 예정' ? leadMaxDate() : todayISO(); const tm = document.querySelector('.lform [data-lf=time]'); if (tm) tm.disabled = t.value !== '체험 PT 예정'; } return; }   // [12-21] 상담 추가·기록·전환 양식
   if (t.dataset.pf && PF) { const k = t.dataset.pf; PF.v[k] = t.type === 'checkbox' ? t.checked : t.dataset.money ? moneyRaw(t.value) : t.value; if (k === 'type' || k === 'startMode') { if (PF.kind === 'add') { if (!(PF.v.startMode === 'after' && PF.v.type !== 'migrate')) { if (PF.v.start && pfDurOk(+PF.v.dur)) PF.v.end = addDays(PF.v.start, +PF.v.dur - 1); } else PF.v.days = PF.v.dur; } renderAll(); } else if (t.type === 'radio' || t.type === 'checkbox') renderAll(); else { if (PF.kind === 'add') pfDurInput(k); pfLive(); } return; }   // 수강권 양식   // 수강권 양식
   if (t.dataset.pd && drafts.pd) { const [i, k] = t.dataset.pd.split('.'); if (drafts.pd[+i]) drafts.pd[+i][k] = t.value; return; }   // 설정 · 유효기간 기준표
@@ -6535,7 +6585,12 @@ document.addEventListener('change', e => {
   if (t.id === 'libPart' || t.id === 'libKind' || t.id === 'libLv') { if (t.id === 'libLv') libLv = t.value; else drafts[t.id] = t.value; libListRefresh(); return; }
   if (t.id === 'tlPart') { TL.part = t.value; tlRefresh(); return; }
   if (t.id === 'tlLv') { TL.lv = t.value; tlRefresh(); return; }
-  if (t.dataset && t.dataset.act === 'leadStageSel') { if (LEAD_STAGES.includes(t.value)) leadStageSet([t.dataset.id], t.value); return; }   // [12-21] 상담 회원 진행 단계 바로 바꾸기
+  if (t.dataset && t.dataset.act === 'leadStageSel') {   // [12-22] 바로 저장 전 한 번 확인 (취소하면 원래 값으로)
+    const l = leadRec(t.dataset.id), now = l ? (leadHist(l)[0] || {}).stage || '' : '';
+    if (!LEAD_STAGES.includes(t.value)) return;
+    if (!confirm(`진행 단계를 '${now || '-'}' → '${t.value}'(으)로 바꿀까요?\n지난 기록은 그대로 두고 '진행 단계 변경' 기록이 하나 더해져요.`)) { renderAll(); return; }
+    leadStageSet([t.dataset.id], t.value); return;
+  }   // [12-21] 상담 회원 진행 단계 바로 바꾸기
   if (t.id === 'listType') { listType = t.value; renderAll(); return; }
   if (t.id === 'listSort') { listSort = listSortOk(t.value); listRefresh(); return; }
   if (t.id === 'listDateIn') { if (t.value) { listDate = t.value; renderAll(); } return; }

@@ -210,7 +210,7 @@
       if (!c || c.heldAsLead) { names[i] = ''; people[i] = { name: '', kind: '', coach: -2, gone: true };   /* heldAsLead = 기존 체험PT 회원 → 상담 회원으로 보여요 */ data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] }; return; }
       names[i] = c.name || '';
       const cr = creds[cid], lead = leadOf[cid];
-      people[i] = { _id: cid, closed: c.closed || null, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
+      people[i] = { _id: cid, closed: c.closed || null, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).filter(h => !h.deleted).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
       a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
@@ -271,7 +271,7 @@
     T.leads = tm.leads || [];
     T.leads.filter(l => !l.clientId).forEach(l => {
       const i = names.length; names.push(l.name);
-      people.push({ name: l.name, coach: cI(l.owner), kind: l.kind || '웰니스러버', goal: '', sex: '', age: '', note: '', number: '', history: (l.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })), prospect: true, leadId: l._id });
+      people.push({ name: l.name, coach: cI(l.owner), kind: l.kind || '웰니스러버', goal: '', sex: '', age: '', note: '', number: '', history: (l.history || []).filter(h => !h.deleted).map(h => ({ date: h.date, stage: h.stage, body: h.body }))   /* [12-22] 삭제한 기록은 보관만 */, prospect: true, leadId: l._id });
       data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
     });
     slots.forEach(b => { if (b.i < 0 && b.leadId && !b.clientId) { const j = people.findIndex(x => x && x.prospect && x.leadId === b.leadId); if (j >= 0) b.i = j; } });   // 상담 회원 체험 예약
