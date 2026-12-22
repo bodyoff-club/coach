@@ -276,7 +276,7 @@ function list(arr){if(page===1&&arr.length)return '<div class="box roster">'+arr
 let p=people[i],n=status(i)
 return '<div class="line member"><i class="signal" title="'+labels[n]+'" aria-label="'+labels[n]+'" style="background:'+colors[n]+'"></i>'+
  '<button class="person grow" onclick="openMember('+i+')"><strong class=memberNameLine><span>'+esc(names[i])+'</span>'+
- ('<span class=ownerchip title="'+labelMonth()+' 수업" style="'+(admin&&ownerFilter<0?'':'flex:none;')+'background:'+tints[own(i)]+'">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i].l.filter(x=>x.d.startsWith(month)).length+'회</span>')+
+ ('<span class=ownerchip title="'+labelMonth()+' 수업" style="flex:none;background:'+tints[own(i)]+'">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i].l.filter(x=>x.d.startsWith(month)).length+'회</span>')+
  passTag(i,true)+'</strong><small class=memberDetailsLine><span class=kind>'+esc(p.kind)+'</span>'+TEAM.cpBadge(i)+
  (p.note?'<span class=snippet title="'+esc(p.note).replaceAll('"','&quot;')+'">'+esc(p.note)+'</span>':'')+
  '</small></button>'+bt('정보','info('+i+')','mini')+'</div>'
