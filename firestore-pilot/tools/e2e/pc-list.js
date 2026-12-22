@@ -46,7 +46,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { c ? ok++ : bad++; console.log((c ?
   await pg.selectOption('#listSort', 'risk'); await pg.waitForTimeout(150);
   T('기본으로 복귀', JSON.stringify(await names()) === JSON.stringify(exp));
   // 필터
-  const F = { '진행중': x => x.live > 0, '종료': x => x.all > 0 && !x.live && !x.up, '웰니스러버': x => x.type === '웰니스러버', '선수': x => x.type === '선수' };
+  const F = { '진행중': x => x.live > 0 || x.up > 0, '종료': x => x.all > 0 && !x.live && !x.up, '웰니스러버': x => x.type === '웰니스러버', '선수': x => x.type === '선수' };
   for (const f of Object.keys(F)) {
     await pg.selectOption('#listType', f); await pg.waitForTimeout(150);
     const n = await names(), want = truth.filter(F[f]).map(x => x.name);

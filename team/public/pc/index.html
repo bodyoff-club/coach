@@ -4074,8 +4074,8 @@ function renderAll() {
 
 /* ───────── 고객 목록: 구분 필터 · 이름 검색 · 정렬 (12-18) ─────────
    구분은 두 갈래로 따로 봐요 (한 번에 하나만 골라서 겹치거나 빠지지 않아요)
-   - 수강권 상태: 진행중 = 이용 중·홀딩 중 수강권이 있음 / 종료 = 수강권 이력은 있는데 이용 중·홀딩 중·예정이 하나도 없음 (모바일 강사 앱 '진행 중·종료'와 같은 기준)
-     예정 수강권만 있는 회원·수강권 미등록 회원은 둘 다 아니라서 '전체'에서만 보여요
+   - 수강권 상태: 진행중 = 이용 중·홀딩 중·예정 수강권이 하나라도 있음 (예정 포함은 12-22 진우님) / 종료 = 수강권 이력은 있는데 이용 중·홀딩 중·예정이 하나도 없음 (모바일 강사 앱 '진행 중·종료'와 같은 기준)
+     수강권 미등록 회원은 둘 다 아니라서 '전체'에서만 보여요
    - 회원 유형: 웰니스러버(예전 '일반' 포함) / 선수 — 고객 정보의 구분 값 */
 const LIST_FILTERS = [['', '전체'], ['진행중', '진행중', 'pass'], ['종료', '종료', 'pass'], ['웰니스러버', '웰니스러버', 'type'], ['선수', '선수', 'type']];
 const LIST_RISK = { danger: 0, warn: 1, ok: 2, none: 3 };   // 주의 > 관찰 > 양호 > 미입력
@@ -4121,14 +4121,15 @@ const memberExtra = c => !c ? [] : [c.phone, c.tel, c.contact, ((D.creds || []).
 const memberState = c => { const id = c._id; return liveOf(id).length ? '진행중' : upOf(id).length ? '예정' : passesOf(id).length ? '종료' : c.closed ? '종료' : '미등록'; };
 const closedNoPass = c => !!(c && c.closed && !passesOf(c._id).length);   // 수강권 없이 수동 종료 → '종료 · 수강권 없음' 배지
 const listPassState = cid => { const c = D.clients.find(x => x._id === cid); return c ? memberState(c) : ''; };
-/* [12-22 진우님] 구분 처음 값 = 진행중. listType null = 직접 고르지 않은 처음 상태 → 평소엔 진행중, 이름을 검색하는 동안은 전체(예정·종료·미등록 회원도 이름으로 찾게), 지우면 다시 진행중.
+/* [12-22 진우님] 구분 처음 값 = 진행중. listType null = 직접 고르지 않은 처음 상태 → 평소엔 진행중, 이름을 검색하는 동안은 전체(종료·미등록 회원도 이름으로 찾게), 지우면 다시 진행중.
    직접 고른 구분은 검색 중에도 그대로(AND). 수강권 정보를 못 받으면 진행중·종료는 쓰지 않아요 */
 const listTypeNow = () => { const v = listType === null ? (KO.norm(listQ) ? '' : '진행중') : listType; return TEAMX.off && (v === '진행중' || v === '종료') ? '' : v; };
 const listFilterOk = c => {
   const f = LIST_FILTERS.find(x => x[0] === listTypeNow());
   if (!f || !f[0]) return true;
   if (f[2] === 'type') return typeLabel(c) === f[0];
-  return !TEAMX.off && memberState(c) === f[0];
+  const st = memberState(c);
+  return !TEAMX.off && (st === f[0] || (f[0] === '진행중' && st === '예정'));   // [12-22 진우님] 예정 수강권만 있는 회원도 진행중 (모바일과 같은 기준)
 };
 const listSearchOk = c => KO.hit(listQ, c.name, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
 /* [12-20] 정렬: 상단 '정렬' 드롭다운 = 표 머리글 클릭 (같은 값 listSort 하나). 머리글을 누를 때마다 방향이 바뀌고, 다른 칸을 누르면 그 칸의 첫 방향부터.
@@ -4256,7 +4257,7 @@ function vList() {
   const warn = !store ? '<div class="msg">저장 기능을 쓸 수 없는 화면이에요. 입력한 내용은 이 창을 닫으면 사라져요.</div>' : '';
   const td = todayISO(), dn = doneSet();
   const vis = visClients(), visIds = new Set(vis.map(c => c._id));
-  const P = vListParts(), CK = listChecks(listType === null ? vis.map(c => ({ c, s: stat(c._id) })) : P.filtered, vis);   // [12-22] 처음 값(진행중)에서도 확인할 사항은 예정·종료·미등록 회원까지 전부
+  const P = vListParts(), CK = listChecks(listType === null ? vis.map(c => ({ c, s: stat(c._id) })) : P.filtered, vis);   // [12-22] 처음 값(진행중)에서도 확인할 사항은 종료·미등록 회원까지 전부
   if (listChk && !CK.some(x => x.k === listChk && x.n)) listChk = '';
   const ckCard = `<div class="ckcard${CK.length > 3 ? ' many' : ''}" role="group" aria-label="확인할 사항">${CK.map(x => `<button type="button" class="ckrow" data-act="listChk" data-v="${x.k}" aria-expanded="${listChk === x.k}"${x.n ? '' : ' disabled'}><span class="ckic ${x.tone}">${DSI[x.ic]}</span><span class="ckl">${x.label}</span><span class="ckn${x.n ? (x.soft ? ' soft' : '') : ' zero'}">${x.n}${x.u}</span><span class="ckgo" aria-hidden="true">›</span></button>`).join('')}</div>`;
   const ckOpen = CK.find(x => x.k === listChk);

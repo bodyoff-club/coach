@@ -306,7 +306,7 @@ function results(){
 function memberPassState(i){
  if(retired(i))return 'ended';
  if(!lastPass(i))return 'unregistered';
- return passOn(i)?'active':'scheduled';
+ return 'active';
 }
 function passMemberTabs(members,fromHome){
  const counts={active:0,ended:0};
