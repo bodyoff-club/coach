@@ -85,4 +85,4 @@
 29. 지난 상담 기록 수정·삭제 (12-22): `PLATFORM=1 PROJ=demo-le<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-entry.js` (23항목)
 
 메모·문의 (12-22): `PROJ=demo-inb<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/inbox.js` (SHOT=폴더 면 화면 저장)
-   PC·모바일 같은 배지 → 탭별 문의/메모 분리·필터 → 모바일 '확인' → PC 자동 반영 → PC 답장 → 모바일 자동 반영 → 이력에서 확인/답장 구분 → 회원이 고치면 다시 미확인 → 수강권·일지·정산 값 그대로
+   PC 확인할 사항에서 문의/메모 따로 펼쳐 처리(메뉴 없음) · 모바일 탭 분리·필터 → 모바일 '확인' → PC 자동 반영 → PC 답장 → 모바일 자동 반영 → 이력에서 확인/답장 구분 → 회원이 고치면 다시 미확인 → 수강권·일지·정산 값 그대로
