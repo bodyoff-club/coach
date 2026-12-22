@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -44,6 +44,7 @@ function teamOp_(req, who) {
       case 'tconvert': return leadConvert_(req, who);
       case 'tleadstage': return leadStage_(req, who);
       case 'tleaddel': adminOnly_(who); return leadDelete_(req, who);
+      case 'tleadentry': return leadEntry_(req, who);
       case 'tpass': return passOp_(req, who);
       case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
@@ -324,30 +325,41 @@ function leadSave_(req, who) {
   if (id && !cur) throw new Error('NOT_FOUND');
   if (cur && !isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
   if (cur && cur.clientId) throw new Error('CONVERTED');
-  const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || '');
+  const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000);
+  var date = String(e.date || ''), trialDate = e.stage === '체험 PT 예정' ? String(e.trialDate || '') : '';
   if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(date) || LEAD_STAGES_.indexOf(e.stage) < 0) throw new Error('BAD_REQ');
-  if (date > (e.stage === '체험 PT 예정' ? leadMaxDate_() : today_())) throw new Error('BAD_LEAD_DATE');   // 미래 상담일은 '체험 PT 예정'(체험 예약)만, 1년 안
+  // [12-22 진우님] 상담일(오늘까지)과 체험 예약 날짜(체험 PT 예정, 1년 안)를 따로. 예전 화면이 상담일에 미래 날짜를 보내면 체험 예약 날짜로 읽어요
+  if (!trialDate && e.stage === '체험 PT 예정' && date > today_()) { trialDate = date; date = today_(); }
+  if (date > today_()) throw new Error('BAD_LEAD_DATE');
+  if (trialDate && (!isDate_(trialDate) || trialDate > leadMaxDate_())) throw new Error('BAD_TRIAL_DATE');
   var owner = cur ? cur.owner : who.slot;
   if (isAdmin && req.owner != null) { owner = String(req.owner); if (teamCodes_().indexOf(owner) < 0 || staffRow_(owner).stopped) throw new Error('BAD_OWNER'); }
   const name = cur ? cur.name : String(req.name || '').trim().slice(0, 30);
   if (!name) throw new Error('BAD_REQ');
-  const hist = leadHistSort_((cur && Array.isArray(cur.history) ? cur.history : []).concat([{ date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen, at: new Date().toISOString() }]));
+  const ne = { eid: leadEid_(), date: date, stage: e.stage, body: body, by: who.slot, gen: staffRow_(who.slot).gen, at: new Date().toISOString() };   // eid = [12-22] 기록별 수정·삭제용
+  const hist = leadHistSort_((cur && Array.isArray(cur.history) ? cur.history : []).concat([ne]));
   const nid = id || ('L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36));
   // [12-22 진우님] 체험 PT 예정 + 시간 → 그 날짜·시간에 체험 예약도 같이 (담당 강사 일정). 겹치면 상담도 저장하지 않고 이유를 알려요
   var book = null;
   if (req.book && req.book.time) {
     if (e.stage !== '체험 PT 예정') throw new Error('BAD_REQ');
+    if (!trialDate) throw new Error('NEED_TRIAL_DATE');
     const bt = String(req.book.time); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(bt)) throw new Error('BAD_TIME');
     book = { type: '체험', clientId: '', leadId: nid, title: '', coach: owner, time: bt, len: intIn_(req.book.len == null ? 50 : req.book.len, 10, 600), note: '' };
     if (schedMin_(bt) + book.len > 1440) throw new Error('BAD_TIME');
-    const why = schedConflict_(Object.assign({ date: date }, book), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
+    const why = schedConflict_(Object.assign({ date: trialDate }, book), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
     if (why) return { ok: false, error: 'BOOK_CONFLICT', why: why };
   }
+  if (trialDate) ne.trialDate = trialDate;
   const o = {}; if (cur) Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });   // [12-21] 기존 체험PT 이관 표시(fromClient 등)를 지우지 않게 그대로 두고 바뀐 값만 덮어요
   Object.assign(o, { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() });
   if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);
   teamSave_('leads', nid, o);
-  if (book) { const r = schedOp_({ act: 'add', type: '체험', leadId: nid, date: date, time: book.time, len: book.len, reqId: req.reqId ? 'L' + String(req.reqId).slice(0, 38) : '' }, who); return { ok: true, id: nid, booking: r.ids || [] }; }
+  if (book) {
+    const r = schedOp_({ act: 'add', type: '체험', leadId: nid, date: trialDate, time: book.time, len: book.len, reqId: req.reqId ? 'L' + String(req.reqId).slice(0, 38) : '' }, who);
+    if (r && r.ids && r.ids[0]) { ne.time = book.time; ne.bookingId = r.ids[0]; teamSave_('leads', nid, o); }   // [12-22] 기록 ↔ 예약 연결 (수정 때 같이 옮기거나 해제)
+    return { ok: true, id: nid, booking: (r && r.ids) || [] };
+  }
   return { ok: true, id: nid };
 }
 /* [12-21 진우님] 진행 단계만 바꾸기 (상담 내용 없이): 목록·상담 기록에서 바로 '보류' ↔ '체험 PT 예정', 대표는 여러 명 한 번에.
@@ -363,7 +375,7 @@ function leadStage_(req, who) {
     if (!cur) throw new Error('NOT_FOUND');
     if (!isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
     if (cur.clientId) throw new Error('CONVERTED');
-    const h = leadHistSort_(Array.isArray(cur.history) ? cur.history : []), now = h[0] ? String(h[0].stage || '') : '';
+    const h = leadHistSort_(Array.isArray(cur.history) ? cur.history : []), lv = h.filter(function (x) { return !x.deleted; }), now = lv[0] ? String(lv[0].stage || '') : '';
     if ((from && now !== from) || now === stage) { skip.push(id); return; }
     const o = {}; Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });
     o.history = leadHistSort_(h.concat([{ date: today_(), stage: stage, body: '진행 단계 변경' + (now ? ' (' + now + ' → ' + stage + ')' : ''), by: who.slot, gen: staffRow_(who.slot).gen, at: at, auto: 'stage' }]));
@@ -390,6 +402,86 @@ function leadDelete_(req, who) {
   bumpCols_(held.length ? ['leads', 'clients'] : ['leads']);
   notice_('상담 회원 삭제', { member: l.name, slot: l.owner, coach: staffRow_(l.owner).alias, detail: '상담 ' + (l.history || []).length + '건 보관' + (why ? ' · ' + why : '') });
   return { ok: true };
+}
+function leadEid_() { return 'E' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+/* [12-22 진우님] 지난 상담 기록 하나씩 수정·삭제 (상담 기록 화면).
+   찾기: eid(새 기록) 또는 저장된 순서 idx + 내용 fp(예전 기록, 그 사이 바뀌었으면 CHANGED).
+   수정: 바꾸기 전 값은 그 기록의 edits [{at, by, before}] 에 남겨요(본문 포함, 지우지 않음). 삭제: deleted {at, by} 표시만(목록·건수에서 빠짐, 보관).
+   체험 예약: 체험 PT 예정 + 시간 → 연결된 예약이 없으면 같은 날 이 상담 회원의 연결 안 된 체험 예약을 연결(시간 다르면 옮김), 그것도 없으면 새로 잡아요.
+     연결된 예약이 있는데 날짜·시간이 바뀌거나 시간을 지우거나(보류 포함) 기록을 지우면 bookMode 가 필요해요:
+     move = 예약도 옮김 · unlink = 예약은 그대로 두고 연결만 해제 · cancel = 예약 취소(스케줄 사전 취소, 이력 남음). 없으면 NEED_BOOK_MODE 로 물어요.
+     겹치면 BOOK_CONFLICT (아무것도 저장 안 함) */
+function leadEntry_(req, who) {
+  const isAdmin = who.role === 'admin', id = String(req.id || ''), act = String(req.act || '');
+  const cur = crow_('leads').filter(function (l) { return l._id === id && !l.deleted; })[0];
+  if (!cur) throw new Error('NOT_FOUND');
+  if (!isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
+  if (cur.clientId) throw new Error('CONVERTED');
+  const hist = (Array.isArray(cur.history) ? cur.history : []).map(function (x) { return Object.assign({}, x); });
+  var k = -1;
+  if (req.eid) hist.forEach(function (x, i) { if (x.eid === String(req.eid)) k = i; });
+  else { const i = Number(req.idx), fp = req.fp || {}, x = hist[i]; if (x && !x.eid && String(x.date) === String(fp.date) && String(x.stage) === String(fp.stage) && String(x.body) === String(fp.body)) k = i; }
+  if (k < 0 || hist[k].deleted) throw new Error('CHANGED');
+  const x = hist[k], now = new Date().toISOString(), mode = String(req.bookMode || '');
+  const live = function (bid) { return bid ? schedLive_('bookings').filter(function (b) { return b._id === bid; })[0] || null : null; };
+  const lb = live(x.bookingId);
+  const before = { date: x.date, trialDate: x.trialDate || '', stage: x.stage, body: x.body, time: x.time || '', bookingId: x.bookingId || '' };
+  const unhook = function () {   // 연결된 예약: 취소하거나 연결만 해제
+    if (!lb) { delete x.bookingId; return; }
+    if (mode === 'cancel') { schedOp_({ act: 'cancel', id: lb._id, reason: '상담 기록 ' + (act === 'del' ? '삭제' : '수정') }, who); delete x.bookingId; }
+    else if (mode === 'unlink') delete x.bookingId;
+    else throw { needMode: true };
+  };
+  try {
+    if (act === 'del') {
+      if (hist.filter(function (y) { return !y.deleted; }).length <= 1) throw new Error('LAST_ENTRY');   // 마지막 기록은 상담 회원 삭제로
+      unhook();
+      x.deleted = { at: now, by: who.slot };
+    } else if (act === 'edit') {
+      // [12-22 진우님] 상담일(date, 오늘까지) · 체험 예약 날짜(trialDate) · 시간(time) 따로. 체험 날짜·시간은 '체험 PT 예정'만
+      const e = req.entry || {}, body = String(e.body || '').trim().slice(0, 1000), date = String(e.date || ''), stage = String(e.stage || '');
+      const trialDate = stage === '체험 PT 예정' ? String(e.trialDate || '') : '', time = trialDate ? String(e.time || '') : '';
+      if (!body || !isDate_(date) || LEAD_STAGES_.indexOf(stage) < 0) throw new Error('BAD_REQ');
+      if (date > today_()) throw new Error('BAD_LEAD_DATE');
+      if (trialDate && (!isDate_(trialDate) || trialDate > leadMaxDate_())) throw new Error('BAD_TRIAL_DATE');
+      if (e.time && !trialDate) throw new Error('NEED_TRIAL_DATE');
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('BAD_TIME');
+      if (time) {
+        if (lb) {
+          if (lb.date !== trialDate || lb.time !== time) {
+            if (mode === 'move') { const r = schedOp_({ act: 'edit', id: lb._id, date: trialDate, time: time, len: lb.len }, who); if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') }; }
+            else if (mode === 'unlink') delete x.bookingId;
+            else throw { needMode: true };
+          }
+        } else {
+          const used = {}; hist.forEach(function (y) { if (y.bookingId) used[y.bookingId] = 1; });
+          const same = schedLive_('bookings').filter(function (b) { return b.leadId === id && !b.clientId && b.date === trialDate && schedType_(b) === '체험' && !used[b._id]; })[0];
+          if (same) {
+            if (same.time !== time) { const r = schedOp_({ act: 'edit', id: same._id, date: trialDate, time: time, len: same.len }, who); if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') }; }
+            x.bookingId = same._id;
+          } else {
+            const len = 50, base = { type: '체험', clientId: '', leadId: id, title: '', coach: cur.owner || 'admin', time: time, len: len, note: '' };
+            if (schedMin_(time) + len > 1440) throw new Error('BAD_TIME');
+            const why = schedConflict_(Object.assign({ date: trialDate }, base), {}, { bookings: schedLive_('bookings'), agenda: schedLive_('agenda') });
+            if (why) return { ok: false, error: 'BOOK_CONFLICT', why: why };
+            const r = schedOp_({ act: 'add', type: '체험', leadId: id, date: trialDate, time: time, len: len }, who);
+            if (r && r.ok === false) return { ok: false, error: 'BOOK_CONFLICT', why: (r.conflicts || []).join(', ') };
+            x.bookingId = r.ids[0];
+          }
+        }
+      } else unhook();
+      x.date = date; x.stage = stage; x.body = body; if (time) x.time = time; else delete x.time; if (trialDate) x.trialDate = trialDate; else delete x.trialDate;
+      x.edits = (x.edits || []).concat([{ at: now, by: who.slot, before: before }]);
+    } else throw new Error('BAD_OP');
+  } catch (err) {
+    if (err && err.needMode) return { ok: false, error: 'NEED_BOOK_MODE', booking: { date: lb.date, time: lb.time } };
+    throw err;
+  }
+  if (!x.eid) x.eid = leadEid_();
+  const o = {}; Object.keys(cur).forEach(function (q) { if (q !== '_id') o[q] = cur[q]; });
+  o.history = leadHistSort_(hist);
+  teamSave_('leads', id, o);
+  return { ok: true, eid: x.eid };
 }
 function normName_(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
 function leadConvert_(req, who) {

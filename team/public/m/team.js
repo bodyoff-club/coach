@@ -46,7 +46,12 @@
   const nowIso = () => new Date().toISOString();
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const ERR = { NEED_REASON: '삭제 사유를 2글자 이상 적어 주세요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 중단 취소 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 삭제할 수 없어요.', LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', CLOSED: '정산 마감된 달이에요. 대표가 마감을 해제해야 고칠 수 있어요.', NOT_READY: '모든 강사의 횟수 확인과 미작성 일지 정리가 끝나고, 그 달이 지나야 마감할 수 있어요.', MISSING_LOGS: '미작성 일지가 있어요. 일지를 먼저 작성해 주세요.', NO_LOGS: '이 달에 정산할 수업일지가 없어요.', PAID: '지급 완료된 달은 마감을 해제할 수 없어요.', NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '오래된 달은 정산 화면에서 다룰 수 없어요.', BAD_MONTH: '이 달은 아직 확인할 수 없어요.', HAS_ISSUES: '정산 기준 확인 필요 항목을 먼저 해결해 주세요.', CONFIRMED: '확정된 정산이에요. 확정 취소 후 바꿀 수 있어요.', NOT_CONFIRMED: '확정되지 않은 정산이에요.', NEED_WHY: '사유를 적어 주세요.', USE_PAY_SETTING: '급여 설정은 적용 시작 월과 함께 저장해 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '권한이 중지된 강사예요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 진행 단계 \'체험 PT 예정\'(체험 예약일, 1년 안)일 때만 고를 수 있어요.' };
+  // [12-22 진우님] 상담일 / 체험 예약 날짜 따로 (PC leadDayOf·leadTrialOf 와 같은 규칙). 예전 기록은 데이터 그대로, 읽을 때만:
+  //   '체험 PT 예정'인데 상담일이 저장한 날·오늘보다 뒤면 그 날짜 = 체험 예약 날짜, 상담일 = 저장한 날
+  const leadH = h => { const at = h.at ? new Date(Date.parse(h.at) + 9 * 3600e3).toISOString().slice(0, 10) : '', td = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const old = !h.trialDate && h.stage === '체험 PT 예정' && !!h.date && (h.date > (at || '9999') || h.date > td);
+    return { date: old ? (at && at < h.date ? at : '') : h.date, trial: (h.trialDate || (old ? h.date : '')) + (h.time ? ' ' + h.time : ''), stage: h.stage, body: h.body }; };
+  const ERR = { NEED_REASON: '삭제 사유를 2글자 이상 적어 주세요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 중단 취소 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 삭제할 수 없어요.', LEAD_NO_APP: '상담 회원은 회원앱을 쓰지 않아요. 정식 회원으로 전환한 뒤 발급해 주세요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '기록을 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', DUP_DATE: '같은 날짜에 이미 수업일지가 있어요. 누적 기록에서 그 일지를 [수정]해 주세요.', DONE: '이미 완료된 수업이라 임시저장할 수 없어요. [수정 완료 및 전송]을 눌러 주세요.', NO_CONTENT: '운동 종목·내용을 적어 주세요.', BAD_DATE: '날짜를 오늘이나 지난 날짜로 골라 주세요.', BAD_VALUE: '입력값 범위를 확인해 주세요.', BAD_PASS: '비밀번호가 맞지 않거나 권한이 중지됐어요.', LOCKED: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 시도해 주세요.', FORBIDDEN: '내 담당 회원이 아니라서 저장할 수 없어요.', NO_SERVER: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', DUP_ALIAS: '이미 쓰는 닉네임이에요.', BAD_ALIAS: '한글·영문·숫자 1~10자로 입력해 주세요.', DUP_COLOR: '다른 강사가 쓰는 색이에요.', SAME_PASS: '이전 강사 비밀번호가 그대로예요. 새 비밀번호를 정한 뒤 발급해 주세요.', PASS_LEN: '비밀번호는 6~40자로 정해 주세요.', PASS_TAKEN: '다른 강사가 쓰는 비밀번호예요. 다르게 정해 주세요.', BAD_SLOT: '강사 계정을 찾지 못했어요.', LEGACY: '아직 예전 방식 서버라 여기서 바꿀 수 없어요.', HAS_MEMBERS: '보류 중인 회원·상담 회원을 먼저 이관해 주세요.', BAD_OWNER: '담당으로 지정할 수 없는 강사예요.', BAD_PAY: '급여 설정 값을 확인해 주세요.', EXISTS: '이미 회원번호가 있어요.', CONVERTED: '이미 수강 회원으로 전환됐어요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', CLOSED: '정산 마감된 달이에요. 대표가 마감을 해제해야 고칠 수 있어요.', NOT_READY: '모든 강사의 횟수 확인과 미작성 일지 정리가 끝나고, 그 달이 지나야 마감할 수 있어요.', MISSING_LOGS: '미작성 일지가 있어요. 일지를 먼저 작성해 주세요.', NO_LOGS: '이 달에 정산할 수업일지가 없어요.', PAID: '지급 완료된 달은 마감을 해제할 수 없어요.', NOT_CLOSED: '마감되지 않은 달이에요.', TOO_OLD: '오래된 달은 정산 화면에서 다룰 수 없어요.', BAD_MONTH: '이 달은 아직 확인할 수 없어요.', HAS_ISSUES: '정산 기준 확인 필요 항목을 먼저 해결해 주세요.', CONFIRMED: '확정된 정산이에요. 확정 취소 후 바꿀 수 있어요.', NOT_CONFIRMED: '확정되지 않은 정산이에요.', NEED_WHY: '사유를 적어 주세요.', USE_PAY_SETTING: '급여 설정은 적용 시작 월과 함께 저장해 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '권한이 중지된 강사예요.', BAD_LEAD_DATE: '상담일은 오늘까지예요. 앞으로의 날짜는 체험 예약 날짜에 넣어 주세요.', BAD_TRIAL_DATE: '체험 예약 날짜는 1년 안으로 골라 주세요.', NEED_TRIAL_DATE: '체험 예약 시간을 넣으려면 체험 예약 날짜도 골라 주세요.' };
   const errMsg = e => ERR[e && e.message] || ('저장하지 못했어요. (' + (e && e.message) + ')');
 
   const READS = { tall: 1, tsales: 1, all: 1, ver: 1, texam: 1 };
@@ -210,7 +215,7 @@
       if (!c || c.heldAsLead) { names[i] = ''; people[i] = { name: '', kind: '', coach: -2, gone: true };   /* heldAsLead = 기존 체험PT 회원 → 상담 회원으로 보여요 */ data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] }; return; }
       names[i] = c.name || '';
       const cr = creds[cid], lead = leadOf[cid];
-      people[i] = { _id: cid, closed: c.closed || null, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })) : undefined, raw: c };
+      people[i] = { _id: cid, closed: c.closed || null, name: c.name || '', kind: c.type === '선수' ? '선수' : '웰니스러버', goal: c.sport || '', sex: c.sex || '', age: c.age == null ? '' : c.age, note: c.note || '', number: cr ? cr.memberNo : '', coach: cI(c.owner || 'admin'), dob: c.dob || '', history: lead ? (lead.history || []).filter(h => !h.deleted).map(leadH) : undefined, raw: c };
       ids.push(i);
       const a = data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
       a.c = (CK[cid] || []).map(x => ({ _id: x._id, d: x.date, x: x.sleep, y: x.fatigue, z: x.stress, sleepH: x.sleepH == null ? '' : x.sleepH, diet: x.diet || '', dietMemo: x.dietMemo || '', by: x.by === 'client' ? (x.editedBy ? '회원 · 코치 수정' : '회원') : '코치', raw: x })).sort((p, q) => q.d.localeCompare(p.d));
@@ -271,7 +276,7 @@
     T.leads = tm.leads || [];
     T.leads.filter(l => !l.clientId).forEach(l => {
       const i = names.length; names.push(l.name);
-      people.push({ name: l.name, coach: cI(l.owner), kind: l.kind || '웰니스러버', goal: '', sex: '', age: '', note: '', number: '', history: (l.history || []).map(h => ({ date: h.date, stage: h.stage, body: h.body })), prospect: true, leadId: l._id });
+      people.push({ name: l.name, coach: cI(l.owner), kind: l.kind || '웰니스러버', goal: '', sex: '', age: '', note: '', number: '', history: (l.history || []).filter(h => !h.deleted).map(leadH)   /* [12-22] 삭제한 기록은 보관만 */, prospect: true, leadId: l._id });
       data[i] = { c: [], l: [], p: [], f: [], h: [], a: [], r: [] };
     });
     slots.forEach(b => { if (b.i < 0 && b.leadId && !b.clientId) { const j = people.findIndex(x => x && x.prospect && x.leadId === b.leadId); if (j >= 0) b.i = j; } });   // 상담 회원 체험 예약
@@ -2052,10 +2057,13 @@
     W.saveLead = async (form, i) => {
       const f = Object.fromEntries(new FormData(form));
       if (!String(f.body || '').trim() || i < 0 && !String(f.full || '').trim()) return alert('이름과 상담 내용을 확인해 주세요.');
-      if (f.date > T.today && f.stage !== '체험 PT 예정') return alert(ERR.BAD_LEAD_DATE);   // 앞으로의 날짜 = 체험 예약일 ('체험 PT 예정'만)
-      const p = people[i], req = { op: 'tlead', id: p && p.leadId || undefined, name: i < 0 ? f.full.trim() : undefined, entry: { date: f.date, stage: f.stage, body: f.body.trim() }, reqId: newId() };
+      if (f.date > T.today) return alert(ERR.BAD_LEAD_DATE);   // [12-22] 상담일 = 오늘까지, 앞으로의 날짜는 체험 예약 날짜
+      const on = f.stage === '체험 PT 예정', td = on && /^\d{4}-\d{2}-\d{2}$/.test(f.trialDate || '') ? f.trialDate : '';
+      const bookT = on && /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '';
+      if (bookT && !td) return alert(ERR.NEED_TRIAL_DATE);
+      if (bookT && T.isPast && T.isPast(td, bookT) && !T.pastAsk(1, '등록: 체험 ' + td + ' ' + bookT)) return;   // 지난 시간대도 확인만
+      const p = people[i], req = { op: 'tlead', id: p && p.leadId || undefined, name: i < 0 ? f.full.trim() : undefined, entry: { date: f.date, stage: f.stage, body: f.body.trim(), trialDate: td || undefined }, reqId: newId() };
       if (i < 0 && admin && f.coach != null) req.owner = T.codes[Number(f.coach)];
-      const bookT = f.stage === '체험 PT 예정' && /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '';
       if (bookT) req.book = { time: bookT, len: 50 };   // [12-22] 상담 저장 + 체험 예약 같이 (겹치면 둘 다 저장 안 함)
       try { await teamOp(req, bookT ? '상담 기록을 저장하고 체험 예약을 잡았어요' : '상담 기록을 저장했어요'); sheet.close(); await reload(); }
       catch (e) { alert(e.message === 'BOOK_CONFLICT' ? '그 시간엔 체험 예약을 잡을 수 없어요 (' + ((e.r && e.r.why) || '다른 일정과 겹쳐요') + '). 상담 기록도 저장하지 않았어요. 시간을 바꿔 주세요.' : errMsg(e)); }

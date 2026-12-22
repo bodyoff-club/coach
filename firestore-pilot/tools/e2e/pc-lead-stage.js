@@ -25,26 +25,26 @@ const leadHistSort_ = new Function(gas.match(/function leadHistSort_[\s\S]*?\n}\
   const td = await pg.evaluate(() => todayISO()), fut = await pg.evaluate(() => addDays(todayISO(), 3)), far = await pg.evaluate(() => addDays(todayISO(), 400));
   // 1) 새 상담: 단계 2개·기본 체험 PT 예정·미래 날짜
   await pg.click('[data-act=leadAdd]'); await sleep(150);
-  const f = await pg.evaluate(() => ({ st: [...document.querySelectorAll('[data-lf=stage] option')].map(o => o.textContent), v: document.querySelector('[data-lf=stage]').value, max: document.querySelector('[data-lf=date]').max, d: document.querySelector('[data-lf=date]').value, hint: document.querySelector('.lform').textContent.includes('체험 예약일') }));
+  const f = await pg.evaluate(() => ({ st: [...document.querySelectorAll('[data-lf=stage] option')].map(o => o.textContent), v: document.querySelector('[data-lf=stage]').value, max: document.querySelector('[data-lf=date]').max, d: document.querySelector('[data-lf=date]').value, hint: document.querySelector('.lform').textContent.includes('체험 예약 날짜'), tmax: document.querySelector('[data-lf=trialDate]').max }));
   T('새 상담: 진행 단계 = 체험 PT 예정·보류만, 기본 체험 PT 예정', f.st.join() === '체험 PT 예정,보류' && f.v === '체험 PT 예정', f);
-  T('  상담일 기본 오늘·max = 1년 뒤(당일 제한 없음)·안내 문구', f.d === td && f.max > td && f.hint, f);
+  T('  상담일 기본 오늘·max 오늘, 체험 예약 날짜 max 1년 뒤·안내 문구', f.d === td && f.max === td && f.tmax > td && f.hint, f);
   await pg.selectOption('[data-lf=stage]', '보류');
-  T('  보류 고르면 상담일 max = 오늘', await pg.evaluate(() => document.querySelector('[data-lf=date]').max) === td);
+  T('  보류 고르면 체험 예약 날짜 꺼짐', await pg.evaluate(() => document.querySelector('[data-lf=trialDate]').disabled));
   await pg.selectOption('[data-lf=stage]', '체험 PT 예정');
-  T('  다시 체험 PT 예정 → max 1년 뒤', await pg.evaluate(() => document.querySelector('[data-lf=date]').max) > td);
-  await pg.fill('[data-lf=full]', '전화상담'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=date]', far); await pg.fill('[data-lf=body]', '전화 상담 · 체험 예약');
+  T('  다시 체험 PT 예정 → 체험 예약 날짜 켜짐', await pg.evaluate(() => !document.querySelector('[data-lf=trialDate]').disabled));
+  await pg.fill('[data-lf=full]', '전화상담'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=trialDate]', far); await pg.fill('[data-lf=body]', '전화 상담 · 체험 예약');
   await pg.click('[data-act=leadSave]'); await sleep(300);
-  T('  1년 넘는 날짜 → 저장 안 함·안내', await pg.evaluate(() => !!LF && !PX.leads.some(l => l.name === '전화상담')) && (await pg.textContent('#toast')).includes('체험 PT 예정'));
-  await pg.fill('[data-lf=date]', fut);
+  T('  1년 넘는 날짜 → 저장 안 함·안내', await pg.evaluate(() => !!LF && !PX.leads.some(l => l.name === '전화상담')) && (await pg.textContent('#toast')).includes('1년'));
+  await pg.fill('[data-lf=trialDate]', fut);
   if (SHOT) await pg.screenshot({ path: SHOT + '/1-새-상담-미래날짜.png' });
   await pg.click('[data-act=leadSave]'); await idle(pg);
   const L = await pg.evaluate(() => PX.leads.find(l => l.name === '전화상담'));
-  T('미래 날짜 체험 PT 예정 저장 → 서버 기록(date·stage·at)', L && L.history.length === 1 && L.history[0].date === fut && L.history[0].stage === '체험 PT 예정' && !!L.history[0].at, L);
+  T('체험 예약 날짜 저장 → 서버 기록(상담일 오늘·trialDate·stage·at)', L && L.history.length === 1 && L.history[0].date === td && L.history[0].trialDate === fut && L.history[0].stage === '체험 PT 예정' && !!L.history[0].at, L);
   T('  목록 최근 상담 = 체험 PT 예정 + 예약일', (await pg.textContent('#listTbl tr.click:has-text("전화상담")')).includes('체험 PT 예정'));
   // 2) 서버 직접: 보류 + 미래 날짜 거부, 예전 단계 거부, 1년 넘으면 거부
   const rpc = req => pg.evaluate(r => teamOp(r, '').then(() => 'ok', e => e.message), req);
   T('서버: 보류 + 미래 날짜 → BAD_LEAD_DATE', await rpc({ op: 'tlead', id: L._id, entry: { date: fut, stage: '보류', body: 'x' }, reqId: 'r1' + Date.now() }) === 'BAD_LEAD_DATE');
-  T('서버: 체험 PT 예정 + 1년 넘음 → BAD_LEAD_DATE', await rpc({ op: 'tlead', id: L._id, entry: { date: far, stage: '체험 PT 예정', body: 'x' }, reqId: 'r2' + Date.now() }) === 'BAD_LEAD_DATE');
+  T('서버: 체험 PT 예정 + 1년 넘음 → BAD_TRIAL_DATE', await rpc({ op: 'tlead', id: L._id, entry: { date: td, trialDate: far, stage: '체험 PT 예정', body: 'x' }, reqId: 'r2' + Date.now() }) === 'BAD_TRIAL_DATE' && await rpc({ op: 'tlead', id: L._id, entry: { date: far, stage: '체험 PT 예정', body: 'x' }, reqId: 'r2b' + Date.now() }) === 'BAD_TRIAL_DATE');
   T("서버: 새 기록에 '상담 중'·'체험 PT 완료' → BAD_REQ", await rpc({ op: 'tlead', id: L._id, entry: { date: td, stage: '상담 중', body: 'x' }, reqId: 'r3' + Date.now() }) === 'BAD_REQ' && await rpc({ op: 'tlead', id: L._id, entry: { date: td, stage: '체험 PT 완료', body: 'x' }, reqId: 'r4' + Date.now() }) === 'BAD_REQ');
   // 3) 수업 뒤 미등록 → 보류 (오늘 날짜, 체험 예약일보다 앞이어도 최근)
   await pg.evaluate(() => renderAll()); await sleep(100);
@@ -79,14 +79,14 @@ const leadHistSort_ = new Function(gas.match(/function leadHistSort_[\s\S]*?\n}\
   await m.goto(B + '/m/index.html'); await m.waitForSelector('#teamPw', { timeout: 20000 }); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm .btn');
   await m.waitForFunction(() => window.TEAM && TEAM.pass && !TEAM.busy, null, { timeout: 20000 }); await sleep(1200);
   await m.evaluate(() => leadForm(-1)); await sleep(200);
-  const mf = await m.evaluate(() => { const f = document.querySelector('form [name=stage]').form; return { st: [...f.stage.options].map(o => o.textContent).join(), max: f.date.max, d: f.date.value, hint: f.textContent.includes('체험 예약일') }; });
-  T('모바일 새 상담: 단계 2개·max 1년 뒤·안내', mf.st === '체험 PT 예정,보류' && mf.max > mf.d && mf.hint, mf);
-  const mSave = async (stage, date, name, body) => m.evaluate(([s, d, n, b]) => { const f = document.querySelector('form [name=stage]').form; if (f.full) f.full.value = n; f.stage.value = s; f.date.value = d; f.body.value = b; f.requestSubmit(); }, [stage, date, name, body]);
+  const mf = await m.evaluate(() => { const f = document.querySelector('form [name=stage]').form; return { st: [...f.stage.options].map(o => o.textContent).join(), max: f.date.max, d: f.date.value, hint: f.textContent.includes('체험 예약 날짜'), tmax: f.trialDate.max }; });
+  T('모바일 새 상담: 단계 2개·상담일 max 오늘·체험 예약 날짜 1년 뒤·안내', mf.st === '체험 PT 예정,보류' && mf.max === mf.d && mf.tmax > mf.d && mf.hint, mf);
+  const mSave = async (stage, date, name, body, tdt) => m.evaluate(([s, d, n, b, t]) => { const f = document.querySelector('form [name=stage]').form; if (f.full) f.full.value = n; f.stage.value = s; f.date.value = d; f.date.max = ''; f.trialDate.value = t || ''; f.body.value = b; f.requestSubmit(); }, [stage, date, name, body, tdt]);
   await mSave('보류', fut, '모바일상담', '보류 미래'); await sleep(500);
   T('  보류 + 미래 날짜 → 막고 안내', (m._last || '').includes('오늘까지') && await m.evaluate(() => !people.some(p => p && p.prospect && p.name === '모바일상담')), m._last);
-  await mSave('체험 PT 예정', fut, '모바일상담', '전화 상담 · 체험 예약'); await m.waitForFunction(() => people.some(p => p && p.prospect && p.name === '모바일상담'), null, { timeout: 15000 }).catch(() => {}); await sleep(500);
+  await mSave('체험 PT 예정', td, '모바일상담', '전화 상담 · 체험 예약', fut); await m.waitForFunction(() => people.some(p => p && p.prospect && p.name === '모바일상담'), null, { timeout: 15000 }).catch(() => {}); await sleep(500);
   const mi = await m.evaluate(() => people.findIndex(p => p && p.prospect && p.name === '모바일상담'));
-  T('  체험 PT 예정 + 미래 날짜 저장', mi >= 0 && await m.evaluate(i => people[i].history[0].date, mi) === fut);
+  T('  체험 PT 예정 + 체험 예약 날짜 저장(상담일 오늘)', mi >= 0 && await m.evaluate(i => people[i].history[0].date + '|' + people[i].history[0].trial, mi) === td + '|' + fut);
   await m.evaluate(i => leadForm(i), mi); await sleep(200);
   T('  기록 열면 현재 단계 체험 PT 예정 선택', await m.evaluate(() => document.querySelector('form [name=stage]').value) === '체험 PT 예정');
   await mSave('보류', td, '', '체험 뒤 미등록'); await m.waitForFunction(i => people[i] && people[i].history.length === 2, mi, { timeout: 15000 }).catch(() => {}); await sleep(400);

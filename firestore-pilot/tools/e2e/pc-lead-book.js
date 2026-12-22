@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.selectOption('[data-lf=stage]', '보류');
   T('  보류 고르면 시간 칸 꺼짐', await pg.evaluate(() => document.querySelector('[data-lf=time]').disabled));
   await pg.selectOption('[data-lf=stage]', '체험 PT 예정');
-  await pg.fill('[data-lf=full]', '예약상담'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=date]', fut); await pg.fill('[data-lf=time]', '19:00'); await pg.fill('[data-lf=body]', '전화 상담 · 목요일 저녁 체험');
+  await pg.fill('[data-lf=full]', '예약상담'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=trialDate]', fut); await pg.fill('[data-lf=time]', '19:00'); await pg.fill('[data-lf=body]', '전화 상담 · 목요일 저녁 체험');
   if (SHOT) await pg.screenshot({ path: SHOT + '/1-상담-체험시간.png' });
   await pg.click('[data-act=leadSave]'); await idle(pg);
   const r = await pg.evaluate(() => { const l = PX.leads.find(x => x.name === '예약상담'); const b = l && sAll().filter(x => x.leadId === l._id); return { l: !!l, b: b && b.map(x => ({ d: x.date, t: x.time, len: x.len, c: x.coach, type: x.type })) }; });
@@ -26,7 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   T('  목록 다음 체험 예약에 보임·토스트', (await pg.textContent('#listTbl tr.click:has-text("예약상담")')).includes('19:00') && (await pg.textContent('#toast')).includes('체험 예약'));
   // 겹침: 같은 강사·같은 시간
   await pg.click('[data-act=leadAdd]'); await sleep(150);
-  await pg.fill('[data-lf=full]', '겹침상담'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=date]', fut); await pg.fill('[data-lf=time]', '19:20'); await pg.fill('[data-lf=body]', '겹침');
+  await pg.fill('[data-lf=full]', '겹침상담'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=trialDate]', fut); await pg.fill('[data-lf=time]', '19:20'); await pg.fill('[data-lf=body]', '겹침');
   await pg.click('[data-act=leadSave]'); await idle(pg);
   T('같은 강사 겹치는 시간 → 상담도 저장 안 함·이유 안내·양식 유지', await pg.evaluate(() => !PX.leads.some(l => l.name === '겹침상담') && !!LF) && (await pg.textContent('#toast')).includes('잡을 수 없어요'), await pg.textContent('#toast'));
   await pg.fill('[data-lf=time]', '20:00'); await pg.click('[data-act=leadSave]'); await idle(pg);
@@ -38,7 +38,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 기존 상담 기록에 체험 예약 더하기
   const L = await pg.evaluate(() => PX.leads.find(x => x.name === '시간없음')._id);
   await pg.click(`[data-act=leadEdit][data-id="${L}"]`); await sleep(150);
-  await pg.selectOption('[data-lf=stage]', '체험 PT 예정'); await pg.fill('[data-lf=date]', fut); await pg.fill('[data-lf=time]', '10:00'); await pg.fill('[data-lf=body]', '다시 연락 · 체험 예약');
+  await pg.selectOption('[data-lf=stage]', '체험 PT 예정'); await pg.fill('[data-lf=trialDate]', fut); await pg.fill('[data-lf=time]', '10:00'); await pg.fill('[data-lf=body]', '다시 연락 · 체험 예약');
   await pg.click('[data-act=leadSave]'); await idle(pg);
   T('기존 상담 기록 + 체험 예약', await pg.evaluate(id => sAll().some(b => b.leadId === id && b.time === '10:00' && b.date === addDays(todayISO(), 4)), L));
   // 모바일
@@ -47,7 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await m.waitForFunction(() => window.TEAM && TEAM.pass && !TEAM.busy, null, { timeout: 20000 }); await sleep(1200);
   await m.evaluate(() => leadForm(-1)); await sleep(200);
   T('모바일 상담 추가: 체험 예약 시간 칸', await m.evaluate(() => !!document.querySelector('form [name=time]')));
-  await m.evaluate(d => { const f = document.querySelector('form [name=stage]').form; f.full.value = '모바일예약'; f.stage.value = '체험 PT 예정'; f.date.value = d; f.time.value = '07:00'; f.body.value = '아침 체험'; f.requestSubmit(); }, fut);
+  await m.evaluate(d => { const f = document.querySelector('form [name=stage]').form; f.full.value = '모바일예약'; f.stage.value = '체험 PT 예정'; f.trialDate.value = d; f.time.value = '07:00'; f.body.value = '아침 체험'; f.requestSubmit(); }, fut);
   await m.waitForFunction(() => people.some(p => p && p.prospect && p.name === '모바일예약'), null, { timeout: 15000 }).catch(() => {}); await sleep(600);
   T('  저장 → 상담 + 체험 예약(본인 담당)', await m.evaluate(() => { const i = people.findIndex(p => p && p.prospect && p.name === '모바일예약'); return i >= 0 && slots.some(b => b.i === i && b.time === '07:00' && b.type === '체험'); }), m._last);
   T('오류 없음', !errs.length, errs);
