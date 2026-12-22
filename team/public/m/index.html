@@ -276,7 +276,7 @@ function list(arr){if(page===1&&arr.length)return '<div class="box roster">'+arr
 let p=people[i],n=status(i)
 return '<div class="line member"><i class="signal" title="'+labels[n]+'" aria-label="'+labels[n]+'" style="background:'+colors[n]+'"></i>'+
  '<button class="person grow" onclick="openMember('+i+')"><strong class=memberNameLine><span>'+esc(names[i])+'</span>'+
- (admin?'<span class=ownerchip style="background:'+tints[own(i)]+'">'+esc(crew[own(i)])+' · '+data[i].l.filter(x=>x.d.startsWith(month)).length+'회</span>':'')+
+ ('<span class=ownerchip title="'+labelMonth()+' 수업" style="flex:none;background:'+tints[own(i)]+'">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i].l.filter(x=>x.d.startsWith(month)).length+'회</span>')+
  passTag(i,true)+'</strong><small class=memberDetailsLine><span class=kind>'+esc(p.kind)+'</span>'+
  (p.note?'<span class=snippet title="'+esc(p.note).replaceAll('"','&quot;')+'">'+esc(p.note)+'</span>':'')+
  '</small></button>'+bt('정보','info('+i+')','mini')+'</div>'
@@ -862,7 +862,7 @@ let logs=ids.flatMap(i=>data[i].l.filter(o=>o.coach===c&&(admin||!o.past)&&o.d.s
 let missing=slots.filter(b=>b.coach===c&&!dayOff(c,b.d)&&(admin||!b.past)).filter(b=>b.d.startsWith(month)&&b.d<=D&&!logs.some(o=>o.i===b.i&&o.d===b.d))
 return stats(logs,missing)}
 function stats(logs,missing){let actual=logs.filter(attended);return {logs,missing,total:logs.filter(paid).length,reg:actual.length,trial:actual.filter(o=>o.kind==='서비스').length,abs:logs.length-actual.length}}
-function switchCoachView(v){salesOpen=false;if(admin===v||!v&&!live[acting])return;admin=v;detail=-1;ownerFilter=-1;pay=false;shared=false;monthly=false;refreshNames();selected.clear();crew.forEach((_,i)=>selected.add(i));go(page)}
+function switchCoachView(v){salesOpen=false;if(admin===v||!v&&!live[acting])return;admin=v;detail=-1;ownerFilter=v?me():-1;pay=false;shared=false;monthly=false;refreshNames();selected.clear();crew.forEach((_,i)=>selected.add(i));go(page)}
 let acting=0
 let live=[true,true,true,true],defaults=['강사 1','강사 2','강사 3','대표'],accounts=[] 
 function refreshNames(){team.splice(0,team.length,...crew.map((n,i)=>i===me()?'나':n))}
@@ -948,7 +948,7 @@ let dest=Number(e.target.elements.dest?.value??-1),group=ids.filter(i=>own(i)===
 if(dest!==-1&&(!live[dest]||dest===c))return
 let old=crew[c];accounts.unshift(old+' · '+group.length+'명 '+(dest===-1?'보류':crew[dest]+' 이관'))
 if(dest>=0)group.forEach(i=>applyMemberTransfer(i,dest,'강사 권한 중지에 따른 일괄 이관'))
-live[c]=false;crew[c]=defaults[c];refreshNames();ownerFilter=-1;stack=[];draw();settings()}
+live[c]=false;crew[c]=defaults[c];refreshNames();ownerFilter=me();stack=[];draw();settings()}
 function grantDemo(c){if(!admin||live[c]||ids.some(i=>own(i)===c))return
 slots.filter(b=>b.coach===c).forEach(b=>b.past=true);ids.forEach(i=>data[i].l.forEach(o=>{if(o.coach===c)o.past=true}));live[c]=true;payrollAccount.set(c,(payrollAccount.get(c)||0)+1);payrollRates.delete(c);accounts.unshift(defaults[c]+' 권한 발급 시안');draw();settings()}
 
@@ -1028,7 +1028,7 @@ function draw(){
 $('header').innerHTML='<div class="line grow"><span class=logo>BODY OFF GYM</span><span class=tag>'+(admin?'ADMIN':'COACH')+'</span></div><button aria-label="알림" class="icon '+(alerts()||unreadManagerNotices()?'dot':'')+'" onclick="alertBox()">'+I(4)+'</button><button aria-label="설정" class="icon moreMenu" onclick="accountMenu()">···</button>'
 $('nav').innerHTML=[0,1,2,4,3].map(n=>'<button class="'+(page===n?'on':'')+'" onclick="go('+n+')">'+I(n===4?10:n)+['홈','회원','수업기록','메모·문의','스케줄'][n]+(n===3?TEAM.inbBadge():'')+'</button>').join('')
 let a=stack.at(-1)
-$('main').innerHTML=modeBar()+(a?'<button class=back onclick="back()">'+I(7)+' 이전</button>'+(a.t==='write'?write(a.i):profile(a.i)):page===0?home():page===4?calendarPage():page===3?TEAM.inboxPage():'<h1 class=line><span class=grow>'+(page===1?(admin?'회원 관리':'내 회원'):'수업기록')+'</span>'+(page===1?consulting?bt('＋ 상담 추가','leadForm()','mini hot'):bt('＋ 회원 추가','editInfo(-1)','mini hot'):'')+'</h1>'+(page===1?tabs(['수강 회원','상담 회원'],consulting,'setConsult'):'')+(admin&&page===1?filterBar():'')+'<label class=search>'+I(8)+'<input id=query type=search placeholder="회원 이름 검색"></label>'+(admin&&page===1&&!consulting?monthbar():'')+'<div id=results>'+results()+'</div>')
+$('main').innerHTML=modeBar()+(a?'<button class=back onclick="back()">'+I(7)+' 이전</button>'+(a.t==='write'?write(a.i):profile(a.i)):page===0?home():page===4?calendarPage():page===3?TEAM.inboxPage():'<h1 class=line><span class=grow>'+(page===1?(admin?'회원 관리':'내 회원'):'수업기록')+'</span>'+(page===1?consulting?bt('＋ 상담 추가','leadForm()','mini hot'):bt('＋ 회원 추가','editInfo(-1)','mini hot'):'')+'</h1>'+(page===1?tabs(['수강 회원','상담 회원'],consulting,'setConsult'):'')+(admin&&page===1?filterBar():'')+'<label class=search>'+I(8)+'<input id=query type=search placeholder="회원 이름 검색"></label>'+(page===1&&!consulting?monthbar():'')+'<div id=results>'+results()+'</div>')
 let estimate = $('#passEstimate');
 if (estimate) {
   const form = estimate.closest('form');

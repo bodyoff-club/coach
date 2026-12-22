@@ -272,7 +272,7 @@ class Platform {
       const up = { v: Date.now().toString(36) }; up['slots.' + code] = { name: '강사 ' + no, no, on: true, reg: true, temp: true, addedAt: new Date().toISOString() };
       await this.db.runTransaction(async tx => { tx.update(ref, up); touchCv(tx, this.db, cid, up.v); tx.set(ref.collection('private').doc('auth'), { slots: { [code]: hashPass(np) } }, { merge: true }); });
       done();
-      const used = Object.keys(info).filter(k => info[k] && !info[k].stopped).map(k => info[k].color), PAL = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#bea050', '#d481aa', '#88a668', '#b5916d', '#7d8fbd', '#d79a55'];
+      const used = Object.keys(info).filter(k => info[k] && !info[k].stopped).map(k => info[k].color), PAL = ['#aa91dd', '#68bc98', '#ee9986', '#77bade', '#d481aa', '#88a668', '#7d8fbd'];   // [12-22] 강사 7색 (TeamApp TEAM_PICK_ 와 같음)
       const color = PAL.find(x => !used.includes(x));
       const err = await staffSet(code, Object.assign({ alias: name }, color ? { color } : {}));
       return err ? { ok: true, code, label: '강사 ' + no, warn: err } : { ok: true, code, label: '강사 ' + no };

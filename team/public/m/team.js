@@ -151,6 +151,7 @@
       started = true; overrides(); lessonUi(); schedUi();
     }
     apply(all, team);
+    ownerFilter = admin ? me() : -1;   // [12-22 진우님] 대표는 회원 목록이 '전체 회원'이 아니라 대표 담당부터
     $('nav').hidden = false;
     go(0);
   }
@@ -1214,7 +1215,7 @@
           const pos = 'top:' + (x.a - s) * SV_PX + 'px;height:' + Math.max(18, (x.end - x.a) * SV_PX - 2) + 'px;left:calc(' + x.k + ' * 100% / ' + x.n + ' + 2px);width:calc(100% / ' + x.n + ' - 4px)';
           if (x.c) { const z = rsStat(x.c) || {}, nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svbEv cx" style="' + pos + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')" aria-label="취소 ' + esc(x.c.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + '</b><small>취소' + (rsShort(z, x.c) ? ' · ' + esc(rsShort(z, x.c)) : '') + '</small></button>'; }
           const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인일정') : lbl(r), done = t !== '개인일정' && logged(r);
-          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + (r.series ? '<i class=svRepI aria-label="반복">↻</i>' : '') + esc(nm) + '</b><small>' + (done ? '<span class=svbOk aria-label="일지 완료">✓</span>' : '') + (t !== '개인일정' ? '<em class="svChip svS sv-' + (SV_TC[t] || 'reg') + '" title="' + esc(t) + '">' + esc(t.slice(0, 1)) + '</em>' : '') + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : '') + '</small></button>';
+          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + (r.series ? '<i class=svRepI aria-label="반복">↻</i>' : '') + esc(nm) + '</b><small>' + (done ? '<span class=svbOk aria-label="일지 완료">✓</span>' : '') + '<em class="svChip svS sv-' + (SV_TC[t] || 'reg') + '" title="' + esc(t) + '">' + esc(t.slice(0, 1)) + '</em>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : '') + '</small></button>';
         }).join('') + '</div>';
       };
       const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
@@ -1246,7 +1247,7 @@
       '.svc .bar{flex:none;width:2px;align-self:stretch;margin:2px 14px 2px 6px;border-radius:2px;background:#d8d4ca}.svc .m{flex:1;min-width:0;display:grid;gap:5px}' +
       '.svc .l1{display:flex;align-items:center;gap:7px;min-width:0}.svc .l1 strong{font-size:16.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}' +
       '.svc .l2{font-size:13.5px;color:#6d6a62;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svc .go{flex:none;display:grid;width:18px;margin-left:6px}.svc .go svg{width:18px;height:18px;color:#aaa69c}' +
-      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:500;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#FFF1BF;color:#765700}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.sv-priv{background:#ECECEC;color:#4f4d48}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
+      '.svChip{flex:none;font-style:normal;font-size:11.5px;font-weight:500;line-height:1;padding:4px 8px;border-radius:99px}.sv-reg{background:#FFF1BF;color:#765700}.sv-svc{background:#DDF4E7;color:#1d6a42}.sv-trial{background:#EEE5FA;color:#5a3d9e}.svChip.sv-priv{background:#fff;color:#777670;box-shadow:inset 0 0 0 1px #777670}.sv-meet{background:#E3EBF5;color:#2e4a6e}' +
       '.svBadge{flex:none;margin-left:auto;font-style:normal;background:#28282c;color:#ffe37c;font-size:12px;font-weight:750;line-height:1;padding:6px 9px;border-radius:9px;white-space:nowrap}' +
       '.svc.svNext{background:#fdf1c4;border-color:#efe0a6;border-left-color:var(--c,#d8d4ca)}.svc.svNext .bar{background:#dcae1d}.svc.past{background:#fcfbf8}.svc.past .t b,.svc.past .l1 strong{color:#5a5852}.svc.past .t small{color:#aeaaa1}' +
       '.svc.priv{background:#f3f3f1;border-color:#ebebe8}.svc.meet{background:#f6f9fd;border-color:#e3ebf5;border-left-color:#9fb5d3}.svc.meet .bar{background:#b9c9de}.svc.cx{opacity:.58;background:#fbfbfa}.svc.cx .t b,.svc.cx .l1 strong{text-decoration:line-through}' +

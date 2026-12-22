@@ -89,3 +89,6 @@
 
 과제 순서 편집 (12-22): `PROJ=demo-to<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/task-order.js` (SHOT=폴더 면 화면 저장)
    PC·모바일(360 터치) 끌기·화살표 → 취소/저장 → PC·모바일·회원앱 같은 순서, 저장은 order 만 patch(내용·기간 그대로), 지운 뒤 추가한 과제는 맨 끝, 담당 아닌 강사 막힘
+
+모바일 회원 목록 횟수 칩 (12-22): `PROJ=demo-oc<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/m-owner-count.js` (SHOT=폴더 면 화면 저장)
+   대표 처음 값 = 대표 담당 · 전체 회원 = 강사 이름 · N회 · 강사 한 명/강사 계정 = N회만 · 강사 화면에도 월 이동 줄 (15항목)

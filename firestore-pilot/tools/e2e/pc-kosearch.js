@@ -55,7 +55,7 @@ const NM = ['박강', '김강승', '강승헌', '김도현', '꽃님', '강', '�
   const m = await br.newPage({ viewport: { width: 390, height: 844 } }); m.on('pageerror', e => errs.push(e.message));
   await m.goto(B + '/m/index.html'); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm button');
   await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await m.waitForTimeout(300);
-  await m.evaluate(NM => { let k = 0; people.forEach((p, i) => { if (p.prospect) return; names[i] = k < NM.length ? NM[k] : '회원' + k; p.name = names[i]; k++; }); go(1); }, NM);
+  await m.evaluate(NM => { let k = 0; people.forEach((p, i) => { if (p.prospect) return; names[i] = k < NM.length ? NM[k] : '회원' + k; p.name = names[i]; k++; }); go(1); setRosterCoach(-1); }, NM);   // [12-22] 처음 값이 대표 담당이라 전체 회원으로
   const mq = async v => { await m.fill('#query', v); await m.waitForTimeout(150); return m.$$eval('#results .memberNameLine > span:first-child', t => t.map(x => x.textContent.trim())); };
   let r = await mq('ㄱㅅㅎ'); T('모바일 회원 목록 ㄱㅅㅎ → 강승헌', JSON.stringify(r) === '["강승헌"]', r);
   r = await mq('ㄲㄴ'); T('모바일 쌍자음 ㄲㄴ → 꽃님', JSON.stringify(r) === '["꽃님"]', r);

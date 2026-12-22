@@ -72,6 +72,8 @@ const CHIP = { reg: '#666666', svc: '#487c6b', try: '#7d64a6' };
   await go('all', 'day');
   const own = await pc.evaluate(() => { const e = document.querySelector('.sc.t-own'); return e && getComputedStyle(e).backgroundColor; });
   ok(own === 'rgb(241, 241, 239)', '개인일정 카드 = 연회색 (강사 색 안 씀) ' + own);
+  const ownChip = await pc.evaluate(() => { const e = document.querySelector('.sc.t-own'), t = e.querySelector('.tb'), s = getComputedStyle(t); return [getComputedStyle(e).borderLeftColor, s.backgroundColor, s.color, s.boxShadow].join('|'); });
+  ok(ownChip === 'rgb(169, 167, 162)|rgb(255, 255, 255)|rgb(119, 118, 112)|rgb(119, 118, 112) 0px 0px 0px 1px inset', 'PC 개인일정 칩 = 흰 바탕 + #777670 테두리·글씨, 카드 왼쪽 선 그레이 ' + ownChip);
   if (SHOT) await pc.screenshot({ path: SHOT + '/pc-2-전체-일간.png' });
   await go('mine'); if (SHOT) await pc.screenshot({ path: SHOT + '/pc-1-내스케줄-주간.png' });
   await go('all', 'week'); if (SHOT) await pc.screenshot({ path: SHOT + '/pc-3-전체-주간.png' });
@@ -102,11 +104,13 @@ const CHIP = { reg: '#666666', svc: '#487c6b', try: '#7d64a6' };
   const mchip = {}; ml.forEach(x => { const k = /sv-(reg|svc|trial)/.exec(x.chip); if (k) (mchip[k[1]] = mchip[k[1]] || new Set()).add(x.cb); });
   ok(['reg', 'svc', 'trial'].every(k => mchip[k] && mchip[k].size === 1 && [...mchip[k]][0] === 'rgb(255, 255, 255)|' + rgb(CHIP[k === 'trial' ? 'try' : k]) + '|' + rgb(CHIP[k === 'trial' ? 'try' : k]) + ' 0px 0px 0px 1px inset'), '모바일 칩 = PC 와 같은 흰 아웃라인 (' + JSON.stringify(Object.fromEntries(Object.entries(mchip).map(([k, v]) => [k, [...v][0]]))) + ')');
   ok(ml.every(x => +x.fw <= 650), '모바일 회원명 굵기 줄임');
+  const mOwn = await m.evaluate(() => { const e = document.querySelector('.svList .svc.priv'), c = e && e.querySelector('.svChip'), s = c && getComputedStyle(c); return e && [getComputedStyle(e).backgroundColor, s.backgroundColor, s.color, s.boxShadow].join('|'); });
+  ok(mOwn === 'rgb(243, 243, 241)|rgb(255, 255, 255)|rgb(119, 118, 112)|rgb(119, 118, 112) 0px 0px 0px 1px inset', '모바일 개인일정 칩 = PC 와 같은 흰 아웃라인 #777670, 카드는 그레이 그대로 ' + mOwn);
   const capStyle = () => m.addStyleTag({ content: 'nav{display:none!important}.svbScroll{max-height:none!important;overflow:visible!important}' });   // 캡처용: 아래 메뉴 숨김·시간표 펼침 (화면 동작과 무관)
   if (SHOT) { await capStyle(); await m.screenshot({ path: SHOT + '/m-1-내스케줄.png', fullPage: true }); }
   await m.evaluate(() => scheduleView(2)); await wait(400);
   const bd = await m.evaluate(() => [...document.querySelectorAll('.svbEv:not(.cx)')].map(e => { const b = e.querySelector('b'), c = e.querySelector('small .svChip'); return { name: b.innerText.trim(), full: b.scrollWidth <= b.clientWidth + 1, chipInSmall: !!c, bg: getComputedStyle(e).backgroundColor, w: e.clientWidth }; }));
-  ok(bd.length >= 10 && bd.filter(x => !/개인/.test(x.name)).every(x => x.chipInSmall), "모바일 '전체': 칩은 시간 줄 앞 작은 한 글자 → 회원명 줄은 이름만");
+  ok(bd.length >= 10 && bd.every(x => x.chipInSmall), "모바일 '전체': 칩은 시간 줄 앞 작은 한 글자 → 회원명 줄은 이름만");
   ok(bd.filter(x => x.w >= 90).every(x => x.full), "모바일 '전체': 보통 칸에선 회원명 안 잘림 (" + bd.filter(x => !x.full).map(x => x.name + '/' + x.w).join(',') + ')');
   if (SHOT) { await capStyle(); await m.evaluate(() => scrollTo(0, 0)); await m.screenshot({ path: SHOT + '/m-2-전체.png', fullPage: true }); }
   const mf = await m.evaluate(() => [...document.querySelectorAll('.svbHead [style*="--c"], .svbEv[style*="--c"]')].slice(0, 12).map(e => getComputedStyle(e).getPropertyValue('--c').trim()));
