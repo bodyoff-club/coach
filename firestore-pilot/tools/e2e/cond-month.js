@@ -13,6 +13,9 @@ const M = new Function(src + '\nreturn MLOG;')(), id = x => x, add = (d, n) => n
   eq('이번 달', M.pick(l, id, 'm', '2027-01-05').length, 5); eq('3개월 시작일', M.pick(l, id, '3m', '2027-01-05')[0], '2026-10-05');
   eq('3개월: 말일 보정 (5/31 → 2/28)', M.pick(days('2027-05-31', 200), id, '3m', '2027-05-31')[0], '2027-02-28'); eq('전체', M.pick(l, id, 'all', '2027-01-05').length, 400);
   const a = M.axis(M.pick(l, id, 'all', '2027-01-05'), 'all'); T('전체 축: 0~1·글자 8개 이하·연도 표시', a.pos[0] === 0 && a.pos[399] === 1 && a.ticks.length <= 8 && a.ticks.some(t => /^\d\d\.\d+월$/.test(t.t)), a.ticks);
+  const H = n => days('2027-01-05', n).map((d, i) => ({ d, v: 4, s: ['뻐근함'], m: '계단에서 불편', by: 'coach', pt: 'knee-front-right' })), k3 = M.keep(H(300)), k9 = M.keep(H(1000));
+  eq('통증 이력 300건 = 모두 보관(오래된 순)', [k3.length, k3[0].d, k3[299].d], [300, add('2027-01-05', -299), '2027-01-05']);
+  T('통증 이력 1000건: 서버 크기 안쪽 · 처음·최근 기록 보관', JSON.stringify(k9).length < 44000 && k9.length > 300 && k9[0].d === add('2027-01-05', -999) && k9[k9.length - 1].d === '2027-01-05', [k9.length]);
   eq('1건', M.axis(['2027-01-05'], 'all').pos, [.5]); }
 const api = async o => JSON.parse(await (await fetch(B + '/api', { method: 'POST', body: JSON.stringify(Object.assign({ as: 'coach', pass: 'adminPW1' }, o)) })).text());
 (async () => {
@@ -92,5 +95,14 @@ const api = async o => JSON.parse(await (await fetch(B + '/api', { method: 'POST
   await pg.fill('.panel:not(.mlgG *) > [data-memo] textarea >> nth=0', '확인했어요. 내일 봬요'); await pg.click('.panel:not(.mlgG *) > [data-memo] [data-act=memoReply] >> nth=0'); await pg.waitForFunction(() => document.querySelectorAll('.panel:not(.mlgG *) > [data-memo]').length === 3 && !document.querySelector('[data-mlg^="memonew|"]'), null, { timeout: 8000 });
   T('PC 고정 메모 답장 → 미확인 3건', (await opts(pg, 'cond')).reduce((a, x) => a + x[1], 0) === 3); await pg.selectOption(G('cond') + ' select', today.slice(0, 7)); eq('PC 그 달 메모 건수 그대로', await count(pg, 'cond', '회원 메모'), want.memo[0][1]);
   const pick = s => JSON.parse(s), s1 = pick(await snap()), a0 = pick(s0); T('컨디션·통증 기록은 끝까지 그대로', JSON.stringify([s1[0], s1[2], s1[3]]) === JSON.stringify([a0[0], a0[2], a0[3]]));
+  /* ⑥ 통증 이력 200건 넘게 쌓인 부위에 새로 저장 → 처음 기록까지 그대로 */
+  const old = days(add(today, -1), 200).map((d, i) => ({ d, v: 3 + i % 4, s: ['뻐근함'], m: i === 199 ? '처음 기록' : '', by: 'coach' })).reverse(), L = old[199];
+  const fill = r => api({ op: 'batch', ops: [{ op: 'put', col: 'pains', id: cid + '_' + r, data: { clientId: cid, regionId: r, vas: L.v, symptoms: L.s, memo: '', updatedAt: L.d, hist: old } }] }), got = async r => (await api({ op: 'tall', full: true })).all.data.pains.find(x => x._id === cid + '_' + r).hist;
+  await fill('knee_r'); await fill('thigh_r');
+  await pg.reload(); await pg.waitForSelector('#listTbl', { timeout: 20000 }); await pg.evaluate(i => openClient(i, 'pain'), cid); await pg.waitForFunction(i => !LITE || DETAIL.includes(i), cid); await pg.waitForTimeout(400);
+  await pg.click('.region[data-id=knee_r]', { force: true }); await pg.click('[data-act=savePain]'); await pg.waitForTimeout(1200);
+  const g1 = await got('knee_r'); T('PC 통증 저장 → 201건·처음 기록 그대로', g1.length === 201 && JSON.stringify(g1.slice(0, 200)) === JSON.stringify(old), [g1.length, g1[0]]);
+  await m.evaluate(() => TEAM.reload()); await m.waitForTimeout(800); await m.evaluate(() => tab(2)); await m.click('main button:has-text("기록에 반영") >> nth=0'); await m.waitForTimeout(1500);
+  const g2 = await got('thigh_r'); T('모바일 통증 반영 → 201건·처음 기록 그대로', g2.length === 201 && JSON.stringify(g2.slice(0, 200)) === JSON.stringify(old), [g2.length, g2[0]]);
   T('화면 오류 없음', !errs.length, errs); await br.close(); console.log(`\n${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

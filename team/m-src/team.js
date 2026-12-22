@@ -98,8 +98,15 @@
       if (r) { const c = r.closest('[data-mlgc]'), kind = c.dataset.mlgc; range[kind] = r.dataset.mlgr; c.innerHTML = draw[kind](); const f = c.querySelector('[aria-pressed=true]'); if (f) f.focus({ preventScroll: true }); }
     });
     if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-mlgs]')) turn(e.target, e.target.value); });
+    // 통증 이력(부위 1곳) 저장: 건수 제한 없이 서버가 받는 크기(45,000자)까지 모두 보관. 넘칠 때만 '처음 기록'은 남기고 두 번째로 오래된 것부터 빼요 (12-22 진우님: 처음 기록이 가장 중요)
+    const KEEP_MAX = 43000;
+    function keep(hist) {
+      const h = hist.slice().sort((a, b) => a.d.localeCompare(b.d)), size = h.map(e => JSON.stringify(e).length + 1); let sum = size.reduce((a, b) => a + b, 0), n = 0;
+      while (sum > KEEP_MAX && h.length - n > 2) sum -= size[++n];
+      return n ? [h[0], ...h.slice(n + 1)] : h;
+    }
     const reset = () => { [open, body, cur, page].forEach(o => Object.keys(o).forEach(k => delete o[k])); };   // 회원을 새로 열 때: 가장 최근 달로
-    return { RANGES, pick, axis, pager, fold, trend, rangeOf, reset, label };
+    return { RANGES, pick, axis, pager, keep, fold, trend, rangeOf, reset, label };
   })();
   /* MONTHLOG END */
   window.MLOG = MLOG;
@@ -445,7 +452,7 @@
       if (!region) { alert('몸 그림에서 부위를 골라 주세요.'); return reload(); }
       const ex = (T.raw.pains || []).find(p => p.clientId === cid && p.regionId === region);
       const hist = ex ? (Array.isArray(ex.hist) && ex.hist.length ? ex.hist.slice() : [{ d: ex.updatedAt, v: ex.vas, s: ex.symptoms || [], m: ex.memo || '' }]) : [];
-      const nh = hist.filter(e => !(e.d === o.d && (e.pt || '') === pt.id) && !(e.d === o.d && !e.pt)).concat([{ d: o.d, v: +o.v, s: [], m: String(o.note || '').trim(), by: 'coach', pt: pt.id }]).sort((p, q) => p.d.localeCompare(q.d)).slice(-150);
+      const nh = MLOG.keep(hist.filter(e => !(e.d === o.d && (e.pt || '') === pt.id) && !(e.d === o.d && !e.pt)).concat([{ d: o.d, v: +o.v, s: [], m: String(o.note || '').trim(), by: 'coach', pt: pt.id }]));
       const l = nh[nh.length - 1];
       ops.push({ op: 'put', col: 'pains', id: cid + '_' + region, data: { clientId: cid, regionId: region, vas: l.v, symptoms: l.s || [], memo: l.m || '', updatedAt: l.d, hist: nh } });
     } else {
@@ -1736,7 +1743,7 @@
           const ex = (T.raw.pains || []).find(p => p.clientId === cid && p.regionId === it.r);
           const hist = ex ? (Array.isArray(ex.hist) && ex.hist.length ? ex.hist.slice() : [{ d: ex.updatedAt, v: ex.vas, s: ex.symptoms || [], m: ex.memo || '' }]) : [];
           const same = hist.find(e => e.d === sp.date); if (same && same.by !== 'client') return;
-          const nh = hist.filter(e => e.d !== sp.date).concat([{ d: sp.date, v: it.v, s: [], m: '고객 직접 입력', by: 'client' }]).sort((p, q) => p.d.localeCompare(q.d)).slice(-150), l = nh[nh.length - 1];
+          const nh = MLOG.keep(hist.filter(e => e.d !== sp.date).concat([{ d: sp.date, v: it.v, s: [], m: '고객 직접 입력', by: 'client' }])), l = nh[nh.length - 1];
           ops.push({ op: 'put', col: 'pains', id: cid + '_' + it.r, data: { clientId: cid, regionId: it.r, vas: l.v, symptoms: l.s || [], memo: l.m || '', updatedAt: l.d, hist: nh } });
         });
       }
