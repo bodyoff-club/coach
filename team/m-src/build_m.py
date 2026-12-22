@@ -87,6 +87,8 @@ js = sub1("const searched=q?base.filter(i=>names[i].includes(q)):base;", "const 
 js = sub1("list(orderedMembers(visible))", "list(KO.order(orderedMembers(visible),q,i=>names[i],i=>[people[i].number]))", js)
 js = sub1("let ls=prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&names[i].includes(q))", "let ls=KO.order(prospects().filter(i=>(admin?ownerFilter<0||ownerFilter===own(i):own(i)===me())&&KO.hit(q,names[i])),q,i=>names[i])", js)
 js = sub1("staffIds().filter(i=>names[i].includes(v.trim()))", "KO.order(staffIds().filter(i=>KO.hit(v,names[i],[people[i].number])),v,i=>names[i])", js)
+# [12-22 진우님] 상담 기록: 체험 PT 예정 + 체험 예약 시간(선택) → 저장하면서 스케줄 체험 예약도 같이 (team.js saveLead → tlead book)
+js = sub1("</select></label></div><label>상담 내용<textarea required name=body", "</select></label></div><label>체험 예약 시간 (선택 · 체험 PT 예정일 때)<input type=time name=time step=600></label><label>상담 내용<textarea required name=body", js)
 if '</script' in js:
     raise SystemExit('스크립트 안에 </script 가 있어요')
 
