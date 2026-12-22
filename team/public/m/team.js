@@ -1027,6 +1027,31 @@
        전체: 강사별 일간 시간표(시간축 고정·좌우 스크롤·시간 비례 카드·현재 시간선은 오늘만, 1분마다 기기 시간으로) */
     const SV_TC = { '정규': 'reg', '서비스': 'svc', '체험': 'trial', '개인일정': 'priv', '센터 회의': 'meet' };
     const svChip = t => '<em class="svChip sv-' + (SV_TC[t] || 'reg') + '">' + esc(t) + '</em>';
+    /* [12-22] 수업형태 칩 테마 = 센터 설정 settings/chips (PC 와 같은 값·같은 프리셋). 기본 = 흰 칩 + 색 테두리 → 어떤 강사 색·노란 '다음 수업' 위에서도 보여요 */
+    const CHIP_PRE = [['골드', '#7a5a00', '#fff1bf'], ['그린', '#1f6b45', '#d6f0e2'], ['퍼플', '#5b3d92', '#e9defa'], ['블루', '#1f5f99', '#dbeafb'], ['코랄', '#a8432f', '#fde0d8'], ['그레이', '#55534e', '#ececec']];
+    const CHIP_TY = [['reg', '정규', 'reg'], ['svc', '서비스', 'svc'], ['try', '체험', 'trial']], CHIP_DEF = { theme: 'outline', reg: 0, svc: 1, try: 2 };
+    T.chipCss = (c, sel) => CHIP_TY.map(([k, , m]) => { const p = CHIP_PRE[c[k]] || CHIP_PRE[CHIP_DEF[k]];
+      return sel(m) + '{' + (c.theme === 'solid' ? 'background:' + p[1] + ';color:#fff;box-shadow:none' : c.theme === 'soft' ? 'background:' + p[2] + ';color:' + p[1] + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)' : 'background:#fff;color:' + p[1] + ';box-shadow:inset 0 0 0 1.5px ' + p[1]) + '}'; }).join('');
+    T.chipNow = () => { const st = (T.lastAll && T.lastAll.data && T.lastAll.data.settings) || [], r = st.find(x => x && x._id === 'chips'), c = Object.assign({}, CHIP_DEF, (r && r.v) || {}); if (!['outline', 'solid', 'soft'].includes(c.theme)) c.theme = 'outline'; return c; };
+    T.chipApply = () => {
+      const c = T.chipNow(), key = JSON.stringify(c); if (T.chipKey === key && document.getElementById('svChipTheme')) return; T.chipKey = key;
+      let el = document.getElementById('svChipTheme'); if (!el) { el = document.createElement('style'); el.id = 'svChipTheme'; document.head.appendChild(el); }
+      el.textContent = T.chipCss(c, m => 'html .svChip.sv-' + m);
+    };
+    T.chipSet = d => {   // 대표: 강사 설정 → 수업형태 칩 (PC 설정과 같은 값)
+      if (!admin) return; const c = T.chipD = d || T.chipD || T.chipNow();
+      const prev = '<style>' + T.chipCss(c, m => '.chipPrev .svChip.sv-' + m) + '</style>';
+      const th = [['outline', '흰 칩 + 테두리 (권장)'], ['solid', '진한 칩'], ['soft', '연한 칩 (예전)']].map(([v, l]) => '<button type=button class="chipB' + (c.theme === v ? ' on' : '') + '" onclick="TEAM.chipPick(\'theme\',\'' + v + '\')">' + l + '</button>').join('');
+      const rows = CHIP_TY.map(([k, l]) => '<p class=chipL>' + l + '</p><div class=chipRow>' + CHIP_PRE.map((p, i) => '<button type=button class="chipB' + (c[k] === i ? ' on' : '') + '" onclick="TEAM.chipPick(\'' + k + '\',' + i + ')"><i style="background:' + p[2] + ';box-shadow:inset 0 0 0 4px ' + p[1] + '"></i>' + p[0] + '</button>').join('') + '</div>').join('');
+      const grid = staffPalette.map(p => '<div class=chipCard style="--c:' + p[1] + ';--tint:' + p[2] + '"><b>' + esc(p[0]) + '</b><span>' + CHIP_TY.map(([, l, m]) => '<em class="svChip sv-' + m + '">' + l + '</em>').join('') + '</span></div>').join('');
+      panel('수업형태 칩', prev + '<p class=muted style="margin:0 0 10px">스케줄의 정규·서비스·체험 칩 모양과 색이에요. 강사 색 10가지 위 미리 보기를 보고 골라 주세요. PC와 같은 값이에요.</p><div class=chipRow>' + th + '</div>' + rows + '<div class=chipPrev>' + grid + '</div>' +
+        '<div class=pair style="margin-top:14px">' + bt('저장', 'TEAM.chipSave()', 'mini hot') + bt('기본값으로', 'TEAM.chipReset()', 'mini') + '</div>' + bt('강사 설정으로', 'settings()', 'back'));
+    };
+    T.chipPick = (k, v) => { const c = Object.assign({}, T.chipD || T.chipNow()); c[k] = v; T.chipSet(c); };
+    T.chipReset = () => T.chipSet(Object.assign({}, CHIP_DEF));
+    T.chipSave = async () => { const v = Object.assign({}, CHIP_DEF, T.chipD || {}); T.chipD = null; await save([{ op: 'put', col: 'settings', id: 'chips', data: { v } }], '칩 설정을 저장했어요');
+      const d = T.lastAll && T.lastAll.data; if (d) { d.settings = (d.settings || []).filter(x => x && x._id !== 'chips').concat([{ _id: 'chips', v }]); }   // 받아 둔 설정에 바로 반영 (다시 받지 않아도 화면이 같은 값)
+      T.chipApply(); draw(); W.settings(); };
     const svNowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
     const SVG = p => '<svg viewBox="0 0 24 24" aria-hidden=true fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round>' + p + '</svg>';
     const SV_GO = SVG('<path d="m9 6 6 6-6 6"/>'), SV_FIND = SVG('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), SV_OK = SVG('<path d="m5 12.5 4.2 4.2L19 7"/>'),
@@ -1072,6 +1097,7 @@
       return '<div class=svList>' + (h || '<p class=svEmpty>등록된 일정이 없어요.</p>') + '</div>';
     };
     W.calendarPage = () => {
+      T.chipApply();
       const active = pay ? 3 : monthly ? 1 : shared ? 2 : 0, day = active === 0 || active === 2;
       const top = '<div class=svTop><h1 class=svH>스케줄</h1>' + (day ? '<div class=svAct>' + bt('오늘', 'pickDay(D)', 'svToday') + '<button type=button class=svSet aria-label="일정 설정" onclick="TEAM.svSettings()">' + SV_SET + '</button><button type=button class=svAdd aria-label="일정 추가" onclick="booking()">＋</button></div>' : '') + '</div>' +
         '<div class="scheduleSwitch svTabs">' + ['내 스케줄', '월별 현황', '전체', ...(admin ? ['정산관리'] : [])].map((v, i) => bt(v, 'scheduleView(' + i + ')', active === i ? 'current' : '')).join('') + '</div>';
@@ -1164,6 +1190,7 @@
     if (!T.svTick) T.svTick = setInterval(svNowPos, 60000);   // 1분마다 위치만 옮겨요 (다시 그리기·서버 요청 없음)
     T.svNowPos = svNowPos;
     W.sharedBoard = () => {
+      T.chipApply();
       const rows = W.overlayRows(chosen), cols = [...selected].sort((a, b) => a - b);
       const cx = (T.cancels || []).filter(c => c.date === chosen && selected.has(T.cI(c.coach)) && cxShow(c));
       const ms = meetingRows(chosen).map(m => ({ a: toMin(m.time), end: toMin(m.time) + m.len, m }));
@@ -1181,7 +1208,7 @@
           const pos = 'top:' + (x.a - s) * SV_PX + 'px;height:' + Math.max(18, (x.end - x.a) * SV_PX - 2) + 'px;left:calc(' + x.k + ' * 100% / ' + x.n + ' + 2px);width:calc(100% / ' + x.n + ' - 4px)';
           if (x.c) { const z = rsStat(x.c) || {}, nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svbEv cx" style="' + pos + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')" aria-label="취소 ' + esc(x.c.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + esc(nm) + '</b><small>취소' + (rsShort(z, x.c) ? ' · ' + esc(rsShort(z, x.c)) : '') + '</small></button>'; }
           const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인일정') : lbl(r), done = t !== '개인일정' && logged(r);
-          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + (r.series ? '<i class=svRepI aria-label="반복">↻</i>' : '') + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : t !== '정규' && t !== '개인일정' ? ' · ' + esc(t) : '') + '</small></button>';
+          return '<button type=button data-sv="' + r.id + '" class="svbEv sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (T.svCanDrag && T.svCanDrag(r) ? ' mv' : '') + '" style="' + pos + ';' + tone(c) + '" onclick="slotInfo(' + x.j + ')" aria-label="' + esc(crew[c] + ' ' + r.time + ' ' + nm).replaceAll('"', '&quot;') + '"><b>' + (t !== '개인일정' ? '<em class="svChip svS sv-' + (SV_TC[t] || 'reg') + '" title="' + esc(t) + '">' + esc(t.slice(0, 1)) + '</em>' : '') + (r.series ? '<i class=svRepI aria-label="반복">↻</i>' : '') + esc(nm) + (done ? ' ✓' : '') + '</b><small>' + r.time + ' – ' + clock(r.end) + (r.state === '노쇼' ? ' · 노쇼' : '') + '</small></button>';
         }).join('') + '</div>';
       };
       const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
@@ -1231,6 +1258,7 @@
       '.svbEv{position:absolute;z-index:2;min-height:0;padding:4px 7px;border-radius:9px;border:0;border-left:3px solid var(--c,#c9b98a);background:var(--tint,#fff);text-align:left;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;color:#232326;box-sizing:border-box}' +
       '.svbEv b,.svbEv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.svbEv b{font-size:12.5px;font-weight:750}.svbEv small{font-size:11px;color:#6d6a62;margin-top:1px}' +
       '.svbEv b{font-size:13px}.svbEv small{color:#3f3d39}.svbEv.sv-priv{background:#f1f1ef;border-left-color:#a9a7a2}.svbEv.ns{opacity:.6}.svFind.on{background:#28282c;color:#ffe37c}.svbNoFree{font-size:13px;color:#8a877f;margin:0 2px 10px}' +
+      '.svbEv .svChip.svS{display:inline-block;font-size:10.5px;padding:2px 4px;margin-right:4px;vertical-align:1px;line-height:1}.chipRow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chipL{margin:10px 0 2px;font-weight:700;font-size:14px}.chipB{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 11px 4px 7px;border-radius:18px;border:1.5px solid #e3e0d9;background:#fff;font:inherit;font-size:13px;color:#232326;width:auto;margin:0}.chipB.on{border-color:#232326;font-weight:700}.chipB i{width:18px;height:18px;border-radius:50%}.chipPrev{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.chipCard{display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:10px;background:var(--tint);border-left:3px solid var(--c);font-size:12.5px}.chipCard span{display:flex;gap:4px;flex-wrap:wrap}.chipEntry{display:flex;justify-content:space-between;width:100%;margin-top:12px}' +
       '.svbEv.cx{opacity:.55;background:repeating-linear-gradient(135deg,#f7f7f5,#f7f7f5 6px,#fff 6px,#fff 9px);border-left-color:#bdbab2}.svbEv.cx b{text-decoration:line-through}' +
       '.svbMeet{position:absolute;left:0;right:0;z-index:1;background:#E3EBF5;border-top:2px solid #9fb5d3;pointer-events:none;overflow:hidden}.svbMeet span{position:sticky;left:52px;display:inline-block;padding:3px 8px;font-size:11.5px;font-weight:750;color:#2e4a6e}' +
       '.svbNow{position:absolute;left:0;right:0;height:0;border-top:1.5px solid #e5484d;z-index:6;pointer-events:none}.svbNowT{position:absolute;right:2px;transform:translateY(-50%);z-index:7;background:#e5484d;color:#fff;font-size:10.5px;font-weight:750;line-height:1;padding:3px 4px;border-radius:6px;font-variant-numeric:tabular-nums}' +
@@ -1851,6 +1879,7 @@
       panel('강사 설정', '<table class=staffTable><tr><th style="text-align:left">강사 구분</th><th>이름</th><th>상태</th></tr>' + rows +
         '<tr onclick="addStaffForm()" style="cursor:pointer"><td style="text-align:left" colspan=3><b>＋ 강사 추가</b></td></tr></table>' +
         '<small>줄을 누르면 이름·비밀번호 초기화·급여 설정·상태를 관리해요. 대표도 강사의 비밀번호는 볼 수 없어요.</small>' +
+        '<button type=button class="row accountMenuItem chipEntry" onclick="TEAM.chipD=null;TEAM.chipSet()"><b>수업형태 칩</b><span class=muted>정규·서비스·체험 칩 모양·색</span></button>' +
         fold('변경 이력', accounts.map(x => '<p>' + esc(x) + '</p>').join('') || empty) + '<div id=notifyBox></div>');
       notifyBox();
       sheet.insertAdjacentHTML('beforeend', '<details class=speedLog><summary>응답 속도 기록 (최근 ' + T.timings.length + '건)</summary>' + (T.timings.length ? table(['시각', '요청', '걸린 시간', '서버 처리'], T.timings.map(x => [x.at, esc(x.op), x.ms + 'ms' + (x.ok ? '' : ' · 실패' + (x.why ? ' (' + esc(x.why) + ')' : '')), x.server == null ? '–' : x.server + 'ms'])) : '<p class=muted>아직 기록이 없어요.</p>') + '</details>');

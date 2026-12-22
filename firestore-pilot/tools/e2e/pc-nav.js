@@ -90,7 +90,7 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   T('1600: 다시 사이드바 · 표 칸 전부 · ▾ 없음', (await R(pg, '#side')).w === 96 && await pg.$$eval('#listTbl thead th', t => t.every(x => getComputedStyle(x).display !== 'none')) && !(await pg.isVisible('#listTbl .xbtn')));
   // 알림
   // 시험 데이터에 확인할 일이 없는 날도 있어서, 화면 메모리에만 미확인 메모 1건을 넣어요
-  await pg.evaluate(() => { const c = D.clients.find(x => x.owner === 'admin' && !x.heldAsLead); D.msgs.push({ _id: 'navtest', clientId: c._id, date: todayISO(), text: '시험 메모', at: new Date().toISOString(), read: false }); render(); });
+  await pg.evaluate(() => { const c = D.clients.find(x => x.owner === 'admin' && !x.heldAsLead); D.msgs.push({ _id: 'navtest', clientId: c._id, date: todayISO(), text: '시험 메모', at: new Date().toISOString(), read: false }); renderAll(); });
   await pg.click('#bellBtn'); await pg.waitForTimeout(150);
   const bi = await pg.$$eval('.bellpop .ckrow', b => b.map(x => x.dataset.v));
   T('알림 → 확인할 사항 목록', bi.length >= 1, bi);

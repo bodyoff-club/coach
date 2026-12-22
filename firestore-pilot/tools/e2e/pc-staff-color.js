@@ -29,7 +29,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   ok(L && L.bg === rgb(pA[1]) && L.bl === rgb(pA[0]) && L.bw === '4px' && L.bt === 'solid', '내 스케줄: 카드 전체 배경 = 강사 색(연한), 왼쪽 선 = 진한 색 (' + JSON.stringify(L) + ' ' + pA + ')');
   ok(contrast(L.fg, L.bg) >= 7 && contrast(L.tm, L.bg) >= 4.5, '글자 대비: 회원명 ' + contrast(L.fg, L.bg).toFixed(1) + ' · 시간 ' + contrast(L.tm, L.bg).toFixed(1) + ' (4.5 이상)');
   const L2 = await look(a2);
-  ok(L2.bg === rgb(pA[1]) && L2.tbBg !== L.tbBg && contrast(L2.tbFg, L2.tbBg) >= 4.5 && contrast(L.tbFg, L.tbBg) >= 4.5, '유형은 배지 색으로 구분 (정규 ' + L.tbBg + ' · 서비스 ' + L2.tbBg + '), 배지 글자 대비 4.5 이상');
+  ok(L2.bg === rgb(pA[1]) && L2.tbFg !== L.tbFg && contrast(L2.tbFg, L2.tbBg) >= 4.5 && contrast(L.tbFg, L.tbBg) >= 4.5, '유형은 배지 색으로 구분 (정규 ' + L.tbFg + ' · 서비스 ' + L2.tbFg + '), 배지 글자 대비 4.5 이상');
   if (SHOT) await pc.screenshot({ path: SHOT + '/1-내스케줄.png' });
   // 2. 전체(일간·주간): 같은 강사 같은 색
   await go('all', 'day'); const L3 = await look(a1), p1 = await pair('step1'), L4 = await look(s1);
