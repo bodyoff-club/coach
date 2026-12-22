@@ -109,9 +109,11 @@ const CHIP = { reg: '#666666', svc: '#487c6b', try: '#7d64a6' };
   const capStyle = () => m.addStyleTag({ content: 'nav{display:none!important}.svbScroll{max-height:none!important;overflow:visible!important}' });   // 캡처용: 아래 메뉴 숨김·시간표 펼침 (화면 동작과 무관)
   if (SHOT) { await capStyle(); await m.screenshot({ path: SHOT + '/m-1-내스케줄.png', fullPage: true }); }
   await m.evaluate(() => scheduleView(2)); await wait(400);
-  const bd = await m.evaluate(() => [...document.querySelectorAll('.svbEv:not(.cx)')].map(e => { const b = e.querySelector('b'), c = e.querySelector('small .svChip'); return { name: b.innerText.trim(), full: b.scrollWidth <= b.clientWidth + 1, chipInSmall: !!c, bg: getComputedStyle(e).backgroundColor, w: e.clientWidth }; }));
-  ok(bd.length >= 10 && bd.every(x => x.chipInSmall), "모바일 '전체': 칩은 시간 줄 앞 작은 한 글자 → 회원명 줄은 이름만");
-  ok(bd.filter(x => x.w >= 90).every(x => x.full), "모바일 '전체': 보통 칸에선 회원명 안 잘림 (" + bd.filter(x => !x.full).map(x => x.name + '/' + x.w).join(',') + ')');
+  const bd = await m.evaluate(() => [...document.querySelectorAll('.svbEv:not(.cx)')].map(e => { const b = e.querySelector('b .svbNm') || e.querySelector('b'), c = e.querySelector('b.svbN .svChip'), cs = e.querySelector('small .svChip'); return { name: b.innerText.trim(), full: b.scrollWidth <= b.clientWidth + 1, chipInName: !!c && !cs, bg: getComputedStyle(e).backgroundColor, w: e.clientWidth }; }));
+  ok(bd.length >= 10 && bd.every(x => x.chipInName), "모바일 '전체': 칩은 이름 옆 작은 한 글자, 아랫줄은 시간만 (12-22 진우님)");
+  // 시험 회원명은 '가상 회원 04'(6자)라 칩과 한 줄이면 줄여 보여요 → 실제 이름 길이(3자) + 반복 ↻ + 칩이 보통 칸에 다 들어가는지 확인
+  const fit = await m.evaluate(() => [...document.querySelectorAll('.svbEv:not(.cx)')].filter(e => e.clientWidth >= 90).map(e => { const n = e.querySelector('.svbNm'), o = n.textContent; n.textContent = '강승헌'; const r = n.scrollWidth <= n.clientWidth + 1; n.textContent = o; return r; }));
+  ok(fit.length && fit.every(Boolean), "모바일 '전체': 보통 칸에선 세 글자 이름 + 칩(+↻) 안 잘림 (" + fit.length + '장)');
   if (SHOT) { await capStyle(); await m.evaluate(() => scrollTo(0, 0)); await m.screenshot({ path: SHOT + '/m-2-전체.png', fullPage: true }); }
   const mf = await m.evaluate(() => [...document.querySelectorAll('.svbHead [style*="--c"], .svbEv[style*="--c"]')].slice(0, 12).map(e => getComputedStyle(e).getPropertyValue('--c').trim()));
   ok(mf.every(c => PAL.some(p => p[1] === c)), '모바일 강사 필터 칩·머리글도 7색 안에서 (' + [...new Set(mf)].join(' ') + ')');
