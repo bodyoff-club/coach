@@ -56,7 +56,7 @@ const S1 = 'step1PW1';
   ok(/수업 문의 1건/.test(mAlerts) && /회원 수업 확인 1건/.test(mAlerts) && !/회원 확인·문의가 필요한/.test(mAlerts), '모바일 알림: 문의 1건(강조)·확인 1건, 미확인은 알림 아님');
   await m.evaluate(() => go(3)); await m.waitForTimeout(400);
   const memo = await m.locator('main').innerText();
-  ok(/수업 문의 1건/.test(memo) && /오늘 운동 순서가 궁금해요/.test(memo) && /회원 수업 확인 1건/.test(memo), '모바일 메모 탭(메모함): 수업 문의·확인 알림');
+  ok(/문의\s*1/.test(memo) && /오늘 운동 순서가 궁금해요/.test(memo) && /회원 수업 확인 1건/.test(memo), '모바일 메모·문의 > 문의 탭: 수업 문의·확인 알림(참고)');
   if (SHOT) await m.screenshot({ path: SHOT + '/2-모바일-메모함.png', fullPage: true });
 
   // PC '모두 읽음' → 서버 1개 값 → 모바일도 사라짐

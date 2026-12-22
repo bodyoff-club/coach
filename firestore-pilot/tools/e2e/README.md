@@ -83,3 +83,6 @@
    화면 `PROJ=demo-ks<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-kosearch.js` — PC 회원 관리·상담 회원·일정 회원 고르기·수강권 표·수강권 등록 회원 고르기·회원앱 탭, 모바일 회원 목록·상담·일정 회원 고르기 (21항목)
 28. 상담 등록 + 체험 예약 시간 (12-22): `PLATFORM=1 PROJ=demo-lb<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-book.js` — 체험 PT 예정 + 체험 예약 시간 → 상담 저장과 담당 강사 체험 예약(50분) 같이(tlead book) · 겹치면 BOOK_CONFLICT 로 둘 다 저장 안 함 · 보류면 시간 칸 꺼짐 · 시간 없으면 상담만 · 기존 상담 기록에도 · 모바일 같음 (11항목)
 29. 지난 상담 기록 수정·삭제 (12-22): `PLATFORM=1 PROJ=demo-le<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-entry.js` (23항목)
+
+메모·문의 (12-22): `PROJ=demo-inb<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/inbox.js` (SHOT=폴더 면 화면 저장)
+   PC 확인할 사항에서 문의/메모 따로 펼쳐 처리(메뉴 없음) · 모바일 탭 분리·필터 → 모바일 '확인' → PC 자동 반영 → PC 답장 → 모바일 자동 반영 → 이력에서 확인/답장 구분 → 회원이 고치면 다시 미확인 → 수강권·일지·정산 값 그대로

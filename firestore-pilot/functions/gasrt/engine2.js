@@ -135,6 +135,7 @@ class Engine2 {
     const want = [];
     if (req.op === 'batch' && Array.isArray(req.ops)) req.ops.slice(0, 600).forEach(o => { if (o && MEMBER_SET.has(o.col) && typeof o.id === 'string' && (o.op === 'del' || o.op === 'patch' || o.op === 'put')) want.push([o.col, o.id]); });
     if (req.op === 'tlesson' && typeof req.id === 'string' && req.id) LESSON_COLS.forEach(c => want.push([c, req.id]));
+    if (req.op === 'tmemo' && typeof req.id === 'string' && req.id) want.push(['msgs', req.id]);   // 조회 기간(90일)보다 오래된 메모
     const inScope = new Set(scope), have = (col, id) => scope.some(c => { const mm = this.m.get(c), t = mm && mm.rows.get(col); return !!(t && t.has(id)); });
     const miss = want.filter(([col, id]) => !have(col, id)).slice(0, 50);
     await Promise.all(miss.map(async ([col, id]) => {

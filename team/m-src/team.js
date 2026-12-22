@@ -242,9 +242,9 @@
         const log = {}; logs.filter(l => l.taskId === t._id).forEach(l => { log[l.date] = l.setsDone == null ? true : l.setsDone >= Math.max(1, Math.min(6, Math.round(+t.sets) || 1)); });
         return { _id: t._id, name: t.name || '', d: t.start || '', end: t.end || '', sets: t.sets || 1, reps: t.dose || '', days: (Array.isArray(t.days) && t.days.length ? t.days : [0, 1, 2, 3, 4, 5, 6]).map(jsDayToV).sort().join(''), note: String(t.how || '').split(' / ').join('\n'), feel: t.feel || '', stop: t.stop || '', video: t.video || '', log, raw: t };
       });
-      // 메모 (최근 14일, 최신 1건)
-      const ms = (MS[cid] || []).filter(x => x.text && x.date >= add(T.today, -14)).sort((p, q) => q.date.localeCompare(p.date));
-      if (ms[0]) { msgs[i] = esc(ms[0].text); T.msgOf = T.msgOf || {}; T.msgOf[i] = ms[0]; if (ms[0].reply) answers[i] = ms[0].reply; }
+      // 메모: 미확인(read 아님)이 하나라도 있으면 '새 메모' (PC 와 같은 기준. 기간·건수 제한 없음 — 12-22 전에는 최근 14일의 최신 1건만 봐서 놓치는 메모가 있었어요)
+      const ms = (MS[cid] || []).filter(x => x.text).sort((p, q) => q.date.localeCompare(p.date));
+      if (ms[0]) { msgs[i] = esc(ms[0].text); if (!ms.some(x => !x.read)) answers[i] = '처리함'; }   // 회원 목록 '새 메모' 표시용
       // 오늘 상태 문구 · 과제 종료 알림
       const today = a.c.find(x => x.d === T.today), tp = a.p.filter(x => x.d === T.today).sort((p, q) => q.v - p.v)[0];
       if (tp) reasons[i] = tp.name + ' 통증 ' + tp.v + '점'; else if (today) reasons[i] = '수면 ' + today.x + ' · 피로 ' + today.y + ' · 스트레스 ' + today.z;
@@ -1599,15 +1599,14 @@
       const peer = cmp ? '<details class="box pad cardio-peer"><summary><span>' + (r.kind === 'youth' ? '일반 청소년과 비교' : '같은 성별·연령과 비교') + '</span> <span class=cardio-caption>참고</span></summary><p class=cardio-peer-value>' + esc(r.pctTxt + (r.lvTxt ? ' · ' + r.lvTxt + ' 등급' : '')) + '</p><p class=cardio-caption>' + esc([r.group, r.fitAge ? (r.kind === 'youth' ? '심폐 나이 (참고) ' : '심폐 나이 ') + r.fitAge + (r.fitAgeSub ? ' (' + r.fitAgeSub + ')' : '') : '', r.kind === 'youth' ? '일반 청소년 자료와 견준 참고값' : ''].filter(Boolean).join(' · ')) + '</p><div class=cardio-peer-track style="--peer-position:' + Math.max(2, Math.min(98, r.pos || 0)) + '%" aria-hidden=true></div><div class=cardio-peer-axis aria-hidden=true><span>낮은 쪽</span><span>높은 쪽</span></div></details>' : '';
       return hero + compare + zones + goal + peer;
     }
-    W.alerts = () => (T.lessonQs().length ? bt('<b>수업 문의 ' + T.lessonQs().length + '건</b> 〉', 'lessonInbox()', 'row hotRow') : '') + (T.lessonNewConf().length ? bt('회원 수업 확인 ' + T.lessonNewConf().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('답장할 메모 ' + pending().length + '건 〉', 'sheet.close();go(3)', 'row') : '');
+    W.alerts = () => (T.lessonQs().length ? bt('<b>수업 문의 ' + T.lessonQs().length + '건</b> 〉', 'lessonInbox()', 'row hotRow') : '') + (T.lessonNewConf().length ? bt('회원 수업 확인 ' + T.lessonNewConf().length + '건 〉', 'lessonInbox()', 'row') : '') + (newSelfPain().length ? bt('회원이 알린 통증 ' + newSelfPain().length + '건 〉', 'sheet.close();go(1)', 'row') : '') + (pending().length ? bt('확인할 메모 ' + pending().length + '건 〉', "sheet.close();go(3);inbTab(1)", 'row') : '');
  
     W.memberDemo = () => soon('회원앱 미리보기'); W.dailyInbox = () => soon('수면·식단');
     W.logoutDemo = () => { if (confirm('로그아웃할까요?')) logout(false); };
     // [12-18] 설정 메뉴: 모두 '내 계정'(이름·비밀번호), 대표는 '강사 설정'도
     W.accountMenu = () => panel('설정', '<div class=accountMenu>' + bt('내 계정', 'myAccount()', 'row accountMenuItem') + (admin ? bt('강사 설정', 'settings()', 'row accountMenuItem') + bt('매출현황', 'salesTab()', 'row accountMenuItem') : '') + bt('로그아웃', 'logoutDemo()', 'row accountMenuItem signout') + '</div>');
     W.invitation = i => '[바디오프짐] ' + names[i] + ' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n' + T.siteUrl + '\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.';
-    W.memo = i => { const x = (T.msgOf || {})[i]; return '<section class="box pad"><div class=line><b class=grow>' + esc(names[i]) + '</b><small>' + (x ? md(x.date) : '') + ' · ' + (answers[i] ? '답장 완료' : '새 메모') + '</small></div><p>' + msgs[i] + '</p>' + (answers[i] ? '<p class=muted>내 답장 · ' + esc(answers[i]) + '</p>' : '<textarea aria-label="답장" placeholder="답장을 입력하세요" rows=2 maxlength=500></textarea><button class=btn onclick="reply(' + i + ',this)">답장 보내기</button>') + '</section>'; };
-    W.reply = (i, b) => { const t = b.previousElementSibling, v = t.value.trim(), x = (T.msgOf || {})[i]; if (!v) return t.focus(); if (!x) return; b.disabled = true; save([{ op: 'patch', col: 'msgs', id: x._id, data: { reply: v, replyAt: nowIso(), read: true } }], '답장을 보냈어요'); };
+    pending = () => T.inbMemos(0).filter(x => !x.read);   // [12-22] 확인할 메모 = 내 담당 미확인 메모 전부
     W.reflect = (j, v) => {
       const x = m.p[j], cid = cidOf(u); if (!x || !x.sp) return;
       const ops = [{ op: 'patch', col: 'selfpain', id: x.sp, data: v ? { seen: true, imported: true } : { seen: true } }];
@@ -2090,7 +2089,7 @@
   function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'migrate' || kind === 'pay') return false; return people[i] && own(i) === me(); }
   T.memoHistory = i => {   // 회원 메모와 코치 답장 (최근 10건)
     const cid = cidOf(i), list = (T.raw && T.raw.msgs || []).filter(x => x.clientId === cid && x.text).sort((p, q) => String(q.date).localeCompare(String(p.date))).slice(0, 10);
-    return list.length ? list.map(x => '<small>' + md(x.date) + ' · 회원</small><p>' + esc(x.text) + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : '답장 대기') + '</p>').join('<hr>') : '<p class=muted>메모 기록이 없어요.</p>';
+    return list.length ? list.map(x => '<small>' + md(x.date) + ' · 회원</small><p>' + esc(x.text) + '</p><p class=muted>' + (x.reply ? '답장 · ' + esc(x.reply) : x.read ? '확인 완료' : '미확인') + (x.read && T.memoWho(x) ? ' · ' + T.memoWho(x) : '') + '</p>').join('<hr>') : '<p class=muted>메모 기록이 없어요.</p>';
   };
   /* ── 수업 확인 (자필서명 대체) ── */
   // 확인 상태(확인 대기/확인 완료/재확인 필요)와 문의 상태(없음/문의 접수/답변 완료)는 따로예요. 서버 TeamApp lessonStatus_ 참고.
@@ -2141,11 +2140,74 @@
   window.lessonSeen = async () => { try { const r = await rpc({ op: 'tlesson', act: 'seen' }); T.lsSeen = r.lsSeen || new Date().toISOString(); toast('읽음으로 표시했어요'); } catch (e) { alert(errMsg(e)); } draw(); };
   const lsQBox = x => { const i = T.cIdx[x.clientId], q = (x.inquiries || []).filter(q => !q.answer).pop(); return box(row(esc(names[i] || '') + ' · ' + md(x.date) + ' 수업' + (x.sub ? ' (대체 · 진행 ' + esc(x.teach) + ')' : ''), '<span class=warn>' + (x.debitQ ? '차감 ' : '') + '문의 접수</span>') + (q ? '<p>' + esc(q.text) + '</p><small>' + lsDay(q.at) + ' ' + lsTime(q.at) + '</small>' : '') + '<div class=line>' + bt('답변하기', "lessonView('" + x.id + "')", 'mini hot') + bt('수업일지 보기', 'sheet.close();go(1);openMember(' + i + ');tab(1)', 'mini') + '</div>'); };
   const lsCBox = x => { const i = T.cIdx[x.clientId]; return '<div class=line><span class=done>확인</span><small class=grow>' + esc(names[i] || '') + ' · ' + md(x.date) + ' 수업' + (x.sub ? '(대체 · 진행 ' + esc(x.teach) + ')' : '') + ' · ' + lsDay(x.confirmAt) + ' ' + lsTime(x.confirmAt) + (x.confirms && x.confirms.length > 1 ? ' 재확인' : '') + '</small></div>'; };
-  T.memoLessons = () => {   // 메모 탭 맨 위: 수업 문의(수업일지와 연결) + 회원 수업 확인 알림
-    const qs = T.lessonQs().filter(x => own(T.cIdx[x.clientId]) === me()), nc = T.lessonNewConf();
-    return (qs.length ? '<h2>수업 문의 ' + qs.length + '건</h2>' + qs.map(lsQBox).join('') : '') +
-      (nc.length ? '<h2>회원 수업 확인 ' + nc.length + '건</h2>' + box(nc.map(lsCBox).join('') + bt('모두 읽음', 'lessonSeen()', 'mini')) : '');
+  /* ── 메모·문의 탭 (12-22 진우님) ── PC index.html vInbox 와 같은 기준·같은 서버 값
+     문의 = 수업일지에 연결된 수업·차감 문의(답변 전 = 미확인) / 메모 = 회원이 컨디션과 함께 남긴 메모(read 아님 = 미확인, '확인' 또는 '답장'으로 완료).
+     배지 = 내 담당 회원 기준(PC 와 같은 숫자), 대표는 '전체 강사'로 바꿔 볼 수 있어요. */
+  const INB = { tab: -1, f: [1, 1], all: 0, n: 30, edit: {}, draft: {}, busy: false };
+  const inbIn = (cid, all) => { const i = T.cIdx[cid]; return i != null && !!people[i] && !people[i].gone && (!!all || own(i) === me()); };
+  T.inbMemos = all => (T.raw && T.raw.msgs || []).filter(x => x.text && inbIn(x.clientId, all)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at || '').localeCompare(String(a.at || '')));
+  T.inbAsks = all => { const out = []; Object.keys(T.lessonState).forEach(id => { const st = T.lessonState[id]; if ((st.inquiries || []).length && inbIn(st.clientId, all)) st.inquiries.forEach(q => out.push({ lid: id, st, q })); }); return out.sort((a, b) => String(b.q.at).localeCompare(String(a.q.at))); };
+  const openM = all => T.inbMemos(all).filter(x => !x.read), openA = all => T.inbAsks(all).filter(x => !x.q.answer);
+  T.inbBadge = () => { const n = openM(0).length + openA(0).length; return n ? '<i class=nbd aria-label="미확인 ' + n + '건">' + (n > 99 ? '99+' : n) + '</i>' : ''; };
+  if (!document.getElementById('teamInb')) document.head.insertAdjacentHTML('beforeend', '<style id=teamInb>.inbC .done{background:#e3f1e6;color:#25663a;border-radius:9px;padding:5px 9px;font-size:12px;white-space:nowrap}.inbC details{margin-top:10px}.inbC summary{font-size:13px;font-weight:500;color:#686661}.nbd{position:absolute;top:3px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e0463a;color:#fff;font-size:11px;line-height:18px;font-style:normal;font-weight:700;text-align:center}.tabs .nb{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#e0463a;color:#fff;font-size:11.5px;line-height:18px}.tabs .nb.zero{background:#dedbd2;color:#686661}.inbF{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 4px}.inbF .on{background:#29292b;color:#ffe17c}.inbA{display:flex;gap:8px;margin-top:4px}.inbA .btn{margin-top:0;padding:13px 8px}.inbA .btn.ok{flex:0 0 34%;background:#f2f0ea;color:#26262a}.inbR{background:#f6f4ee;border-radius:12px;padding:9px 12px}.inbC .line{gap:7px}.inbC .nm{font-weight:700;font-size:16px}.inbC details p{margin:6px 0 0;font-size:13px}</style>');
+  const when = t => lsDay(t) + ' ' + lsTime(t), isRep = a => /^답장( 수정)?$/.test(a);
+  const memoDone = x => { const l = (x.log || []).filter(e => e.by !== 'member').pop(), rep = l ? isRep(l.act) : !!x.reply; return { rep, label: rep ? '답장 완료' : '확인 완료', who: l ? esc(l.byName || l.by) + ' · ' + when(l.at) : x.reply && x.replyAt ? when(x.replyAt) : '' }; };
+  T.memoWho = x => memoDone(x).who;
+  const memoHist = x => (x.log || []).length ? '<details><summary>처리 이력 ' + x.log.length + '건</summary>' + x.log.slice().reverse().map(e => '<p><span class=' + (isRep(e.act) ? 'done' : e.by === 'member' ? 'warn' : 'stage') + '>' + esc(e.act) + '</span> ' + when(e.at) + ' · ' + esc(e.byName || e.by) + (e.text ? ' · ' + esc(e.text) : '') + (e.before ? '<br><small>' + (e.by === 'member' ? '바꾸기 전 메모' : '바꾸기 전 답장') + ': ' + esc(e.before) + '</small>' : '') + '</p>').join('') + '</details>' : '';
+  const nameB = (cid, n) => { const i = T.cIdx[cid]; return '<button type=button class=nm onclick="go(1);openMember(' + i + ');tab(' + n + ')">' + esc(names[i] || '') + '</button>' + (INB.all ? '<small>' + esc(crew[own(i)] || '') + '</small>' : ''); };
+  const area = (key, val, ph) => '<textarea data-inb="' + esc(key) + '" aria-label="' + ph + '" placeholder="' + ph + '을 입력하세요" rows=2 maxlength=500>' + esc(INB.draft[key] !== undefined ? INB.draft[key] : val) + '</textarea>';
+  const mCard = x => {
+    const d = x.read ? memoDone(x) : null, w = !x.read || INB.edit[x._id], at = ' data-id="' + esc(x._id) + '" data-at="' + esc(x.at || '') + '" data-was="' + esc(x.replyAt || '') + '"';
+    return '<section class="box pad inbC" data-memo="' + esc(x._id) + '"><div class=line>' + nameB(x.clientId, 0) + '<small class=grow>' + md(x.date) + '</small>' + (d ? '<span class=' + (d.rep ? 'done' : 'stage') + '>' + d.label + '</span>' : '<span class=warn>' + (x.reply ? '메모 바뀜 · 다시 확인' : '미확인') + '</span>') + '</div>' +
+      (d && d.who ? '<small>' + d.who + '</small>' : '') + '<p>' + esc(x.text) + '</p>' + (x.reply && !(w && x.read) ? '<p class=inbR><small>보낸 답장' + (x.replyAt ? ' · ' + when(x.replyAt) : '') + '</small><br>' + esc(x.reply) + '</p>' : '') +
+      (w ? area(x._id, x.reply || '', '답장') + '<div class=inbA><button type=button class=btn' + at + ' onclick="memoReply(this)">' + (x.reply ? '답장 고쳐 보내기' : '답장 보내기') + '</button>' + (x.read ? '' : '<button type=button class="btn ok"' + at + ' onclick="memoOk(this)">확인</button>') + '</div>' : '') +
+      (x.read ? '<div class=line>' + '<button type=button class=mini data-id="' + esc(x._id) + '" onclick="memoEdit(this.dataset.id)">' + (w ? '닫기' : x.reply ? '답장 고치기' : '답장 쓰기') + '</button></div>' : '') + memoHist(x) + '</section>';
   };
+  const aCard = x => '<section class="box pad inbC" data-ask="' + esc(x.q.id) + '"><div class=line>' + nameB(x.st.clientId, 1) + '<small class=grow>' + md(x.st.date) + ' 수업' + (x.st.sub ? ' (대체 · 진행 ' + esc(x.st.teach) + ')' : '') + '</small>' + (x.q.answer ? '<span class=done>답변 완료</span>' : '<span class=warn>미확인</span>') + '</div><p><span class=' + (x.q.cat === '차감' ? 'warn' : 'stage') + '>' + (x.q.cat === '차감' ? '차감 문의' : '수업 문의') + '</span> ' + esc(x.q.text) + '</p><small>' + when(x.q.at) + '</small>' +
+    (x.q.answer ? '<p class=inbR><small>보낸 답변 · ' + esc(x.q.answer.by || '') + ' · ' + when(x.q.answer.at) + '</small><br>' + esc(x.q.answer.text) + '</p>' : area(x.q.id, '', '답변') + '<button type=button class=btn data-id="' + esc(x.lid) + '" data-q="' + esc(x.q.id) + '" onclick="askAnswer(this)">답변 보내기</button>') +
+    '<div class=line>' + bt('확인 기록 보기', "lessonView('" + x.lid + "')", 'mini') + '</div></section>';
+  T.inboxPage = () => {
+    if (INB.tab < 0) INB.tab = openA(INB.all).length || !openM(INB.all).length ? 0 : 1;
+    const ask = INB.tab === 0, L = ask ? T.inbAsks(INB.all) : T.inbMemos(INB.all), done = x => ask ? !!x.q.answer : !!x.read, op = L.filter(x => !done(x)), f = INB.f[INB.tab], rows = f === 1 ? op : f === 2 ? L.filter(done) : L;
+    const nb = n => '<span class="nb' + (n ? '' : ' zero') + '">' + n + '</span>', nc = ask ? T.lessonNewConf() : [];
+    return '<h1 class=line><span class=grow>메모·문의</span>' + (admin ? bt(INB.all ? '전체 강사' : '내 담당', 'inbScope()', 'mini') : '') + '</h1>' +
+      tabs(['문의' + nb(openA(INB.all).length), '메모' + nb(openM(INB.all).length)], INB.tab, 'inbTab') +
+      '<div class=inbF>' + [['전체', L.length], ['미확인', op.length], ['완료', L.length - op.length]].map(([l, n], k) => '<button type=button class="mini' + (f === k ? ' on' : '') + '" aria-pressed=' + (f === k) + ' onclick="inbFilter(' + k + ')">' + l + ' ' + n + '</button>').join('') + (!ask && f === 1 && op.length > 1 ? bt('모두 확인', 'memoOkAll()', 'mini') : '') + '</div>' +
+      (rows.slice(0, INB.n).map(ask ? aCard : mCard).join('') || box('<p class=muted>' + (f === 1 ? (ask ? '답변을 기다리는 문의가 없어요.' : '확인할 메모가 없어요.') : ask ? '문의가 없어요.' : '메모가 없어요.') + '</p>')) + (rows.length > INB.n ? bt('더 보기 (' + (rows.length - INB.n) + '건)', 'inbMore()', 'btn') : '') +
+      (nc.length ? '<h2>회원 수업 확인 ' + nc.length + '건 (참고)</h2>' + box(nc.map(lsCBox).join('') + bt('모두 읽음', 'lessonSeen()', 'mini')) : '');
+  };
+  window.inbTab = n => { INB.tab = n; INB.n = 30; draw(); };
+  window.inbFilter = k => { INB.f[INB.tab] = k; INB.n = 30; draw(); };
+  window.inbScope = () => { INB.all = INB.all ? 0 : 1; INB.n = 30; draw(); };
+  window.inbMore = () => { INB.n += 30; draw(); };
+  window.memoEdit = id => { if (INB.edit[id]) { delete INB.edit[id]; delete INB.draft[id]; } else INB.edit[id] = 1; draw(); };
+  document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.inb; if (k) INB.draft[k] = e.target.value; });   // 화면이 새로 그려져도 쓰던 답장 유지
+  const IERR = { CHANGED: '그 사이 메모나 답장이 바뀌었어요. 바뀐 내용을 보고 다시 눌러 주세요.', ANSWERED: '이미 답변한 문의예요.', NOT_FOUND: '찾을 수 없는 메모예요.', FORBIDDEN: '담당 회원만 처리할 수 있어요.', TOO_LONG: '500자까지 쓸 수 있어요.' };
+  async function inbSave(req, msg, key) {
+    if (INB.busy) return; INB.busy = true;
+    try { const r = await teamOp(req); if (key) { delete INB.draft[key]; delete INB.edit[key]; } await reload(); toast(typeof msg === 'function' ? msg(r) : msg); }
+    catch (e) { if (e.message !== 'BAD_PASS') { if (IERR[e.message]) await reload(); alert(IERR[e.message] || errMsg(e)); } }
+    finally { INB.busy = false; }
+  }
+  const taOf = b => b.closest('section').querySelector('textarea');
+  window.memoOk = b => inbSave({ op: 'tmemo', act: 'confirm', id: b.dataset.id, at: b.dataset.at }, '확인했어요', b.dataset.id);
+  window.memoReply = b => { const t = taOf(b), v = t.value.trim(); if (!v) return t.focus(); return inbSave({ op: 'tmemo', act: 'reply', id: b.dataset.id, at: b.dataset.at, was: b.dataset.was, text: v }, '답장을 보냈어요', b.dataset.id); };
+  window.memoOkAll = () => { const l = openM(INB.all).slice(0, 100); if (l.length && confirm('미확인 메모 ' + l.length + '건을 답장 없이 모두 확인할까요?')) return inbSave({ op: 'tmemo', act: 'confirm', items: l.map(x => ({ id: x._id, at: x.at || '' })) }, r => r.n + '건을 확인했어요' + (r.skipped ? ' · ' + r.skipped + '건은 바뀌어서 남겼어요' : '')); };
+  window.askAnswer = b => { const t = taOf(b), v = t.value.trim(); if (!v) return t.focus(); return inbSave({ op: 'tlesson', act: 'answer', id: b.dataset.id, qid: b.dataset.q, text: v }, '답변을 보냈어요', b.dataset.q); };
+  /* PC 등 다른 기기에서 처리한 것 반영: 메모·문의 탭은 20초(PC 와 같음), 홈은 60초마다 바뀐 것만 확인해요.
+     입력 중·팝업·다른 화면(작성 중일 수 있음)·앱을 내려 둔 동안은 확인하지 않아요 */
+  let inbAt = Date.now();
+  T.inbPoll = async () => {
+    if (!T.pass || !T.lastAll || document.hidden || T.busy || T.inflight || stack.length || (page !== 3 && page !== 0) || (sheet && sheet.open)) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) || Date.now() - inbAt < (page === 3 ? 19000 : 59000)) return;
+    inbAt = Date.now(); const v0 = JSON.stringify(T.vers), pg = page;
+    try {
+      const r = await fetchAll(); if (!r || JSON.stringify(T.vers) === v0) return;
+      apply(r[0], r[1]);
+      if (page === pg && !stack.length && !T.busy && !(sheet && sheet.open) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) draw();
+    } catch (e) { if (e.message === 'BAD_PASS') logout(true); }
+  };
+  setInterval(() => T.inbPoll(), 5000);
   window.lessonInbox = () => {
     const qs = T.lessonQs(), nc = T.lessonNewConf(), un = T.lessonUnconf();
     panel('수업 문의·회원 확인',

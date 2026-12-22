@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true, tmemo: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -50,6 +50,7 @@ function teamOp_(req, who) {
       case 'tpass': return passOp_(req, who);
       case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
+      case 'tmemo': return memoOp_(req, who);
       case 'tsched': return schedOp_(req, who);
     }
     throw new Error('BAD_OP');
@@ -1134,6 +1135,60 @@ function lessonPublish_(req, who) {   // act: 'publish' (발행·다시 알림) 
     if (inboxAdd_(tr[id].clientId, 'lesson', 'lesson~' + id + '~re~' + today_(), '📒 수업 내용을 확인해 주세요', nDate_(tr[id].date) + ' 수업일지를 확인해 주세요.', { v: 'lesson', id: id })) sent++;
   });
   return { ok: true, n: ops.length, sent: sent };
+}
+/* ── [12-22 진우님] 회원 메모(msgs): 확인 · 답장 ── PC·모바일이 같은 요청(tmemo)을 써요. 수업 문의(lessonacks)와는 따로예요.
+   처리 끝 = read(true): '확인'이나 '답장' 중 하나를 하면 미확인에서 빠져요. 회원이 메모를 고치면 read 가 풀려 다시 미확인이 돼요.
+   log [{ at, by, byName, act, memo?, text?, before? }] = 누가 언제 무엇(확인·답장·답장 수정·답장 삭제·회원 수정)을 했는지. 지우지 않고 쌓아요(최근 50개).
+   at·was = 화면이 보고 있던 메모·답장 시각. 그 사이 회원이 메모를 고쳤거나 다른 기기에서 답장했으면 CHANGED (못 본 내용을 확인 처리하지 않게).
+   수강권·차감·정산과는 관계없는 기록이에요. */
+const MEMO_ACTS_ = ['confirm', 'reply', 'replyDel'];
+function memoLog_(m, e) { return (Array.isArray(m && m.log) ? m.log : []).concat([e]).slice(-50); }
+function memoOp_(req, who) {
+  const act = String(req.act || ''); if (MEMO_ACTS_.indexOf(act) < 0) throw new Error('BAD_OP');
+  const items = act === 'confirm' && Array.isArray(req.items) ? req.items.slice(0, 100) : [{ id: req.id, at: req.at, was: req.was }], many = items.length > 1;
+  if (!items.length) throw new Error('BAD_REQ');
+  const text = String(req.text || '').replace(/\r/g, '').trim();
+  if (act === 'reply' && !text) throw new Error('BAD_REQ');
+  if (text.length > 500) throw new Error('TOO_LONG');
+  const byId = {}, owner = {}, now = new Date().toISOString(), ops = [];
+  crow_('msgs').forEach(function (m) { byId[m._id] = m; });
+  crow_('clients').forEach(function (c) { owner[c._id] = ownerOf_(c); });
+  var skipped = 0;
+  items.forEach(function (x) {
+    const id = String((x && x.id) || ''), m = byId[id];
+    if (!m || !(m.clientId in owner)) { if (many) { skipped++; return; } throw new Error('NOT_FOUND'); }
+    if (who.role !== 'admin' && owner[m.clientId] !== who.slot) throw new Error('FORBIDDEN');
+    const e = { at: now, by: who.slot, byName: staffRow_(who.slot).alias };
+    if (act === 'confirm' ? !!m.read : act === 'reply' ? !!m.read && String(m.reply || '') === text : !m.reply) return;   // 이미 된 일 (두 번 누름·다른 기기에서 먼저) → 기록을 또 남기지 않아요
+    if (String(x.at || '') !== String(m.at || '') || (act !== 'confirm' && String(x.was || '') !== String(m.replyAt || ''))) { if (many) { skipped++; return; } throw new Error('CHANGED'); }
+    if (act === 'confirm') { e.act = '확인'; e.memo = String(m.text || ''); ops.push({ op: 'patch', id: id, data: { read: true, log: memoLog_(m, e) } }); }
+    else if (act === 'reply') {
+      e.act = m.reply ? '답장 수정' : '답장'; e.memo = String(m.text || ''); e.text = text; if (m.reply) e.before = String(m.reply);
+      ops.push({ op: 'patch', id: id, data: { reply: text, replyAt: now, read: true, log: memoLog_(m, e) } });
+    } else { e.act = '답장 삭제'; e.before = String(m.reply); ops.push({ op: 'patch', id: id, data: { reply: null, replyAt: null, log: memoLog_(m, e) } }); }
+  });
+  if (ops.length) { applyOps_('msgs', ops); bumpCols_(['msgs']); }
+  return { ok: true, n: ops.length, skipped: skipped, at: now };
+}
+/* 회원이 메모를 고치거나 지울 때 (Code.gs daily · MemberApp.gs cond): 처리 이력을 이어서 남겨요. d = 새로 저장할 메모 문서 */
+function memoMemberEdit_(prev, d) {
+  if (!prev || !(prev.read || prev.reply || (prev.log && prev.log.length))) return d;   // 아직 아무도 처리하지 않은 메모는 예전 그대로
+  if (String(prev.text || '') === String(d.text || '')) { if (prev.log) d.log = prev.log; return d; }
+  d.log = memoLog_(prev, { at: d.at, by: 'member', byName: '회원', act: d.text ? '회원 수정' : '회원 삭제', before: String(prev.text || '') });
+  return d;
+}
+/* 예전 화면(저장된 옛 버전)이 batch 로 읽음·답장을 저장해도 처리자·시각이 남게 해요. 화면이 보낸 log 는 믿지 않아요 */
+function memoStamp_(ops, who) {
+  const mine = ops.filter(function (o) { return o && o.col === 'msgs' && o.op !== 'del' && o.data; }); if (!mine.length) return;
+  const ex = docsById_('msgs', mine.map(function (o) { return o.id; }));
+  mine.forEach(function (o) {
+    const m = ex[o.id] || {}, d = o.data, now = new Date().toISOString(), e = { at: now, by: who.slot, byName: staffRow_(who.slot).alias };
+    delete d.log; if (o.op === 'put' && m.log) d.log = m.log;
+    const re = d.reply === undefined ? null : String(d.reply || '');
+    if (re !== null && re !== String(m.reply || '')) { e.act = !re ? '답장 삭제' : m.reply ? '답장 수정' : '답장'; if (re) { e.text = re.slice(0, 500); e.memo = String(m.text || ''); } if (m.reply) e.before = String(m.reply); }
+    else if (d.read === true && !m.read) { e.act = '확인'; e.memo = String(m.text || ''); }
+    if (e.act) d.log = memoLog_(m, e);
+  });
 }
 function lessonAnswer_(req, who) {   // 담당 강사·대표가 문의에 답변 (확인 기록은 그대로)
   const id = String(req.id || ''), qid = String(req.qid || ''), text = String(req.text || '').trim().slice(0, 500);

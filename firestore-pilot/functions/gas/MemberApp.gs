@@ -268,9 +268,9 @@ function condSave_(c, req, today) {
     if (!prev || text !== String(prev.text || '')) {   // 메모가 그대로면 코치의 '읽음' 표시를 건드리지 않아요
       const d = { clientId: c._id, date: date, text: text, at: now, read: !text };
       if (hasReply) { d.reply = prev.reply; d.replyAt = prev.replyAt || ''; }
-      ops.push({ op: 'put', col: 'msgs', id: id, data: d });
+      ops.push({ op: 'put', col: 'msgs', id: id, data: memoEdit_(prev, d) });
     }
-  } else if (prev) ops.push({ op: 'del', col: 'msgs', id: id });
+  } else if (prev && (String(prev.text || '') || !(prev.log || []).length)) ops.push(memoErase_(prev, c._id, date, id));
   var items = [];
   if (req.none !== true) {
     if (!Array.isArray(req.items) || req.items.length < 1 || req.items.length > 12) throw new Error('BAD_VALUE');

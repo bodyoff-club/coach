@@ -52,7 +52,7 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(150);
   s = await R(pg, '#side'); T('1180: 사이드바 84px · 여백 줄어듦', s.w === 84 && (await R(pg, '#main')).l - s.r === 28, s.w);
   { const f = await R(pg, '#tabs [data-v=list]'), g = await glyph(); T('1180: 첫 메뉴 윗변 = 제목 글자 아랫변(±1)', Math.abs(f.t - g) <= 1, [f.t, g]); }
-  for (const hh of [700, 560]) { await pg.setViewportSize({ width: 1440, height: hh }); await pg.waitForTimeout(150);
+  for (const hh of [760, 700, 620, 591, 560]) { await pg.setViewportSize({ width: 1440, height: hh }); await pg.waitForTimeout(150);
     const cut = await pg.evaluate(() => { const t = document.getElementById('tabs'), sd = document.getElementById('side').getBoundingClientRect(); return { sc: t.scrollHeight > t.clientHeight + 1, out: [...t.querySelectorAll('[data-act=nav]')].some(b => b.getBoundingClientRect().bottom > sd.bottom) }; });
     T(`높이 ${hh}: 메뉴 안 잘림`, !cut.sc && !cut.out, cut); if (SHOT && hh === 700) await pg.screenshot({ path: SHOT + '/8-낮은-화면-700.png' }); }
   await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(150);
@@ -89,6 +89,8 @@ const R = (pg, sel) => pg.$eval(sel, e => { const b = e.getBoundingClientRect();
   await pg.setViewportSize({ width: 1600, height: 900 }); await pg.waitForTimeout(200);
   T('1600: 다시 사이드바 · 표 칸 전부 · ▾ 없음', (await R(pg, '#side')).w === 96 && await pg.$$eval('#listTbl thead th', t => t.every(x => getComputedStyle(x).display !== 'none')) && !(await pg.isVisible('#listTbl .xbtn')));
   // 알림
+  // 시험 데이터에 확인할 일이 없는 날도 있어서, 화면 메모리에만 미확인 메모 1건을 넣어요
+  await pg.evaluate(() => { const c = D.clients.find(x => x.owner === 'admin' && !x.heldAsLead); D.msgs.push({ _id: 'navtest', clientId: c._id, date: todayISO(), text: '시험 메모', at: new Date().toISOString(), read: false }); renderAll(); });
   await pg.click('#bellBtn'); await pg.waitForTimeout(150);
   const bi = await pg.$$eval('.bellpop .ckrow', b => b.map(x => x.dataset.v));
   T('알림 → 확인할 사항 목록', bi.length >= 1, bi);

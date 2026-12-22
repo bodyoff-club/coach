@@ -275,8 +275,8 @@ function capi(req) {
         if (text || hasReply) {
           const d = { clientId: c._id, date: date, text: text, at: new Date().toISOString(), read: !text };
           if (hasReply) { d.reply = prev.reply; d.replyAt = prev.replyAt || ''; }
-          ops.push({ op: 'put', col: 'msgs', id: id, data: d });
-        } else if (prev) ops.push({ op: 'del', col: 'msgs', id: id });
+          ops.push({ op: 'put', col: 'msgs', id: id, data: memoEdit_(prev, d) });
+        } else if (prev) ops.push(memoErase_(prev, c._id, date, id));
       }
       if (!ops.length) throw new Error('EMPTY');
       return batch_(ops);
@@ -314,6 +314,12 @@ function rowById_(col, id) {
     if (String(rows[i][0]) === id) { try { return JSON.parse(rows[i][1]) || null; } catch (e) { return null; } }
   }
   return null;
+}
+// [12-22] 회원이 메모를 고치거나 지워도 강사가 확인·답장한 이력은 남겨요 (TeamApp.gs 가 없으면 예전 그대로)
+function memoEdit_(prev, d) { return typeof memoMemberEdit_ === 'function' ? memoMemberEdit_(prev, d) : d; }
+function memoErase_(prev, cid, date, id) {
+  const d = memoEdit_(prev, { clientId: cid, date: date, text: '', at: new Date().toISOString(), read: true });
+  return d.log ? { op: 'put', col: 'msgs', id: id, data: d } : { op: 'del', col: 'msgs', id: id };
 }
 const REPLY_DAYS = 14;
 // 고객이 직접 알리는 통증 부위 (코치 화면의 부위 아이디와 같아요)
@@ -970,6 +976,7 @@ function batch_(ops, who) {
   lock.waitLock(25000);
   try {
     PROPS_ = null; MEMO_ = {}; MEMV_ = {}; MEMJ_ = {};   // 잠금 뒤에는 최신 버전으로 다시 확인해요
+    if (who && typeof memoStamp_ === 'function') memoStamp_(ops, who);   // [12-22] 메모 확인·답장의 처리자·시각 (TeamApp.gs)
     if (who) guardOps_(ops, who);     // 코치 화면 요청이면 담당 범위를 확인해요 (고객 화면 요청은 who 가 없어요)
     Object.keys(byCol).forEach(function (col) { try { crow_(col); } catch (e) { /* 미리 읽기 실패해도 저장은 해요 */ } applyOps_(col, byCol[col]); if (col === 'training') mirrorTraining_(byCol[col]); });
     return { ok: true, ver: bumpCols_(Object.keys(byCol)) };
