@@ -724,7 +724,8 @@ main.ds { container: dsmain / inline-size; }
 .sholp { margin-left: 8px; font-size: 12.5px; font-weight: 600; color: #b0306a; background: #fbe8f0; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
 .w.hol { background: #fbe8f0 !important; color: #8a2453 !important; } .shw { color: #8a2453; }
 .smc.today { background: #fffaea; } .smc.today .dn { background: var(--ds-butter); color: #232326; }
-.smc .smn { font-size: 13px; font-weight: 600; color: #5f5b53; } .smc .smn.z { color: #c8c5bd; font-weight: 400; }
+.smc .smn { font-size: 13px; font-weight: 600; color: #5f5b53; }
+.smc .sms { display: block; max-width: 100%; font-size: 12px; color: #7a766d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; } .smc .sms .ok { color: #2f7d5b; } .smc .sms .ms { color: #c76a12; } .smc .smn.z { color: #c8c5bd; font-weight: 400; }
 .smc .smo { font-size: 11.5px; color: #8a6a1e; background: #f5edd6; border-radius: 6px; padding: 1px 6px; }
 .smc.out { background: #fbfbf9; } .smc.out .dn, .smc.out .smn { opacity: .45; }
 .smc.off:not(.today) { background: repeating-linear-gradient(135deg, #f7f6f3, #f7f6f3 6px, #fff 6px, #fff 10px); }
@@ -3477,13 +3478,14 @@ function sGrid(cols, V, cw) {
 /* [12-22] 내 스케줄 월간: 달력 한 장, 날짜마다 수업 건수만. 누르면 그 주 시간표 (같은 데이터, 새로 읽지 않아요) */
 function sMonth(V) {
   const me = V.codes[0], all = sMonDays(), byD = {};
-  sAll().filter(b => all.includes(b.date) && V.codes.includes(b.coach) && sIsLesson(b)).forEach(b => { byD[b.date] = (byD[b.date] || 0) + 1; });
+  // [12-22] 진우님: 건수 + 완료·예정 (완료 = 수업일지 작성, 미작성 = 끝났는데 일지 없음, 예정 = 나머지). 셋을 더하면 '수업 N건' = 위 '이번 달 수업' 과 같은 기준
+  const st = {}; sAll().filter(b => all.includes(b.date) && V.codes.includes(b.coach) && sIsLesson(b)).forEach(b => { byD[b.date] = (byD[b.date] || 0) + 1; const s = st[b.date] = st[b.date] || { ok: 0, miss: 0 }; if (sLogged(b)) s.ok++; else if (sMiss(b, V.td, V.nm)) s.miss++; });
   const cpL = cpSched(V.codes);   // [12-22] 시합 (수업 건수와 따로)
   const cells = all.map(d => {
     const cps = COMP.on(cpL, d), n = byD[d] || 0, out = d.slice(0, 7) !== schedMon, off = sOff(me, d), isT = d === V.td, w = new Date(d + 'T00:00:00').getDay();
-    const tip = `${sRangeLabel(d)} · 수업 ${n}건${cps.length ? ' · 시합 ' + cps.length + '건: ' + cps.map(m => m.name + ' (' + sClient(m.clientId).name + ')').join(', ') : ''}${off ? ' · 휴무' : ''} — 눌러서 이 주 시간표`;
+    const tip = `${sRangeLabel(d)} · 수업 ${n}건${n ? ` (완료 ${st[d].ok} · 예정 ${n - st[d].ok - st[d].miss}${st[d].miss ? ' · 미작성 ' + st[d].miss : ''})` : ''}${cps.length ? ' · 시합 ' + cps.length + '건: ' + cps.map(m => m.name + ' (' + sClient(m.clientId).name + ')').join(', ') : ''}${off ? ' · 휴무' : ''} — 눌러서 이 주 시간표`;
     const hol = sHol(d);
-    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${hol ? ' hol' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip + (hol ? ' · ' + hol.n + ' (법정공휴일 · 참고용)' : ''))}" aria-label="${esc(tip + (hol ? ' · ' + hol.n : ''))}"><span class="smd"><span class="dn">${+d.slice(8, 10)}</span>${hol ? `<small class="shol">${esc(hol.n)}</small>` : ''}</span>${n ? `<b class="smn">수업 ${n}건</b>` : '<small class="smn z">—</small>'}${cps.length ? `<span class="smcp">${DSI.trophy}시합 ${cps.length}건</span>` : ''}${off ? '<small class="smo">휴무</small>' : ''}</button>`;
+    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${hol ? ' hol' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip + (hol ? ' · ' + hol.n + ' (법정공휴일 · 참고용)' : ''))}" aria-label="${esc(tip + (hol ? ' · ' + hol.n : ''))}"><span class="smd"><span class="dn">${+d.slice(8, 10)}</span>${hol ? `<small class="shol">${esc(hol.n)}</small>` : ''}</span>${n ? `<b class="smn">수업 ${n}건</b><small class="sms"><span class="ok">완료 ${st[d].ok}</span> · <span>예정 ${n - st[d].ok - st[d].miss}</span>${st[d].miss ? ` · <span class="ms">미작성 ${st[d].miss}</span>` : ''}</small>` : '<small class="smn z">—</small>'}${cps.length ? `<span class="smcp">${DSI.trophy}시합 ${cps.length}건</span>` : ''}${off ? '<small class="smo">휴무</small>' : ''}</button>`;
   }).join('');
   return `<div class="smon" role="grid" aria-label="월간 달력"><div class="smh">${'월화수목금토일'.split('').map((x, k) => `<span class="${k === 5 ? 'sat' : k === 6 ? 'sun' : ''}">${x}</span>`).join('')}</div><div class="smg" style="--r:${all.length / 7}">${cells}</div></div>`;
 }

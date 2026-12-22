@@ -40,7 +40,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(s.mon && !s.grid && s.seg === '주간,월간*' && s.lab === `${+ym.slice(0, 4)}년 ${+ym.slice(5, 7)}월`.replace(/^/, '') || s.lab === `${+env.td.slice(0, 4)}년 ${+env.td.slice(5, 7)}월`, '월간 = 달력 (' + s.lab + ')');
   await pc.evaluate(ym => { schedMon = ym; renderAll(); }, ym); await wait(300);
   const cell = await pc.evaluate(d => { const c = document.querySelector(`.smc[data-d="${d}"]`); return c && c.innerText.replace(/\s+/g, ' '); }, d);
-  ok(cell === `${+d.slice(8, 10)} 수업 3건`, '월간 날짜 칸 = 수업 건수만 (' + cell + ')');
+  ok(new RegExp('^' + (+d.slice(8, 10)) + ' 수업 3건 완료 \\d+ · 예정 \\d+').test(cell), '월간 날짜 칸 = 수업 건수 + 완료·예정 (12-22 진우님) (' + cell + ')');
   const tot = await pc.evaluate(() => sAll().filter(b => b.date.slice(0, 7) === schedMon && b.coach === 'admin' && !b.del && b.state !== '노쇼' && (b.type || '정규') !== '개인일정').length);
   s = await st(); ok(new RegExp(' 수업 ' + tot + '건').test(s.sum) && /(이번 달|\d+월) 수업/.test(s.sum), '월간 합계 = 그 달 전체 (' + s.sum + ' / ' + tot + ')');
   const tdc = await pc.evaluate(td => { const c = document.querySelector(`.smc[data-d="${td}"]`); return c && c.classList.contains('today') && getComputedStyle(c.querySelector('.dn')).backgroundColor; }, env.td);
