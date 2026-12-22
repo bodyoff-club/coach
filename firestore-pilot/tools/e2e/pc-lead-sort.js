@@ -26,7 +26,7 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   const names = () => pg.evaluate(() => [...document.querySelectorAll('#listTbl tbody tr.click td:first-child b')].map(b => b.textContent).filter(n => /^[가나다]상담$/.test(n)));
   const th = col => pg.click(`[data-act=leadSortTh][data-v=${col}]`).then(() => sleep(150));
   const heads = await pg.evaluate(() => [...document.querySelectorAll('#listTbl thead [data-act=leadSortTh]')].map(b => b.dataset.v).join());
-  T('머리글 6개 정렬 버튼(이름·구분·담당·최근 상담·다음 체험 예약·상담 기록)', heads === 'name,kind,owner,recent,next,count', heads);
+  T('머리글 5개 정렬 버튼(이름·구분·담당·최근 상담·다음 체험 예약), 상담 기록은 정렬 없음', heads === 'name,kind,owner,recent,next', heads);
   T('처음 = 이름 가나다 ▲', (await names()).join() === '가상담,나상담,다상담' && (await pg.textContent('th.sortth.on')).includes('▲'));
   await th('name'); T('  다시 누르면 역순 ▼', (await names()).join() === '다상담,나상담,가상담' && (await pg.textContent('th.sortth.on')).includes('▼'));
   await th('kind'); T('구분: 웰니스러버 먼저', (await names()).join() === '나상담,다상담,가상담');
@@ -36,8 +36,6 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   await th('recent'); T('  오래된 순', (await names()).join() === '다상담,가상담,나상담');
   await th('next'); T('다음 체험 예약: 가까운 순·없는 사람 끝', (await names()).join() === '다상담,가상담,나상담', await names());
   await th('next'); T('  먼 순·없는 사람 여전히 끝', (await names()).join() === '가상담,다상담,나상담', await names());
-  await th('count'); T('상담 기록: 많은 순', (await names()).join() === '나상담,다상담,가상담', await names());
-  await th('count'); T('  적은 순', (await names()).join() === '가상담,다상담,나상담');
   const cell = await pg.evaluate(() => { const tr = [...document.querySelectorAll('#listTbl tr.click')].find(x => x.textContent.includes('나상담')), td = tr.querySelector('td.lrecent'), dt = td.querySelector('.ldate'), sel = td.querySelector('select.lstsel'); const a = dt.getBoundingClientRect(), b = sel.getBoundingClientRect(); return { first: td.firstElementChild === dt, txt: dt.textContent, gap: Math.round(b.left - a.right), w: Math.round(b.width), oneLine: Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 4 }; });
   T('최근 상담 칸: 날짜 먼저 → 드롭다운, 한 줄', cell.first && /^\d{2}\/\d{2}$/.test(cell.txt) && cell.oneLine, cell);
   T('  드롭다운 좁게(≤120px)·날짜와 간격 8px 이상', cell.w <= 120 && cell.gap >= 8, cell);

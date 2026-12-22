@@ -4694,7 +4694,7 @@ function vLeadParts() {
     return row + more;
   }).join('');
   const tbl = rows.length === 0 ? (total ? `<div class="panel empty"><strong>조건에 맞는 상담 회원이 없어요</strong>${listQ ? `'${esc(listQ)}' 이름의 상담 회원이 없어요. ` : ''}검색어를 바꿔 보세요.</div>` : '<div class="panel empty"><strong>상담 회원이 없어요</strong>"+ 상담 추가"로 상담 기록을 남기면 여기에 보여요. 모바일에서 등록한 상담 회원도 같이 보여요.</div>') :
-    `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${leadTh('name', '이름')}${leadTh('kind', '구분')}${adm ? leadTh('owner', '담당') : ''}${leadTh('recent', '최근 상담')}${leadTh('next', '다음 체험 예약')}${leadTh('count', '상담 기록', 'num')}<th><span class="sr">관리</span></th></tr></thead><tbody>${trs}</tbody></table></div>`;
+    `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr>${leadTh('name', '이름')}${leadTh('kind', '구분')}${adm ? leadTh('owner', '담당') : ''}${leadTh('recent', '최근 상담')}${leadTh('next', '다음 체험 예약')}<th class="num">상담 기록</th><th><span class="sr">관리</span></th></tr></thead><tbody>${trs}</tbody></table></div>`;
   const bulk = oldDone.length ? `<div class="panel lbulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px"><span class="small">예전 단계 <b>'체험 PT 완료'</b>로 남아 있는 상담 회원 <b>${oldDone.length}명</b> (${oldDone.slice(0, 5).map(r => esc(r.name)).join(', ')}${oldDone.length > 5 ? ' 외' : ''})</span><span class="sp" style="flex:1"></span><button type="button" class="btn small primary" data-act="leadBulkHold" data-ids="${esc(oldDone.map(r => r.l._id).join(','))}"${leadBusy ? ' disabled' : ''}>모두 보류로 바꾸기</button></div>` : '';
   return { filtered: [], rows, total, sum, tbl: bulk + tbl };
 }
