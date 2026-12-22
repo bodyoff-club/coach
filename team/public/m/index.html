@@ -647,7 +647,7 @@ function saveShort(i){
 }
 let memberURL=TEAM.siteUrl
 function invitation(i){return '[바디오프짐] '+names[i]+' 회원님, 안녕하세요!\n\n아래 주소를 눌러 회원 앱을 열어 주세요.\n'+memberURL+'\n\n따로 받으신 회원번호와 비밀번호로 로그인해 주세요.\n기존 홈 화면 아이콘이 있다면 삭제하고, 위 주소를 홈 화면에 새로 추가해 주세요.\n\n로그인이 어려우시면 코치님께 말씀해 주세요.'}
-function sharing(i){return '<div id=sharePanel><b>회원 앱 안내문</b><textarea aria-label="회원 앱 안내문" id=invite rows=6 readonly>'+esc(invitation(i))+'</textarea><div class=pair>'+bt('안내문 복사','copyInvite(false)','mini hot')+bt('링크만 복사','copyInvite(true)')+'</div><small id=copyResult role=status></small></div>'}
+function sharing(i){return '<div id=sharePanel><b>회원 앱 안내문</b><textarea aria-label="회원 앱 안내문" id=invite rows=14 readonly>'+esc(invitation(i))+'</textarea><div class=pair>'+bt('안내문 복사','copyInvite(false)','mini hot')+bt('링크만 복사','copyInvite(true)')+'</div><small id=copyResult role=status></small></div>'}
 async function copyInvite(link){
 let a=$('#invite'),msg=$('#copyResult'),value=link?memberURL:a.value
 let ok=false
