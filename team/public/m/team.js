@@ -238,7 +238,7 @@
       a.p.sort((p, q) => q.d.localeCompare(p.d) || (p.state === '대기' ? -1 : 1));
       // 과제
       const logs = TL[cid] || [];
-      a.a = (TK[cid] || []).slice().sort((p, q) => (p.order || 0) - (q.order || 0)).map(t => {
+      a.a = (TK[cid] || []).slice().sort((p, q) => (p.order || 0) - (q.order || 0) || String(p.start).localeCompare(String(q.start))).map(t => {
         const log = {}; logs.filter(l => l.taskId === t._id).forEach(l => { log[l.date] = l.setsDone == null ? true : l.setsDone >= Math.max(1, Math.min(6, Math.round(+t.sets) || 1)); });
         return { _id: t._id, name: t.name || '', d: t.start || '', end: t.end || '', sets: t.sets || 1, reps: t.dose || '', days: (Array.isArray(t.days) && t.days.length ? t.days : [0, 1, 2, 3, 4, 5, 6]).map(jsDayToV).sort().join(''), note: String(t.how || '').split(' / ').join('\n'), feel: t.feel || '', stop: t.stop || '', video: t.video || '', log, raw: t };
       });
@@ -368,7 +368,7 @@
     } else if (z === 'a') {
       const old = prev && prev.raw || null, id = old ? prev._id : newId();
       const days = String(o.days || '').split('').map(vDayToJs).sort();
-      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.length }) });
+      ops.push({ op: 'put', col: 'tasks', id, data: Object.assign({}, old || {}, { clientId: cid, name: String(o.name || '').trim(), how: String(o.note || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '), feel: String(o.feel || '').trim().slice(0, 200), stop: String(o.stop || '').trim().slice(0, 200), video: String(o.video || '').trim(), days, start: o.d || T.today, end: o.end || '', sets: Math.max(1, Math.min(6, Math.round(+o.sets) || 1)), dose: String(o.reps || '').trim().slice(0, 60), order: old ? (old.order || 1) : data[u].a.reduce((n, x) => Math.max(n, +(x.raw && x.raw.order) || 0), 0) + 1 }) });
       delete ops[0].data._id;
       const xp = T.exPicked; T.exPicked = null;   // [12-21] 운동사전에서 불러온 운동 → 내 최근 사용 (같은 저장 요청, PC 와 같은 pref 문서)
       if (xp && T.slot) { const pf = T.exPref(); ops.push({ op: 'put', col: 'exercises', id: 'pref_' + T.slot, data: { pref: T.slot, fav: pf.fav.slice(0, 300), recent: [xp].concat(pf.recent.filter(x => x !== xp)).slice(0, 30) } }); }
@@ -1627,6 +1627,41 @@
       const id = a._id + '_' + d;
       save([a.log[d] ? { op: 'del', col: 'tlogs', id } : { op: 'put', col: 'tlogs', id, data: { clientId: cid, taskId: a._id, date: d, setsDone: Math.max(1, Math.min(6, Math.round(+a.sets) || 1)), done: true, by: 'coach', at: nowIso() } }], a.log[d] ? '체크를 해제했어요' : '체크했어요');
     };
+    /* [12-22 진우님] 등록된 과제 순서 편집 (PC 와 같은 order 번호만 바꿔요 → 회원앱도 같은 순서). 저장을 눌러야 반영 */
+    let ord = null, ordDrag = null;
+    const in1 = W.init; W.init = i => { ord = null; in1(i); };   // 다른 회원을 열면 편집 중이던 순서는 버려요
+    if (!document.getElementById('teamOrd')) document.head.insertAdjacentHTML('beforeend', '<style id=teamOrd>.ordBtns{display:flex;gap:6px;flex:none}.ordR{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid #eeece6;background:#fff}.ordBox>small{display:block;margin-bottom:10px}.ordR .grow{min-width:0}.ordR b,.ordR small{display:block;overflow-wrap:anywhere}.ordR .mini{min-width:44px;min-height:44px;flex:none}.ordR .mini:disabled{opacity:.3}.ordH{flex:none;padding:13px 10px 13px 2px;line-height:0;color:#a8a59c;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}.ordH svg{width:12px;height:18px}.ordH circle{fill:currentColor;stroke:none}.ordR.drag{background:#fff6cf;border-radius:12px;box-shadow:0 3px 12px #0002}</style>');
+    const ordOn = () => ord && ord.cid === cidOf(u) && m.a.length > 1;
+    const ordList = () => ord.ids.map(id => m.a.find(x => x._id === id)).filter(Boolean).concat(m.a.filter(x => !ord.ids.includes(x._id)));
+    T.ordBar = () => m.a.length < 2 ? '' : ordOn() ? '<span class=ordBtns>' + bt('취소', 'TEAM.ordEnd()') + bt('순서 저장', 'TEAM.ordSave()', 'mini hot') + '</span>' : '<span class=ordBtns>' + bt('순서 편집', 'TEAM.ordStart()') + plus('a', '과제 추가') + '</span>';
+    T.ordStart = () => { ord = { cid: cidOf(u), ids: m.a.map(x => x._id) }; draw(); };
+    T.ordEnd = () => { ord = null; draw(); };
+    T.ordMove = (id, n) => { const ids = ordList().map(x => x._id), i = ids.indexOf(id); if (i < 0 || !ids[i + n]) return; [ids[i], ids[i + n]] = [ids[i + n], ids[i]]; ord.ids = ids; draw(); };
+    T.ordSave = () => {
+      const ops = ordList().map((x, i) => x.raw.order === i + 1 ? null : { op: 'patch', col: 'tasks', id: x._id, data: { order: i + 1 } }).filter(Boolean);
+      ord = null; if (!ops.length) return draw();
+      return save(ops, '과제 순서를 저장했어요');
+    };
+    T.ordRows = () => !ordOn() ? '' : '<section class="box pad ordBox"><small>왼쪽 손잡이를 끌거나 화살표로 순서를 바꾼 뒤 저장하세요. 회원앱에도 같은 순서로 보여요.</small><div>' + ordList().map((x, i, a) => '<div class=ordR data-id="' + esc(x._id) + '"><span class=ordH aria-hidden=true><svg width=12 height=18 viewBox="0 0 12 18" fill=currentColor><circle cx=3 cy=3 r=1.6 /><circle cx=9 cy=3 r=1.6 /><circle cx=3 cy=9 r=1.6 /><circle cx=9 cy=9 r=1.6 /><circle cx=3 cy=15 r=1.6 /><circle cx=9 cy=15 r=1.6 /></svg></span><div class=grow><b><span class=ordN>' + (i + 1) + '</span>. ' + esc(x.name) + '</b><small>' + (x.end && x.end < D ? '종료 · ' : '') + x.sets + '세트' + (x.reps ? ' · ' + esc(x.reps) : '') + '</small></div>' +
+      [[-1, '↑', '위로', i > 0], [1, '↓', '아래로', i < a.length - 1]].map(([n, s, l, on]) => '<button type=button class=mini aria-label="' + esc(x.name) + ' ' + l + '"' + (on ? '' : ' disabled') + ' onclick="TEAM.ordMove(this.closest(\'.ordR\').dataset.id,' + n + ')">' + s + '</button>').join('') + '</div>').join('') + '</div></section>';
+    document.addEventListener('pointerdown', e => {
+      const h = e.target.closest && e.target.closest('.ordH'); if (!h || !ord) return;
+      e.preventDefault(); ordDrag = { row: h.closest('.ordR'), id: e.pointerId }; ordDrag.row.classList.add('drag'); T.busy++;   // 끄는 동안 자동 새로고침으로 다시 그리지 않게
+    });
+    document.addEventListener('pointermove', e => {   // 끄는 줄은 그대로 두고 옆 줄을 옮겨요 (터치가 끊기지 않게)
+      if (!ordDrag || e.pointerId !== ordDrag.id) return;
+      const r = ordDrag.row, mid = x => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; };
+      let p; while ((p = r.previousElementSibling) && e.clientY < mid(p)) r.after(p);
+      while ((p = r.nextElementSibling) && e.clientY > mid(p)) r.before(p);
+      [...r.parentNode.querySelectorAll('.ordN')].forEach((x, i) => { x.textContent = i + 1; });
+    });
+    const ordDrop = e => {
+      if (!ordDrag || e.pointerId !== ordDrag.id) return;
+      const box = ordDrag.row.parentNode; ordDrag = null; T.busy--;
+      if (ord && box) ord.ids = [...box.querySelectorAll('.ordR')].map(x => x.dataset.id);
+      draw();
+    };
+    document.addEventListener('pointerup', ordDrop); document.addEventListener('pointercancel', ordDrop);
     W.action = (j, n) => {
       const a = m.a[j]; if (!a || !a._id) return;
       if (n === 1) return save([{ op: 'patch', col: 'tasks', id: a._id, data: { end: add(a.end && a.end > D ? a.end : D, 14) } }], '2주 연장했어요');
