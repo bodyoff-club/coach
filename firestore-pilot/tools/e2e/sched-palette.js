@@ -69,7 +69,10 @@ const CHIP = { reg: '#666666', svc: '#487c6b', try: '#7d64a6' };
   const done = await look(env.ids.admin0), miss = await pc.evaluate(() => { const e = document.querySelector('.sc.miss'); return e && { sh: getComputedStyle(e).boxShadow, dot: !!e.querySelector('.slg.miss') }; });
   ok(done && /slg ok|ok/.test(await pc.evaluate(id => document.querySelector(`.sc[data-id="${id}"]`).innerHTML, env.ids.admin0)), '일지 완료 = 작은 ✓ 표시');
   ok(miss && miss.dot && miss.sh === 'none', '일지 미작성 = 작은 주황 점만 (카드 테두리 강조 없음)');
-  await go('all', 'day'); if (SHOT) await pc.screenshot({ path: SHOT + '/pc-2-전체-일간.png' });
+  await go('all', 'day');
+  const own = await pc.evaluate(() => { const e = document.querySelector('.sc.t-own'); return e && getComputedStyle(e).backgroundColor; });
+  ok(own === 'rgb(241, 241, 239)', '개인일정 카드 = 연회색 (강사 색 안 씀) ' + own);
+  if (SHOT) await pc.screenshot({ path: SHOT + '/pc-2-전체-일간.png' });
   await go('mine'); if (SHOT) await pc.screenshot({ path: SHOT + '/pc-1-내스케줄-주간.png' });
   await go('all', 'week'); if (SHOT) await pc.screenshot({ path: SHOT + '/pc-3-전체-주간.png' });
   // 선택(편집 중) = 노란 테두리
