@@ -20,6 +20,7 @@ const leadHistSort_ = new Function(gas.match(/function leadHistSort_[\s\S]*?\n}\
   const page = async (w = 1440) => { const pg = await br.newPage({ viewport: { width: w, height: 1000 } }); pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept()); return pg; };
   const login = async (pg, pw) => { await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]'); await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); await sleep(1500); };
   const idle = pg => pg.waitForFunction(() => !leadBusy, null, { timeout: 20000 }).then(() => sleep(400));
+  const unpass = async () => { if (await pg.evaluate(() => typeof PF !== 'undefined' && !!PF)) { await pg.click('[data-act=pfCancel]'); await pg.click('[data-act=back]'); await sleep(200); } };   // [12-22] 전환 뒤 열리는 수강권 등록 양식은 닫고 목록으로
   const pg = await page(); await login(pg, 'adminPW1');
   await pg.click('.slottabs [data-v=all]'); await pg.click('.modetabs [data-v=lead]'); await sleep(150);
   const td = await pg.evaluate(() => todayISO()), fut = await pg.evaluate(() => addDays(todayISO(), 3)), far = await pg.evaluate(() => addDays(todayISO(), 400));
@@ -58,7 +59,7 @@ const leadHistSort_ = new Function(gas.match(/function leadHistSort_[\s\S]*?\n}\
   T('  보류 저장 → 2건·최근 = 보류(미래 체험 예정보다 위)', Lb.history.length === 2 && await pg.evaluate(id => leadHist(PX.leads.find(l => l._id === id))[0].stage, L._id) === '보류' && Lb.history[0].stage === '보류', Lb.history);
   T('  목록 최근 상담 = 보류', (await pg.textContent('#listTbl tr.click:has-text("전화상담")')).includes('보류'));
   // 4) 보류 → 수강 회원 전환 (기존 버튼 그대로)
-  await pg.click(`[data-act=leadConv][data-id="${L._id}"]`); await sleep(150); await pg.click('[data-act=leadConvGo]'); await idle(pg);
+  await pg.click(`[data-act=leadConv][data-id="${L._id}"]`); await sleep(150); await pg.click('[data-act=leadConvGo]'); await idle(pg); await unpass();
   const cv = await pg.evaluate(id => { const l = PX.leads.find(x => x._id === id), c = l && D.clients.find(x => x._id === l.clientId); return { cid: l && l.clientId, owner: c && c.owner, mode: listMode }; }, L._id);
   T('보류 상담 회원 → 수강 회원 전환(담당 step1)·수강 회원 목록으로', cv.cid && cv.owner === 'step1' && cv.mode === 'member', cv);
   // 5) 예전 단계 기록 (서버 데이터 그대로): 화면에 그대로 보이고, 다시 기록하면 기본 선택만 가까운 단계

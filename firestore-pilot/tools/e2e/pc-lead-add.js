@@ -50,8 +50,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   T('전환 양식: 담당 강사 기본 = 상담 담당', await pg.evaluate(() => document.querySelector('.lform h3').textContent === '상담새로 · 수강 회원 전환' && document.querySelector('[data-lf=owner]').value === 'step1'));
   if (SHOT) await pg.screenshot({ path: SHOT + '/3-전환.png' });
   await pg.click('[data-act=leadConvGo]'); await idle(pg);
-  const cv = await pg.evaluate(id => { const l = PX.leads.find(x => x._id === id), c = l && D.clients.find(x => x._id === l.clientId); return { cid: l && l.clientId, owner: c && c.owner, lead: c && c.leadId, mode: listMode, inList: document.querySelector('#listTbl').textContent.includes('상담새로') }; }, L1._id);
-  T('전환 → 회원 생성(담당 step1·상담 연결)·수강 회원 목록으로', cv.cid && cv.owner === 'step1' && cv.lead === L1._id && cv.mode === 'member' && cv.inList, cv);
+  // [12-22] 전환 뒤에는 그 회원 수강권 등록 양식이 바로 열려요(pc-pass-link.js). 여기서는 취소하고 목록을 봐요
+  const cv = await pg.evaluate(id => { const l = PX.leads.find(x => x._id === id), c = l && D.clients.find(x => x._id === l.clientId); return { cid: l && l.clientId, owner: c && c.owner, lead: c && c.leadId, mode: listMode, pf: !!(PF && PF.cid === l.clientId && PF.kind === 'add') }; }, L1._id);
+  T('전환 → 회원 생성(담당 step1·상담 연결)·수강권 등록 양식', cv.cid && cv.owner === 'step1' && cv.lead === L1._id && cv.mode === 'member' && cv.pf, cv);
+  await pg.click('[data-act=pfCancel]'); await pg.click('[data-act=back]'); await sleep(200);
   T('  상담 회원 목록에서 빠짐', await pg.evaluate(n0 => +document.querySelectorAll('.modetabs b')[1].textContent === n0, n0));
   // 5) 같은 이름 확인
   const dupName = await pg.evaluate(() => D.clients.find(c => !c.heldAsLead && c.owner === 'admin').name);
@@ -64,6 +66,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   T('같은 이름: 확인 창 취소 → 전환 안 됨·양식 유지', await pg.evaluate(id => !PX.leads.find(l => l._id === id).clientId && !!LF, L2._id));
   dlg = 'accept'; await pg.click('[data-act=leadConvGo]'); await idle(pg);
   T('  확인 → 새 회원으로 전환', await pg.evaluate(id => !!PX.leads.find(l => l._id === id).clientId, L2._id));
+  if (await pg.evaluate(() => !!PF)) { await pg.click('[data-act=pfCancel]'); await pg.click('[data-act=back]'); await sleep(200); }
   // 6) 성별 남/여 버튼 (회원 추가)
   await pg.click('.modetabs [data-v=member]'); await pg.click('[data-act=toggleAdd].big'); await sleep(150);
   T('회원 추가: 성별 드롭다운 없음·남/여 버튼(기본 남)', await pg.evaluate(() => !document.querySelector('[data-d="newC.sex"]') && [...document.querySelectorAll('.segpick [role=radio]')].map(b => b.textContent + b.getAttribute('aria-checked')).join() === '남true,여false'));
