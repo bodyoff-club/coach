@@ -598,7 +598,7 @@
       return txt + ' · ' + rows.length + '회' + (i >= 0 ? ' 중 ' + (i + 1) + '회차' : '') + ' · ' + md(rows[0].d) + '~' + md(rows[rows.length - 1].d);
     };
     T.wdOf = wdOf;
-    T.isPast = (d, t) => { const n = new Date(); return d < D || (d === D && toMin(t) < n.getHours() * 60 + n.getMinutes()); };
+    T.isPast = (d, t) => { const k = new Date(Date.now() + 9 * 3600e3), kd = k.toISOString().slice(0, 10); return d < kd || (d === kd && toMin(t) < k.getUTCHours() * 60 + k.getUTCMinutes()); };   // [12-22] 한국 시간(KST) 기준 (서버와 같게)
     T.pastAsk = (n, what) => confirm('지난 시간대 일정이에요' + (n > 1 ? ' (' + n + '회)' : '') + '.\n' + what + '\n\n이력에 \'지난 시간 등록\'과 처리자·시각이 남아요. 수강권 차감·급여는 예전처럼 수업일지 기준이고, 정산 마감된 달은 저장되지 않아요.\n\n그대로 ' + (what.startsWith('변경') ? '바꿀까요' : '등록할까요') + '?');
     const nbReq = () => {
       const N = T.nb, type = N.type, who = {}, p = people[N.i];
@@ -1261,7 +1261,7 @@
       const hit = same.find(x => x.coach === c && m < toMin(x.time) + Number(x.len) && e > toMin(x.time));
       if (hit) return { lv: 'block', msg: '다른 일정과 겹쳐요 (' + hit.time + '–' + clock(toMin(hit.time) + Number(hit.len)) + ')' };
       if (m < T.hs(d) || e > T.he(d)) return { lv: 'warn', msg: '운영 시간 밖이에요' };
-      if (d < D || (d === D && m < svNowMin())) return { lv: 'warn', msg: '지난 시간대예요 (이력에 남아요)' };
+      if (T.isPast(d, clock(m))) return { lv: 'warn', msg: '지난 시간대예요 (이력에 남아요)' };
       return { lv: '', msg: '' };
     };
     const svHaptic = () => {
