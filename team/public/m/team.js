@@ -2757,7 +2757,7 @@
     const byId = (i, id) => listOf(i).find(p => p._id === id);
     const planOf = i => (T.passPlan || {})[cidOf(i)] || { next: {}, alert: null, miss: {} };
     const pname = p => 'PT ' + p.regular + '회' + (p.service ? ' + 서비스 ' + p.service + '회' : '');
-    const period = p => p.mode === 'after' && !p.start ? '기존 수강권 소진 후 시작 · 이용기간 ' + p.days + '일' : (p.start > D ? md(p.start) + ' 시작 · ' : '') + p.start + ' ~ ' + p.end;
+    const period = p => p.mode === 'after' && !p.start ? '소진 후 자동 시작 · 이용기간 ' + p.days + '일' : (p.start > D ? md(p.start) + ' 시작 · ' : '') + p.start + ' ~ ' + p.end;
     const q = s => "'" + s + "'";
     W.passOn = (i, date = D) => date === D ? liveOf(i)[0] : listOf(i).find(p => p.start && p.start <= date && date <= p.end && (!p.stop || date <= p.stop.date));
     W.lastPass = i => liveOf(i)[0] || upOf(i)[0] || listOf(i).slice().sort((a, b) => String(a.end).localeCompare(String(b.end))).at(-1);
@@ -2972,7 +2972,7 @@
     /* [12-18] 잘못 입력한 수강권 삭제 (대표만, 서버도 대표만). 사유 필수 → 차감된 수업이 있으면 건수·내역을 보여 주고 한 번 더 눌러야 지워요 */
     W.passDel = (i, id, srv) => {
       const p = (passes.get(i) || []).find(x => x._id === id); if (!p || !admin) return;
-      const pname = x => 'PT ' + x.regular + '회' + (x.service ? ' + 서비스 ' + x.service + '회' : ''), period = x => x.start ? x.start + ' ~ ' + x.end : '기존 수강권 소진 후 시작 · 이용기간 ' + x.days + '일';
+      const pname = x => 'PT ' + x.regular + '회' + (x.service ? ' + 서비스 ' + x.service + '회' : ''), period = x => x.start ? x.start + ' ~ ' + x.end : '소진 후 자동 시작 · 이용기간 ' + x.days + '일';
       const ls = srv ? srv.lessons : [], locked = srv && (srv.error === 'PAY_LOCKED' || srv.error === 'HAS_LESSONS_BLOCKED');
       const warn = locked ? '<p class="passAlert warn">급여 정산이 확정·지급·마감된 달(' + esc(srv.months.join(', ')) + ')의 수업이 연결돼 있어 삭제할 수 없어요. 급여 정산에서 확정을 취소한 뒤 다시 시도해 주세요.</p>'
         : srv && srv.error === 'HAS_LESSONS_BLOCKED' ? '<p class="passAlert warn">차감된 수업이 있는 수강권은 삭제하지 않도록 설정돼 있어요 (' + ls.length + '건).</p>'

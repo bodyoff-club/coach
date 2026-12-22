@@ -2392,7 +2392,7 @@ const pState = p => (p.usage && p.usage.state) || (p.stop ? '중단' : '');
 const pStart = p => (p.usage && p.usage.aStart) || (p.startMode === 'after' ? '' : p.start);
 const pEnd = p => (p.usage && p.usage.aEnd) || (p.startMode === 'after' ? '' : p.end);
 const pName = p => 'PT ' + p.regular + '회' + (+p.service ? ' + 서비스 ' + p.service + '회' : '');
-const pPeriod = p => p.startMode === 'after' && !pStart(p) ? '기존 수강권 소진 후 시작 · 이용기간 ' + p.days + '일' : pStart(p) + ' ~ ' + pEnd(p);
+const pPeriod = p => p.startMode === 'after' && !pStart(p) ? '소진 후 자동 시작 · 이용기간 ' + p.days + '일' : pStart(p) + ' ~ ' + pEnd(p);
 // [12-21] 이용기간 일수 (시작일·만료일 포함, 홀딩 연장 반영된 만료일 그대로)
 const pDays = p => { const a = pStart(p), b = pEnd(p); return a && b && b >= a ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1 : 0; };
 const pPeriodD = p => pPeriod(p) + (pDays(p) ? ' · ' + pDays(p) + '일' : '');
