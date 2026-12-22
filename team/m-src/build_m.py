@@ -72,8 +72,10 @@ js = sub1("<p>내 스케줄 · 7일간 · 08:00–22:00<br>", "<p>내 스케줄 
 js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코치 전원 · 7일 · '+TEAM.hoursLabel()+'</p>", js)
 # [12-18 진우님] 회원관리 목록 제목: 위 담당 코치 칸에 이미 '대표 직속 21명'이 있으니 아래는 '회원 21명' (어느 강사를 골라도 같게)
 js = sub1("(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명'", "(admin?'회원 ':'내 회원 ')+base.length+'명'", js)
-# [12-21 진우님] 메모 탭 = 담당 강사 메모함: 맨 위에 수업 문의(수업일지와 연결)·회원 수업 확인 알림
-js = sub1("page===3?'<h1>회원 메모</h1>'+", "page===3?'<h1>회원 메모</h1>'+TEAM.memoLessons()+", js)
+# [12-22 진우님] 메모·문의 탭: 문의(수업일지와 연결)와 메모를 따로, 미확인 배지 (team.js T.inboxPage)
+js = sub1("page===3?'<h1>회원 메모</h1>'+Object.keys(msgs).filter(i=>own(i)===me()).sort((a,b)=>!!answers[a]-!!answers[b]).map(memo).join(''):", "page===3?TEAM.inboxPage():", js)
+js = sub1("['홈','회원','수업기록','메모','스케줄'][n]+'</button>'", "['홈','회원','수업기록','메모·문의','스케줄'][n]+(n===3?TEAM.inbBadge():'')+'</button>'", js)
+js = sub1("<span class=grow>답장할 메모</span>", "<span class=grow>확인할 메모</span>", js)
 # [12-21 진우님] 상담 진행 단계 = '체험 PT 예정'·'보류' 2가지. 예전 '상담 중'·'체험 PT 완료' 기록은 그대로 보여 주고, 다시 기록할 땐 가까운 단계를 골라 둬요
 js = sub1("let stages=['상담 중','체험 PT 예정','체험 PT 완료','보류']", "let stages=['체험 PT 예정','보류'],stageNow=s=>({'상담 중':'체험 PT 예정','체험 PT 완료':'보류'})[s]||s", js)
 js = sub1("p.history.push({date:add(D,-4),stage:stages[0],", "p.history.push({date:add(D,-4),stage:'상담 중',", js)

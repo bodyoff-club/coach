@@ -289,6 +289,7 @@ body.hasnav .side { display: flex; }
 body.hasnav { padding-left: calc(max(var(--sideGap), env(safe-area-inset-left, 0px)) + var(--sideW) + var(--navGap)); padding-right: var(--navGap); padding-top: var(--padT); padding-bottom: var(--padB); }
 @media (min-width: 1024px) and (max-height: 760px) { #tabs button { padding: 8px 2px 7px; gap: 4px; } #tabs button svg { width: 23px; height: 23px; } }
 @media (min-width: 1024px) and (max-height: 620px) { .side { padding: 10px 0 8px; } .slogo { width: 52px; height: 52px; } .slogo img { height: 29px; } #tabs button { padding: 6px 2px 5px; font-size: 12px; } #tabs button svg { width: 21px; height: 21px; } }
+@media (min-width: 1024px) and (max-height: 590px) { .slogo { width: 44px; height: 44px; } .slogo img { height: 25px; } #tabs button { padding: 4px 2px 3px; gap: 2px; font-size: 11.5px; } #tabs button svg { width: 19px; height: 19px; } }
 @media (min-width: 1024px) and (max-width: 1279px) { :root { --sideW: 84px; --navGap: 28px; --padT: 24px; --padB: 32px; } #tabs { padding: 0 7px; } #tabs button { font-size: 12.5px; } }
 @media (max-width: 1023px) {
   body.hasnav { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-top: 16px; padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
@@ -555,6 +556,23 @@ main.ds { --accent: #212124; --accent-ink: #ffffff; --accent-soft: #fff6d5; --li
 /* 화면 너비 */
 @container dsmain (max-width: 1239px) { .ds .listq #listQ { width: 220px; } .vsep { display: none; } }
 main.ds { container: dsmain / inline-size; }
+/* [12-22] 메모·문의 (vInbox · memoCard): 문의/메모 탭, 미확인 배지, 카드 목록 */
+.nbd { position: absolute; top: 4px; right: calc(50% - 27px); min-width: 19px; height: 19px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #e0463a; color: #fff; font-weight: 700; font-size: 11.5px; line-height: 19px; font-style: normal; text-align: center; }
+#tabs button { position: relative; }
+@media (max-width: 1023px) { #tabs .navx .nbd { position: static; margin-left: auto; } }
+.inbtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.inbtabs .nb { display: inline-block; min-width: 19px; box-sizing: border-box; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: #e0463a; color: #fff; font-size: 12px; line-height: 19px; text-align: center; }
+.inbtabs .nb.zero { background: var(--ds-soft2); color: #77736b; }
+.inbtool { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; } .inbtool .sp { flex: 1; } .inbtool .n { margin-left: 2px; }
+.inblist { display: grid; gap: 12px; max-width: 900px; }
+.ds .inblist .panel { margin: 0; }
+.mcard .mh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .mcard .mh .sp { flex: 1; }
+.mcard .mh .nm { all: unset; cursor: pointer; font-weight: 700; font-size: 16px; } .mcard .mh .nm:hover { text-decoration: underline; } .mcard .mh .nm:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
+.mcard .tx { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; line-height: 1.6; }
+.mcard .rp { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--soft); line-height: 1.55; }
+.mcard textarea { width: 100%; box-sizing: border-box; margin-top: 10px; }
+.mcard .ma { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.mcard details { margin-top: 8px; } .mcard details p { margin: 5px 0 0; overflow-wrap: anywhere; }
 @container dsmain (max-width: 899px) { .ltop { grid-template-columns: minmax(0, 1fr); } .ckcard { padding: 2px 16px; } }
 @media (max-width: 760px) {
   .dsh h2 { font-size: 24px; } .dsh { gap: 10px 12px; }
@@ -3046,7 +3064,7 @@ const val = (v, tone) => v === null || v === undefined ? '<span class="muted">-<
 
 /* ───────── 화면 상태 ───────── */
 let view = 'list', selId = null, dtab = 'train', showAdd = false, editName = false, confirmDel = false, painSheet = null, bodyView = 'front', histRegion = null, painDelKey = null;
-const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
+const drafts = { tr: null, newC: { sex: '남', type: '선수' }, cond: null, snap: null, ex: {}, rx: [], th: null, as: {}, rep: {}, repFor: null, edit: {}, ns: {}, task: null, reply: {}, ans: {}, libPart: '전체', libKind: '전체', vid: { url: '' } };
 let asMode = 'list', asEditId = null, repSel = null, editInfo = false, listType = '', listQ = '', listSort = 'risk', listMode = 'member', leadOpenId = null, listStat = '', listChk = '', listExp = new Set();   // 고객 목록: 구분 필터 · 이름 검색 · 정렬 (화면 메모리에서만 걸러요, 서버 요청 없음)
 let listDate = todayISO(), noteSheet = null, weekStart = mondayOf(todayISO()), taskEditId = null, confirmTask = null, showSend = false;
 const WEBAPP = true; let SITE_URL = '';   // 앱스크립트 웹앱으로 빌드할 때만 true
@@ -3979,13 +3997,14 @@ function schedAction(a, t) {
   return false;
 }
 /* ───────── 렌더 ───────── */
-const VIEWS = [['list', '회원관리'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '정산'], ['app', '회원앱'], ['lib', '운동사전'], ['set', '설정']];   // [12-21] 메뉴 이름만 바꿈(급여 정산→정산, 운동 라이브러리→운동사전). 내부 값(list·pay·lib…)은 그대로
+const VIEWS = [['list', '회원관리'], ['pass', '수강권'], ['sched', '스케줄'], ['pay', '정산'], ['inbox', '메모·문의'], ['app', '회원앱'], ['lib', '운동사전'], ['set', '설정']];   // [12-21] 메뉴 이름만 바꿈(급여 정산→정산, 운동 라이브러리→운동사전). 내부 값(list·pay·lib…)은 그대로
 const NAV_MAIN = ['list', 'pass', 'sched', 'pay'];   // 1024 미만 아래쪽 내비에 바로 보이는 4개, 나머지(회원앱·운동사전·설정)는 '더보기'
 const NAVI = {
   list: '<path d="M16 19.5v-1.2a3.8 3.8 0 0 0-3.8-3.8H6.8A3.8 3.8 0 0 0 3 18.3v1.2"/><circle cx="9.5" cy="7.8" r="3.6"/><path d="M21 19.5v-1.2a3.8 3.8 0 0 0-2.8-3.6M15.6 4.4a3.6 3.6 0 0 1 0 6.9"/>',
   pass: '<path d="M3.5 8.5V6.8A1.8 1.8 0 0 1 5.3 5h13.4a1.8 1.8 0 0 1 1.8 1.8v1.7a2.6 2.6 0 0 0 0 5.2v1.7a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8v-1.7a2.6 2.6 0 0 0 0-5.2z"/><path d="M14.5 5.5v2M14.5 11v2M14.5 16.5v1"/>',
   sched: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.6"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.3h2M11 17.3h2"/>',
   pay: '<path d="M4 7.5h14.5A1.5 1.5 0 0 1 20 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 7.5 15.5 4.2a1 1 0 0 1 1.3 1V7.5"/><path d="M15 13.8h2.5"/>',
+  inbox: '<path d="M20.5 11.2a7.7 7.7 0 0 1-8 7.4 8.6 8.6 0 0 1-3.3-.6L4 19.8l1.5-4.1a7 7 0 0 1-1.5-4.5 7.7 7.7 0 0 1 8-7.4 7.7 7.7 0 0 1 8.5 7.4z"/><path d="M8.6 9.8h7M8.6 13h4.4"/>',
   app: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M10.6 17.8h2.8"/>',
   lib: '<rect x="5" y="6.5" width="3" height="11" rx="1.2"/><rect x="16" y="6.5" width="3" height="11" rx="1.2"/><path d="M2.8 9.8v4.4M21.2 9.8v4.4M8 12h8"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
@@ -4001,11 +4020,12 @@ function renderAll() {
   document.body.classList.toggle('hasnav', !EMBED && authState === 'ok' && !MUSTPASS);   // [12-21] 사이드바·아래쪽 내비는 로그인 뒤에만
   if (authState !== 'ok') { $('tabs').innerHTML = ''; $('syncState').textContent = ''; bellOpen = false; bellRender(); $('main').innerHTML = vLogin(); const pw = $('pw'); if (pw && authState === 'login') pw.focus(); return; }
   if (MUSTPASS && !EMBED) { $('tabs').innerHTML = ''; $('main').innerHTML = vForcePass(); return; }   // [12-18] 대표가 정한 임시 비밀번호 → 새 비밀번호부터
-  if ((view === 'pass' || view === 'sched' || view === 'app' || view === 'pay') && TEAMX.off) view = 'list';
-  { const vs = VIEWS.filter(v => ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay') || (!TEAMX.off && ME))), on = view === 'detail' ? 'list' : view;
-    const b = v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${on === v[0]}" title="${v[1]}">${navIco(v[0])}<span>${v[1]}</span></button>`;
+  if ((view === 'pass' || view === 'sched' || view === 'app' || view === 'pay' || view === 'inbox') && TEAMX.off) view = 'list';
+  { const vs = VIEWS.filter(v => ((v[0] !== 'pass' && v[0] !== 'sched' && v[0] !== 'app' && v[0] !== 'pay' && v[0] !== 'inbox') || (!TEAMX.off && ME))), on = view === 'detail' ? 'list' : view;
+    const ib = vs.some(v => v[0] === 'inbox') ? inbOpenN() : 0, bd = ib ? `<i class="nbd" aria-label="미확인 ${ib}건">${ib > 99 ? '99+' : ib}</i>` : '';   // [12-22] 내 담당 미확인 메모 + 답변 전 문의
+    const b = v => `<button role="tab" data-act="nav" data-v="${v[0]}" aria-selected="${on === v[0]}" title="${v[1]}">${navIco(v[0])}<span>${v[1]}</span>${v[0] === 'inbox' ? bd : ''}</button>`;
     const xs = vs.filter(v => !NAV_MAIN.includes(v[0]));   // 사이드바에선 그냥 이어서, 아래쪽 내비에선 '더보기' 안
-    $('tabs').innerHTML = vs.filter(v => NAV_MAIN.includes(v[0])).map(b).join('') + `<div class="navx" id="navx">${xs.map(b).join('')}</div>` + (xs.length ? `<button type="button" class="navmore" data-act="navMore" aria-expanded="${navMore}" aria-controls="navx" aria-current="${xs.some(v => v[0] === on)}">${navIco('more')}<span>더보기</span></button>` : '');
+    $('tabs').innerHTML = vs.filter(v => NAV_MAIN.includes(v[0])).map(b).join('') + `<div class="navx" id="navx">${xs.map(b).join('')}</div>` + (xs.length ? `<button type="button" class="navmore" data-act="navMore" aria-expanded="${navMore}" aria-controls="navx" aria-current="${xs.some(v => v[0] === on)}">${navIco('more')}<span>더보기</span>${bd}</button>` : '');
     document.body.classList.toggle('navmore', navMore); }
   bellRender();
   const s = $('syncState');
@@ -4014,7 +4034,7 @@ function renderAll() {
   if (!COLS.every(c => loaded[c]) && !timedOut) html = '<div class="empty"><strong>불러오는 중이에요</strong>잠시만 기다려 주세요.</div>';
   else if (EMBED) html = view === 'detail' && cur() ? vEmbed() : '<div class="empty"><strong>회원을 찾을 수 없어요</strong>담당 회원이 아니거나 삭제된 회원이에요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
-  else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
+  else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : view === 'inbox' ? vInbox() : vList(); }
   const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ' || ae.id === 'libQ' || ae.id === 'tlQ' || ae.id === 'phQ' || ae.id === 'phPickQ' || ae.id === 'salesPin') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
   const ds = !EMBED && authState === 'ok' && (DS_VIEWS.includes(view) || DS_ALL);   // [12-21] 디자인 v2 공통 스타일: 모든 PC 탭(DS_ALL). 페이지별 배치 개선은 DS_VIEWS 로 따로
   $('main').classList.toggle('ds', ds);
@@ -4135,6 +4155,7 @@ const DSI = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>',
   pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h4.2l2.2-5.5 4.2 11 2.4-5.5h6"/></svg>',
   task: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg>',
+  memo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.2a7.7 7.7 0 0 1-8 7.4 8.6 8.6 0 0 1-3.3-.6L4 19.8l1.5-4.1a7 7 0 0 1-1.5-4.5 7.7 7.7 0 0 1 8-7.4 7.7 7.7 0 0 1 8.5 7.4z"/><path d="M8.6 9.8h7M8.6 13h4.4"/></svg>',
   lesson: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M9 13h6M9 16.5h4"/></svg>',
   alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17.2v.1"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8.5 20.5h7"/></svg>',
@@ -4180,6 +4201,7 @@ function listChecks(filtered, vis) {
   const lw = TEAMX.off ? [] : lsWaiting().filter(x => visIds.has(x.clientId));
   const lq = lw.filter(x => x.inquiry === '문의 접수'), lu = lw.filter(x => x.confirm !== '확인 완료'), lc = TEAMX.off ? [] : lsNewConfirms().filter(x => visIds.has(x.clientId));
   const cname = id => { const cl = D.clients.find(y => y._id === id); return cl ? cl.name : ''; };
+  const mo = TEAMX.off ? [] : D.msgs.filter(m => visIds.has(m.clientId) && m.text && !m.read).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   // [12-21] 통증 확인 필요 = 확인 안 한 새 통증 신고가 있거나, 지금 통증이 주의 기준(설정 탭) 이상인 회원
   const pains = filtered.map(r => Object.assign({ n: spNew(r.c._id).length }, r)).filter(x => x.n || x.s.maxPain >= TH.vasHigh)
     .sort((a, b) => b.s.maxPain - a.s.maxPain || koCmp(a.c.name, b.c.name));
@@ -4194,6 +4216,8 @@ function listChecks(filtered, vis) {
       body: () => danger.map(r => ckb('open', r.c._id, `<b>${esc(r.c.name)}</b> ${r.s.maxPain >= TH.vasHigh ? `${esc(RLABEL(r.s.top.regionId))} 통증 ${r.s.maxPain}` : r.s.latest ? `피로 ${r.s.latest.fatigue}` : ''}`, 'danger')).join('') },
     { k: 'lsq', ic: 'lesson', tone: 'red', label: '수업 문의 답변 필요', n: lq.length, u: '건',
       body: () => lq.map(x => { const q = (x.inquiries || []).filter(y => !y.answer).pop(); return ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} · ${x.debitQ ? '차감 문의' : '수업 문의'}${x.sub ? ' · 대체 수업(진행 ' + esc(x.teach) + ')' : ''}${q ? ' · ' + esc(String(q.text).slice(0, 40)) : ''}`, 'danger'); }).join('') },
+    { k: 'memo', ic: 'memo', tone: 'red', label: '회원 메모 확인 필요', n: mo.length, u: '건',   // [12-22] 확인·답장 전 메모 (수업 문의와 따로)
+      body: () => mo.slice(0, 30).map(m => ckb('memoGo', m._id, `<b>${esc(cname(m.clientId))}</b> ${md(m.date)} · ${esc(String(m.text).slice(0, 40))}`, 'danger')).join('') },
     { k: 'lsc', ic: 'lesson', tone: 'gray', label: '회원 수업 확인 알림', n: lc.length, u: '건', soft: 1,
       body: () => lc.map(x => ckb('lsGo', x.id, `<b>${esc(cname(x.clientId))}</b> ${md(x.date)} 수업${x.sub ? '(대체 · 진행 ' + esc(x.teach) + ')' : ''} · ${lsDay(x.confirmAt)} 확인${x.confirms && x.confirms.length > 1 ? ' (재확인)' : ''}`)).join('') + '<button type="button" class="btn small" data-act="lsSeen">모두 읽음</button>' },
     { k: 'lsu', ic: 'lesson', tone: 'gray', label: '회원 미확인 수업 (참고)', n: lu.length, u: '건', ref: 1, soft: 1,
@@ -4603,7 +4627,7 @@ function lineSVG(rows) {
 }
 // 고객이 과제 링크에서 남긴 메모 (웹앱에서만 들어와요)
 const msgsOf = cid => D.msgs.filter(m => m.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-const msgUnread = cid => msgsOf(cid).filter(m => !m.read).length;
+const msgUnread = cid => msgsOf(cid).filter(m => m.text && !m.read).length;
 // 고객이 과제 링크에서 직접 알린 통증 (코치가 확인한 뒤 '통증 기록에 반영'해야 평가·추이에 들어가요)
 const spOf = cid => D.selfpain.filter(x => x.clientId === cid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 const spNew = cid => spOf(cid).filter(x => !x.seen && !x.none && (x.items || []).length);
@@ -4633,18 +4657,70 @@ function spPanel(c) {
   return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">고객이 알린 통증</h3>${un ? `<span class="chip warn">새 통증 ${un}</span>` : ''}</div>
     ${all.map(row).join('')}<p class="muted small" style="margin:8px 0 0">고객이 직접 적은 값이에요. 코치가 확인해 반영하기 전에는 평가·통증 추이에 들어가지 않아요. 높은 강도나 이틀 이상 이어지면 통증 부위를 직접 확인해 주세요.</p></div>`;
 }
+/* ───────── 메모·문의 (12-22 진우님) ─────────
+   문의 = 수업일지에 연결된 수업·차감 문의(TEAMX.ls, tlesson answer) / 메모 = 회원이 컨디션과 함께 남긴 메모(D.msgs, tmemo). 서로 다른 데이터라 탭도 따로예요.
+   미확인 = 문의는 답변 전, 메모는 read 가 아닌 것(확인도 답장도 안 함, 또는 회원이 메모를 고침). 모바일 team.js inbox 와 같은 기준·같은 서버 값이에요.
+   배지는 내 담당 회원 기준(PC·모바일 같은 숫자), 대표는 '전체 강사'로 바꿔 볼 수 있어요. 이미 받은 데이터만 써요(조회 요청 없음). */
+const INB = { tab: '', f: { ask: 'open', memo: 'open' }, all: false, n: 30, edit: new Set(), busy: false };
+const inbCl = cid => { const c = D.clients.find(x => x._id === cid); return c && !c.heldAsLead ? c : null; };
+const inbIn = (cid, all) => { const c = inbCl(cid); return !!c && (all || ownerCode(c) === (ME && ME.slot)); };
+const inbMemos = all => D.msgs.filter(m => m.text && inbIn(m.clientId, all)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at || '').localeCompare(String(a.at || '')));
+const inbAsks = all => { const out = []; Object.keys(TEAMX.ls).forEach(id => { const st = TEAMX.ls[id]; if ((st.inquiries || []).length && inbIn(st.clientId, all)) st.inquiries.forEach(q => out.push({ lid: id, st, q })); }); return out.sort((a, b) => String(b.q.at).localeCompare(String(a.q.at))); };
+const inbOpenN = () => TEAMX.off || !ME ? 0 : inbMemos().filter(m => !m.read).length + inbAsks().filter(x => !x.q.answer).length;
+function inbEnter() { INB.n = 30; INB.edit.clear(); INB.f = { ask: 'open', memo: 'open' }; INB.tab = inbAsks(INB.all).some(x => !x.q.answer) || !inbMemos(INB.all).some(m => !m.read) ? 'ask' : 'memo'; }
+// 마지막 처리: 확인만 했는지, 답장을 보냈는지 (이 기능 전에 처리한 메모는 처리자 기록이 없어요)
+function memoDone(m) {
+  const l = (m.log || []).filter(x => x.by !== 'member').pop(), rep = l ? /^답장( 수정)?$/.test(l.act) : !!m.reply;
+  return { rep, label: rep ? '답장 완료' : '확인 완료', who: l ? `${esc(l.byName || l.by)} · ${lsDay(l.at)}` : m.reply && m.replyAt ? lsDay(m.replyAt) : '' };
+}
+const memoHist = m => (m.log || []).length ? `<details class="small"><summary class="muted">처리 이력 ${m.log.length}건</summary>${m.log.slice().reverse().map(x => `<p>${chip(/^답장( 수정)?$/.test(x.act) ? 'ok' : x.by === 'member' ? 'warn' : 'none', esc(x.act))} ${lsDay(x.at)} · ${esc(x.byName || x.by)}${x.text ? ` · ${esc(x.text)}` : ''}${x.before ? `<br><span class="muted">${x.by === 'member' ? '바꾸기 전 메모' : '바꾸기 전 답장'}: ${esc(x.before)}</span>` : ''}</p>`).join('')}</details>` : '';
+function memoCard(m, inbox) {
+  const c = inbCl(m.clientId) || {}, d = m.read ? memoDone(m) : null, dis = canWrite && !INB.busy ? '' : ' disabled', key = ` data-id="${esc(m._id)}" data-at="${esc(m.at || '')}" data-was="${esc(m.replyAt || '')}"`;
+  const write = m.text && (!m.read || INB.edit.has(m._id)), draft = drafts.reply[m._id] !== undefined ? drafts.reply[m._id] : (m.reply || '');
+  const st = !m.text ? '<span class="muted small">회원이 메모를 지웠어요</span>' : d ? `${chip(d.rep ? 'ok' : 'none', d.label)}${d.who ? `<span class="muted small">${d.who}</span>` : ''}` : chip('warn', m.reply ? '메모가 바뀌었어요 · 다시 확인' : '미확인');
+  return `<div class="${inbox ? 'panel' : 'lib-i'} mcard" style="${inbox ? '' : 'display:block'}" data-memo="${esc(m._id)}"><div class="mh">${inbox ? `<button type="button" class="nm" data-act="memoOpen" data-id="${esc(m.clientId)}">${esc(c.name || '')}</button>${INB.all ? `<span class="muted small">${esc(staffName(ownerCode(c)))}</span>` : ''}` : ''}<span class="${inbox ? 'muted small' : ''}">${inbox ? md(m.date) : `<b>${md(m.date)}</b>`}</span><span class="sp"></span>${st}</div>
+    ${m.text ? `<div class="tx">${esc(m.text)}</div>` : ''}${m.reply && !(write && m.read) ? `<div class="rp"><span class="muted small">보낸 답장${m.replyAt ? ' · ' + lsDay(m.replyAt) : ''}</span><br>${esc(m.reply)}</div>` : ''}
+    ${write ? `<div class="in"><textarea data-d="reply.${esc(m._id)}" maxlength="500" rows="2" aria-label="${esc(c.name || '')} 회원에게 답장" placeholder="답장을 쓰면 회원앱에 보여요">${esc(draft)}</textarea></div>` : ''}
+    <div class="ma">${write ? `<button type="button" class="btn small primary" data-act="memoReply"${key}${dis}>${m.reply ? '답장 고쳐 보내기' : '답장 보내기'}</button>` : ''}${m.text && !m.read ? `<button type="button" class="btn small" data-act="memoOk"${key}${dis} title="답장 없이 확인만 해요. 처리자와 시각이 남아요">확인</button>` : ''}${m.text && m.read ? `<button type="button" class="btn small" data-act="memoEdit" data-id="${esc(m._id)}">${write ? '닫기' : m.reply ? '답장 고치기' : '답장 쓰기'}</button>` : ''}${m.reply && (write || !m.text) ? `<button type="button" class="btn small" data-act="memoReplyDel"${key}${dis}>답장 지우기</button>` : ''}</div>${memoHist(m)}</div>`;
+}
+function askCard({ lid, st, q }) {
+  const c = inbCl(st.clientId) || {}, dis = canWrite && !INB.busy ? '' : ' disabled';
+  return `<div class="panel mcard" data-ask="${esc(q.id)}"><div class="mh"><button type="button" class="nm" data-act="memoOpen" data-t="train" data-id="${esc(st.clientId)}">${esc(c.name || '')}</button>${INB.all ? `<span class="muted small">${esc(staffName(ownerCode(c)))}</span>` : ''}<span class="muted small">${md(st.date)} 수업${st.sub ? ' · 대체(진행 ' + esc(st.teach) + ')' : ''}</span>${chip(q.cat === '차감' ? 'danger' : 'none', q.cat === '차감' ? '차감 문의' : '수업 문의')}<span class="sp"></span>${q.answer ? `${chip('ok', '답변 완료')}<span class="muted small">${esc(q.answer.by || '')} · ${lsDay(q.answer.at)}</span>` : chip('warn', '미확인')}</div>
+    <div class="tx">${esc(q.text)}</div><div class="muted small">${lsDay(q.at)} 문의</div>${q.answer ? `<div class="rp"><span class="muted small">보낸 답변</span><br>${esc(q.answer.text)}</div>` : `<div class="in"><textarea data-d="ans.${esc(q.id)}" maxlength="500" rows="2" aria-label="${esc(c.name || '')} 회원 문의 답변" placeholder="답변을 쓰면 회원앱 수업 기록에 보여요">${esc(drafts.ans[q.id] || '')}</textarea></div>`}
+    <div class="ma">${q.answer ? '' : `<button type="button" class="btn small primary" data-act="askAns" data-id="${esc(lid)}" data-q="${esc(q.id)}"${dis}>답변 보내기</button>`}<button type="button" class="btn small" data-act="lsGo" data-id="${esc(lid)}">수업일지 보기</button></div></div>`;
+}
+function vInbox() {
+  if (!INB.tab) inbEnter();
+  const A = inbAsks(INB.all), M = inbMemos(INB.all), ask = INB.tab === 'ask', done = x => ask ? !!x.q.answer : !!x.read;
+  const L = ask ? A : M, f = INB.f[INB.tab], open = L.filter(x => !done(x)), rows = f === 'open' ? open : f === 'done' ? L.filter(done) : L;
+  const nb = n => `<span class="nb${n ? '' : ' zero'}">${n}</span>`, aN = A.filter(x => !x.q.answer).length, mN = M.filter(m => !m.read).length;
+  const tab = (k, l, n) => `<button type="button" role="tab" data-act="inbTab" data-v="${k}" aria-selected="${INB.tab === k}" aria-label="${l}, 미확인 ${n}건">${l}${nb(n)}</button>`;
+  const flt = [['all', '전체', L.length], ['open', '미확인', open.length], ['done', '완료', L.length - open.length]].map(([k, l, n]) => `<button type="button" class="btn small${f === k ? ' primary' : ''}" data-act="inbF" data-v="${k}" aria-pressed="${f === k}">${l} <span class="n">${n}</span></button>`).join('');
+  const scope = isAdminView() ? `<div class="inbtabs dtabs" style="margin:0" role="group" aria-label="담당 범위"><button type="button" data-act="inbScope" data-v="" aria-selected="${!INB.all}">내 담당</button><button type="button" data-act="inbScope" data-v="1" aria-selected="${INB.all}">전체 강사</button></div>` : '';
+  const bulk = !ask && f === 'open' && open.length > 1 ? `<button type="button" class="btn small" data-act="memoOkAll"${canWrite && !INB.busy ? '' : ' disabled'}>${open.length > 100 ? '최근 100건' : open.length + '건'} 모두 확인</button>` : '';
+  const empty = f === 'open' ? (ask ? '답변을 기다리는 문의가 없어요' : '확인할 메모가 없어요') : ask ? '문의가 없어요' : '메모가 없어요';
+  return `<div class="dsh"><h2>메모·문의</h2><span class="sp"></span>${scope}</div>
+    <div class="dtabs inbtabs" role="tablist" aria-label="문의와 메모">${tab('ask', '문의', aN)}${tab('memo', '메모', mN)}</div>
+    <div class="inbtool">${flt}<span class="sp"></span>${bulk}</div>
+    <p class="muted small" style="margin:0 0 12px">${ask ? '회원이 수업일지를 보고 남긴 수업·차감 문의예요. 답변을 보내면 완료로 바뀌어요.' : '회원이 컨디션과 함께 남긴 메모예요. 확인하거나 답장하면 완료로 바뀌고, 회원이 메모를 고치면 다시 미확인이 돼요.'}</p>
+    <div class="inblist">${rows.slice(0, INB.n).map(x => ask ? askCard(x) : memoCard(x, true)).join('') || `<div class="panel empty"><strong>${empty}</strong></div>`}</div>${rows.length > INB.n ? `<div style="margin-top:12px"><button type="button" class="btn" data-act="inbMore">더 보기 (${rows.length - INB.n}건)</button></div>` : ''}`;
+}
+// 메모 확인·답장, 문의 답변 저장. 화면이 보여 준 내용(at·was)과 서버가 다르면 저장하지 않고 최신 내용을 보여 줘요
+const INB_ERR = { CHANGED: '그 사이 메모나 답장이 바뀌었어요. 바뀐 내용을 보고 다시 눌러 주세요.', ANSWERED: '이미 답변한 문의예요.', NOT_FOUND: '찾을 수 없는 메모예요. 최신 내용으로 다시 불러왔어요.', FORBIDDEN: '담당 회원만 처리할 수 있어요.', TOO_LONG: '500자까지 쓸 수 있어요.' };
+async function inbSave(req, msg) {
+  if (INB.busy) return null;
+  INB.busy = true; writing++; writeSeq++; let r = null;
+  try { r = await rpc(req); if (!takeSync()) await teamFull(); toast(typeof msg === 'function' ? msg(r) : msg); }
+  catch (e) { if (e.message === 'BAD_PASS') { doLogout('비밀번호가 바뀌었어요. 다시 입력해 주세요.'); return null; } toast(INB_ERR[e.message] || werr(e)); await teamFull(); r = null; }
+  finally { writing--; INB.busy = false; }
+  renderAll(); return r;
+}
+const memoOkAll = list => inbSave({ op: 'tmemo', act: 'confirm', items: list.slice(0, 100).map(m => ({ id: m._id, at: m.at || '' })) }, r => r.skipped ? `${r.n}건을 확인했어요. ${r.skipped}건은 그 사이 바뀌어서 남겨 두었어요` : `${r.n}건을 확인했어요`);
 function msgPanel(c) {
-  const ms = msgsOf(c._id).slice(0, 10), un = msgUnread(c._id);
-  if (!ms.length) return WEBAPP ? '<div class="panel"><h3>고객 메모</h3><p class="muted">회원이 회원앱에서 남긴 메모가 여기에 모여요. 답변을 쓰면 회원앱에 보여요.</p></div>' : '';
-  const row = m => {
-    const draft = drafts.reply[m._id] !== undefined ? drafts.reply[m._id] : (m.reply || '');
-    const has = !!m.reply;
-    return `<div class="lib-i" style="display:block"><div style="display:flex;gap:8px;align-items:flex-start"><div class="t" style="flex:1"><b>${md(m.date)}</b> ${m.text ? (m.read ? '<span class="muted small">확인함</span>' : '<span class="chip warn">새 메모</span>') : '<span class="muted small">고객이 메모를 지웠어요</span>'}${m.text ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(m.text)}</div>` : ''}</div>${m.read ? '' : `<button class="btn small" data-act="msgRead" data-id="${esc(m._id)}"${canWrite ? '' : ' disabled'}>확인함</button>`}</div>
-      <div class="in" style="margin-top:8px"><label class="small muted">${has ? '보낸 답변 (고칠 수 있어요)' : '답변 쓰기'}<textarea data-d="reply.${esc(m._id)}" maxlength="500" rows="2" style="width:100%;margin-top:4px" placeholder="회원앱에 보여요. 예: 무릎이 뻐근하면 오늘은 스텝다운은 쉬고 브릿지만 해 주세요">${esc(draft)}</textarea></label>
-      <div class="bar" style="margin:6px 0 0"><button class="btn small primary" data-act="msgReply" data-id="${esc(m._id)}"${canWrite ? '' : ' disabled'}>${has ? '답변 수정' : '답변 보내기'}</button>${has && m.replyAt ? `<span class="muted small">${md(localDay(m.replyAt))}에 보냄</span>` : ''}${has ? `<button class="btn small" data-act="msgReplyDel" data-id="${esc(m._id)}"${canWrite ? '' : ' disabled'}>답변 지우기</button>` : ''}</div></div></div>`;
-  };
-  return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">고객 메모</h3>${un ? `<span class="chip warn">새 메모 ${un}</span>` : ''}<span class="grow"></span>${un ? `<button class="btn small" data-act="msgReadAll"${canWrite ? '' : ' disabled'}>모두 확인함</button>` : ''}</div>
-    ${ms.map(row).join('')}</div>`;
+  const ms = msgsOf(c._id).filter(m => m.text || m.reply).slice(0, 10), un = msgUnread(c._id);
+  if (!ms.length) return WEBAPP ? '<div class="panel"><h3>회원 메모</h3><p class="muted">회원이 회원앱에서 남긴 메모가 여기에 모여요. 답장을 쓰면 회원앱에 보여요.</p></div>' : '';
+  return `<div class="panel"><div class="bar" style="margin:0 0 8px"><h3 style="margin:0">회원 메모</h3>${un ? `<span class="chip warn">미확인 ${un}</span>` : ''}<span class="grow"></span>${un > 1 ? `<button class="btn small" data-act="msgReadAll"${canWrite && !INB.busy ? '' : ' disabled'}>모두 확인</button>` : ''}</div>
+    ${ms.map(m => memoCard(m)).join('')}</div>`;
 }
 function tCond(c, s) {
   const d = condDraft();
@@ -6765,7 +6841,7 @@ document.addEventListener('click', async e => {
       case 'noticeAll': NX.all = !NX.all; NX.more = 100; if (NX.all) { NX.list = null; await noticeListLoad(); } renderAll(); break;
       case 'salesOpen': { const pin = ($('salesPin') || {}).value || ''; if (!pin) { toast('대표 비밀번호를 입력해 주세요'); break; } try { await salesLoad(pin); } catch (e2) { toast(e2.message === 'BAD_PASS' || e2.message === 'FORBIDDEN' ? '비밀번호를 확인해 주세요' : werr(e2)); } renderAll(); break; }
       case 'salesLock': salesKey = ''; SALES = null; renderAll(); break;
-      case 'nav': if (t.dataset.v !== view) { salesKey = ''; SALES = null; if (t.dataset.v === 'pass') { PH.tab = 'pass'; PH.pick = false; } if (t.dataset.v === 'pay') PAYX.tab = 'pay'; }   // 정산은 늘 급여 정산부터   // [12-21] 매출현황은 다시 열 때 대표 비밀번호 다시
+      case 'nav': if (t.dataset.v !== view) { salesKey = ''; SALES = null; if (t.dataset.v === 'pass') { PH.tab = 'pass'; PH.pick = false; } if (t.dataset.v === 'pay') PAYX.tab = 'pay'; if (t.dataset.v === 'inbox') inbEnter(); }   // 정산은 늘 급여 정산부터   // [12-21] 매출현황은 다시 열 때 대표 비밀번호 다시
         view = t.dataset.v; selId = null; confirmDel = false; navMore = false; bellOpen = false; renderAll(); window.scrollTo(0, 0); break;
       case 'navMore': navMore = !navMore; bellOpen = false; renderAll(); break;   // [12-21] 아래쪽 내비 '더보기'
       case 'bell': bellOpen = !bellOpen; navMore = false; bellRender(); break;
@@ -6878,22 +6954,28 @@ document.addEventListener('click', async e => {
         await batch([{ op: 'patch', col: 'selfpain', id, data: { seen: true, imported: true } }]);
         toast(n ? '통증 기록에 반영했어요' + (skip ? ` (같은 날 코치 기록 ${skip}건은 그대로 뒀어요)` : '') : '같은 날 코치 기록이 있어 그대로 뒀어요'); renderAll(); break;
       }
-      case 'msgRead': { await batch([{ op: 'patch', col: 'msgs', id, data: { read: true } }]); renderAll(); break; }
-      case 'msgReply': {
-        const m = D.msgs.find(x => x._id === id); if (!m) break;
-        const text = String(drafts.reply[id] !== undefined ? drafts.reply[id] : (m.reply || '')).trim();
-        if (!text) { toast('답변을 입력해 주세요'); break; }
-        if (text.length > 500) { toast('답변은 500자까지 쓸 수 있어요'); break; }
-        await batch([{ op: 'patch', col: 'msgs', id, data: { reply: text, replyAt: new Date().toISOString(), read: true } }]);
-        delete drafts.reply[id]; toast('답변을 저장했어요. 회원앱에 보여요'); renderAll(); break;
+      case 'inbTab': INB.tab = t.dataset.v; INB.n = 30; renderAll(); break;
+      case 'inbF': INB.f[INB.tab] = t.dataset.v; INB.n = 30; renderAll(); break;
+      case 'inbScope': INB.all = !!t.dataset.v; INB.n = 30; renderAll(); break;
+      case 'inbMore': INB.n += 30; renderAll(); break;
+      case 'memoGo': { const m = D.msgs.find(x => x._id === id); view = 'inbox'; selId = null; INB.n = 30; INB.tab = 'memo'; INB.f = { ask: 'open', memo: 'open' }; INB.all = !!m && !inbIn(m.clientId, false); renderAll(); window.scrollTo(0, 0); break; }
+      case 'memoOpen': openClient(id, t.dataset.t || 'cond'); break;
+      case 'memoEdit': if (INB.edit.has(id)) { INB.edit.delete(id); delete drafts.reply[id]; } else INB.edit.add(id); renderAll(); break;
+      case 'memoOk': await inbSave({ op: 'tmemo', act: 'confirm', id, at: t.dataset.at }, '확인했어요'); break;
+      case 'memoOkAll': { const l = inbMemos(INB.all).filter(m => !m.read).slice(0, 100); if (l.length && confirm(`미확인 메모 ${l.length}건을 답장 없이 모두 확인할까요?`)) await memoOkAll(l); break; }
+      case 'msgReadAll': { const l = msgsOf(c._id).filter(m => m.text && !m.read); if (l.length) await memoOkAll(l); break; }
+      case 'memoReply': {
+        const m = D.msgs.find(x => x._id === id), text = String(drafts.reply[id] !== undefined ? drafts.reply[id] : ((m && m.reply) || '')).trim();
+        if (!text) { toast('답장을 입력해 주세요'); break; }
+        if (await inbSave({ op: 'tmemo', act: 'reply', id, at: t.dataset.at, was: t.dataset.was, text }, '답장을 보냈어요')) { delete drafts.reply[id]; INB.edit.delete(id); renderAll(); }
+        break;
       }
-      case 'msgReplyDel': {
-        const m = D.msgs.find(x => x._id === id); if (!m) break;
-        await batch([{ op: 'patch', col: 'msgs', id, data: { reply: null, replyAt: null } }]);
-        if (!m.text) await del('msgs', id);
-        delete drafts.reply[id]; toast('답변을 지웠어요'); renderAll(); break;
+      case 'memoReplyDel': if (await inbSave({ op: 'tmemo', act: 'replyDel', id, at: t.dataset.at, was: t.dataset.was }, '답장을 지웠어요')) { delete drafts.reply[id]; INB.edit.delete(id); renderAll(); } break;
+      case 'askAns': {
+        const q = t.dataset.q, text = String(drafts.ans[q] || '').trim(); if (!text) { toast('답변을 입력해 주세요'); break; }
+        if (await inbSave({ op: 'tlesson', act: 'answer', id, qid: q, text }, '답변을 보냈어요')) delete drafts.ans[q];
+        break;
       }
-      case 'msgReadAll': { const ops = msgsOf(c._id).filter(m => !m.read).map(m => ({ op: 'patch', col: 'msgs', id: m._id, data: { read: true } })); await batch(ops); toast('모두 확인했어요'); renderAll(); break; }
       case 'delCheckin': await del('checkins', id); toast('삭제했어요'); break;
       case 'bview': bodyView = t.dataset.v; renderAll(); break;
       case 'region': { const ex0 = D.pains.find(p => p.clientId === c._id && p.regionId === id), ex = ex0 && ex0.vas >= 1 ? ex0 : null; painSheet = { region: id, vas: ex ? ex.vas : 3, symptoms: ex ? (ex.symptoms || []).slice() : [], memo: ex ? (ex.memo || '') : '', exists: !!ex, date: todayISO() }; renderAll(); break; }
