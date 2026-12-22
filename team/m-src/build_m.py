@@ -73,7 +73,7 @@ js = sub1("<p>활성 코치 전원 · 7일 · 08:00–22:00</p>", "<p>활성 코
 # [12-18 진우님] 회원관리 목록 제목: 위 담당 코치 칸에 이미 '대표 직속 21명'이 있으니 아래는 '회원 21명' (어느 강사를 골라도 같게)
 js = sub1("(admin?staffCaption(ownerFilter)+' ':'내 회원 ')+base.length+'명'", "(admin?'회원 ':'내 회원 ')+base.length+'명'", js)
 # [12-22 진우님] 회원 목록 횟수 칩(고른 달 수업일지 수): 대표가 '전체 회원'을 볼 때만 '강사 이름 · N회', 강사 한 명을 골랐거나 강사 계정이면 'N회'만
-js = sub1("(admin?'<span class=ownerchip style=\"background:'+tints[own(i)]+'\">'+esc(crew[own(i)])+' · '+data[i]", "('<span class=ownerchip title=\"'+labelMonth()+' 수업\" style=\"'+(admin&&ownerFilter<0?'':'flex:none;')+'background:'+tints[own(i)]+'\">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i]", js)
+js = sub1("(admin?'<span class=ownerchip style=\"background:'+tints[own(i)]+'\">'+esc(crew[own(i)])+' · '+data[i]", "('<span class=ownerchip title=\"'+labelMonth()+' 수업\" style=\"flex:none;background:'+tints[own(i)]+'\">'+(admin&&ownerFilter<0?esc(crew[own(i)])+' · ':'')+data[i]", js)
 js = sub1(".length+'회</span>':'')+", ".length+'회</span>')+", js)
 # 강사도 횟수가 몇 월 것인지 보이게 월 이동 줄을 같이 보여 줘요
 js = sub1("(admin&&page===1&&!consulting?monthbar():'')", "(page===1&&!consulting?monthbar():'')", js)
