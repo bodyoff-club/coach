@@ -56,37 +56,50 @@ const MLOG = (() => {
   /* 컨디션 추이 그래프: 지표 칩으로 켜고 끄고, 누르거나 마우스를 올리면 그날 값. o = { get: {지표: r => 값}, day, W, H, L, R, T, B(여백), grid: [눈금] }
      선이 겹쳐도 보이게 먼저 그리는 선이 굵어요(수면 > 피로 > 스트레스). 값이 같으면 겹친 띠·동심원으로 보여요 */
   const METRICS = [['sleep', '수면의 질', '#38BDF8'], ['fatigue', '근육 피로', '#A855F7'], ['stress', '스트레스', '#F59E0B']], off = {}, plot = {};
-  const r1 = v => +v.toFixed(1), WD = '일월화수목금토', dayText = d => `${d.replace(/-/g, '.')} (${WD[new Date(num(d) * 864e5).getUTCDay()]})`;
+  const r1 = v => +v.toFixed(1), WD = '일월화수목금토', dayText = d => `${d.slice(2).replace(/-/g, '.')} (${WD[new Date(num(d) * 864e5).getUTCDay()]})`;
   // 단조 곡선(monotone cubic): 부드럽게 잇되 실제 값보다 높거나 낮게 튀지 않아요
-  function smooth(p) {
-    const n = p.length; if (n < 2) return n ? `M${p[0][0]} ${p[0][1]}` : '';
-    const h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h[i] = p[i + 1][0] - p[i][0] || .1; s[i] = (p[i + 1][1] - p[i][1]) / h[i]; }
+  function slopes(p) {
+    const n = p.length, h = [], s = [], m = []; for (let i = 0; i < n - 1; i++) { h[i] = p[i + 1][0] - p[i][0] || .1; s[i] = (p[i + 1][1] - p[i][1]) / h[i]; }
     m[0] = s[0]; m[n - 1] = s[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = s[i - 1] * s[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i]);
-    let d = `M${p[0][0]} ${p[0][1]}`; for (let i = 0; i < n - 1; i++) d += `C${r1(p[i][0] + h[i] / 3)} ${r1(p[i][1] + m[i] * h[i] / 3)} ${r1(p[i + 1][0] - h[i] / 3)} ${r1(p[i + 1][1] - m[i + 1] * h[i] / 3)} ${p[i + 1][0]} ${p[i + 1][1]}`;
+    return [h, m];
+  }
+  function smooth(p) {
+    if (p.length < 2) return p.length ? `M${p[0][0]} ${p[0][1]}` : '';
+    const [h, m] = slopes(p); let d = `M${p[0][0]} ${p[0][1]}`; for (let i = 0; i < p.length - 1; i++) d += `C${r1(p[i][0] + h[i] / 3)} ${r1(p[i][1] + m[i] * h[i] / 3)} ${r1(p[i + 1][0] - h[i] / 3)} ${r1(p[i + 1][1] - m[i + 1] * h[i] / 3)} ${p[i + 1][0]} ${p[i + 1][1]}`;
     return d;
+  }
+  // 하단 그라데이션: 선 바로 아래 g 만큼만 선을 따라 빠르게 옅어져요. 폭 2짜리 세로 띠마다 같은 그라데이션을 걸고 선 아래쪽만 남겨요
+  function glow(p, d, c, g, y0) {
+    if (p.length < 2) return ''; const [h, m] = slopes(p), end = p[p.length - 1][0]; let i = 0, bars = '';
+    for (let x = p[0][0]; x < end; x += 2) { while (i < p.length - 2 && x > p[i + 1][0]) i++; const t = Math.min(1, (x - p[i][0]) / h[i]), u = 1 - t, y = (1 + 2 * t) * u * u * p[i][1] + t * u * u * h[i] * m[i] + t * t * (3 - 2 * t) * p[i + 1][1] - t * t * u * h[i] * m[i + 1]; bars += `<rect x="${r1(x)}" y="${r1(y)}" width="2" height="${g}"/>`; }
+    return `<defs><linearGradient id="mlgGrad" x2="0" y2="1"><stop stop-color="${c}"/><stop offset=".45" stop-color="${c}" stop-opacity=".38"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient><clipPath id="mlgClip"><path d="${d}L${end} ${y0}L${p[0][0]} ${y0}Z"/></clipPath></defs><g data-area class="mlgGlow" clip-path="url(#mlgClip)" fill="url(#mlgGrad)" stroke="none" shape-rendering="crispEdges">${bars}</g>`;
   }
   function cond(rows, k, o) {
     const { W, H, L, R, T, B } = o, n = rows.length, ax = axis(rows.map(o.day), k), X = p => r1(L + 6 + p * (W - L - R - 12)), Y = v => r1(T + (10 - v) * (H - T - B) / 10);
     const on = METRICS.filter(m => !off[m[0]]), one = on.length === 1, big = n > 45, xs = ax.pos.map(X), y0 = H - B;
     const val = (m, r) => { const v = o.get[m[0]](r); return v == null || v === '' || isNaN(v) ? null : +v; };
-    plot.cond = { W, xs, days: rows.map(o.day), on, vals: rows.map(r => on.map(m => val(m, r))), Y };
+    plot.cond = { W, xs, days: rows.map(o.day), on, vals: rows.map(r => on.map(m => val(m, r))), Y, H };
     const width = i => (one ? 2.6 : [4.2, 3, 1.9][i]) * (big ? .7 : 1);
     const line = m => { const i = METRICS.indexOf(m), pts = rows.map((r, j) => { const v = val(m, r); return v === null ? null : [xs[j], Y(v)]; }).filter(Boolean); if (!pts.length) return ''; const d = smooth(pts);
-      return (one ? `<defs><linearGradient id="mlgGrad" x2="0" y2="1"><stop stop-color="${m[2]}" stop-opacity=".34"/><stop offset="1" stop-color="${m[2]}" stop-opacity="0"/></linearGradient></defs><path data-area fill="url(#mlgGrad)" stroke="none" d="${d}L${pts[pts.length - 1][0]} ${y0}L${pts[0][0]} ${y0}Z"/>` : '') +
+      return (one ? glow(pts, d, m[2], r1((y0 - T) * .28), y0) : '') +
         `<path data-line="${m[0]}" fill="none" stroke="${m[2]}" stroke-width="${r1(width(i))}" stroke-opacity="${one ? 1 : [.75, .9, 1][i]}" stroke-linejoin="round" stroke-linecap="round" d="${d}"/>` + (big && pts.length > 1 ? '' : pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${one ? 3.4 : [4.8, 3.5, 2.3][i]}" fill="${m[2]}"/>`).join('')); };
     const grid = o.grid.map(v => `<line class="mlgL" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
     const ticks = ax.ticks.map(t => (t.line ? `<line class="mlgL" x1="${X(t.p)}" x2="${X(t.p)}" y1="${T}" y2="${y0}" stroke-dasharray="3 4"/>` : '') + `<text x="${X(t.p)}" y="${H - 8}" text-anchor="middle">${t.t}</text>`).join('');
     const chips = METRICS.map(m => `<button type="button" data-mlgm="${m[0]}" aria-pressed="${!off[m[0]]}" style="--c:${m[2]}"><i></i>${m[1]}</button>`).join('');
-    return `<div class="mlgK" role="group" aria-label="그래프에 볼 지표">${chips}<button type="button" class="mlgAll" data-mlgm=""${on.length === METRICS.length ? ' disabled' : ''}>전체 보기</button></div>
-      <div class="mlgV" data-mlgv="cond" tabindex="0" aria-label="그래프 값 보기. 좌우 화살표로 날짜를 옮겨요"><svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="컨디션 추이 그래프 · 기록 ${n}회 · ${on.map(m => m[1]).join(', ') || '고른 지표 없음'}">${grid}${ticks}${on.map(line).join('')}<g class="mlgX"></g></svg>${on.length ? '' : '<p class="mlgNo">위에서 볼 지표를 골라 주세요.</p>'}<div class="mlgTip" role="status" hidden></div></div>`;
+    return `<div class="mlgV" data-mlgv="cond" tabindex="0" aria-label="그래프 값 보기. 좌우 화살표로 날짜를 옮겨요"><svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="컨디션 추이 그래프 · 기록 ${n}회 · ${on.map(m => m[1]).join(', ') || '고른 지표 없음'}">${grid}${ticks}${on.map(line).join('')}<g class="mlgX"></g></svg>${on.length ? '' : '<p class="mlgNo">위에서 볼 지표를 골라 주세요.</p>'}<div class="mlgTip" role="status" hidden></div></div>
+      <div class="mlgK" role="group" aria-label="그래프에 볼 지표">${chips}<button type="button" class="mlgAll" data-mlgm=""${on.length === METRICS.length ? ' disabled' : ''}>전체 보기</button></div>`;
   }
   // 말풍선: i 번째 기록의 날짜와 켜진 지표 값. i 가 없으면 숨겨요
   function tip(v, i) {
     const p = plot[v.dataset.mlgv], g = v.querySelector('.mlgX'), t = v.querySelector('.mlgTip'); if (i == null || !p.on.length) { g.innerHTML = ''; t.hidden = true; delete v.dataset.i; return; }
     if (v.dataset.i === String(i)) return; v.dataset.i = i; const x = p.xs[i], svg = v.querySelector('svg'), top = p.Y(10), end = p.Y(0);
-    g.innerHTML = `<line class="mlgCur" x1="${x}" x2="${x}" y1="${top}" y2="${end}"/>` + p.on.map((m, j) => p.vals[i][j] === null ? '' : `<circle cx="${x}" cy="${p.Y(p.vals[i][j])}" r="${p.on.length === 1 ? 5.5 : [7, 5, 3][METRICS.indexOf(m)]}" fill="${m[2]}"/>`).join('');
+    g.innerHTML = `<line class="mlgCur" x1="${x}" x2="${x}" y1="${top}" y2="${end}"/>` + p.on.map((m, j) => p.vals[i][j] === null ? '' : `<circle class="mlgRing" cx="${x}" cy="${p.Y(p.vals[i][j])}" r="${4.5 + 3 * p.vals[i].filter((v, q) => q > j && v === p.vals[i][j]).length}" stroke="${m[2]}"/>`).join('');   // 값이 같으면 링이 겹겹이
     t.innerHTML = `<b>${dayText(p.days[i])}</b>` + p.on.map((m, j) => `<span><i style="background:${m[2]}"></i>${m[1]}<em>${p.vals[i][j] === null ? '기록 없음' : p.vals[i][j]}</em></span>`).join(''); t.hidden = false;
-    const s = svg.getBoundingClientRect(), b = v.getBoundingClientRect(), px = s.left - b.left + x * s.width / p.W, w = t.offsetWidth; t.style.left = Math.max(0, Math.min(b.width - w, px + 14 + w > b.width ? px - 14 - w : px + 14)) + 'px';
+    const s = svg.getBoundingClientRect(), b = v.getBoundingClientRect(), px = s.left - b.left + x * s.width / p.W, k = s.width / p.W, w = t.offsetWidth, h = t.offsetHeight, fit = q => Math.max(0, Math.min(b.width - w, q));
+    // 왼쪽·오른쪽 × 위·아래 중 선을 가장 덜 가리는 자리. 같으면 있던 자리 그대로
+    const pts = []; p.vals.forEach((r, q) => r.forEach((u, j) => { if (u === null) return; pts.push([p.xs[q] * k, p.Y(u) * k]); const z = p.vals[q + 1] && p.vals[q + 1][j]; if (z != null) pts.push([(p.xs[q] + p.xs[q + 1]) / 2 * k, p.Y((u + z) / 2) * k]); }));
+    const spots = [[fit(px + 12), top * k], [fit(px - 12 - w), top * k], [fit(px + 12), end * k - h - 4], [fit(px - 12 - w), end * k - h - 4]].map(([l, y], q) => ({ l, y, q, n: pts.filter(c => c[0] > l - 5 && c[0] < l + w + 5 && c[1] > y - 5 && c[1] < y + h + 5).length + (px > l - 8 && px < l + w + 8 ? 99 : 0) - (v.dataset.q === String(q) ? .5 : 0) }));
+    const z = spots.reduce((a, c) => c.n < a.n ? c : a); v.dataset.q = z.q; t.style.left = z.l + 'px'; t.style.top = z.y + 'px';
   }
   if (typeof document !== 'undefined') {
     const over = e => e.target.closest && e.target.closest('[data-mlgv]'), hide = x => document.querySelectorAll('[data-mlgv][data-i]').forEach(v => v !== x && tip(v));
