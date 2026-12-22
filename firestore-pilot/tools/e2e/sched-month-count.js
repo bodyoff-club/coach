@@ -1,4 +1,4 @@
-// [12-22] 스케줄 월간 날짜 칸 = 수업 N건 + 완료·예정(·미작성) — 합이 N, 칸 합 = 위 '이번 달 수업', 개인일정·노쇼·취소 제외. 모바일 월별 현황엔 '예정 N'
+// [12-22] 스케줄 월간 날짜 칸 = 수업 N건 + 완료·예정(·미작성) — 합이 N, 칸 합 = 위 '이번 달 수업', 개인일정·노쇼·취소 제외. 위 합계 옆 (완료 · 예정), 모바일 변경 없음
 //  실행: GAS=1 PROJ=demo-mc<새 이름> 로 tools/e2e 서버 → SHOT=폴더 node tools/e2e/sched-month-count.js
 const { chromium } = require('playwright');
 const B = 'http://127.0.0.1:8090', SHOT = process.env.SHOT || '';
@@ -41,6 +41,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   if (env.tm.slice(0, 7) === env.td.slice(0, 7)) ok(M && /수업 2건/.test(M.n) && M.s === '완료 0 · 예정 2', '내일 칸: 완료 0 · 예정 2 (' + (M && M.s) + ')');
   const sum = await pc.evaluate(() => { const ym = schedMon; let t = 0, parts = 0; document.querySelectorAll('.smc:not(.out)').forEach(c => { const n = +((c.querySelector('.smn') || {}).innerText || '').replace(/\D/g, '') || 0; t += n; const s = c.querySelector('.sms'); if (s) { const v = s.innerText.match(/\d+/g).map(Number); parts += v.reduce((a, b) => a + b, 0); } }); const top = document.querySelector('.sched').innerText.match(/이번 달 수업\s*(\d+)건/); return { t, parts, top: top && +top[1] }; });
   ok(sum.t === sum.top && sum.parts === sum.t, "칸 합 = 위 '이번 달 수업' = 완료+예정+미작성 (" + sum.t + '/' + sum.top + '/' + sum.parts + ')');
+  const top = await pc.evaluate(() => document.querySelector('.ssum').innerText.replace(/\s+/g, ' '));
+  ok(/이번 달 수업 5건 \(완료 1 · 예정 3\) · 일지 미작성 1건/.test(top), '위 합계: ' + top);
   const empty = await pc.evaluate(() => [...document.querySelectorAll('.smc:not(.out)')].filter(c => !c.querySelector('.sms')).every(c => c.querySelector('.smn.z')));
   ok(empty, "수업 없는 날은 예전처럼 '—'");
   if (SHOT) await pc.screenshot({ path: SHOT + '/1-PC-월간.png' });
@@ -48,17 +50,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const narrow = await pc.evaluate(() => [...document.querySelectorAll('.smc .sms')].every(s => s.scrollWidth <= s.clientWidth + 1));
   ok(narrow, '노트북 폭(1280)에서도 줄바꿈·넘침 없음');
   if (SHOT) await pc.screenshot({ path: SHOT + '/2-PC-월간-1280.png' });
-  // 모바일 월별 현황
-  const mctx = await br.newContext({ timezoneId: 'Asia/Seoul', viewport: { width: 393, height: 852 }, deviceScaleFactor: SHOT ? 3 : 1, isMobile: true, hasTouch: true });
-  const m = await mctx.newPage(); m.on('pageerror', e => errs.push('m ' + e.message));
-  await m.clock.install({ time: new Date(today + 'T13:30:00+09:00') });
-  await m.goto(B + '/m/index.html'); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm button');
-  await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await wait(300);
-  await m.evaluate(() => { go(4); scheduleView(1); }); await wait(500);
-  const mc = await m.evaluate(([a, b]) => { const g = j => { const e = [...document.querySelectorAll('.daycell')].find(x => (x.getAttribute('onclick') || '').endsWith(',' + j + ')')); return e && { t: e.innerText.replace(/\s+/g, ' ').trim(), pl: (e.querySelector('.mgPl') || {}).innerText || '', fit: [...e.children].every(c => c.scrollWidth <= c.clientWidth + 1) }; }; return [g(+a.slice(8)), g(+b.slice(8))]; }, [env.td, env.tm]);
-  ok(mc[0] && mc[0].pl === '예정 1' && mc[0].fit, '모바일 월별 현황 오늘: ' + (mc[0] && mc[0].t));
-  if (env.tm.slice(0, 7) === env.td.slice(0, 7)) ok(mc[1] && mc[1].pl === '예정 2', '모바일 내일: ' + (mc[1] && mc[1].t));
-  if (SHOT) { await m.locator('.monthgrid').scrollIntoViewIfNeeded(); await m.screenshot({ path: SHOT + '/3-모바일-월별.png' }); }
   ok(!errs.length, '화면 오류 없음 ' + errs.join(' | '));
   console.log(`\n${pass} OK, ${fail} FAIL`); await br.close();
 })().catch(e => { console.error(e); process.exit(1); });
