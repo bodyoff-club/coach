@@ -513,6 +513,9 @@ function leadConvert_(req, who) {
 }
 
 
+// [12-22 진우님] 조정기간이라 12월까지는 강사도 담당 회원에게 기존 수강권 이관 등록 가능, 2027-01-01(한국 시간)부터 다시 대표만. 화면(PC·모바일)도 같은 날짜.
+const MIG_STAFF_UNTIL_ = '2026-12-31';
+
 /* ── 수강권 (passes) ──────────────────────────────────────────────
    type 'new'     = 신규 결제: 결제일 기준 매출, 시작일부터 수업일지로 자동 차감. 대표·담당 강사 등록 (강사 등록 시 대표 알림)
    type 'migrate' = 기존 수강권 이관(대표만): 매출에 넣지 않음. 기준일(from) 당일 수업부터 차감·급여 집계,
@@ -697,7 +700,7 @@ function passOp_(req, who) {
   if (req.act === 'add') {
     if (req.reqId) { const done = mine.filter(function (p) { return p.lastReq === String(req.reqId); })[0]; if (done) return { ok: true, id: done._id, dup: true }; }
     const q = req.data || {}, type = q.type === 'migrate' ? 'migrate' : 'new';
-    if (type === 'migrate' && !isAdmin) throw new Error('FORBIDDEN');   // 기존 수강권 최초 이관은 대표만
+    if (type === 'migrate' && !isAdmin && today > MIG_STAFF_UNTIL_) throw new Error('FORBIDDEN');   // 기존 수강권 이관: 12-31 까지는 담당 강사도(조정기간), 2027-01-01 부터 대표만
     const wait = q.payState === 'wait';   // [12-20] 미결제(결제대기): 결제일·결제수단 없이, cost = 예정 금액
     const o = { clientId: cid, type: type, regular: intIn_(q.regular, 1, 1000), service: intIn_(q.service, 0, 1000), cost: intIn_(q.cost, 0, 1e9), paid: wait ? today : String(q.paid || ''), start: String(q.start || ''), end: String(q.end || '') };
     o.payments = wait ? [] : payments_(q.payments, o.cost, type === 'new' && o.cost > 0); o.method = methodText_(o.payments);

@@ -992,6 +992,17 @@ html.sdragging .sghost { display: none !important; }
 .ds .fgrid input[type=date] { padding-top: 0; padding-bottom: 0; }
 .fgrid label.fchk { grid-column: span 2; flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 40px; }
 .fgrid label.fchk input { width: auto; flex: none; margin: 0; }
+/* [12-22] 수강권 등록 양식 줄 맞춤: 항목 이름 칸 같은 폭, 고르는 버튼·입력칸 세로 가운데 */
+.pfrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 8px; min-height: 30px; }
+.pfrow > .pfk { width: 64px; flex: none; font-size: 12px; color: var(--muted); }
+.pfrow label { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; }
+.pfrow input[type=radio], .pfrow input[type=checkbox] { margin: 0; }
+.pfpay { margin: 4px 0; gap: 6px; align-items: center; }
+.pfpill { display: inline-flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 18px; padding: 0 12px; }
+.pfpill input { margin: 0; }
+.pfamt { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.pfamt input { width: 140px; height: 36px; box-sizing: border-box; }
+.fgrid label.pfdur { grid-column: span 2; }
 .fgrid label.fchk .flab { white-space: normal; color: var(--ink); font-size: 13px; }
 /* [12-21 진우님] '수강 종료' 체크: 한 칸, 다른 입력칸(40px)의 세로 가운데. 설명은 툴팁(title·?) */
 .fgrid label.fchk { grid-column: auto; height: 40px; min-height: 40px; cursor: pointer; }
@@ -2400,7 +2411,8 @@ const staffName = code => { if (!code) return ''; const s = PX.staff.find(x => x
   const n = staffNorm(s && (s.alias || s.defName)) || staffNorm(sl && sl.name); if (n && n !== code) return n;
   if (code === 'admin') return '대표'; const d = String(code).match(/(\d+)$/); return d ? '강사 ' + d[1] : '강사'; };
 // 모바일 canPass 와 같은 규칙 (서버가 한 번 더 검사해요)
-const canPass = (c, kind) => { if (isAdminView()) return true; if (['migrate', 'pay', 'period', 'refund', 'unstop', 'sales', 'read'].includes(kind)) return false; return !!(c && ME && ownerCode(c) === ME.slot); };
+const MIG_STAFF_UNTIL = '2026-12-31';   // [12-22 진우님] 조정기간: 12월까지는 강사도 담당 회원 이관 등록, 2027-01-01부터 대표만 (서버 MIG_STAFF_UNTIL_ 과 같은 날)
+const canPass = (c, kind) => { if (isAdminView()) return true; if (kind === 'migrate' && todayISO() > MIG_STAFF_UNTIL) return false; if (['pay', 'period', 'refund', 'unstop', 'sales', 'read'].includes(kind)) return false; return !!(c && ME && ownerCode(c) === ME.slot); };
 const PASS_ALERT = { today: () => '오늘 수강권이 끝나요', soon: a => a.days + '일 뒤 수강권이 끝나요', left: a => '수강권이 ' + a.left + '회 남았어요' };
 const PASS_ACT = { add: '신규 등록', migrate: '기존 수강권 이관', paydone: '결제 완료', unpay: '미결제로 되돌림', hold: '홀딩', unhold: '홀딩 해제', pay: '결제금액 수정', period: '이용기간 수정', count: '횟수 수정', close: '새 수강권으로 종료', stop: '수강 중단', refund: '환불 완료', unstop: '중단 취소' };
 function passNote(cid) {
@@ -2472,7 +2484,7 @@ function passLogView(c, p) {
 }
 // 결제수단: 선택형 박스 + 금액, 수단 추가(복합결제), 합계 = 결제금액
 function pfPays() {
-  return `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">결제수단</legend>${PF.pays.map((x, k) => `<div class="bar" style="margin:4px 0;gap:6px">${PX.methods.map(m => `<label class="small" style="display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:3px 10px;cursor:pointer${x.method === m ? ';background:var(--accent-soft);border-color:var(--accent)' : ''}"><input type="radio" name="pp_${k}" data-pp="${k}.method" value="${esc(m)}"${x.method === m ? ' checked' : ''}>${esc(m)}</label>`).join('')}<label class="small">금액 <input type="text" inputmode="numeric" autocomplete="off" data-money="1" data-pp="${k}.amount" value="${esc(moneyFmt(x.amount))}" style="width:130px"></label>${k ? `<button class="btn small" data-act="pfPayDel" data-n="${k}">삭제</button>` : ''}</div>`).join('')}
+  return `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">결제수단</legend>${PF.pays.map((x, k) => `<div class="bar pfpay">${PX.methods.map(m => `<label class="small pfpill" style="cursor:pointer${x.method === m ? ';background:var(--accent-soft);border-color:var(--accent)' : ''}"><input type="radio" name="pp_${k}" data-pp="${k}.method" value="${esc(m)}"${x.method === m ? ' checked' : ''}>${esc(m)}</label>`).join('')}<label class="small pfamt">금액<input type="text" inputmode="numeric" autocomplete="off" data-money="1" data-pp="${k}.amount" value="${esc(moneyFmt(x.amount))}"></label>${k ? `<button class="btn small" data-act="pfPayDel" data-n="${k}">삭제</button>` : ''}</div>`).join('')}
     <div class="bar" style="margin:6px 0 0"><button class="btn small" data-act="pfPayAdd">＋ 결제수단 추가</button><span id="pfSum" class="small muted">${pfSumText()}</span></div></fieldset>`;
 }
 // [12-22 진우님] 결제금액을 넣고 결제수단을 고르면 그 줄 금액을 자동으로 채워요(결제금액 − 다른 줄 합계). 이미 적은 금액은 그대로, 채운 뒤 고칠 수 있어요
@@ -2491,7 +2503,7 @@ function pfPayRefill(dom) {
   if (dom) { const sm = $('pfSum'); if (sm) sm.textContent = pfSumText(); }
 }
 const pfReadPays = () => PF.pays.map(x => ({ method: x.method || '', amount: x.amount === '' || x.amount == null ? 0 : +x.amount })).filter(x => x.method || x.amount);
-const pfFlag = v => `<div class="bar" style="margin:6px 0 0"><label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-pf="flag"${v.flag ? ' checked' : ''} style="width:auto">정산 예외</label>${v.flag ? `<input data-pf="flagMemo" maxlength="100" value="${esc(v.flagMemo || '')}" placeholder="메모 (선택)" style="max-width:280px">` : '<span class="small muted">체크하면 급여 정산에 확인필요로 보여요 (계산은 그대로)</span>'}</div>`;
+const pfFlag = v => `<div class="pfrow" style="margin:10px 0 0;gap:6px 10px"><label class="small"><input type="checkbox" data-pf="flag"${v.flag ? ' checked' : ''} style="width:auto;margin:0">정산 예외</label>${v.flag ? `<input data-pf="flagMemo" maxlength="100" value="${esc(v.flagMemo || '')}" placeholder="메모 (선택)" style="max-width:280px">` : '<span class="small muted">체크하면 급여 정산에 확인필요로 보여요 (계산은 그대로)</span>'}</div>`;
 const pfOvLast = p => { const h = Array.isArray(p && p.payOv) ? p.payOv : []; const x = h[h.length - 1]; return x && x.value != null ? x : null; };
 const pfOvNow = p => { const x = pfOvLast(p); return x ? ` <b>지금: ${x.kind === 'pct' ? x.value + '%' : won(x.value)} · ${esc(x.from)} 수업부터</b>` : ''; };
 function pfSumText() { const ps = pfReadPays(), sum = ps.reduce((a, x) => a + x.amount, 0), cost = +PF.v.cost || 0; return ps.length ? '결제수단 합계 ' + won(sum) + (sum === cost ? ' · 결제금액과 같아요' : ' · 결제금액과 ' + won(Math.abs(cost - sum)) + ' 차이') : ''; }
@@ -2526,7 +2538,7 @@ function pfDurNote(v) {
 }
 function pfDurUi(v) {
   const custom = v.durSel === 'custom' || !PD.some(x => String(x.days) === String(v.dur));
-  return `<label>유효기간<select id="pfDurSel" data-pf="durSel">${pfDurOpts(v)}</select></label><label id="pfDurC"${custom ? '' : ' style="display:none"'}>직접 입력 (일)<input type="number" data-pf="durN" min="1" max="1000" inputmode="numeric" value="${esc(v.dur)}"></label>`;
+  return `<label class="pfdur">유효기간<select id="pfDurSel" data-pf="durSel">${pfDurOpts(v)}</select></label><label id="pfDurC"${custom ? '' : ' style="display:none"'}>직접 입력 (일)<input type="number" data-pf="durN" min="1" max="1000" inputmode="numeric" value="${esc(v.dur)}"></label>`;
 }
 const pfDurFoot = v => `<p class="small muted" style="margin:4px 0 0"><span id="pfDurNote">${esc(pfDurNote(v))}</span>${v.durLock ? ` <button class="btn small" data-act="pfDurReset">설정 기준으로</button>` : ''}</p>`;
 // 입력 하나 바뀔 때: 화면을 다시 그리지 않고 드롭다운·만료일·안내만 고쳐요 (입력 중 커서 유지)
@@ -2590,7 +2602,7 @@ function pfPrevUi(c, v) {
   const pv = PF.prev, mig = v.type === 'migrate';
   const info = `${esc(pName(p))} · ${p.type === 'migrate' ? '이관' : pWait(p) ? '미결제 · 예정' : esc(p.paid || '') + ' 결제'} ${won(p.cost)}`;
   const done = pv ? `<p class="small" style="margin:4px 0 0" id="pfPrevDone"><b>직전 수강권(${esc(pv.name)}) 조건을 불러왔어요.</b> 횟수·유효기간${pv.days ? '(' + pv.days + '일)' : ''}·결제금액·결제수단·정산 설정을 채웠고, 결제일·결제 상태·시작 방식은 그대로예요. 저장 전에 자유롭게 고칠 수 있어요.${pv.mig && !mig ? ' 직전 수강권은 이관 건이지만 지금은 <b>신규 결제</b>라 결제일 달 매출에 들어가요.' : ''}${pv.wait && v.payState !== 'wait' ? ' 직전 수강권은 미결제였지만 지금은 결제 완료로 등록해요.' : ''}${pv.ovSkip ? ' 수강권 단가/비율은 대표만 정할 수 있어 불러오지 않았어요.' : ''}</p>` : '';
-  return `<div style="border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px"><div class="bar" style="gap:8px"><button class="btn small" data-act="pfPrev"${passBusy ? ' disabled' : ''}>직전 수강권 조건 불러오기</button><span class="small muted">${info}</span></div>${done}</div>`;
+  return `<div style="border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px"><div class="bar" style="gap:8px;margin:0"><button class="btn small" data-act="pfPrev"${passBusy ? ' disabled' : ''}>직전 수강권 조건 불러오기</button><span class="small muted">${info}</span></div>${done}</div>`;
 }
 const pfOvRow = v => `<div class="bar" style="margin:6px 0 0"><span class="small muted">이 수강권만 다르게 정산</span><input type="number" min="0" step="${v.ovKind === 'unit' ? 1 : 0.1}" data-pf="ovVal" value="${esc(v.ovVal == null ? '' : v.ovVal)}" placeholder="비우면 기존 계산" style="max-width:150px"><select data-pf="ovKind" style="max-width:150px"><option value="pct"${v.ovKind === 'unit' ? '' : ' selected'}>비율 (%)</option><option value="unit"${v.ovKind === 'unit' ? ' selected' : ''}>회당 기준 (원)</option></select></div>`;
 function pfView(c) {
@@ -2602,12 +2614,12 @@ function pfView(c) {
     const mig = v.type === 'migrate', after = !mig && v.startMode === 'after', wait = v.payState === 'wait';
     return `<div class="panel"><h3>수강권 등록 · ${esc(c.name)}</h3>
       ${pfPrevUi(c, v)}
-      ${isAdminView() ? `<div style="margin:0 0 8px"><span class="small muted" style="margin-right:8px">등록 방식</span>${radio('type', 'new', '신규 결제')}${radio('type', 'migrate', '기존 수강권 이관')}</div>` : ''}
-      <div style="margin:0 0 8px"><span class="small muted" style="margin-right:8px">결제 상태</span>${radio('payState', 'done', '결제 완료')}${radio('payState', 'wait', '미결제 (결제대기)')}</div>
-      <p class="small muted" style="margin:0 0 8px">${mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' + (wait ? ' 미결제로 등록하고, 입금이 확인되면 "결제 완료"로 바꿔 주세요. 결제 완료 뒤에도 매출에는 넣지 않아요.' : '') : wait ? '결제 전이에요. 수업 차감은 바로 되고 매출에는 넣지 않아요. 입금이 확인되면 대표가 "결제 완료"에서 결제일·결제수단·금액을 넣으면 그 결제일 매출로 들어가요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.'}${isAdminView() || mig ? '' : ' 등록하면 대표에게 바로 알림이 가요.'}</p>
+      ${canPass(c, 'migrate') ? `<div class="pfrow"><span class="pfk">등록 방식</span>${radio('type', 'new', '신규 결제')}${radio('type', 'migrate', '기존 수강권 이관')}</div>` : ''}
+      <div class="pfrow"><span class="pfk">결제 상태</span>${radio('payState', 'done', '결제 완료')}${radio('payState', 'wait', '미결제 (결제대기)')}</div>
+      <p class="small muted" style="margin:0 0 8px">${mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' + (wait ? ' 미결제로 등록하고, 입금이 확인되면 "결제 완료"로 바꿔 주세요. 결제 완료 뒤에도 매출에는 넣지 않아요.' : '') : wait ? '결제 전이에요. 수업 차감은 바로 되고 매출에는 넣지 않아요. 입금이 확인되면 대표가 "결제 완료"에서 결제일·결제수단·금액을 넣으면 그 결제일 매출로 들어가요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.'}${isAdminView() ? '' : ' 등록하면 대표에게 바로 알림이 가요.'}</p>
       <div class="fgrid in">${f('최초 유료 횟수', 'regular', '', 'min="1"')}${f('서비스 횟수', 'service')}${f(wait ? '예정 금액 (원)' : '결제금액 (원)', 'cost')}${wait ? f('기준일 (미결제 등록일)', 'reg', 'date', 'max="' + td + '"') : f('결제일', 'paid', 'date', 'max="' + td + '"')}</div>${wait ? '<p class="small muted" style="margin:0 0 6px">기준일은 결제일 대신 차감 순서와 "소진 후 자동 시작"의 시작 가능 날짜로 써요. 기본은 오늘이고, 지난 수업부터 이 수강권으로 차감하려면 그 날짜로 바꿔 주세요.</p>' : ''}
       ${wait ? '' : pfPays()}
-      ${mig ? '' : `<div style="margin:6px 0"><span class="small muted" style="margin-right:8px">이용 시작</span>${radio('startMode', 'after', '기존 수강권 소진 후 자동 시작')}${radio('startMode', 'date', '지정한 날짜부터 시작')}</div>`}
+      ${mig ? '' : `<div class="pfrow" style="margin-top:10px"><span class="pfk">이용 시작</span>${radio('startMode', 'after', '기존 수강권 소진 후 자동 시작')}${radio('startMode', 'date', '지정한 날짜부터 시작')}</div>`}
       ${after ? `<div class="fgrid in">${pfDurUi(v)}</div>${pfDurFoot(v)}<p class="small muted" style="margin:0">실제 첫 차감 수업 날짜부터 이용기간이 시작돼요. 그 전에는 유효기간이 줄지 않아요.</p>`
         : `<div class="fgrid in">${f('시작일 (이용기간)', 'start', 'date', 'max="' + (mig ? td : addDays(td, 366)) + '"')}${pfDurUi(v)}${f('만료일 (유효기간)', 'end', 'date', 'min="' + td + '"')}</div>${pfDurFoot(v)}`}
       ${mig ? `<fieldset style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0"><legend class="small muted">이관 정보</legend><div class="fgrid in">${f('이관 기준일', 'from', 'date', 'max="' + td + '"')}${f('남은 유료 횟수', 'leftRegular')}${f('남은 서비스 횟수', 'leftService')}</div>

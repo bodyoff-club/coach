@@ -2454,12 +2454,18 @@
     }
     W.passForm = (i, fromInfo) => {
       const p = people[i]; if (!p) return;
+      // [12-22 진우님] 수강권 등록 칸 줄 맞춤: 고르는 칸 이름도 다른 칸 이름과 같은 글자·간격, 두 줄이 돼도 버튼 높이 같게, 숫자칸 화살표 없앰
+      if (!document.getElementById('passFormCss')) document.head.insertAdjacentHTML('beforeend', '<style id=passFormCss>' +
+        '#sheet .passF fieldset.payChoices{margin:12px 0 4px;align-items:stretch}#sheet .passF .payChoices legend{font-size:14px;font-weight:600;color:#595853;margin:0 0 6px}' +
+        '#sheet .passF .payChoices label{display:flex;margin:0}#sheet .passF .payChoices span{flex:1;display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;padding:8px 6px;line-height:1.3;word-break:keep-all}' +
+        '#sheet .passF input[type=number]::-webkit-inner-spin-button,#sheet .passF input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}#sheet .passF input[type=number]{-moz-appearance:textfield}' +
+        '#sheet .passF .flagL{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#sheet .passF .flagL b{font-weight:600;white-space:nowrap}#sheet .passF .flagL input{margin:0}#sheet .passF .flagL small{font-weight:400}</style>');
       if (p.prospect) return convertForm(i);
       if (!canPass(i, 'new')) return alert('본인 담당 회원만 수강권을 등록할 수 있어요.');
       const hasOpen = (passes.get(i) || []).some(x => ['이용 중', '홀딩 중', '예정'].includes(x.state) && x.usage && x.usage.left > 0);
       const f = (label, name, value, type = 'number', extra = '') => '<label>' + label + '<input name=' + name + ' type=' + type + ' value="' + value + '" required ' + (type === 'number' ? 'min=0 inputmode=numeric' : '') + ' ' + extra + '></label>';
-      panel('수강권 등록', '<form onsubmit="event.preventDefault();registerPass(' + i + ',this,' + !!fromInfo + ')"><p>' + esc(names[i]) + ' · 1:1 퍼스널 트레이닝</p>' +
-        (admin ? '<fieldset class=payChoices><legend>등록 방식</legend><label><input type=radio name=type value=new checked><span>신규 결제</span></label><label><input type=radio name=type value=migrate><span>기존 수강권 이관</span></label></fieldset>' : '<input type=hidden name=type value=new>') +
+      panel('수강권 등록', '<form class=passF onsubmit="event.preventDefault();registerPass(' + i + ',this,' + !!fromInfo + ')"><p>' + esc(names[i]) + ' · 1:1 퍼스널 트레이닝</p>' +
+        (canPass(i, 'migrate') ? '<fieldset class=payChoices><legend>등록 방식</legend><label><input type=radio name=type value=new checked><span>신규 결제</span></label><label><input type=radio name=type value=migrate><span>기존 수강권 이관</span></label></fieldset>' : '<input type=hidden name=type value=new>') +
         '<p id=passTypeNote class=muted>결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.') + '</p>' +
         '<div class=pair>' + f('최초 유료 횟수', 'regular', 20, 'number', 'min=1') + f('서비스 횟수', 'service', 0) + '</div>' +
         f('결제금액 (원)', 'cost', '') + '<div id=payWrap>' + payBlock() + '</div>' + f('결제일', 'paid', D, 'date', 'max="' + D + '"') +
@@ -2480,7 +2486,7 @@
       const ab = form.querySelector('#afterBox'), db = form.querySelector('#dateBox');
       if (ab) { ab.hidden = !after; ab.style.display = after ? '' : 'none'; ab.querySelectorAll('input').forEach(x => { x.disabled = !after; }); }
       if (db) { db.hidden = after; db.style.display = after ? 'none' : ''; db.querySelectorAll('input').forEach(x => { x.disabled = after; }); if (!mig) { form.elements.start.max = add(D, 366); } else form.elements.start.max = D; }
-      $('#passTypeNote').textContent = mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.');
+      $('#passTypeNote').textContent = mig ? '기존에 결제한 수강권을 옮겨요. 매출에 넣지 않아요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.') : '결제일 기준으로 매출에 반영되고, 시작일부터 수업일지로 자동 차감돼요.' + (admin ? '' : ' 등록하면 대표에게 바로 알림이 가요.');
       if (!mig) return;
       const i = +form.dataset.i, r = +form.elements.regular.value, s2 = +form.elements.service.value, lr = form.elements.leftRegular.value, ls = form.elements.leftService.value, from = form.elements.from.value, end = form.elements.end.value;
       if (lr === '') { $('#migUsed').textContent = ''; return; }
@@ -2500,7 +2506,7 @@
       catch (e) { if (e.message !== 'NO_SERVER') T.passReq = null; alert(errMsg(e)); }
     };
     // [12-18] 정산 예외 체크·메모 (등록·결제 수정), 수강권 단가/비율 오버라이드 (결제 수정 안쪽, 대표만)
-    const flagRow = p => { const on = !!(p && p.payFlag && p.payFlag.on); return '<label style="display:flex;align-items:center;gap:6px"><input type=checkbox name=payFlag style="width:auto"' + (on ? ' checked' : '') + '>정산 예외 <small class=muted>(급여 정산에 확인필요로 보여요, 계산은 그대로)</small></label><input name=payFlagMemo maxlength=100 placeholder="정산 예외 메모 (선택)" value="' + esc(on ? p.payFlag.memo || '' : '') + '">'; };
+    const flagRow = p => { const on = !!(p && p.payFlag && p.payFlag.on); return '<label class=flagL style="display:flex;align-items:center;gap:6px"><input type=checkbox name=payFlag style="width:auto"' + (on ? ' checked' : '') + '><b>정산 예외</b><small class=muted>(급여 정산에 확인필요로 보여요, 계산은 그대로)</small></label><input name=payFlagMemo maxlength=100 placeholder="정산 예외 메모 (선택)" value="' + esc(on ? p.payFlag.memo || '' : '') + '">'; };
     const ovLast = p => { const h = Array.isArray(p && p.payOv) ? p.payOv : [], x = h[h.length - 1]; return x && x.value != null ? x : null; };
     const ovBlock = p => { const x = ovLast(p), open = x || (p.payFlag && p.payFlag.on); return '<details' + (open ? ' open' : '') + '><summary class=muted>정산 예외 · 수강권 단가/비율 (선택)</summary>' + flagRow(p)
       + '<div class=pair><label>이 수강권만 다르게 정산<input name=ovVal type=number min=0 step=any inputmode=decimal placeholder="비우면 기존 계산" value="' + (x ? x.value : '') + '"></label><label>단위<select name=ovKind><option value=pct' + (x && x.kind === 'unit' ? '' : ' selected') + '>비율 (%)</option><option value=unit' + (x && x.kind === 'unit' ? ' selected' : '') + '>회당 기준 (원)</option></select></label></div>'
@@ -2568,7 +2574,8 @@
     const on = () => { sheet.removeEventListener('close', on); setTimeout(() => { const j = T.cIdx[cid]; if (T.passTried !== cid && j != null && people[j] && !(passes.get(j) || []).length) toast('회원은 저장돼 있어요 · 수강권 미등록 (전체 탭에서 보여요)'); }, 600); };
     sheet.addEventListener('close', on);
   }
-  function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'migrate' || kind === 'pay') return false; return people[i] && own(i) === me(); }
+  function canPass(i, kind) { if (T.role === 'admin' && admin) return true; if (kind === 'pay' || (kind === 'migrate' && D > '2026-12-31')) return false;   // [12-22 진우님] 이관은 12월까지 담당 강사도, 2027-01-01부터 대표만(서버 같은 날)
+  return people[i] && own(i) === me(); }
   const mlgBadge = n => n ? '<span class=warn>미확인 ' + n + '</span>' : '';
   const ymOf = d => String(d).slice(0, 7), cntH = (t, n, w) => '<h2 class=mlgH2>' + t + ' <small>' + n + '</small> ' + mlgBadge(w) + '</h2>';
   T.memoHistory = i => {   // [12-22] 미확인 메모는 고른 달과 상관없이 맨 위(그 자리에서 답장·확인). 고른 달의 메모는 T.condLog (PC 컨디션 탭과 같음)

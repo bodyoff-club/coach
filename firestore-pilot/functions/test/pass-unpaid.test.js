@@ -99,7 +99,9 @@ test('기존 수강권 이관도 미결제로: 매출 제외 그대로, 결제 �
   assert.ok(d.ok, d.error);
   s = await sales(ym); assert.ok(!s.payments.some(x => x.id === r.id), '이관은 결제 완료 뒤에도 매출 제외'); assert.ok(!s.unpaid.some(x => x.id === r.id));
   const p2 = await passOf(r.id); assert.ok(!p2.payState); assert.strictEqual(p2.paid, today);
-  assert.strictEqual((await coach('step1', { op: 'tpass', act: 'add', clientId: 'p10', reqId: 'pu-3', data: { type: 'migrate', payState: 'wait', regular: 5, service: 0, cost: 0, start: addD(-3), end: addD(30), from: today, leftRegular: 5, leftService: 0 } })).error, 'FORBIDDEN');
+  // [12-22 진우님] 이관: 12-31 까지는 담당 강사도(조정기간), 2027-01-01 부터 대표만 — 서버 날짜(한국 시간)로 정해져요
+  const mig3 = await coach('step1', { op: 'tpass', act: 'add', clientId: 'p10', reqId: 'pu-3', data: { type: 'migrate', payState: 'wait', regular: 5, service: 0, cost: 0, start: addD(-3), end: addD(30), from: today, leftRegular: 5, leftService: 0 } });
+  if (today <= '2026-12-31') assert.ok(mig3.ok, mig3.error); else assert.strictEqual(mig3.error, 'FORBIDDEN');
 });
 
 test('소진 후 자동 시작 미결제: 등록일부터 시작 가능, 결제일이 나중이어도 배정이 바뀌지 않아요', async () => {
