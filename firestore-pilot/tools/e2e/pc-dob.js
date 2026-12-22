@@ -53,15 +53,15 @@ const ageOf = (dob, ref) => Number(ref.slice(0, 4)) - Number(dob.slice(0, 4)) - 
   await mp.goto(B + '/m/index.html'); await mp.fill('#teamPw', 'adminPW1'); await mp.click('#loginForm button');
   await mp.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await mp.waitForTimeout(500);
   const i = await mp.evaluate(() => people.findIndex(p => p.name === '나이만'));
-  await mp.evaluate(i => { openMember(i); editInfo(i); }, i); await mp.waitForSelector('#dobAge');
-  t('모바일 수정: 기존 나이 안내', /기존 나이 15세/.test(await mp.textContent('#dobAge')), await mp.textContent('#dobAge'));
+  await mp.evaluate(i => { openMember(i); editInfo(i); }, i); await mp.waitForSelector('#dobAge', { state: 'attached' });
+  t('모바일 수정: 아래 설명 없음(12-22 진우님)', (await mp.textContent('#dobAge')) === '', await mp.textContent('#dobAge'));
   await mp.fill('dialog[open] input[name=dob]', '1985-07-01');
-  t('모바일: 만 나이 자동 표시', (await mp.textContent('#dobAge')).includes('만 ' + ageOf('1985-07-01', td) + '세'), await mp.textContent('#dobAge'));
+  t('모바일: 날짜 넣어도 아래 줄 없음(나이는 저장 때 계산)', (await mp.textContent('#dobAge')) === '', await mp.textContent('#dobAge'));
   await mp.click('dialog[open] form button.btn'); await mp.waitForTimeout(1500);
   await login(); c = await cl('나이만'); t('모바일 저장 → dob·age 같이', c.dob === '1985-07-01' && c.age === ageOf('1985-07-01', td), c);
   // 모바일 회원 추가 (생년월일 없이)
-  await mp.evaluate(() => editInfo(-1)); await mp.waitForSelector('#dobAge');
-  t('모바일 추가: 선택 안내', /선택/.test(await mp.textContent('#dobAge')));
+  await mp.evaluate(() => editInfo(-1)); await mp.waitForSelector('#dobAge', { state: 'attached' });
+  t("모바일 추가: 라벨 '생년월일 (선택)'", /생년월일 \(선택\)/.test(await mp.evaluate(() => sheet.querySelector('input[name=dob]').closest('label').textContent)));
   await mp.fill('dialog[open] input[name=name]', '모바일새회원'); await mp.click('dialog[open] form button.btn'); await mp.waitForTimeout(1500);
   await login(); c = await cl('모바일새회원'); t('모바일 추가: 생년월일 없이도 추가', c && !c.dob && c.age == null, c);
   t('화면 오류 없음', !errs.length, errs);

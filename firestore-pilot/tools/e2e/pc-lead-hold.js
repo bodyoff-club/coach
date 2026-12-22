@@ -11,6 +11,7 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   const page = async () => { const pg = await br.newPage({ viewport: { width: 1440, height: 1000 } }); pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept()); return pg; };
   const login = async (pg, pw) => { await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]'); await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); await sleep(1500); };
   const idle = pg => pg.waitForFunction(() => !leadBusy, null, { timeout: 20000 }).then(() => sleep(400));
+  const unpass = async () => { if (await pg.evaluate(() => typeof PF !== 'undefined' && !!PF)) { await pg.click('[data-act=pfCancel]'); await pg.click('[data-act=back]'); await sleep(200); } };   // [12-22] 전환 뒤 열리는 수강권 등록 양식은 닫고 목록으로
   let pg = await page(); await login(pg, 'adminPW1');
   // 운영과 같은 모양의 예전 데이터: 기존 체험PT 회원(heldAsLead) + 이관 상담 기록(fromClient, '체험 PT 완료') 3명, 이관 표시 빠진 1명, '상담 중' 1명(step1)
   const cs = await pg.evaluate(() => D.clients.filter(c => !c.heldAsLead).slice(0, 4).map(c => ({ id: c._id, name: c.name })));
@@ -55,10 +56,10 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   // 상담 기록 더해도 이관 표시 그대로 → 전환하면 같은 회원 ID
   await pg.fill('[data-lf=body]', '체험 다시 예약'); await pg.click('[data-act=leadSave]'); await idle(pg);
   T('상담 기록 더해도 fromClient 그대로', await pg.evaluate(id => PX.leads.find(l => l._id === id).fromClient, L2) === cs[1].id);
-  await pg.click(`[data-act=leadConv][data-id="${L2}"]`); await sleep(150); await pg.click('[data-act=leadConvGo]'); await idle(pg);
+  await pg.click(`[data-act=leadConv][data-id="${L2}"]`); await sleep(150); await pg.click('[data-act=leadConvGo]'); await idle(pg); await unpass();
   T('  전환 → 같은 회원 ID(예전 측정·메모 이어짐)', await pg.evaluate(id => PX.leads.find(l => l._id === id).clientId, L2) === cs[1].id);
   const L4 = 'LT' + cs[3].id;
-  await pg.click('.modetabs [data-v=lead]'); await pg.click(`[data-act=leadConv][data-id="${L4}"]`); await sleep(150); await pg.click('[data-act=leadConvGo]'); await idle(pg);
+  await pg.click('.modetabs [data-v=lead]'); await pg.click(`[data-act=leadConv][data-id="${L4}"]`); await sleep(150); await pg.click('[data-act=leadConvGo]'); await idle(pg); await unpass();
   T('이관 표시 빠진 예전 기록도 연결된 회원 ID 로 전환', await pg.evaluate(id => PX.leads.find(l => l._id === id).clientId, L4) === cs[3].id);
   // 강사
   const p2 = await page(); await login(p2, 'step1PW1'); await p2.click('.modetabs [data-v=lead]'); await sleep(200);

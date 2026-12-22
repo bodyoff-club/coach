@@ -2248,6 +2248,8 @@ function renderSettings() {
   const cur = bibiMode();
   let h = '<div class="settings-group" role="radiogroup" aria-labelledby="bibiSettingTitle"><h3 id="bibiSettingTitle">비비 애니메이션</h3>' +
     BIBI_MODES.map(([k, t]) => '<button type="button" class="settings-option" role="radio" aria-checked="' + (k === cur) + '" data-bibi-mode="' + k + '"><span>' + t + '</span><i aria-hidden="true">✓</i></button>').join('') + '</div>';
+  // [12-22 진우님] '홈 화면에 앱처럼 추가하기' 안내 다시 보이기 (12-14 설정 정리 때 빠졌어요). 이미 홈 화면 앱으로 연 경우엔 필요 없어 숨겨요
+  if (!IS_STANDALONE) h += '<button class="home-settings-link" type="button" data-install="1">홈 화면에 앱처럼 추가하기</button>';
   h += pushRow();
   h += outAsk ? '<p class="settings-warn">로그아웃하면 다시 들어올 때 회원번호와 비밀번호가 필요해요.</p><button class="home-settings-link settings-danger" type="button" data-out="yes">로그아웃</button><button class="home-settings-link" type="button" data-out="no">취소</button>'
     : '<button class="home-settings-link" type="button" data-out="ask">로그아웃</button>';
