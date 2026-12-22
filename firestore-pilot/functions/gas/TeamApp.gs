@@ -1222,6 +1222,7 @@ function compResult_(r, start) {
   return o;
 }
 function compShow_(v) { return Array.isArray(v) ? v.map(function (x) { return x.d + ' ' + x.r; }).join(', ') : String(v == null ? '' : v); }
+const COMP_LINKS_ = [['cond', '경기 후 컨디션 연결'], ['pains', '통증 연결']];
 function compDiff_(a, b, keys) { const out = []; keys.forEach(function (k) { const x = compShow_(a && a[k[0]]), y = compShow_(b && b[k[0]]); if (x !== y) out.push([k[1], x, y]); }); return out; }
 function compOp_(req, who) {
   const act = String(req.act || ''), id = String(req.id || ''), cid = String(req.clientId || '');
@@ -1234,20 +1235,25 @@ function compOp_(req, who) {
   if (!prev && Number(req.rev)) throw new Error('NOT_FOUND');
   if (prev && act === 'save' && !Number(req.rev)) return { ok: true, id: id, rev: prev.rev, dup: true };   // 같은 등록이 두 번 온 것 (재전송)
   if (prev && Number(req.rev) !== Number(prev.rev)) throw new Error('CHANGED');          // 다른 기기에서 먼저 바꿈 → 덮어쓰지 않아요
-  const now = new Date().toISOString(), by = who.slot, byName = staffRow_(who.slot).alias, e = { at: now, by: by, byName: byName };
+  const now = new Date().toISOString(), by = who.slot, byName = staffRow_(who.slot).alias, e = { at: now, by: by, byName: byName }, extra = {};
   const o = prev ? Object.assign({}, prev) : { clientId: cid, status: COMP_STATUS_[0], createdAt: now, createdBy: by, createdByName: byName, log: [] }; delete o._id;
   if (act === 'save') {
     const n = compClean_(req.rec); e.act = prev ? '수정' : '등록';
-    if (o.status === '완료' && n.start > today_()) throw new Error('NOT_STARTED');
-    if (o.result && [o.result.cond].concat((o.result.pains || []).map(function (x) { return x.d; })).some(function (d) { return d && d < n.start; })) throw new Error('LINK_BEFORE');   // 연결한 기록보다 뒤로는 못 옮겨요
-    if (prev) { e.changes = compDiff_(prev, n, COMP_KEYS_); if (!e.changes.length) return { ok: true, id: id, rev: prev.rev, same: true }; }
+    if (prev) {
+      e.changes = compDiff_(prev, n, COMP_KEYS_); if (!e.changes.length) return { ok: true, id: id, rev: prev.rev, same: true };
+      if (o.result) {   // 날짜를 뒤로 옮기면 새 시작일보다 앞선 컨디션·통증 '연결'만 풀어요 (원래 기록·적어 둔 결과는 그대로, 이력에 남김)
+        const k = Object.assign({}, o.result, { cond: o.result.cond && o.result.cond < n.start ? '' : o.result.cond, pains: (o.result.pains || []).filter(function (x) { return x.d >= n.start; }) });
+        const d = compDiff_(o.result, k, COMP_LINKS_); if (d.length) { o.result = k; e.changes = e.changes.concat(d); extra.unlinked = true; }
+      }
+      if (o.status === '완료' && n.start > today_()) { o.status = '예정'; e.changes.push(['상태', '완료', '예정']); extra.reopened = true; }   // 아직 시작 전 날짜로 옮기면 다시 예정 (결과 내용은 남아요)
+    }
     else if (/^[^\s]{1,120}$/.test(String(req.noteId || ''))) o.noteId = String(req.noteId);   // 예전 특이사항 기록에서 등록했을 때 (원문은 그대로)
     Object.assign(o, n);
   } else if (act === 'result') {
     if (o.status === '취소') throw new Error('CANCELED');
     if (o.start > today_()) throw new Error('NOT_STARTED');
     const n = compResult_(req.result, o.start); e.act = o.status === '완료' ? '결과 수정' : '완료';
-    e.changes = compDiff_(o.result, n, COMP_RESULT_.concat([['cond', '경기 후 컨디션 연결'], ['pains', '통증 연결']]));
+    e.changes = compDiff_(o.result, n, COMP_RESULT_.concat(COMP_LINKS_));
     if (o.status === '완료' && !e.changes.length) return { ok: true, id: id, rev: prev.rev, same: true };
     o.result = n; o.status = '완료';
   } else {
@@ -1260,7 +1266,7 @@ function compOp_(req, who) {
   o.log = (Array.isArray(o.log) ? o.log : []).concat([e]);
   if (JSON.stringify(o).length > MAX_JSON * 4) throw new Error('TOO_BIG');
   teamSave_('comps', id, o);
-  return { ok: true, id: id, rev: o.rev };
+  return Object.assign({ ok: true, id: id, rev: o.rev }, extra);
 }
 function lessonAnswer_(req, who) {   // 담당 강사·대표가 문의에 답변 (확인 기록은 그대로)
   const id = String(req.id || ''), qid = String(req.qid || ''), text = String(req.text || '').trim().slice(0, 500);

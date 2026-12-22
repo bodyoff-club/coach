@@ -27,3 +27,8 @@ test('7일 안 · 임박 안내(작성 날짜 기준 D-7~D-1) · 스케줄 날�
   assert.ok(COMP.hit(a, '올림픽공원') && COMP.hit(a, '테니스') && !COMP.hit(a, '') && !COMP.hit(a, '축구'));
 });
 test('원본 = PC = 모바일(원본·빌드 결과)', () => { const s = block('team/shared/comp.js'); assert.ok(s); for (const f of ['team/public/pc/index.html', 'team/m-src/team.js', 'team/public/m/team.js']) assert.strictEqual(block(f), s, f); });
+test('날짜 수정: 시작일을 옮기면 종료일도 같은 기간만큼', () => {
+  assert.strictEqual(COMP.moveEnd('2026-12-31', '2026-12-29', COMP.span('2026-12-27', '2026-12-29')), '2027-01-02');
+  assert.strictEqual(COMP.moveEnd('2026-12-20', '2026-12-29', 2), '2026-12-22');
+  assert.strictEqual(COMP.moveEnd('2026-12-31', '', null), ''); assert.strictEqual(COMP.moveEnd('0002-12-31', '2026-12-29', 2), '2026-12-29'); assert.strictEqual(COMP.span('2026-12-27', '2026-12-26'), null);
+});

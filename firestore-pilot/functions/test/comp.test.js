@@ -78,7 +78,11 @@ test('지난 시합: 자동 완료 없음 → 결과·복기·연결 기록 저�
   const m = await get(id); assert.strictEqual(m.status, '완료'); assert.deepStrictEqual(m.log.map(x => x.act), ['등록', '완료', '결과 수정']);
   assert.deepStrictEqual(m.log[2].changes[0], ['경기 결과', '8강', '4강']);
   assert.deepStrictEqual(Object.keys(m.result).sort(), ['cond', 'memo', 'outcome', 'pains', 'plan']);   // 수치는 복사하지 않아요
-  assert.strictEqual((await q({ act: 'save', rev: 3, rec: { name: '지난 대회', start: dAdd(today, 2) } })).error, 'NOT_STARTED');
+  // 완료한 시합의 날짜 수정: 앞선 연결만 풀고, 시작 전 날짜면 다시 예정. 결과 글은 그대로
+  const a = await q({ act: 'save', rev: 3, rec: { name: '지난 대회', start: dAdd(d, 1), end: dAdd(d, 2) } }); assert.ok(a.ok && !a.unlinked && !a.reopened); assert.strictEqual((await get(id)).result.cond, dAdd(d, 1));
+  const b = await q({ act: 'save', rev: 4, rec: { name: '지난 대회', start: dAdd(d, 2) } }); assert.ok(b.unlinked && !b.reopened); assert.deepStrictEqual([(await get(id)).status, (await get(id)).result.cond], ['완료', '']);
+  const c = await q({ act: 'save', rev: 5, rec: { name: '지난 대회', start: dAdd(today, 2) } }); assert.ok(c.reopened);
+  const n = await get(id); assert.deepStrictEqual([n.status, n.result.outcome, n.result.memo, n.log.length], ['예정', '4강', '후반 체력', 6]); assert.deepStrictEqual(n.log[5].changes.pop(), ['상태', '완료', '예정']);
 });
 test('권한: 강사는 담당 선수만 (조회·등록·수정·취소), 대표는 전체, 일반 회원은 불가', async () => {
   const id = nid(); assert.ok((await coach(S2, { op: 'tcomp', act: 'save', id, clientId: C2, rec: { name: 'B 대회', start: today, prep: '비공개 메모' } })).ok);

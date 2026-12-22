@@ -692,7 +692,7 @@ main.ds { container: dsmain / inline-size; }
 .cpdl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; margin: 14px 0 0; font-size: 14px; } .cpdl dt { color: var(--ds-muted); } .cpdl dd { margin: 0; overflow-wrap: anywhere; } .cpdl .pre { white-space: pre-wrap; } .cpdl:empty { display: none; }
 .cplog { margin-top: 16px; font-size: 12.5px; color: #6a665e; } .cplog summary { cursor: pointer; } .cplog div { padding: 7px 0; border-top: 1px solid #f0eee9; } .cplog summary + div { margin-top: 6px; } .cplog small { display: block; overflow-wrap: anywhere; } .cplog b { font-weight: 600; } .cpask { background: var(--ds-soft); border-radius: 12px; padding: 12px; margin-top: 14px; } .cpfoot { margin: 18px 0 0; justify-content: flex-end; }
 @media (max-width: 560px) { .cpform { grid-template-columns: minmax(0, 1fr); } .cpdl { grid-template-columns: 80px minmax(0, 1fr); } }
-.cpg { display: flex; align-items: center; gap: 12px; background: #f3f2ee; color: #2f2d2a; border-radius: 12px; padding: 10px 14px; margin: 8px 0; } .cpg svg { width: 19px; height: 19px; flex: none; } .cpg span { min-width: 0; overflow-wrap: anywhere; } .cpg b { display: block; font-size: 14.5px; font-weight: 600; } .cpg small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ds-muted); }
+.ds .cpfoot > .grow { flex: 1 1 0; min-width: 0; } .cpg { display: flex; align-items: center; gap: 12px; background: #f3f2ee; color: #2f2d2a; border-radius: 12px; padding: 10px 14px; margin: 8px 0; } .cpg svg { width: 19px; height: 19px; flex: none; } .cpg span { min-width: 0; overflow-wrap: anywhere; } .cpg b { display: block; font-size: 14.5px; font-weight: 600; } .cpg small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ds-muted); }
 .cpcell { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; max-width: 230px; cursor: pointer; font-size: 13.5px; } .cpcell b { flex: none; font-weight: 600; } .cpcell > span:not(.chip) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cpcell .chip { flex: none; } .cpcell em { flex: none; font-style: normal; font-size: 11.5px; color: #5f5b53; box-shadow: inset 0 0 0 1px #c9c6be; border-radius: 7px; padding: 0 5px; } .cpcell:hover > span:not(.chip) { text-decoration: underline; } .cpcell:focus-visible { outline: 2px solid var(--ds-ink); border-radius: 6px; }
 .sg.hascp { grid-template-rows: auto auto var(--H); } .sg.hascp .sg-g, .sg.hascp .sg-l, .sg.hascp .slane { grid-row: 3; }
 .cpbandl, .cpband { grid-row: 2; position: sticky; top: var(--hh, 54px); background: #fff; border-bottom: 1.5px solid #d6d2c8; box-sizing: border-box; } .cpbandl { grid-column: 1; left: 0; z-index: 6; border-right: 1px solid #e3e0d9; display: grid; place-items: center; font-size: 12px; font-weight: 500; color: #77736b; }
@@ -4179,8 +4179,12 @@ const COMP = (() => {
   const wd = d => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()], md = d => +d.slice(5, 7) + '월 ' + +d.slice(8, 10) + '일';
   const range = m => { const y = m.start.slice(0, 4) !== today().slice(0, 4) ? m.start.slice(0, 4) + '년 ' : ''; return y + md(m.start) + ' (' + wd(m.start) + ')' + (multi(m) ? ' ~ ' + (m.end.slice(0, 7) === m.start.slice(0, 7) ? +m.end.slice(8, 10) + '일' : md(m.end)) + ' (' + wd(m.end) + ')' : ''); };
   const newId = () => 'cp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
-  const ERR = { NO_NAME: '대회명을 적어 주세요.', BAD_DATE: '날짜를 확인해 주세요. 종료일은 시작일부터 60일 안이에요.', TOO_LONG: '글자 수가 너무 많아요. 조금 줄여 주세요.', NOT_STARTED: '아직 시작하지 않은 시합은 완료할 수 없어요.', CANCELED: '취소한 시합이에요. 예정으로 되돌린 뒤 기록해 주세요.', BAD_LINK: '연결한 기록의 날짜를 확인해 주세요.', LINK_BEFORE: '연결한 컨디션·통증 기록이 새 시작일보다 앞이에요. 결과 기록에서 연결을 먼저 풀어 주세요.', CHANGED: '다른 기기에서 먼저 바뀌었어요. 최신 내용을 확인하고 다시 저장해 주세요.', NOT_ATHLETE: '구분이 선수인 회원만 시합을 관리할 수 있어요.', NOT_FOUND: '시합이나 회원을 찾지 못했어요. 화면을 새로 불러와 주세요.', FORBIDDEN: '담당 선수의 시합만 볼 수 있어요.', BAD_OP: '서버가 아직 이 기능을 지원하지 않아요.' };
-  return { today, days, endOf, multi, major, state, dday, upcoming, past, next, within, missing, soon, on, hit, range, newId, ERR };
+  // 날짜 수정: 시작일을 옮기면 종료일도 같은 기간만큼 따라가요 (len = 종료일 − 시작일. 종료일을 비웠으면 그대로)
+  const plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), span = (a, b) => a && b && b >= a ? days(a, b) : null;
+  const moveEnd = (start, end, len) => end && len !== null && /^20\d\d-\d\d-\d\d$/.test(start) ? plus(start, len) : end;
+  const began = (m, on) => m.start <= (on || today()), savedMsg = r => r && r.reopened ? '날짜를 옮기고 예정으로 바꿨어요. 적어 둔 결과는 남아 있어요' : r && r.unlinked ? '시합을 수정했어요. 새 시작일보다 앞선 기록 연결은 풀었어요' : '시합을 수정했어요';
+  const ERR = { NO_NAME: '대회명을 적어 주세요.', BAD_DATE: '날짜를 확인해 주세요. 종료일은 시작일부터 60일 안이에요.', TOO_LONG: '글자 수가 너무 많아요. 조금 줄여 주세요.', NOT_STARTED: '아직 시작하지 않은 시합은 완료할 수 없어요.', CANCELED: '취소한 시합이에요. 예정으로 되돌린 뒤 기록해 주세요.', BAD_LINK: '연결한 기록의 날짜를 확인해 주세요.', CHANGED: '다른 기기에서 먼저 바뀌었어요. 최신 내용을 확인하고 다시 저장해 주세요.', NOT_ATHLETE: '구분이 선수인 회원만 시합을 관리할 수 있어요.', NOT_FOUND: '시합이나 회원을 찾지 못했어요. 화면을 새로 불러와 주세요.', FORBIDDEN: '담당 선수의 시합만 볼 수 있어요.', BAD_OP: '서버가 아직 이 기능을 지원하지 않아요.' };
+  return { today, days, endOf, multi, major, state, dday, upcoming, past, next, within, missing, soon, on, hit, range, newId, span, moveEnd, began, savedMsg, ERR };
 })();
 /* COMP END */
 // 회원 검색에서 숫자로도 찾는 값: 연락처(있으면)·회원앱 회원번호 (이미 받은 데이터만)
@@ -5627,7 +5631,7 @@ function tComp(c, s) {
       <div class="cptop"><div class="cptile${/^D-/.test(dd) ? '' : ' w'}"><b>${dd}</b><span>${cpMd(m.start)}${cpDow(m.start)}</span>${COMP.multi(m) ? `<span>~ ${cpMd(m.end)}${cpDow(m.end)}</span>` : ''}</div><div class="cpinfo"><h4>${esc(m.name)}</h4>${ev(m) ? `<p>${ev(m)}</p>` : ''}${m.place ? `<p>${esc(m.place)}</p>` : ''}</div>${cpState(m)}</div>
       ${cpMetrics(s, c)}
       <div class="cpp"><span>시합 전 관리 메모</span>${m.prep ? `<p>${esc(m.prep)}</p>` : '<p class="muted">미기록</p>'}</div>
-      <div class="cpend"><button type="button" class="cplink" data-act="dtab" data-t="cond">컨디션 기록 보기 ↗</button><button type="button" class="btn small" data-act="compView" data-id="${esc(m._id)}">상세 · 수정 ›</button></div></div>` : '<div class="panel"><div class="empty" style="padding:22px 8px">예정된 시합이 없어요.</div></div>';
+      <div class="cpend"><button type="button" class="cplink" data-act="dtab" data-t="cond">컨디션 기록 보기 ↗</button><span class="grow"></span>${cpResBtn(m, 'btn small', dis)}<button type="button" class="btn small" data-act="compView" data-id="${esc(m._id)}">상세 · 수정 ›</button></div></div>` : '<div class="panel"><div class="empty" style="padding:22px 8px">예정된 시합이 없어요.</div></div>';
   const row = x => `<button type="button" class="panel cprow" data-act="compView" data-id="${esc(x._id)}"><span class="cpn"><b>${esc(x.name)}</b><small>${cpDay(x)}${cpMeta(x) ? ' · ' + cpMeta(x) : ''}</small></span>${cpMajor(x)}<span class="chip cp-plan">${COMP.dday(x)}</span></button>`;
   const old = x => { const r = x.result, miss = COMP.state(x) === '결과 미기록', ln = (l, t) => t ? `<div><dt>${l}</dt><dd>${esc(t)}</dd></div>` : ''; return `<div class="cpold"><div class="cpt1"><span class="muted">${cpDay(x)}</span><span>${cpMajor(x)} ${cpState(x)}</span></div><h4>${esc(x.name)}</h4>${cpMeta(x) ? `<p class="cpx">${cpMeta(x)}</p>` : ''}${r && x.status === '완료' ? `<dl class="cpres">${ln('결과', r.outcome)}${ln('복기', r.memo)}</dl>` : ''}${x.status === '취소' && x.cancelWhy ? `<dl class="cpres">${ln('사유', x.cancelWhy)}</dl>` : ''}
       <div class="cpend">${miss ? `<button type="button" class="btn small" data-act="compResult" data-id="${esc(x._id)}"${dis}>+ 경기 결과 기록</button>` : ''}<button type="button" class="cplink" data-act="compView" data-id="${esc(x._id)}">상세 기록 보기 ›</button></div></div>`; };
@@ -5643,7 +5647,7 @@ function cpOpen(mode, cid, m, preset) {
   const c = sClient(cid); if (!cpAth(c)) { toast(COMP.ERR.NOT_ATHLETE); return; }
   const r = (m && m.result) || {};
   CP = { mode, cid, id: m ? m._id : COMP.newId(), rev: m ? m.rev : 0, err: '', noteId: '', dirty: false };
-  if (mode === 'form') CP.v = Object.assign({ name: '', start: COMP.today(), end: '', event: c.sport || '', rival: '', place: '', level: '일반 시합', prep: '' }, m ? { name: m.name, start: m.start, end: m.end === m.start ? '' : m.end, event: m.event, rival: m.rival, place: m.place, level: m.level, prep: m.prep } : preset || {});
+  if (mode === 'form') CP.v = Object.assign({ name: '', start: COMP.today(), end: '', event: c.sport || '', rival: '', place: '', level: '일반 시합', prep: '' }, m ? { name: m.name, start: m.start, end: m.end === m.start ? '' : m.end, event: m.event, rival: m.rival, place: m.place, level: m.level, prep: m.prep } : preset || {}), CP.len = COMP.span(CP.v.start, CP.v.end);
   if (mode === 'result') { const after = cpConds(m).find(x => x.date >= COMP.endOf(m)); CP.v = { outcome: r.outcome || '', memo: r.memo || '', plan: r.plan || '', cond: m.result ? r.cond || '' : after ? after.date : '', pains: (r.pains || []).map(x => x.d + '|' + x.r) }; }
   if (LITE && !DETAIL.includes(cid)) loadDetail(cid);
   renderAll();
@@ -5653,6 +5657,7 @@ const cpRows = (col, cid) => { const o = CPOLD[cid], ids = new Set(), out = []; 
 const cpConds = m => cpRows('checkins', m.clientId).filter(x => x.date >= m.start && x.date <= COMP.today()).sort((a, b) => a.date.localeCompare(b.date));
 const cpPains = m => cpRows('pains', m.clientId).flatMap(p => painHist(p).filter(h => h.v >= 1 && h.d >= m.start && h.d <= COMP.today()).map(h => ({ k: h.d + '|' + p.regionId, d: h.d, r: p.regionId, v: h.v, m: h.m || '' }))).sort((a, b) => a.d.localeCompare(b.d));
 const cpCondTxt = x => `수면의 질 ${x.sleep ?? '-'} · 근육 피로도 ${x.fatigue ?? '-'} · 스트레스 ${x.stress ?? '-'}`;
+const cpResBtn = (m, cls, dis) => COMP.began(m) ? `<button type="button" class="${cls}" data-act="compResult" data-id="${esc(m._id)}"${dis}>${m.status === '완료' ? '결과 수정' : '결과 기록'}</button>` : `<button type="button" class="btn${cls.includes('small') ? ' small' : ''}" disabled>결과 기록 · ${cpMd(m.start)}부터</button>`;   // 시작 전에는 언제부터 적을 수 있는지 보여 줘요
 const cpAged = m => COMP.days(m.start, COMP.today()) > 85;   // 90일이 지난 컨디션·통증은 처음에 받지 않아요
 function vCompSheet() {
   const c = CP && sClient(CP.cid), m = CP && cpById(CP.id); if (!c || (!m && CP.mode !== 'form')) { CP = null; return ''; }
@@ -5673,7 +5678,7 @@ function vCompSheet() {
       ${cpAged(m) ? `<div class="cpf w">${cpOldBtn(m.clientId)}</div>` : ''}${inp('memo', '경기 복기', { w: 1, rows: 4, max: 2000 })}${inp('plan', '이후 트레이닝 관리 방향', { w: 1, rows: 3, max: 1000 })}</div>`;
     foot = `<button type="button" class="btn" data-act="compView" data-id="${esc(m._id)}">뒤로</button><button type="button" class="btn primary" data-act="compDone"${dis}>${cpBusy ? '저장 중…' : m.status === '완료' ? '수정 저장' : '저장하고 완료'}</button>`;
   } else {
-    const st = COMP.state(m), r = m.result, now = COMP.today(), line = (l, t) => t ? `<dt>${l}</dt><dd>${t}</dd>` : '', ck = r && r.cond ? cpConds(m).find(x => x.date === r.cond) : null, pk = r ? cpPains(m) : [];
+    const r = m.result, line = (l, t) => t ? `<dt>${l}</dt><dd>${t}</dd>` : '', ck = r && r.cond ? cpConds(m).find(x => x.date === r.cond) : null, pk = r ? cpPains(m) : [];
     const when = t => { const k = new Date(Date.parse(t) + 9 * 3600e3).toISOString(); return k.slice(0, 10).replace(/-/g, '.') + ' ' + k.slice(11, 16); };
     h = esc(m.name);
     body = `<div class="cph">${COMP.dday(m) && m.status === '예정' ? `<span class="cpd">${DSI.trophy}${COMP.dday(m)}</span>` : ''}${cpMajor(m)}${cpState(m)}</div>
@@ -5681,13 +5686,13 @@ function vCompSheet() {
       ${r ? `<h5>결과 · 복기</h5><dl class="cpdl">${line('경기 결과', esc(r.outcome))}${line('경기 후 컨디션', r.cond ? `${md(r.cond)} · ${ck ? cpCondTxt(ck) : '기록을 불러오지 않았거나 지워졌어요'}` : '')}${line('통증·불편', (r.pains || []).map(x => { const p = pk.find(y => y.k === x.d + '|' + x.r); return `${md(x.d)} ${esc(RLABEL(x.r))}${p ? ' ' + p.v + '점' : ''}`; }).join(', '))}${line('경기 복기', r.memo ? `<span class="pre">${esc(r.memo)}</span>` : '')}${line('이후 방향', r.plan ? `<span class="pre">${esc(r.plan)}</span>` : '')}</dl>${cpAged(m) && (r.cond || (r.pains || []).length) ? cpOldBtn(m.clientId) : ''}` : ''}
       <details class="cplog"><summary>변경 이력 ${(m.log || []).length}건 · ${esc(m.createdByName || '')} 등록${m.rev > 1 ? ` · 마지막 수정 ${esc(m.updatedByName || '')}` : ''}</summary>${(m.log || []).slice().reverse().map(x => `<div><b>${esc(x.act)}</b> ${esc(x.byName || '')} · ${when(x.at)}${x.why ? ' · ' + esc(x.why) : ''}${(x.changes || []).map(y => `<small>${esc(y[0])}: ${esc(y[1] || '없음')} → ${esc(y[2] || '없음')}</small>`).join('')}</div>`).join('')}</details>
       ${CP.ask ? `<div class="cpask"><label class="cpf w"><span>취소 사유 (선택)</span><input data-cp="why" maxlength="200" value="${esc(v.why || '')}"></label><div class="bar" style="margin:8px 0 0"><button type="button" class="btn danger" data-act="compCancelYes"${dis}>시합 취소</button><button type="button" class="btn" data-act="compCancelNo">그대로 두기</button></div></div>` : ''}`;
-    foot = (m.status === '취소' ? `<button type="button" class="btn" data-act="compUndo"${dis}>예정으로 되돌리기</button>` : CP.ask ? '' : `<button type="button" class="btn" data-act="compCancelAsk"${dis}>시합 취소</button>`) + `<span class="grow"></span><button type="button" class="btn" data-act="compEdit"${dis}>수정</button>` + (m.status !== '취소' && m.start <= now ? `<button type="button" class="btn primary" data-act="compResult" data-id="${esc(m._id)}"${dis}>${m.status === '완료' ? '결과 수정' : '결과 기록'}</button>` : '');
+    foot = (m.status === '취소' ? `<button type="button" class="btn" data-act="compUndo"${dis}>예정으로 되돌리기</button>` : CP.ask ? '' : `<button type="button" class="btn" data-act="compCancelAsk"${dis}>시합 취소</button>`) + `<span class="grow"></span><button type="button" class="btn" data-act="compEdit"${dis}>날짜·내용 수정</button>` + (m.status !== '취소' ? cpResBtn(m, 'btn primary', dis) : '');
   }
   return `<div class="modal cpmodal" data-act="compBg"><div class="sheet cpsheet${CP.mode === 'form' ? ' f' : ''}" data-stop="1" role="dialog" aria-modal="true" aria-label="${CP.mode === 'view' ? '시합 상세' : h}"><div class="cpsh"><div class="grow"><h3>${h}</h3>${CP.mode === 'view' ? '' : `<span class="muted small">${esc(c.name)}${c.sport ? ' · ' + esc(c.sport) : ''}</span>`}</div><button type="button" class="btn small" data-act="compClose">닫기</button></div>${err}${body}<div class="bar cpfoot">${foot}</div></div></div>`;
 }
 async function cpSend(req, msg, done) {
   if (cpBusy || !CP) return; const S = CP; cpBusy = true; S.err = ''; renderAll();
-  try { await rpc(Object.assign({ op: 'tcomp', id: S.id, clientId: S.cid, rev: S.rev }, req)); if (!takeSync()) await teamFull(); toast(msg); if (CP === S) done(); }
+  try { const r = await rpc(Object.assign({ op: 'tcomp', id: S.id, clientId: S.cid, rev: S.rev }, req)); if (!takeSync()) await teamFull(); toast(typeof msg === 'function' ? msg(r) : msg); if (CP === S) done(); }
   catch (e) {
     if (e.message === 'CHANGED') { await teamFull().catch(() => {}); const m = cpById(S.id), l = m && (m.log || [])[m.log.length - 1]; if (m) S.rev = m.rev; S.err = COMP.ERR.CHANGED + (l ? ` (${l.byName || ''} ${l.act}${(l.changes || []).length ? ': ' + l.changes.map(x => x[0] + ' ' + (x[2] || '없음')).join(', ') : ''})` : ''); }
     else S.err = COMP.ERR[e.message] || werr(e);
@@ -5707,7 +5712,7 @@ async function compAction(a, t) {
     case 'compGo': CP = null; openClient(id, 'comp'); return;
     case 'compLevel': CP.v.level = t.dataset.v; CP.dirty = true; t.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === t))); return;
     case 'compSave': {
-      const v = CP.v; if (!v.name.trim()) CP.err = COMP.ERR.NO_NAME; else if (!v.start || (v.end && v.end < v.start)) CP.err = v.start ? '종료일이 시작일보다 빨라요.' : '시작일을 골라 주세요.'; else { const isNew = !m; await cpSend({ act: 'save', rec: v, noteId: CP.noteId || undefined }, isNew ? '시합을 등록했어요' : '시합을 수정했어요', () => { if (isNew) CP = null; else cpToView(); }); return; }
+      const v = CP.v; if (!v.name.trim()) CP.err = COMP.ERR.NO_NAME; else if (!v.start || (v.end && v.end < v.start)) CP.err = v.start ? '종료일이 시작일보다 빨라요.' : '시작일을 골라 주세요.'; else { const isNew = !m; await cpSend({ act: 'save', rec: v, noteId: CP.noteId || undefined }, isNew ? '시합을 등록했어요' : COMP.savedMsg, () => { if (isNew) CP = null; else cpToView(); }); return; }
       renderAll(); return;
     }
     case 'compDone': { const v = CP.v; await cpSend({ act: 'result', result: { outcome: v.outcome, memo: v.memo, plan: v.plan, cond: v.cond, pains: v.pains.map(k => ({ d: k.split('|')[0], r: k.split('|')[1] })) } }, '결과를 저장했어요', cpToView); return; }
@@ -5728,7 +5733,7 @@ async function compAction(a, t) {
 }
 document.addEventListener('input', e => {
   const t = e.target; if (!CP || !CP.v || !t.dataset) return;
-  if (t.dataset.cp) { CP.v[t.dataset.cp] = t.value; CP.dirty = true; if (t.dataset.cp === 'start') { const en = document.querySelector('[data-cp=end]'); if (en) en.min = t.value; } }
+  if (t.dataset.cp) { CP.v[t.dataset.cp] = t.value; CP.dirty = true; const en = document.querySelector('[data-cp=end]'); if (t.dataset.cp === 'start' && en) { en.value = CP.v.end = COMP.moveEnd(t.value, CP.v.end, CP.len); en.min = t.value; } if (t.dataset.cp === 'end') CP.len = COMP.span(CP.v.start, t.value); }
   if (t.dataset.cpp) { CP.v.pains = CP.v.pains.filter(k => k !== t.dataset.cpp).concat(t.checked ? [t.dataset.cpp] : []); CP.dirty = true; }
 });
 

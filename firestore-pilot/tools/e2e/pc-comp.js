@@ -23,6 +23,18 @@ const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
     return JSON.stringify([d.training, d.notes, d.checkins, d.pains, r.passes, r.passPlan, r.lessonState, p]); });
   const before = await snap();
   const go = async (id, tab) => { await pc.evaluate(([i, t]) => { CP = null; openClient(i, t); }, [id, tab]); await wait(500); };
+  const moved = async () => {   // [12-22] 등록한 시합 날짜 수정 (여러 날·완료), 결과 기록 버튼
+    const g = n => pc.evaluate(n => { const m = D.comps.find(x => x.name === n); return [m.start, m.end, m.status, (m.result || {}).outcome || ''].join(' '); }, n), op = n => pc.evaluate(n => { const m = D.comps.find(x => x.name === n); openClient(m.clientId, 'comp'); cpOpen('view', m.clientId, m); }, n);
+    const put1 = async (n, s) => { await op(n); await pc.click('[data-act=compEdit]'); await pc.fill('[data-cp=start]', s); await pc.click('[data-act=compSave]'); await pc.waitForSelector('.cpdl'); };
+    const [a5, a7, a9, a11, a3, y1] = [await add(5), await add(7), await add(9), await add(11), await add(3), await add(-1)];
+    await pc.evaluate(async ([cid, a, b, y]) => { for (const [n, s, e] of [['옮길 대회', a, b], ['끝난 대회', y, '']]) await rpc({ op: 'tcomp', act: 'save', id: COMP.newId() + n.length, clientId: cid, rec: { name: n, start: s, end: e, level: '일반 시합' } }); await teamFull(); renderAll(); }, [A2, a5, a7, y1]);
+    await op('옮길 대회'); ok(/결과 기록 · \d\d\.\d\d부터/.test(await txt('.cpfoot')) && await pc.isDisabled('.cpfoot button:has-text("결과 기록")'), '시작 전: 결과 기록 가능한 날 표시');
+    ok(/결과 기록 · /.test(await txt('.cpmain .cpend')), '메인 카드에도 결과 기록');
+    await put1('옮길 대회', a9); ok((await g('옮길 대회')).startsWith(a9 + ' ' + a11), '여러 날 시합 뒤로 옮기기: 종료일도 같은 기간');
+    await put1('옮길 대회', a3); ok((await g('옮길 대회')).startsWith(a3 + ' ' + a5), '앞으로 옮기기도 같은 기간');
+    await op('끝난 대회'); await pc.click('.cpfoot [data-act=compResult]'); await pc.fill('[data-cp=outcome]', '1승'); await pc.click('[data-act=compDone]'); await pc.waitForSelector('.cpdl');
+    await put1('끝난 대회', a9); ok((await g('끝난 대회')) === a9 + ' ' + a9 + ' 예정 1승', '완료한 시합을 앞으로의 날짜로: 다시 예정, 결과 유지'); await pc.evaluate(() => { CP = null; renderAll(); });
+  };
   // 1. 탭
   await go(env.wl, 'train'); ok(!(await pc.$('.dtabs [data-t=comp]')), '웰니스러버: 시합 탭 없음');
   await go(A, 'comp'); ok(!(await pc.$('.cpnotes')), '기존 특이사항은 접혀 있음'); await pc.click('[data-act=compNotes]'); ok((await pc.$$eval('.dtabs button', b => b.map(x => x.innerText).join('/'))) === '트레이닝/컨디션/통증/과제/시합/기능평가/결과 리포트/수강권', '선수: 탭 순서');
@@ -116,6 +128,7 @@ const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   const st = await open('step1PW1'); const seen = await st.evaluate(() => ({ names: D.comps.map(m => m.name), raw: JSON.stringify(D).includes('비밀 메모') })); ok(same(seen.names, ['스텝 대회']) && !seen.raw, '강사: 담당 선수 시합만 받음 ' + JSON.stringify(seen.names));
   const no = await st.evaluate(async cid => { try { await rpc({ op: 'tcomp', act: 'save', id: COMP.newId(), clientId: cid, rec: { name: 'x', start: COMP.today() } }); return 'ok'; } catch (e) { return e.message; } }, env.s2[0]); ok(/FORBIDDEN|NOT_FOUND/.test(no), '강사: 다른 담당 선수 등록 거부 ' + no);
   await st.click('#tabs [data-v=sched]'); await st.evaluate(async d => { schedMode = 'all'; schedSpan = 'week'; sGo(d); renderAll(); }, await add(3)); await wait(500); ok(!/비공개/.test(await st.innerText('#main')), "강사 '전체' 스케줄에도 다른 강사 선수 시합 없음");
+  await moved();
   // 12. 좁은 화면
   const sm = await open('adminPW1', { width: 1040, height: 800 }); await sm.evaluate(i => openClient(i, 'comp'), A); await wait(500); ok(await sm.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '1040px 가로 넘침 없음'); if (SHOT) await sm.screenshot({ path: SHOT + '/13-좁은화면.png' });
   ok(!errs.length, '화면 오류 없음 ' + errs.slice(0, 3).join(' | '));
