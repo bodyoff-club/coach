@@ -4896,14 +4896,14 @@ const MLOG = (() => {
     draw[kind] = inner; if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(fit);
     return `<div class="${o.cls} mlgDark" data-mlgc="${kind}">${inner()}</div>`;
   }
-  // 그림. 1칸 = 화면 1px 이라 선 2px·점 3px 이 PC·모바일에서 똑같아요 (폭은 fit 이 맞춤)
+  // 그림. 1칸 = 화면 1px 이라 선 2px·점(빈 원 2.5px, 고르면 채운 5px)이 PC·모바일에서 똑같아요 (폭은 fit 이 맞춤)
   function picture(kind, W) {
-    const p = plot[kind], { o, k, l } = p, H = o.H, L = 26, R = 18, T = 10, B = 28, y0 = H - B, days = l.map(o.day), ax = axis(days, k, Math.max(2, Math.min(7, Math.floor((W - L - R) / 46))));
+    const p = plot[kind], { o, k, l } = p, H = o.H, L = 26, R = 18, T = 10, B = 24, y0 = H - B, days = l.map(o.day), ax = axis(days, k, Math.max(2, Math.min(7, Math.floor((W - L - R) / 46))));
     const X = q => r1(L + 8 + q * (W - L - R - 8)), Y = v => r1(T + (10 - v) * (y0 - T) / 10), on = o.metrics.filter(m => !off[m[0]]), xs = ax.pos.map(X), dots = l.length < 2 || (W - L - R - 8) / (l.length - 1) >= 7;
     Object.assign(p, { W, H, xs, days, on, Y, vals: l.map(r => on.map(m => val(m, r))) });
     const grid = [0, 2, 4, 6, 8, 10].map(v => `<line class="mlgL" x1="${L}" x2="${W - R + 6}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
     const lines = on.map((m, j) => { const pts = p.vals.map((r, i) => r[j] === null ? null : [xs[i], Y(r[j])]).filter(Boolean);
-      return (pts.length > 1 ? `<path data-line="${m[0]}" fill="none" stroke="${m[2]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M${pts.map(q => q.join(' ')).join('L')}"/>` : '') + (dots || pts.length === 1 ? pts.map(q => `<circle data-dot="${m[0]}" cx="${q[0]}" cy="${q[1]}" r="3" fill="${m[2]}"/>`).join('') : ''); }).join('');
+      return (pts.length > 1 ? `<path data-line="${m[0]}" fill="none" stroke="${m[2]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M${pts.map(q => q.join(' ')).join('L')}"/>` : '') + (dots || pts.length === 1 ? pts.map(q => `<circle data-dot="${m[0]}" cx="${q[0]}" cy="${q[1]}" r="2.5" fill="#343438" stroke="${m[2]}" stroke-width="1.5"/>`).join('') : ''); }).join('');
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="추이 그래프 · 기록 ${l.length}회">${grid}${ax.ticks.map(t => `<text x="${X(t.p)}" y="${H - 6}" text-anchor="middle">${t.t}</text>`).join('')}${lines}<g class="mlgX"></g></svg>`;
   }
   // 카드 폭에 맞춰 다시 그려요 (화면에 들어간 직후·창 크기가 바뀔 때)
@@ -5078,7 +5078,7 @@ function tCond(c, s) {
     ${msgs[d.date] && msgs[d.date].text ? `<p class="small" style="margin:8px 0">회원 메모 · ${esc(msgs[d.date].text)}</p>` : ''}
     <button class="btn primary" data-act="saveCond"${canWrite ? '' : ' disabled'}>${exists ? '이 날짜 기록 수정' : '저장'}</button>
     <p class="muted small">회원이 직접 보내지 못한 날은 코치가 대신 입력·수정해요. 같은 날짜는 1건만 저장돼요. 컨디션 입력은 수강권 차감·급여와 상관없어요.</p></div>
-    ${MLOG.chart('cond', s.cs, todayISO(), { cls: 'panel', title: `<div><h3>컨디션 추이</h3>${s.cs.length ? `<small>최근 기록 ${md(s.cs.reduce((a, x) => x.date > a ? x.date : a, ''))}</small>` : ''}</div>`, day: x => String(x.date), metrics: MLOG.COND.map(m => [...m, x => x[m[0]]]), H: 300, latest: true })}</div>
+    ${MLOG.chart('cond', s.cs, todayISO(), { cls: 'panel', title: `<div><h3>컨디션 추이</h3>${s.cs.length ? `<small>최근 기록 ${md(s.cs.reduce((a, x) => x.date > a ? x.date : a, ''))}</small>` : ''}</div>`, day: x => String(x.date), metrics: MLOG.COND.map(m => [...m, x => x[m[0]]]), H: 296, latest: true })}</div>
     ${msgNewPanel(c)}
     ${MLOG.pager('cond|' + c._id, days.map(ymOf).concat(memosOf(c).map(m => ymOf(m.date))), ym => memosOf(c).filter(m => memoWait(m) && ymOf(m.date) === ym).length, ym => { const l = days.filter(d => ymOf(d) === ym);
       return msgPanel(c, ym) + (l.length ? `<div class="panel"><h3>날짜별 기록 <span class="muted small">${l.length}일 (펼치면 수면 시간·식단·회원 메모)</span></h3>${list(l)}</div>` : ''); })}`;
@@ -5211,7 +5211,7 @@ function painPager(c, h, log) {   // 고른 달의 통증 기록(고른 부위) 
 function painTrend(c) {
   const all = D.pains.filter(x => x.clientId === c._id).sort((a, b) => ((b.vas >= 1) - (a.vas >= 1)) || (b.vas - a.vas));
   const sel = all.find(p => p.regionId === histRegion) || all[0], h = sel ? painHist(sel) : [], dis = canWrite ? '' : ' disabled';
-  const card = MLOG.chart('pain', h, todayISO(), { cls: 'panel', title: '<h3>부위별 통증 추이</h3>', day: e => e.d, metrics: [[...MLOG.VAS, e => e.v]], H: 280, regions: all.map(p => [p.regionId, RLABEL(p.regionId)]), region: sel && sel.regionId, pickRegion: id => { histRegion = id; painDelKey = null; renderAll(); } });
+  const card = MLOG.chart('pain', h, todayISO(), { cls: 'panel', title: '<h3>부위별 통증 추이</h3>', day: e => e.d, metrics: [[...MLOG.VAS, e => e.v]], H: 276, regions: all.map(p => [p.regionId, RLABEL(p.regionId)]), region: sel && sel.regionId, pickRegion: id => { histRegion = id; painDelKey = null; renderAll(); } });
   if (!sel) return card + painPager(c, [], () => '');
   const log = l => `<div class="scroll"><table class="grid painLog"><tbody>${l.map(e => { const asking = painDelKey === sel.regionId + '|' + e.d;
     return `<tr><td><b>${md(e.d)}</b></td><td>${e.v >= 1 ? chip(tonePain(e.v), String(e.v)) : chip('ok', '없음')}</td><td class="small" style="white-space:normal">${e.by === 'client' ? '<span class="muted">고객 입력 </span>' : ''}${esc((e.s || []).join(' · '))}${e.m ? `<div class="muted">${esc(e.m)}</div>` : ''}</td><td>${asking ? `<button class="btn small danger" data-act="painDelYes" data-id="${esc(sel.regionId)}" data-date="${e.d}"${dis}>삭제</button> <button class="btn small" data-act="painDelNo">취소</button>` : `<button class="btn small" data-act="painDelAsk" data-id="${esc(sel.regionId)}" data-date="${e.d}" aria-label="${md(e.d)} 기록 삭제">✕</button>`}</td></tr>`; }).join('')}</tbody></table></div>`;
