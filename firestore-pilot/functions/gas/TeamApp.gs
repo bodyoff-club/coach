@@ -1580,6 +1580,66 @@ function schedOp_(req, who) {
     applyOps_('bookings', ops); bumpCols_(['bookings']);
     return { ok: true, n: ops.length };
   }
+  /* [12-22] 반복 일정 '이번 포함 이후 전체' 다시 짜기 (진우님): 반복 요일(여러 개)·시작 시간·수업 시간·끝(회차 수 / 종료일 / 수강권 잔여 횟수).
+     이미 끝난 회차(수업일지 작성·당일 취소/노쇼)와 정산 마감 달 회차는 그대로 두고(제외), 남은 회차를 순서대로 새 날짜·시간으로 옮겨요(예약 ID·이력 이어짐).
+     새 날짜가 더 많으면 같은 반복 묶음으로 추가하고, 적으면 남는 회차는 삭제 표시(del, 사유 '반복 일정 변경')만 해요. 수강권 차감·급여·수업일지는 건드리지 않아요.
+     휴무·겹침·홀딩 날짜는 건너뛰고 이어서 채워요. dry = 미리 보기, 저장 땐 expect(미리 본 회차 수)가 달라졌으면 CHANGED */
+  if (act === 'reseries') {
+    const b = mineB(String(req.id || ''));
+    if (!b.series) throw new Error('NOT_SERIES');
+    if (b.state === '노쇼') throw new Error('DONE_BOOKING');
+    const base = schedBase_(req, who, b), rs = schedReason_(req, b);
+    const want = {}; (Array.isArray(req.days) ? req.days : []).forEach(function (d) { const n = Number(d); if (n >= 0 && n <= 6) want[n] = 1; });
+    if (!Object.keys(want).length) throw new Error('BAD_DAYS');
+    const start = String(req.date || b.date); if (!isDate_(start)) throw new Error('BAD_DATE');
+    const rows = seriesOf(b).sort(function (x, y) { return (x.date + x.time).localeCompare(y.date + y.time); });
+    const keepWhy = function (x) { return x.state === '노쇼' ? '당일 취소·노쇼 처리' : schedLogged_(x.clientId, x.date) ? '수업일지 작성(차감·정산 반영)' : schedClosed_(x.date) ? '정산 마감된 달' : ''; };
+    const keep = rows.filter(function (x) { return !!keepWhy(x); }), move = rows.filter(function (x) { return !keepWhy(x); });
+    if (!move.length) throw new Error('LOGGED_IN_SERIES');
+    const ignore = {}; move.forEach(function (x) { ignore[x._id] = 1; });
+    const end = req.end === 'until' || req.end === 'left' ? req.end : 'count', key = SCHED_PASS_TYPES_[base.type], linked = !!(key && base.clientId);
+    var need = SCHED_SERIES_MAX_, until = '', left = 0, booked = 0, P = [];
+    if (linked) P = passesNow_().filter(function (p) { return p.clientId === base.clientId; });
+    if (end === 'until') { until = String(req.until || ''); if (!isDate_(until) || until < start) throw new Error('BAD_DATE'); if (Date.parse(until) - Date.parse(start) > 731 * 86400000) throw new Error('BAD_DATE'); }
+    else if (end === 'count') { need = Number(req.count); if (!(Number.isSafeInteger(need) && need >= 1 && need <= SCHED_SERIES_MAX_)) throw new Error('BAD_COUNT'); }
+    else {
+      if (!linked) throw new Error('COUNT_TYPE');
+      const pl = planOf_(base.clientId), t = today_();
+      left = P.filter(function (p) { const u = pl.by[p._id]; return u && ['이용 중', '홀딩 중', '예정'].indexOf(u.state) >= 0 && Number(u[key]) > 0 && !(p.stop && p.stop.status === '대기'); }).reduce(function (a, p) { return a + Number(pl.by[p._id][key]); }, 0);
+      booked = ctx.bookings.filter(function (x) { return !ignore[x._id] && x.clientId === base.clientId && schedType_(x) === base.type && x.date >= t && !schedDone_(x); }).length;
+      need = Math.min(SCHED_SERIES_MAX_, Math.max(0, left - booked));
+      if (!need) throw new Error('NO_LEFT');
+    }
+    const holdAt = function (d) { return P.some(function (p) { return p.hold && p.hold[0] <= d && d <= p.hold[1] && !(p.stop && d > p.stop.date); }); };
+    const kindOf = function (why) { return /휴무/.test(why) ? 'off' : /홀딩/.test(why) ? 'hold' : /마감/.test(why) ? 'closed' : /회의/.test(why) ? 'meet' : 'dup'; };
+    const ok = [], conflicts = [];
+    for (var g = 0, d = start; g < 731 && ok.length < need; g++, d = addDay_(d, 1)) {
+      if (until && d > until) break;
+      if (!want[(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7]) continue;
+      const why = schedConflict_(Object.assign({ date: d }, base), ignore, ctx) || (linked && holdAt(d) ? '수강권 홀딩 기간이에요' : '');
+      if (why) conflicts.push({ date: d, why: why, kind: kindOf(why) }); else ok.push(d);
+    }
+    const kinds = {}; conflicts.forEach(function (c) { kinds[c.kind] = (kinds[c.kind] || 0) + 1; });
+    const res = { ok: true, dates: ok, conflicts: conflicts.slice(0, 60), nConflicts: conflicts.length, kinds: kinds, keep: keep.map(function (x) { return { id: x._id, date: x.date, time: x.time, why: keepWhy(x) }; }),
+      move: Math.min(move.length, ok.length), add: Math.max(0, ok.length - move.length), drop: Math.max(0, move.length - ok.length), rows: move.length, need: end === 'until' ? 0 : need, left: left, booked: booked, end: end, short: end !== 'until' && ok.length < need,
+      first: ok[0] || '', last: ok[ok.length - 1] || '', time: base.time, len: base.len, past: ok.filter(function (x) { return schedPast_(x, base.time); }).length };
+    if (req.dry) return Object.assign(res, { dry: true });
+    if (!ok.length) throw new Error('ALL_CONFLICT');
+    if (req.expect != null && Number(req.expect) !== ok.length) return { ok: false, error: 'CHANGED', plan: res };
+    const tag = { series: true }, extra = Object.assign({}, rs.code ? { code: rs.code } : {}, rs.why ? { why: rs.why } : {});
+    const ops = [];
+    move.forEach(function (x, i) {
+      if (i < ok.length) {
+        const y = Object.assign({}, base, { date: ok[i] }), moved = x.date !== y.date || x.time !== y.time || Number(x.len) !== y.len;
+        ops.push({ op: 'patch', id: x._id, data: Object.assign({}, y, { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분', to: y.date + ' ' + y.time + ' ' + y.len + '분', moved: moved }, tag, extra, moved && schedPast_(y.date, y.time) ? { past: true } : {}))]) }) });
+      } else ops.push({ op: 'patch', id: x._id, data: { del: { at: now, by: who.slot, kind: 'del', why: '반복 일정 변경' }, log: (x.log || []).concat([log('삭제', Object.assign({ why: '반복 일정 변경 (회차 줄임)' }, tag))]) } });
+    });
+    ok.slice(move.length).forEach(function (d2, i) {
+      ops.push({ op: 'put', id: 'B' + Date.now().toString(36) + 'r' + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d2, series: b.series, by: who.slot, at: now, log: [log('등록', Object.assign({}, tag, schedPast_(d2, base.time) ? { past: true } : {}))] }, base) });
+    });
+    applyOps_('bookings', ops); bumpCols_(['bookings']);
+    return Object.assign(res, { n: ops.length });
+  }
   if (act === 'del' || (act === 'cancel' && req.how !== 'noshow')) {   // 삭제(잘못 넣은 일정) · 사전 취소 (회원앱에 '취소' 알림)
     const b = mineB(String(req.id || '')), rows = req.scope === 'future' && b.series ? seriesOf(b) : [b];
     if (rows.some(function (x) { return schedClosed_(x.date); })) throw new Error('CLOSED');
