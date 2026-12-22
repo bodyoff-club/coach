@@ -80,7 +80,7 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
       + `<td>${lane(card(p, '체험', { len: 30 }), 's')}</td><td>${lane(card(p, '정규', { del: true }))}</td><td>${lane(card(p, '서비스', { state: '노쇼' }))}</td></tr>`).join('');
   }, [PAL, env.td]);
   const head = '<tr><th>강사 색</th><th>정규</th><th>서비스</th><th>체험</th><th>선택(마우스 올림)</th><th>드래그 중</th><th>겹침 3개(좁은 칸)</th><th>30분 수업</th><th>취소</th><th>노쇼</th></tr>';
-  let h = await sheet(`<h1>PC 스케줄 카드 · 강사 색 10가지 × 수업형태 칩 (현행)</h1><p class="sub">실제 카드 그리는 코드(sCard)와 실제 CSS 로 그렸어요. 카드 배경 = 강사 연한 색, 왼쪽 선 = 강사 진한 색.</p><table>${head}${pcRows}</table>`);
+  let h = await sheet(`<h1>PC 스케줄 카드 · 강사 색 10가지 × 수업형태 칩 (${AFTER ? '바꾼 뒤 · 기본 흰 칩 + 테두리' : '현행'})</h1><p class="sub">실제 카드 그리는 코드(sCard)와 실제 CSS 로 그렸어요. 카드 배경 = 강사 연한 색, 왼쪽 선 = 강사 진한 색.</p><table>${head}${pcRows}</table>`);
   await pc.setViewportSize({ width: 2020, height: Math.min(1400, h + 30) }); await wait(200);
   await pc.screenshot({ path: SHOT + '/sheet-1-PC-카드-10색.png' });
 
@@ -124,11 +124,11 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
     // 설정 화면: 칩 형태·색 + 10색 미리 보기
     await pc.click('#tabs [data-v=set]'); await pc.waitForSelector('[data-act=chipTheme]', { timeout: 10000 }); await pc.locator('.chipprev').scrollIntoViewIfNeeded(); await wait(200);
     ok(await pc.locator('[data-act=chipTheme]').count() === 3 && await pc.locator('[data-act=chipColor]').count() === 18 && await pc.locator('.chipcard').count() === 10, 'PC 설정: 칩 형태 3 · 유형별 색 6×3 · 강사 색 10가지 미리 보기');
-    await pc.screenshot({ path: SHOT + '/pc-5-설정-칩.png' });
+    await pc.locator('.chipprev').locator('xpath=..').screenshot({ path: SHOT + '/pc-5-설정-칩.png' });
     await pc.click('[data-act=chipTheme][data-v=solid]'); await wait(150); await pc.click('[data-act=chipColor][data-k=svc][data-v="3"]'); await wait(150);
     const pv = await pc.evaluate(() => getComputedStyle(document.querySelector('.chipprev .schip-svc')).backgroundColor);
     ok(pv === 'rgb(31, 95, 153)', '고르면 미리 보기 바로 바뀜 (서비스 = 블루 솔리드 ' + pv + ')');
-    await pc.screenshot({ path: SHOT + '/pc-6-설정-칩-솔리드.png' });
+    await pc.locator('.chipprev').locator('xpath=..').screenshot({ path: SHOT + '/pc-6-설정-칩-솔리드.png' });
     await pc.click('[data-act=chipSave]'); await wait(1200);
     await pc.click('#tabs [data-v=sched]'); await pc.waitForSelector('.sched .dsh h2'); await go('all', 'day');
     const sv = await pc.evaluate(id => getComputedStyle(document.querySelector(`.sc[data-id="${id}"] .tb`)).backgroundColor, env.T[1]);
@@ -161,7 +161,7 @@ const COL = { admin: PAL[4], step1: PAL[1], staff2: PAL[0], staff1: PAL[8] };
     const s = document.createElement('div'); s.id = 'auditSheet';
     s.innerHTML = `<style>#auditSheet{position:absolute;left:0;top:0;width:1860px;z-index:99999;background:#fff;padding:18px 20px;color:#232326}#auditSheet h1{font-size:18px;margin:0 0 4px}#auditSheet .sub{font-size:12.5px;color:#6d6a62;margin:0 0 12px}
       #auditSheet table{border-collapse:separate;border-spacing:8px 6px}#auditSheet th{font-size:12px;color:#6d6a62;text-align:left;font-weight:600}#auditSheet td{vertical-align:middle}#auditSheet td.nm{font-size:13px;font-weight:700;white-space:nowrap}#auditSheet td.nm i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
-      #auditSheet .svc{width:270px}</style><h1>모바일 스케줄 · 강사 색 10가지 × 수업형태 칩 (현행)</h1><p class="sub">'내 스케줄' 카드 = 실제 카드 복제(흰 바탕 + 강사 색 세로선), '전체' = 시간표 칸(강사 연한 색 배경, 유형은 글자만)</p>
+      #auditSheet .svc{width:270px}</style><h1>모바일 스케줄 · 강사 색 10가지 × 수업형태 칩 (지금 설정)</h1><p class="sub">'내 스케줄' 카드 = 실제 카드 복제(흰 바탕 + 강사 색 세로선), '전체' = 시간표 칸(강사 연한 색 배경, 유형은 글자만)</p>
       <table><tr><th>강사 색</th><th>내 스케줄 · 정규</th><th>서비스</th><th>체험</th><th>다음 수업(노란 강조) · 정규</th><th>전체 · 정규</th><th>서비스</th><th>체험</th></tr>
       ${PAL.map((c, i) => `<tr><td class="nm"><i style="background:${c}"></i>${NM[i]}</td>${['정규', '서비스', '체험'].map(t => `<td>${mk(i, t)}</td>`).join('')}<td>${mk(i, '정규', 'svNext')}</td>${['정규', '서비스', '체험'].map(t => `<td>${ev(i, t)}</td>`).join('')}</tr>`).join('')}</table>`;
     document.body.appendChild(s); return s.scrollHeight;
