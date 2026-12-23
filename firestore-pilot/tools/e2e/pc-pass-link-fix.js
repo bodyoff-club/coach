@@ -47,5 +47,11 @@ const login = async (br, pw) => {
   await pg.click('#tabs [data-v=pass]'); await pg.waitForSelector('#phTbl'); await pg.evaluate(c => { phAction('phOpen', { dataset: { id: c } }); }, cid); await pg.waitForSelector('#phDetail #lkPanel');
   await pg.click('#phDetail [data-act=lkOpen] >> nth=0'); t('수강권 메뉴에서도 열림', await pg.locator('#phDetail [data-lk=pass]').count() === 1);
   t('화면 오류 없음', !pg.errs.length, pg.errs);
+  // 모바일 이용내역: 같은 까닭
+  const m = await br.newPage({ viewport: { width: 390, height: 844 } }); m.errs = []; m.on('pageerror', e => m.errs.push(e.message)); m.on('dialog', d => d.accept());
+  await m.goto(B + '/m/index.html'); await m.waitForSelector('#teamPw', { timeout: 20000 }); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm .btn');
+  await m.waitForFunction(c => window.TEAM && TEAM.cIdx && TEAM.cIdx[c] != null && window.passHistory, cid, { timeout: 20000 });
+  await m.evaluate(c => passHistory(TEAM.cIdx[c]), cid); await m.waitForTimeout(400);
+  const mt = await m.evaluate(() => document.body.innerText); t('모바일 이용내역에도 까닭', /수강권 확인이 필요한 수업/.test(mt) && /이관 기준일/.test(mt), mt.slice(0, 300)); t('모바일 오류 없음', !m.errs.length, m.errs);
   await br.close(); console.log(ok + ' ok, ' + bad + ' fail'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
