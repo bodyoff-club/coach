@@ -66,7 +66,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   s = await st(); ok(s.mon && /\d+월 수업 0건/.test(s.sum), '먼 달 월간도 표시 (' + s.lab + ' · ' + s.sum + ')');
   // 전체 화면은 그대로 (일간/주간)
   await pc.click('[data-act=schedMode][data-v=all]'); await wait(300); s = await st();
-  ok(s.seg === '일간*,주간' && s.grid, '전체는 그대로 일간/주간');
+  ok(s.seg === '일간*,주간,월간' && s.grid, '전체 = 기본 일간, 대표는 월간(강사별)도 (12-23)');
   await pc.click('[data-act=schedMode][data-v=mine]'); await wait(300); s = await st();
   ok(s.mon, '내 스케줄로 돌아오면 고른 보기(월간) 유지');
   ok(!errs.length, '화면 오류 없음 ' + JSON.stringify(errs));
