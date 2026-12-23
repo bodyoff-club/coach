@@ -3544,7 +3544,7 @@ function sGrid(cols, V, cw) {
   return `<div class="sgrid" id="sgrid" data-s="${st}" data-e="${en}" tabindex="-1"><div class="sg${schedMode === 'mine' ? ' my' : ''}${band ? ' hascp' : ''}" style="--n:${cols.length};--H:${H}px;--cw:${cw}px"><div class="sg-c"></div>${cols.map((c, ci) => `<div class="sg-h${c.d === V.td && !V.dayV ? ' today' : ''}${c.hol && !V.dayV ? ' hol' : ''}" style="grid-column:${ci + 2}">${c.head}</div>`).join('')}${band}<div class="sg-g">${times}</div><div class="sg-l" aria-hidden="true">${lines}</div>${cols.map(lane).join('')}</div></div>`;
 }
 /* [12-22] 내 스케줄 월간: 달력 한 장, 날짜마다 수업 건수만. 누르면 그 주 시간표 (같은 데이터, 새로 읽지 않아요) */
-/* [12-23 진우님] 칸 = '수업 N건(· 미작성 c)' + '완료 a · 예정 b · 취소 d' (칸이 좁으면 완a · 예b · 취d). 수업이나 취소가 있는 날은 0도 셋 다 적고, 아무것도 없으면 '—' (모바일 월간과 같은 규칙)
+/* [12-23 진우님] 칸 = '수업 N건(· 미작성 c)' + '완료 a · 예정 b · 취소 d' (칸이 좁으면 완a · 예b · 취d). 수업이나 취소가 있는 날은 0도 셋 다 적고, 아무것도 없으면 '—'
    전체(대표): 강사별 비교 표 + 전체 달력, 강사를 고르면 그 강사 달력 */
 const sTx = (full, short, n, c) => `<span class="${c}"><i class="f">${full} </i><i class="s">${short}</i>${n}</span>`;
 function sMonth(V) {

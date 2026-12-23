@@ -1,4 +1,4 @@
-// [12-23] 월간 취소 건수 + 대표 '전체' 월간(강사별 월별): PC·모바일 같은 숫자, 강사 계정은 예전 그대로, 보기만으로 저장·차감·정산·이력 변화 없음
+// [12-23] 월간 취소 건수 + 대표 '전체' 월간(강사별 월별): PC만(모바일 변경 없음), 강사 계정은 예전 그대로, 보기만으로 저장·차감·정산·이력 변화 없음
 //  실행: GAS=1 PROJ=demo-ms<새 이름> 로 tools/e2e 서버 → SHOT=폴더 node tools/e2e/sched-month-staff.js
 const { chromium } = require('playwright');
 const B = 'http://127.0.0.1:8090', SHOT = process.env.SHOT || '';
@@ -72,24 +72,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p2.evaluate(() => { schedSpan = 'month'; renderAll(); }); ok(!(await p2.$('.smcmp')) && !(await p2.$('.smon')), '강사 계정은 강사별 월간이 열리지 않음');
   await p2.evaluate(() => { schedSpan = 'day'; }); await p2.click('[data-act=schedMode][data-v=mine]'); await p2.click('[data-act=schedMSpan][data-v=month]'); await wait(300);
   c = await cell(p2, env.fut); ok(/수업 2건/.test(c.n) && /취소 1$/.test(c.s), '강사 내 월간에도 본인 취소 건수 (' + c.s + ')');
-  // 모바일
-  const mIn = async pw => { const m = await open(390, 844, true); await m.goto(B + '/m/index.html'); const f = await m.waitForSelector('input[type=password]'); await f.fill(pw); await f.press('Enter'); await m.waitForFunction(() => window.TEAM && TEAM.staff && TEAM.staff.length, null, { timeout: 20000 }); await wait(800); await m.evaluate(() => { go(4); scheduleView(0); }); await wait(300); return m; };
-  const m = await mIn('adminPW1'), mc = (p, d) => p.evaluate(d => document.querySelector(`.svMoD[data-d="${d}"]`).innerText.replace(/\s+/g, ' '), d);
-  await m.click('.svMoB'); await wait(300);
-  let x = await mc(m, env.td); ok(/완1 예2 취2 미1/.test(x), '모바일 내 월간 오늘 칸 = PC (' + x + ')');
-  if (SHOT) await m.screenshot({ path: SHOT + '/5-모바일-내스케줄-월간.png' });
-  await m.evaluate(() => scheduleView(2)); await wait(300);
-  const MR = await m.evaluate(() => [...document.querySelectorAll('.svMoT tr')].slice(1).map(r => [...r.children].map(x => x.innerText.trim())));
-  ok(JSON.stringify(MR) === JSON.stringify(R), '모바일 강사별 비교 = PC (' + JSON.stringify(MR) + ')');
-  if (SHOT) await m.screenshot({ path: SHOT + '/6-모바일-전체-강사비교.png', fullPage: true });
-  await m.click('.svMoP button:has-text("' + names[1] + '")'); await wait(300); x = await mc(m, env.fut); ok(/취1/.test(x) && !(await m.$('.svMoT')), '모바일 강사 선택 → 그 강사 달력 (' + x + ')');
-  if (SHOT) await m.screenshot({ path: SHOT + '/7-모바일-강사-선택.png' });
-  ok(await m.evaluate(() => [...document.querySelectorAll('.svMoD')].every(e => e.scrollWidth <= e.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), '모바일 390 넘침 없음');
-  await m.setViewportSize({ width: 360, height: 740 }); ok(await m.evaluate(() => { const a = document.querySelector('.svYmL').getBoundingClientRect(), b = document.querySelector('.svMoB').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && a.right <= b.left; }), '모바일 360: 연월과 주간 버튼 안 겹침'); await m.setViewportSize({ width: 390, height: 844 });
-  await m.click('.svMoCal .svArr[aria-label="지난 달"]'); await wait(900); ok(await m.evaluate(() => !!document.querySelector('.svMoG') && !document.querySelector('.svLoad') && document.querySelector('.svMoCal .svArr').disabled), '지난달까지 이동 (범위 밖은 한 번 받아 옴)');
-  await m.click('.svToday'); await wait(200); await m.click(`.svMoD[data-d="${env.fut}"]`); await wait(300); ok(await m.evaluate(d => !document.querySelector('.svMoG') && !!document.querySelector('.svBoard') && chosen === d && selected.size === 1, env.fut), '날짜 누르면 그 날 강사 시간표');
-  const m2 = await mIn('step1PW1'); await m2.click('.svMoB'); await wait(300); x = await mc(m2, env.fut); ok(/취1/.test(x) && !(await m2.$('.svMoP')), '모바일 강사: 내 월간만 (' + x + ')');
-  await m2.evaluate(() => scheduleView(2)); await wait(300); ok(!(await m2.$('.svMoG')) && !(await m2.$('.svMoB')) && !!(await m2.$('.svBoard')), '모바일 강사 전체 = 예전 시간표 그대로');
+  // 모바일은 그대로 (12-24 진우님: PC만)
+  const m = await open(390, 844, true); await m.goto(B + '/m/index.html'); const f0 = await m.waitForSelector('input[type=password]'); await f0.fill('adminPW1'); await f0.press('Enter'); await m.waitForFunction(() => window.TEAM && TEAM.staff && TEAM.staff.length, null, { timeout: 20000 }); await wait(800);
+  await m.evaluate(() => { go(4); scheduleView(2); }); await wait(300); ok(!!(await m.$('.svBoard')) && !(await m.$('.svMoB')), '모바일 스케줄은 예전 그대로');
   const seen = [...new Set(reqs)], bad = seen.filter(o => !/^(login|all|ver|tall|tsched:range|tpay:month|texam|tsales|tread)/.test(o)); ok(!bad.length, '보는 동안 저장 요청 없음 (' + seen.join(', ') + ')');
   ok((await snap()) === before, '예약·이력·수강권·정산 값 보기 전후 같음');
   ok(!errs.length, '화면 오류 없음 ' + errs.join(' | '));

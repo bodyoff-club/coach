@@ -600,7 +600,6 @@
       slots.push({ id: ++sn, _id: b._id, coach: cI(b.coach), i: i == null ? -1 : i, type, title: b.title || '', clientId: b.clientId || '', leadId: b.leadId || '', state: b.state || '', name: type === '개인일정' ? (b.title || '개인일정') : b.name || (i != null ? names[i] : ''), d: b.date, time: b.time, len: Number(b.len) || 50, note: (b.adjust ? ADJ : '') + (b.note || ''), series: b.series || null, adjust: b.adjust || '', raw: b, past: !!(st && b.gen && Number(st.gen) !== Number(b.gen)) });
     });
     serial = sn;
-    T.schedFrom = SC.from || ''; T.schedTo = SC.to || ''; T.monR = {};   // [12-23] 월간: 받은 기간 밖 달만 따로 받아요 (T.monR)
     T.cancels = SC.cancels || []; T.passRaw = tm.passes || [];   // [12-20] 사전 취소한 예약(사유 보기용, 시간표·겹침엔 안 들어가요) · 사유 연결용 수강권 원본
     (SC.agenda || []).forEach(x => {
       if (x.kind === 'off') breaks.push({ _id: x._id, c: x.c === 'all' ? -1 : cI(x.c), start: x.start, end: x.end, label: x.label || '' });
@@ -784,7 +783,7 @@
     // 기록 완료 = 그 날짜에 수업일지(수업 유형 있는 기록)가 있음. 다른 강사 회원(i=-1)은 화면에 기록이 없어요
     /* [12-23 진우님] 같은 회원이 하루 두 번 수업할 수 있어요. 예약 ↔ 수업일지 짝 (서버 schedPairs_ 와 같은 규칙):
        그날 예약 1건 = 예전 그대로(그 날짜 기록), 2건 이상 = ① 일지의 bk(예약 ID)·예약의 lessonId(노쇼) ② bk 없는 예전 일지는 남은 예약에 시간 순서대로 */
-    const dayBooks = (i, d) => slots.concat(T.monX || []).filter(x => x.i === i && x.d === d && x.type !== '개인일정' && x._id).sort((p, q) => String(p.time).localeCompare(String(q.time)) || String(p._id).localeCompare(String(q._id)));
+    const dayBooks = (i, d) => slots.filter(x => x.i === i && x.d === d && x.type !== '개인일정' && x._id).sort((p, q) => String(p.time).localeCompare(String(q.time)) || String(p._id).localeCompare(String(q._id)));
     const pairOf = b => {
       if (!(b.i >= 0 && data[b.i]) || b.type === '개인일정') return null;
       const bs = dayBooks(b.i, b.d), L = data[b.i].l;
@@ -1520,9 +1519,8 @@
       if ((pay && admin || monthly) && !T.payOk) return '<div class=sv2>' + top + '</div>' + W.payLockPage();
       if (pay && admin) return '<div class=sv2>' + top + '</div>' + W.payPage();   // 정산관리
       if (monthly) return '<div class=sv2>' + top + '</div>' + W.monthlyPage(me());
-      if (T.svMonOn()) return '<div class="sv2 svMo">' + top + T.svMonth() + '</div>';
       const off = (new Date(chosen + 'T00:00:00Z').getUTCDay() + 6) % 7, cs = shared ? [...selected] : [me()];
-      const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label>' + (shared && !admin ? '' : '<button type=button class=svMoB onclick="TEAM.svMonSet(1)">월간</button>') + '<button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
+      const cal = '<section class=svCal aria-label="주간 달력"><div class=svYm><button type=button class=svArr aria-label="이전 주" onclick="shiftDay(-7)">‹</button><label class=svYmL><span>' + chosen.slice(0, 4) + '년 ' + Number(chosen.slice(5, 7)) + '월</span><input type=date aria-label="날짜 선택" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svArr aria-label="다음 주" onclick="shiftDay(7)">›</button></div>' +
         '<div class=svWk>' + seq(7).map(j => {
           const d = add(chosen, j - off), dot = cs.some(c => dayOff(c, d)) ? 'off' : ((shared ? W.overlayRows(d) : bookings(d)).length || meetingRows(d).length) ? 'on' : '';
           return '<button type=button data-d="' + d + '" class="svD' + (d === chosen ? ' sel' : '') + (d === D ? ' today' : '') + (KHOL.of(d) ? ' hol' : '') + '" onclick="shiftDay(' + (j - off) + ')" aria-label="' + svDay(d) + (KHOL.of(d) ? ' ' + esc(KHOL.of(d).n) : '') + '"' + (KHOL.of(d) ? ' title="' + esc(KHOL.of(d).n + ' · ' + HOL_TIP) + '"' : '') + (d === chosen ? ' aria-current=date' : '') + '><small>' + '월화수목금토일'[j] + '</small><b>' + Number(d.slice(-2)) + '</b>' + (T.cpMark(d, cs) && dot !== 'off' ? '' : '<i class="' + dot + '"></i>') + T.cpMark(d, cs) + '</button>';
@@ -1530,63 +1528,6 @@
       const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
       const hd = KHOL.of(chosen), dh = (hd ? '<p class=svHolL title="' + esc(HOL_TIP) + '"><b>' + esc(hd.n) + '</b> 법정공휴일 · 참고용 (센터 휴무 아님)</p>' : '') + '<div class=svDayH' + (hd ? ' style="margin-top:6px"' : '') + '><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
       return '<div class=sv2>' + top + cal + dh + offNotice() + T.cpDay(chosen, cs) + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
-    };
-
-    /* [12-23 진우님] 월간 보기 (PC 스케줄 월간과 같은 기준): 내 스케줄 = 모두, 전체 = 대표만(강사별 월별). 정산 달력(월별 현황)은 그대로
-       수업 = 완료(수업일지) + 예정 + 일지 미작성, 취소 = 사전 취소 + 당일 취소·노쇼(개인일정·삭제 제외)는 따로. 예약 상태만 보고 세는 표시용 숫자 (차감·급여 인정과 무관, 저장 없음)
-       칸 = 완a · 예b · 취c (수업이나 취소가 있는 날은 0도 셋 다, 없으면 '—') + 미작성은 있을 때만. 수업일지는 지난달 것부터 받아 두므로 지난달까지만 볼 수 있어요 */
-    T.svMon = false; T.svMC = -1;
-    T.svMonOn = () => T.svMon && (!shared || admin);
-    const moShift = (ym, n) => { const t = +ym.slice(0, 4) * 12 + (+ym.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
-    const moMin = () => moShift(D.slice(0, 7), -1);
-    T.svMonGo = n => { const ym = moShift(chosen.slice(0, 7), n); if (ym < moMin()) return; chosen = ym === D.slice(0, 7) ? D : ym + '-01'; draw(); };
-    T.svMonSet = v => {
-      if (v) T.svMC = shared && selected.size === 1 ? [...selected][0] : -1;
-      else if (shared) { selected.clear(); (T.svMC < 0 ? seq(crew.length) : [T.svMC]).forEach(c => selected.add(c)); }
-      T.svMon = !!v; draw();
-    };
-    T.svMonDay = d => { chosen = d; T.svMonSet(0); };
-    T.svMonPick = c => { T.svMC = c; draw(); };
-    const moZ = () => ({ n: 0, ok: 0, miss: 0, todo: 0, cx: 0 });
-    const moStat = (ym, days, codes) => {
-      const a = days[0], b = days[days.length - 1], R = T.monR[ym], out = !!T.schedFrom && (a < T.schedFrom || b > T.schedTo);
-      if (out && !R) {
-        const box0 = T.monR; box0[ym] = { loading: true };   // 받은 기간(최근 6주~120일) 밖 달만 한 번
-        rpc({ op: 'tsched', act: 'range', from: a, to: b }).then(x => { box0[ym] = { b: x.bookings || [], c: x.cancels || [] }; }, () => { box0[ym] = { err: true }; }).then(() => { if (T.monR === box0 && T.svMonOn()) draw(); });
-      }
-      const seen = new Set(), rows = [], put = x => { if (!seen.has(x._id) && x.d >= a && x.d <= b) { seen.add(x._id); rows.push(x); } };
-      slots.forEach(x => { if (!x.past) put(x); else seen.add(x._id); });
-      ((R && R.b) || []).forEach(x => { const st = T.staff.find(z => z.code === x.coach); if (!(st && x.gen && Number(st.gen) !== Number(x.gen))) put({ _id: x._id, i: keepIdx(x.clientId), coach: T.cI(x.coach), type: x.type || '정규', state: x.state || '', d: x.date, time: x.time, len: Number(x.len) || 50, raw: x }); });
-      const cx = new Map(); (T.cancels || []).concat((R && R.c) || []).forEach(x => { if (x.date >= a && x.date <= b) cx.set(x._id, x); });
-      const day = {}, who = {}, sum = moZ(), now = svNowMin(), add1 = (c, d, k) => { const inM = d.slice(0, 7) === ym; if (inM) (who[c] = who[c] || moZ())[k]++; if (codes.includes(c)) { (day[d] = day[d] || moZ())[k]++; if (inM) sum[k]++; } };
-      T.monX = rows.filter(x => !slots.includes(x));   // 받은 기간 밖 달도 하루 두 번 수업 짝(pairOf)을 같은 규칙으로
-      rows.forEach(x => {
-        if (x.type === '개인일정') return; if (x.state === '노쇼' || x.state === 'noshow') return add1(x.coach, x.d, 'cx');
-        const due = !dayOff(x.coach, x.d) && (x.d < D || (x.d === D && toMin(x.time) + x.len <= now));
-        add1(x.coach, x.d, 'n'); add1(x.coach, x.d, logged(x) ? 'ok' : due ? 'miss' : 'todo');
-      });
-      T.monX = [];
-      cx.forEach(x => { if ((x.type || '정규') !== '개인일정') add1(T.cI(x.coach), x.date, 'cx'); });
-      return { day, who, sum, wait: out && (!R || R.loading), err: !!(R && R.err) };
-    };
-    T.svMonth = () => {
-      const ym = chosen.slice(0, 7), old = ym < moMin(), first = ym + '-01', last = add(moShift(ym, 1) + '-01', -1), dow = d => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;
-      const days = []; for (let d = add(first, -dow(first)), e = add(last, 6 - dow(last)); d <= e; d = add(d, 1)) days.push(d);
-      const staffL = seq(crew.length).filter(i => live[i]); if (T.svMC >= 0 && !staffL.includes(T.svMC)) T.svMC = -1;
-      const codes = !shared ? [me()] : T.svMC < 0 ? staffL : [T.svMC], one = codes.length === 1 ? codes[0] : -1;
-      const bar = '<section class="svCal svMoCal" aria-label="월간 달력"><div class=svYm><button type=button class=svArr aria-label="지난 달" onclick="TEAM.svMonGo(-1)"' + (ym <= moMin() ? ' disabled' : '') + '>‹</button><label class=svYmL><span>' + ym.slice(0, 4) + '년 ' + Number(ym.slice(5)) + '월</span><input type=date aria-label="날짜 선택" min="' + moMin() + '-01" value="' + chosen + '" onclick="try{this.showPicker()}catch(e){}" onchange="pickDay(this.value)"></label><button type=button class=svMoB aria-pressed=true onclick="TEAM.svMonSet(0)">주간</button><button type=button class=svArr aria-label="다음 달" onclick="TEAM.svMonGo(1)">›</button></div>';
-      if (old) return bar + '</section><p class=svEmpty>모바일 월간은 지난달까지 볼 수 있어요. 더 지난 달은 PC에서 확인해 주세요.</p>';
-      const S = moStat(ym, days, codes), z = moZ(), s = S.sum;
-      if (shared && T.svMC >= 0) setTimeout(() => { const b = document.querySelector('.svMoP [aria-pressed=true]'); if (b) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40; }, 0);   // 고른 강사 칩이 가려지지 않게
-      const chips = !shared ? '' : '<div class="teamPick svMoP" role=group aria-label="강사 선택">' + [-1, ...staffL].map(i => '<button type=button style="' + (i < 0 ? '--c:#28282c;--tint:#eae9e5' : tone(i)) + '" aria-pressed="' + (T.svMC === i) + '" onclick="TEAM.svMonPick(' + i + ')">' + (i < 0 ? '전체' : '<i></i>' + esc(crew[i])) + '<em>' + (i < 0 ? staffL.reduce((n, c) => n + (S.who[c] || z).n, 0) : (S.who[i] || z).n) + '</em></button>').join('') + '</div>';
-      const head = '<div class=svMoS><b>' + (ym === D.slice(0, 7) ? '이번 달' : Number(ym.slice(5)) + '월') + ' 수업 ' + s.n + '건</b><span>완료 ' + s.ok + ' · 예정 ' + s.todo + ' · 일지 미작성 ' + s.miss + '</span><span class=cx>취소 ' + s.cx + '건 <small>(수업 건수에 미포함)</small></span></div>' + (S.wait ? '<p class=svLoad>이 달 일정을 받는 중이에요…</p>' : S.err ? '<p class=warn>이 달 일정을 받지 못했어요. 잠시 후 다시 열어 주세요.</p>' : '');
-      const td = (v, k) => '<td class="' + (v ? k : 'z') + '">' + v + '</td>', row = t => '<td class=n>' + t.n + '</td>' + td(t.ok, 'ok') + td(t.todo, '') + td(t.cx, 'cx') + td(t.miss, 'ms');
-      const cmp = !shared || T.svMC >= 0 ? '' : '<div class=svMoT><table><thead><tr><th>강사</th><th>수업</th><th>완료</th><th>예정</th><th>취소</th><th>미작성</th></tr></thead><tbody>' + staffL.map(i => '<tr><th><button type=button style="' + tone(i) + '" onclick="TEAM.svMonPick(' + i + ')"><i></i>' + esc(crew[i]) + '</button></th>' + row(S.who[i] || z) + '</tr>').join('') + '</tbody><tfoot><tr><th>합계</th>' + row(s) + '</tr></tfoot></table></div>';
-      const cells = days.map(d => {
-        const t = S.day[d] || z, has = t.n || t.cx, h = KHOL.of(d), off = one >= 0 ? dayOff(one, d) : breaks.some(x => x.c === -1 && x.start <= d && d <= x.end), w = dow(d);
-        return '<button type=button data-d="' + d + '" class="svMoD' + (d.slice(0, 7) !== ym ? ' out' : '') + (d === D ? ' today' : '') + (h ? ' hol' : '') + (off ? ' off' : '') + (w === 6 ? ' sun' : w === 5 ? ' sat' : '') + '" onclick="TEAM.svMonDay(\'' + d + '\')" aria-label="' + esc(svDay(d) + (h ? ' ' + h.n : '') + (off ? ' 휴무' : '') + ' 수업 ' + t.n + '건 완료 ' + t.ok + ' 예정 ' + t.todo + ' 취소 ' + t.cx + (t.miss ? ' 미작성 ' + t.miss : '')) + '"><b>' + Number(d.slice(-2)) + '</b>' + T.cpMark(d, codes) + (h ? '<small class=h>' + esc(h.n) + '</small>' : '') + (off ? '<small class=o>휴무</small>' : '') + (has ? '<span class=ok>완' + t.ok + '</span><span>예' + t.todo + '</span><span class="' + (t.cx ? 'cx' : '') + '">취' + t.cx + '</span>' + (t.miss ? '<span class=ms>미' + t.miss + '</span>' : '') : '<span class=z>—</span>') + '</button>';
-      }).join('');
-      return bar + '</section>' + chips + head + cmp + '<div class=svMoG><div class=svMoW>' + '월화수목금토일'.split('').map(x => '<span>' + x + '</span>').join('') + '</div><div class=svMoC>' + cells + '</div></div><p class=svMoN>완 완료 · 예 예정 · 취 취소(사전 취소, 당일 취소·노쇼) · 미 일지 미작성. 급여 인정 횟수와는 달라요.</p>';
     };
 
     /* [12-21 2차] 월별 현황 순서: 월 선택 → 요약(정산 인정) → 달력 → 이미지 저장·공유 → 회원별 수업 횟수 → 세전 급여·상세 → 정산 횟수 확인
@@ -1651,7 +1592,7 @@
     if (!T.svSwipe) {
       T.svSwipe = 1; let sx = 0, sy = 0, on = false;
       document.addEventListener('touchstart', e => { on = !!(e.target.closest && e.target.closest('.svCal')); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
-      document.addEventListener('touchend', e => { if (!on) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) T.svMonOn() ? T.svMonGo(dx < 0 ? 1 : -1) : shiftDay(dx < 0 ? 7 : -7); }, { passive: true });
+      document.addEventListener('touchend', e => { if (!on) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) shiftDay(dx < 0 ? 7 : -7); }, { passive: true });
     }
     // 전체: 강사별 일간 시간표
     const SV_PX = 1.15;   // 1분 = 1.15px (1시간 69px)
@@ -1706,12 +1647,6 @@
       '.svArr{width:38px;height:36px;min-height:36px;border-radius:12px;background:#f2f0ea;font-size:20px;line-height:1;color:#3a3936;display:grid;place-items:center;padding:0}' +
       '.svYmL{position:relative;justify-self:center;margin:0;padding:4px 10px;font-size:19px;font-weight:800;letter-spacing:-.03em;color:#232326}.svYmL input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;min-height:0;cursor:pointer;-webkit-appearance:none;appearance:none}' +
       '.svD.hol small,.svD.hol b{color:#b0306a}.svD.hol.sel b{color:#232326}.svD.hol.sel small{color:#b0306a}.svHolL{margin:20px 0 0;font-size:13px;color:#8a2453}.svHolL b{display:inline-block;background:#fbe8f0;color:#b0306a;border-radius:10px;padding:2px 9px;margin-right:6px;font-weight:650}.svHolW{color:#8a2453}#nbSum .w.hol{background:#fbe8f0;color:#8a2453}.daycell.hol small{color:#b0306a}' +
-      '.svYm{position:relative}.svMoB{position:absolute;right:46px;top:50%;transform:translateY(-50%);min-height:32px;height:32px;padding:0 10px;border-radius:11px;background:#f2f0ea;font-size:13px;font-weight:650;color:#4a4740}.svArr[disabled]{opacity:.35}.svMoCal .svYm{margin-bottom:12px}' +
-      '.sv2 .svMoP em{font-style:normal;font-size:11.5px;margin-left:6px;padding:1px 6px;border-radius:9px;background:rgba(40,40,44,.08);color:#4a4740}.svMoS{display:grid;gap:3px;margin:6px 0 12px;font-size:14px;color:#5f5b53}.svMoS b{font-size:19px;font-weight:750;color:#232326;letter-spacing:-.03em}.svMoS .cx{color:#b4483a}.svMoS small{color:#8a877f;font-size:12.5px}' +
-      '.svMoT{background:#fff;border:1px solid #e8e5dd;border-radius:16px;padding:2px 8px;margin:0 0 12px}.svMoT table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}.svMoT th,.svMoT td{padding:8px 4px;text-align:right;border:0;border-bottom:1px solid #f0eee9;white-space:nowrap;background:none}.svMoT tfoot th,.svMoT tfoot td{border-bottom:0;font-weight:700}.svMoT th:first-child{text-align:left}.svMoT thead th{font-size:12px;font-weight:500;color:#8a877f}.svMoT tbody button{background:none;padding:0;min-height:28px;font-size:14px;font-weight:600;color:#232326;max-width:92px;overflow:hidden;text-overflow:ellipsis}.svMoT i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}.svMoT .n{font-weight:700}.svMoT .z{color:#c0bcb2}' +
-      '.svMoT .ok,.svMoD .ok{color:#2f7d5b}.svMoT .cx,.svMoD .cx{color:#b4483a}.svMoT .ms,.svMoD .ms{color:#c76a12}' +
-      '.svMoG{background:#fff;border:1px solid #e8e5dd;border-radius:16px;overflow:hidden}.svMoW,.svMoC{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.svMoW span{text-align:center;font-size:12px;font-weight:600;color:#8a877f;padding:8px 0 6px}' +
-      '.svMoD{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;min-height:88px;padding:5px 1px 7px;border-radius:0;background:none;border-top:1px solid #f0eee9;font-size:12px;line-height:1.25;font-weight:500;color:#5f5b53;font-variant-numeric:tabular-nums}.svMoD b{font-size:14px;font-weight:700;color:#232326;min-width:24px;height:24px;line-height:24px;border-radius:12px}.svMoD.today b{background:#ffe37c}.svMoD.sun b{color:#c4584a}.svMoD.sat b{color:#4f73b5}.svMoD.hol b{color:#b0306a}.svMoD.today b{color:#232326}.svMoD.out{opacity:.42}.svMoD.off{background:#f7f6f3}.svMoD .z{color:#c8c5bd}.svMoD small{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svMoD .h{color:#b0306a}.svMoD .o{color:#8a6a1e}.svMoN{margin:10px 2px calc(84px + env(safe-area-inset-bottom));font-size:12px;color:#8a877f}' +
       '.svWk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}' +
       '.svD{display:grid;justify-items:center;gap:6px;padding:8px 0 8px;background:none;min-height:0;border-radius:16px}.svD small{font-size:13px;font-weight:600;color:#8a877f;line-height:1}.svD b{font-size:19px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums;color:#232326}' +
       '.svD.today:not(.sel) b{color:#b0860c}.svD.sel{background:#ffe37c}.svD.sel small{color:#4a4740}.svD.sel i.on{background:#3a3936}.svD i{width:5px;height:5px;border-radius:50%;background:transparent}.svD i.on{background:#b9972e}.svD i.off{background:#ec7160}' +
