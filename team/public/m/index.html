@@ -438,7 +438,7 @@ if(z==='f'){
  });
  if(!Object.keys(o.axisScores).length&&!Object.keys(o).some(key=>key.startsWith('v')&&o[key]!==''))return alert('검사값을 입력하세요.');
 }
-if(z!=='a'){let j=a.findIndex(x=>x.d===o.d&&(z!=='h'||x.type===k)&&(z!=='p'||x.name===o.name));if(j>=0&&idx!==j)return alert('같은 날짜에 기록이 있어요. 기존 기록을 수정해 주세요.');if(idx>=0&&!confirm('선택한 기록을 수정할까요?'))return}
+if(z!=='a'){let j=z==='l'&&TEAM.lessonRoom&&TEAM.lessonRoom(u,o.d,idx,o.kind)?-1:a.findIndex(x=>x.d===o.d&&(z!=='h'||x.type===k)&&(z!=='p'||x.name===o.name));if(j>=0&&idx!==j)return alert('같은 날짜에 기록이 있어요. 기존 기록을 수정해 주세요.');if(idx>=0&&!confirm('선택한 기록을 수정할까요?'))return}
 if(z==='l'){const change=passChange(o);if(change.error)return alert(change.error);if(!attended(o))o.name=o.status;o.coach=a[idx]?.coach??own(u);if(idx>=0&&a[idx].d.slice(0,7)!==o.d.slice(0,7))invalidate(a[idx].d.slice(0,7),o.coach,'일지 이동');invalidate(o.d.slice(0,7),o.coach,idx>=0?'일지 수정':'일지 등록');recent.splice(0,recent.length,u,...recent.filter(x=>x!==u).slice(0,4))}
 if(z==='f'&&o.dob) people[u].dob=o.dob;
 if(z==='l'){const old=a[idx];const pass=lessonPass(u,o.d);o.payPackage=old?.d===o.d&&old.payPackage!=null?old.payPackage:pass?.regular??null;o.payBasis=old?.d===o.d&&old.payBasis!=null?old.payBasis:pass?pass.cost/pass.regular:null;for(const key of ['hours','sleep','diet','food'])if(old?.[key]!=null)o[key]=old[key];}
@@ -679,7 +679,7 @@ let rows=bookings(d),done=rows.filter(logged).length
 return title(manage?(d===D?'오늘 수업':md(d)+' 수업'):'오늘 수업 · '+md(d),manage?bt('＋ 수업 추가','booking()','mini hot'):bt('스케줄 〉','chosen=D;go(4)'))+'<div class=summaryline>예약 '+rows.length+'명'+(d<=D?'　·　기록 완료 '+done+'명　·　미기록 '+(rows.length-done)+'명':'')+'</div><div class="box agenda">'+(rows.map(b=>{
 let ok=logged(b),future=d>D,act=future?'booking('+b.id+')':'openSlot('+b.id+')'
 return '<div class=session><button class=slot style="'+tone(b.coach)+'" onclick="'+act+'"><time>'+b.time+'<small>'+endTime(b)+'</small></time><span class="grow '+(ok?'finished':'')+'"><strong>'+esc(names[b.i])+'</strong><small>'+(ok?'✓ 기록 완료':dayOff(b.coach,d)?'휴무 · 조정 필요':future?'수업 예정':'미기록')+' · '+(b.series?'반복 · ':'')+esc(b.note||people[b.i].kind)+'</small></span>'+(!future&&manage?I(6):'')+'</button>'+bt(manage?'수정':ok?'보기':'기록',manage?'booking('+b.id+')':act,manage||ok?'mini':'mini hot')+'</div>'}).join('')||'<p class=muted>등록된 수업이 없어요.</p>')+'</div>'}
-function openSlot(id){let b=findSlot(id);if(!b||b.past||b.coach!==me()||own(b.i)!==me())return;init(b.i);t=1;day=b.d;idx=m.l.findIndex(o=>o.d===day);edit='l';push('write',b.i)}
+function openSlot(id){let b=findSlot(id);if(!b||b.past||b.coach!==me()||own(b.i)!==me())return;init(b.i);t=1;day=b.d;idx=TEAM.slotLog?TEAM.slotLog(b,m.l):m.l.findIndex(o=>o.d===day);TEAM.slotBk={id:b._id,i:b.i,d:b.d};edit='l';push('write',b.i)}
 function pickDay(d){if(d&&d.length===10){chosen=d;draw()}}
 function shiftDay(n){pickDay(add(chosen,n))}
 let shared=false
@@ -962,7 +962,7 @@ let a=summary(c),start=(new Date(monthDate(1)).getUTCDay()+6)%7
 let days=seq(daysIn(month)).map(j=>{let d=monthDate(j+1),count=a.logs.filter(x=>x.d===d&&paid(x)).length,miss=a.missing.some(x=>x.d===d)
 return '<button class="daycell '+(count?'busy ':'')+(miss?'dot ':'')+(d===D?'currentday':'')+'" '+(d>D?'disabled':'')+' onclick="dayDetail('+c+','+(j+1)+')"><small>'+(j+1)+'</small><b>'+(count?count+'회':'')+'</b></button>'}).join('')
 return '<div class=sheetcard>'+headerStats(crew[c]+' · '+labelMonth(),a)+'<div class=monthgrid>'+[...'월화수목금토일'].map(d=>'<small>'+d+'</small>').join('')+'<i></i>'.repeat(start)+days+'</div><footer><span>● 급여 정산 인정 기준</span><span style="color:#bd493e">● 일지 미작성</span></footer></div>'}
-function logLink(o){return '<button class=logrow onclick="viewEntry('+o.i+','+data[o.i].l.findIndex(x=>x.d===o.d)+')"><span class=grow><b>'+esc(names[o.i])+'</b><small>'+o.d+' · '+esc(caption(o))+'</small></span>일지 보기 〉</button>'}
+function logLink(o){return '<button class=logrow onclick="viewEntry('+o.i+','+data[o.i].l.findIndex(x=>o._id?x._id===o._id:x.d===o.d)+')"><span class=grow><b>'+esc(names[o.i])+'</b><small>'+o.d+' · '+esc(caption(o))+'</small></span>일지 보기 〉</button>'}
 function editEntry(i,j){sheet.close();init(i);t=1;edit='l';idx=j;day=m.l[idx].d;push('write',i)}
 function viewEntry(i,j){let o=data[i].l[j];panel(esc(names[i])+' · '+md(o.d),box('<small>'+crew[o.coach]+' · '+esc(caption(o))+'</small><p>'+esc(o.name)+'</p><p>'+esc(o.reason||'')+'</p><p>'+esc(o.sets)+'</p><small>'+(o.min||'–')+'분 · RPE '+(o.rpe||'–')+'</small>')+(o.coach===me()&&!closed.has(month)?bt('일지 수정','editEntry('+i+','+j+')','btn') :''))}
 function missingLink(b){return '<button class=logrow onclick="'+(b.coach===me()?'sheet.close();openSlot('+b.id+')':'void 0')+'"><span class=grow>'+esc(names[b.i])+'<small>'+crew[b.coach??0]+' · '+md(b.d)+' · '+b.time+'</small></span><span class=flag>'+(b.coach!==me()?'미작성':'일지 작성 〉')+'</span></button>'}

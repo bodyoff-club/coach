@@ -112,11 +112,11 @@ function payMonth_(ym) {
   const get = function (slot, gen) { const k = payKey_(slot, gen); return by[k] || (by[k] = { slot: slot, gen: gen, logs: [], missing: [] }); };
   /* [12-21 진우님] 정산 자동 집계 = 수업일 다음 날 00시(KST): 오늘 수업은 내일 0시부터 들어가요(그 전엔 '집계 예정'으로만 셈).
      다음 달 1일 0시가 되면 전월 마지막 날 수업까지 들어가요. 회원 확인 여부와는 상관없어요. 늦게 쓰거나 고친 일지도 실제 수업일 기준.
-     따로 돌리는 집계 작업이 없어서(볼 때 계산) 같은 수업이 두 번 들어가는 일이 없어요 — 수업 1건 = 일지 1건(회원·날짜당 1개). */
+     따로 돌리는 집계 작업이 없어서(볼 때 계산) 같은 수업이 두 번 들어가는 일이 없어요 — 수업 1건 = 일지 1건(같은 날 두 번 수업이면 일지 2건, 12-23). */
   const pend = {};
   trainingNow_().forEach(function (r) {
     if (!r.kind || String(r.date || '').slice(0, 7) !== ym) return;   // 일반 운동기록(수업 유형 없음)·임시저장은 정산에 넣지 않아요
-    const b = bk[r.clientId + '|' + r.date];
+    const b = (typeof schedBookOf_ === 'function' ? schedBookOf_(r) : null) || (r.bk ? null : bk[r.clientId + '|' + r.date]);   // [12-23] 같은 날 두 번 수업 = 일지마다 짝 예약
     if (String(r.date) >= today) { const ps = String(r.teacher || r.payTo || (b && b.coach) || r.coach || '?'); pend[ps] = (pend[ps] || 0) + 1; return; }
     // 지급 대상 = 대표 지정 → 일지 저장 때 고정한 강사(예약 강사, 예약 없으면 작성 강사) → (예전 기록) 예약 강사 → 담당 강사
     var slot = String(r.teacher || r.payTo || (b && b.coach) || r.coach || ''), gen = Number(r.teacher ? r.teacherGen : r.payTo ? r.payToGen : b && b.coach ? b.gen : r.gen) || 0;
@@ -465,7 +465,8 @@ function payStamp_(ops) {
     const moved = old && old.date && d.date && old.date !== d.date;
     if (kind && cid && date && (!(old && old.payTo) || moved) && (d.payTo === undefined || moved)) {
       if (!bk) { bk = {}; schedLive_('bookings').forEach(function (b) { if (b.clientId && b.coach && b.type !== '개인일정') bk[b.clientId + '|' + b.date] = b; }); }
-      const b = bk[cid + '|' + date], w = d.writer || (old && old.writer);
+      const bid = d.bk !== undefined ? d.bk : old && old.bk;   // [12-23] 같은 날 두 번 수업: 일지의 예약(bk)이 있으면 그 예약 강사
+      const b = (bid ? schedLive_('bookings').filter(function (x) { return x._id === bid; })[0] : null) || (bid ? null : bk[cid + '|' + date]), w = d.writer || (old && old.writer);
       if (b) { d.payTo = b.coach; d.payToGen = Number(b.gen) || staffRow_(b.coach).gen; d.paySrc = '예약 강사'; }
       else if (w) { d.payTo = w; d.payToGen = d.writerGen || (old && old.writerGen) || staffRow_(w).gen; d.paySrc = '작성 강사'; }
     }
