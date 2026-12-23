@@ -100,3 +100,4 @@
    컨디션·부위별 통증 차콜 카드, PC·모바일 같은 코드(MLOG.chart) · 기록 0/1/2/30건 · 직선 2px·빈 원 2.5px·미입력은 건너뜀 · 최근 값·직전 대비 · 켜고 끄기(마지막 하나 유지) · 말풍선 · 기간 4가지 · 폭 320~1440 넘침 없음
 30. 상담 회원 표 머리글 정렬·최근 상담 칸 (12-22): `PLATFORM=1 PROJ=demo-ls<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-sort.js` (14항목)
 31. 상담 회원 체험 수업 결제·매출현황 (12-23): `PLATFORM=1 PROJ=demo-lp<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-pay.js` (21항목)
+- 이관 때 남은 횟수 고치기 (12-23): `PROJ=demo-ml<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-mig-left.js` : 이관 잔여를 잘못 적은 수강권을 수강권 수정 '이관 때 남은 유료 횟수'로 고치면 used0 만 바뀜 · 잔여 5→6 · 총 횟수·결제금액·오늘 수업 회당 기준 그대로 · 확인 단계·이력 · 강사 거부 · 신규 수강권 무시 (13항목)

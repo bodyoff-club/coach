@@ -1041,21 +1041,38 @@ function passEdit_(req, who, cl, p, U) {
       cntLog = { regular: [Number(p.regular), r], service: [Number(p.service) || 0, sv] };
     }
   }
+  // 4) [12-23 진우님] 이관 수강권: 이관 때 적은 '기준일 수업 차감 전 남은 횟수'를 고쳐요 = 이관 전 사용(used0)만 바뀌어요.
+  //    총 횟수·결제금액·회당 기준(결제금액 ÷ 유료 횟수)·지난 수업 차감은 그대로라 급여에 영향이 없어요.
+  var migLog = null;
+  if (p.type === 'migrate' && (req.migLeftRegular !== undefined || req.migLeftService !== undefined)) {
+    const r = data.regular != null ? data.regular : Number(p.regular), sv = data.service != null ? data.service : Number(p.service) || 0, u0 = p.used0 || {};
+    const o0 = { regular: Number(u0.regular) || 0, service: Number(u0.service) || 0 };
+    const lr = req.migLeftRegular === undefined ? r - o0.regular : intIn_(req.migLeftRegular, 0, r), ls = req.migLeftService === undefined ? sv - o0.service : intIn_(req.migLeftService, 0, sv);
+    const nu = { regular: r - lr, service: sv - ls };
+    if (nu.regular < 0 || nu.service < 0) throw new Error('BAD_PASS_VALUE');
+    if (nu.regular !== o0.regular || nu.service !== o0.service) {
+      if (p.stop) throw new Error('STOPPED');
+      data.used0 = nu;
+      migLog = { used0: [o0, nu], left0: [(Number(p.regular) - o0.regular) + (Number(p.service || 0) - o0.service), lr + ls] };
+    }
+  }
   if (!Object.keys(data).length) throw new Error('NO_CHANGE');
   const sim = passSim_(cid, p, data, pd ? pd.range : null);
   if (sim.locked.length) return { ok: false, error: 'PAY_LOCKED', months: sim.locked, lessons: sim.lessons, impact: sim.impact };
   const self = sim.impact.filter(function (x) { return x.self; })[0] || {};
   if (cntLog) cntLog.left = [U.left == null ? null : U.left, self.after ? self.after.left : null];
-  const warnCount = !!cntLog && (Number(U.used) || 0) > 0;
+  if (migLog) migLog.left = [U.left == null ? null : U.left, self.after ? self.after.left : null];
+  const warnCount = (!!cntLog && (Number(U.used) || 0) > 0) || !!migLog;   // 이관 전 사용을 고치면 늘 바뀐 잔여를 먼저 보여 줘요
   const others = sim.impact.filter(function (x) { return !x.self; });
   if (sim.lessons.length || warnCount || others.length) {
-    const key = hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([sim.lessons.map(function (l) { return l.id + '>' + l.to; }), sim.impact.map(function (x) { return [x.id, x.after]; }), cntLog]), Utilities.Charset.UTF_8)).slice(0, 16);
+    const key = hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([sim.lessons.map(function (l) { return l.id + '>' + l.to; }), sim.impact.map(function (x) { return [x.id, x.after]; }), cntLog, migLog]), Utilities.Charset.UTF_8)).slice(0, 16);
     if (String(req.confirm || '') !== key) return { ok: false, error: 'NEED_CONFIRM', key: key, lessons: sim.lessons, impact: sim.impact, used: { regular: Number(U.regular) || 0, service: Number(U.service) || 0 } };
   }
   const at = new Date().toISOString(), base = { reason: reason, via: 'edit', grp: 'E' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36) }, logs = [];   // grp = 한 번의 수정 묶음 ID (화면에서 한 칸으로 묶어 보여 줘요)   // 바뀐 부분마다 따로, 같은 시각
   if (payLog) logs.push(Object.assign(passLog_(who, 'pay', Object.assign({}, payLog, base)), { at: at }));
   if (perLog) logs.push(Object.assign(passLog_(who, 'period', Object.assign({}, perLog, base, { lessons: sim.lessons.length })), { at: at }));
   if (cntLog) logs.push(Object.assign(passLog_(who, 'count', Object.assign({}, cntLog, base, { lessons: sim.lessons.length })), { at: at }));
+  if (migLog) logs.push(Object.assign(passLog_(who, 'mig', Object.assign({}, migLog, base, { lessons: sim.lessons.length })), { at: at }));
   data.log = (p.log || []).concat(logs);
   passSimApply_(cid, p, data, sim);
   return { ok: true, lessons: sim.lessons, impact: sim.impact, parts: logs.map(function (l) { return l.act; }) };
