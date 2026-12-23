@@ -102,3 +102,4 @@
 31. 상담 회원 체험 수업 결제·매출현황 (12-23): `PLATFORM=1 PROJ=demo-lp<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-pay.js` (21항목)
 - 이관 때 남은 횟수 고치기 (12-23): `PROJ=demo-ml<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-mig-left.js` : 이관 잔여를 잘못 적은 수강권을 수강권 수정 '이관 때 남은 유료 횟수'로 고치면 used0 만 바뀜 · 잔여 5→6 · 총 횟수·결제금액·오늘 수업 회당 기준 그대로 · 확인 단계·이력 · 강사 거부 · 신규 수강권 무시 (13항목)
 - 월간 취소 건수·대표 강사별 월별 (12-23): `GAS=1 PROJ=demo-ms<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/sched-month-staff.js` (SHOT=폴더 면 화면 저장) — PC 숫자(완료·예정·취소·미작성), 강사 칩·비교 표·강사 달력, 강사 계정 예전 그대로, 모바일 변경 없음, 보기 전후 예약·수강권·정산 같음 (21항목)
+- 개인일정 기간·종일 (12-24): `GAS=1 PROJ=demo-span<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-sched-span.js`, 같은 서버에서 `node tools/e2e/m-sched-span.js` (SHOT=폴더 면 화면 저장) — 시작~종료 날짜·종일(개인일정만), 겹치는 날 제외, 일간·주간·월간 표시, 이 날짜만/전체 기간 수정·삭제 (25 + 13항목). 서버 단위: functions/test/sched-span.test.js (8)

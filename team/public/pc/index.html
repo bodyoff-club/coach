@@ -708,11 +708,15 @@ main.ds { container: dsmain / inline-size; }
 .cpband { grid-column: 2 / -1; z-index: 5; display: grid; gap: 3px 0; padding: 5px 0; max-height: 145px; overflow-y: auto; align-content: start; }
 .cpbar { all: unset; box-sizing: border-box; cursor: pointer; margin: 0 4px; min-height: 42px; padding: 4px 8px; border-radius: 8px; background: #efeeea; color: #2f2d2a; min-width: 0; overflow: hidden; } .cpbar b { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; white-space: nowrap; } .cpbar svg { width: 14px; height: 14px; flex: none; } .cpbar span { display: block; font-size: 12px; color: #6a665e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cpbar.done { background: #e4f4ea; } .cpbar:hover { background: #e3e1da; } .cpbar:focus-visible { outline: 2px solid var(--ds-ink); }
 .smc .smcp { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: #5f5b53; } .smc .smcp svg { width: 14px; height: 14px; }
+.cpbar.adbar { background: #f1f1ef; border-left: 4px solid var(--c); } .cpbar.adbar:disabled { cursor: default; } .cpbar.adbar .sdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .cpbar.adbar b { overflow: hidden; text-overflow: ellipsis; }
+.sc.ad { overflow: clip; } .sc.ad .r1 { position: sticky; top: calc(var(--hh, 54px) + 6px); } .sc.ad .r2 { position: sticky; top: calc(var(--hh, 54px) + 28px); } .sg.hascp .sc.ad .r1 { top: calc(var(--hh, 54px) + 62px); } .sg.hascp .sc.ad .r2 { top: calc(var(--hh, 54px) + 84px); }
+.smc .smp { display: block; max-width: 100%; box-sizing: border-box; padding: 1px 7px; border-radius: 6px; border-left: 3px solid var(--c, #a9a7a2); background: #f1f1ef; color: #4a4741; font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .smc .smp.more { border-left: 0; background: none; padding: 0; color: #7a766d; } .smc.out .smp { opacity: .55; }
+.sfx .chk { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 14px; cursor: pointer; } .sfx .chk input { width: 17px; height: 17px; margin: 0; accent-color: #272729; }
 .cpt { display: inline-block; margin-left: 4px; font-size: 12px; font-weight: 500; color: #5f5b53; } .listath select { max-width: 190px; }
 .smon { border: 1px solid #e3e0d9; border-radius: 16px; overflow: hidden; background: #fff; }
 .smh { display: grid; grid-template-columns: repeat(7, 1fr); background: #f5f4f0; border-bottom: 1.5px solid #d6d2c8; }
 .smh span { text-align: center; padding: 10px 0; font-size: 14px; font-weight: 500; color: #7a766d; } .smh .sun { color: #c4584a; } .smh .sat { color: #4f73b5; }
-.smg { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(96px, calc((100dvh - 380px) / var(--r))); }
+.smg { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(max(96px, calc((100dvh - 380px) / var(--r))), auto); }
 .smc { all: unset; box-sizing: border-box; cursor: pointer; border-right: 1px solid #eceae4; border-bottom: 1px solid #eceae4; padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .smc:nth-child(7n) { border-right: 0; } .smc:hover { background: #faf8f2; } .smc:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
 .smc .dn { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 15px; font-size: 15px; font-weight: 600; color: #3a3834; }
@@ -3257,12 +3261,17 @@ let SX = { bookings: [], agenda: [], hours: { wk: ['08:00', '22:00'], we: ['08:0
 const SXR = {}, SXC = {};   // SXC = 120일 밖 주간의 사전 취소 예약 (사유 보기용)   // 120일 밖 주간 (act:'range' 로 받은 것)
 let schedWeek = null, schedMode = 'mine', schedPick = null, SF = null, schedBusy = false;
 let schedDay = null, schedSpan = 'day', schedMSpan = 'week', schedMon = '';   // [12-22] 내 스케줄 = 주간(기본) · 월간(달력, 날짜별 수업 건수)   // [12-20] 전체 = 기본 일간(하루치), 보조로 주간. 내 스케줄 = 주간 그대로
-const S_ERR = { NOT_SERIES: '반복 일정이 아니에요.', BAD_DAYS: '반복 요일을 하나 이상 골라 주세요.', LOGGED_IN_SERIES: '이후 회차가 모두 이미 완료·정산 반영돼서 바꿀 회차가 없어요.', CHANGED: '계산한 뒤 예약·수강권이 바뀌었어요. 바뀐 예약 요약을 확인하고 다시 등록해 주세요.', COUNT_TYPE: '반복 횟수를 직접 입력해 주세요.', NO_LEFT: '새로 만들 횟수가 없어요.', BAD_COUNT: '반복 횟수를 1~200 사이로 적어 주세요.', CONFLICT: '다른 일정과 겹쳐요.', ALL_OFF: '선택한 날짜가 모두 휴무예요.', OFF_OVERLAP: '이미 등록된 휴무와 겹쳐요.', LOGGED_IN_SERIES: '일지를 저장한 수업이 있어서 이후 전체를 함께 바꿀 수 없어요. 하나씩 바꿔 주세요.', CLOSED: '정산 마감된 달이에요.', BAD_TIME: '시간을 확인해 주세요. 하루 안에 끝나야 해요.', BAD_DATE: '날짜를 확인해 주세요. 휴무·회의는 오늘 이후로 잡아요.', BAD_DAYS: '반복할 요일을 선택해 주세요.', TOO_MANY: '한 번에 200회까지 등록할 수 있어요.', OUT_OF_HOURS: '센터 운영 시간 안에서 골라 주세요.', NOT_FOUND: '일정을 찾지 못했어요. 화면을 새로 불러와 주세요.', ALL_CONFLICT: '선택한 날짜가 모두 휴무이거나 다른 일정과 겹쳐요.', NO_TITLE: '일정 제목을 적어 주세요.', LEAD_TRIAL: '상담 회원은 체험으로만 예약할 수 있어요.', BAD_TYPE: '개인일정과 수업은 서로 바꿀 수 없어요. 삭제하고 새로 등록해 주세요.', NOT_YET: '당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.', DUP_DATE: '이 날짜에 이미 수업일지가 있어요. 수업일지에서 수정해 주세요.', DONE_BOOKING: '당일 취소·노쇼로 처리한 예약은 바꿀 수 없어요.' };
+const S_ERR = { TOO_LONG: '기간은 한 번에 200일까지 등록할 수 있어요.', NOT_SERIES: '반복 일정이 아니에요.', BAD_DAYS: '반복 요일을 하나 이상 골라 주세요.', LOGGED_IN_SERIES: '이후 회차가 모두 이미 완료·정산 반영돼서 바꿀 회차가 없어요.', CHANGED: '계산한 뒤 예약·수강권이 바뀌었어요. 바뀐 예약 요약을 확인하고 다시 등록해 주세요.', COUNT_TYPE: '반복 횟수를 직접 입력해 주세요.', NO_LEFT: '새로 만들 횟수가 없어요.', BAD_COUNT: '반복 횟수를 1~200 사이로 적어 주세요.', CONFLICT: '다른 일정과 겹쳐요.', ALL_OFF: '선택한 날짜가 모두 휴무예요.', OFF_OVERLAP: '이미 등록된 휴무와 겹쳐요.', LOGGED_IN_SERIES: '일지를 저장한 수업이 있어서 이후 전체를 함께 바꿀 수 없어요. 하나씩 바꿔 주세요.', CLOSED: '정산 마감된 달이에요.', BAD_TIME: '시간을 확인해 주세요. 하루 안에 끝나야 해요.', BAD_DATE: '날짜를 확인해 주세요. 휴무·회의는 오늘 이후로 잡아요.', BAD_DAYS: '반복할 요일을 선택해 주세요.', TOO_MANY: '한 번에 200회까지 등록할 수 있어요.', OUT_OF_HOURS: '센터 운영 시간 안에서 골라 주세요.', NOT_FOUND: '일정을 찾지 못했어요. 화면을 새로 불러와 주세요.', ALL_CONFLICT: '선택한 날짜가 모두 휴무이거나 다른 일정과 겹쳐요.', NO_TITLE: '일정 제목을 적어 주세요.', LEAD_TRIAL: '상담 회원은 체험으로만 예약할 수 있어요.', BAD_TYPE: '개인일정과 수업은 서로 바꿀 수 없어요. 삭제하고 새로 등록해 주세요.', NOT_YET: '당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.', DUP_DATE: '이 날짜에 이미 수업일지가 있어요. 수업일지에서 수정해 주세요.', DONE_BOOKING: '당일 취소·노쇼로 처리한 예약은 바꿀 수 없어요.' };
 const S_TYPES = ['정규', '서비스', '체험', '개인일정'];   // + 센터 회의 (휴무·회의 메뉴). 2:1·그룹 수업은 없어요
 const sType = b => b.type || '정규', sPriv = b => sType(b) === '개인일정';
 const sChip = b => `<span class="tchip">${esc(sType(b))}</span>`;
 const sMin = t => +String(t).slice(0, 2) * 60 + +String(t).slice(3, 5), sClock = v => pad(Math.floor(v / 60)) + ':' + pad(v % 60);
 const sEnd = b => sClock(sMin(b.time) + Number(b.len));
+/* [12-24 진우님] 개인일정 종일(allDay)·기간(span = 여러 날 묶음, 날짜마다 1건). 다른 유형에는 없는 값이라 예전 그대로예요 */
+const sTm = (b, sp) => b.allDay ? '종일' : b.time + (sp ? ' – ' : '–') + sEnd(b);
+const sMd = d => +d.slice(5, 7) + '/' + +d.slice(8, 10);
+const sSpanN = b => b && b.span && b.spanN > 1 ? b.spanN : 0;
+const sSpanT = b => sSpanN(b) ? `${sMd(b.spanFrom)}~${sMd(b.spanTo)} · ${b.spanN}일` : '';
 const sHours = d => { const w = new Date(d + 'T00:00:00').getDay(); return w === 0 || w === 6 ? SX.hours.we : SX.hours.wk; };
 const sOff = (code, d) => SX.agenda.find(x => x.kind === 'off' && (x.c === 'all' || x.c === code) && x.start <= d && d <= x.end);
 const sMeets = d => SX.agenda.filter(x => x.kind === 'meet' && x.date === d).sort((a, b) => a.time.localeCompare(b.time));
@@ -3506,32 +3515,33 @@ const sNextId = () => { if (schedMode !== 'mine') return ''; const td = todayISO
 const S_NX = '<em class="snx">다음 수업</em>';
 function sNextPaint() { const g = document.getElementById('sgrid'); if (!g) return; const id = sNextId(); g.querySelectorAll('.sc.snext').forEach(e => { if (e.dataset.id !== id) { e.classList.remove('snext'); e.querySelectorAll('.snx').forEach(x => x.remove()); } }); const c = id && g.querySelector(`.sc[data-id="${CSS.escape(id)}"]`); if (c && !c.classList.contains('snext')) { c.classList.add('snext'); const t = c.querySelector('.r2 .tm'); if (t && !c.classList.contains('tiny')) t.insertAdjacentHTML('afterend', S_NX); } }
 function sCard(b, o) {
-  const cx = !!b.del, ns = b.state === '노쇼', x = sStat(b), a = sMin(b.time), len = Number(b.len), mine = sMine(b), ty = sType(b);
+  const cx = !!b.del, ns = b.state === '노쇼', x = sStat(b), a = b.allDay ? o.st : sMin(b.time), len = b.allDay ? o.en - o.st : Number(b.len), mine = sMine(b), ty = sType(b);
   const off = sOff(b.coach, b.date), done = !sPriv(b) && !cx && sLogged(b), miss = !cx && sMiss(b, o.td, o.nm);
   const st = cx ? '취소' : ns ? '당일 취소·노쇼' : off || b.adjust ? '조정 필요' : x && x.st === '변경' ? '변경' : '';
   const h = Math.max(22, len * S_HH / 60 - 3), tiny = h < 44;
   const mark = done ? `<i class="slg ok" title="수업일지 작성 완료" aria-label="수업일지 작성 완료">${S_IC.ok}</i>` : miss ? '<i class="slg miss" title="수업일지 미작성" aria-label="수업일지 미작성"></i>' : '';
-  const tip = `${b.time}–${sEnd(b)} ${sName(b)} · ${ty}${o.who ? ' · ' + staffName(b.coach) : ''}${b.series ? ' · ↻ ' + sRule(b, true) : ''}${st ? ' · ' + st : ''}${x && (x.code || x.why) ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : ''}${done ? ' · 수업일지 작성 완료' : miss ? ' · 수업일지 미작성' : ''}${b.note ? ' · ' + b.note : ''}`;
+  const tip = `${sTm(b)} ${sName(b)} · ${ty}${sSpanN(b) ? ' · 기간 ' + sSpanT(b) : ''}${o.who ? ' · ' + staffName(b.coach) : ''}${b.series ? ' · ↻ ' + sRule(b, true) : ''}${st ? ' · ' + st : ''}${x && (x.code || x.why) ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : ''}${done ? ' · 수업일지 작성 완료' : miss ? ' · 수업일지 미작성' : ''}${b.note ? ' · ' + b.note : ''}`;
   const pos = `${sTone(b.coach)};top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
-  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}${typeof SF !== 'undefined' && SF && SF.id === b._id ? ' on' : ''}${o.nx && o.nx === b._id ? ' snext' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
-    <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(b.time)} – ${esc(sEnd(b))}</span>${o.nx && o.nx === b._id && !tiny ? S_NX : ''}${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
+  return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${b.allDay ? ' ad' : ''}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}${typeof SF !== 'undefined' && SF && SF.id === b._id ? ' on' : ''}${o.nx && o.nx === b._id ? ' snext' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
+    <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(sTm(b, 1))}${sSpanN(b) ? ` · ${esc(sSpanT(b))}` : ''}</span>${o.nx && o.nx === b._id && !tiny ? S_NX : ''}${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
 /* 시간표 한 장: cols = [{d, codes(카드에 쓸 강사), coach(빈 칸 누를 때 넣을 강사), head, ok(빈 칸 추가 가능), who(카드에 강사 점)}] */
 function sGrid(cols, V, cw) {
   const ds = [...new Set(cols.map(c => c.d))];
   const evs = V.items.concat(sCancels().filter(b => ds.includes(b.date) && V.codes.includes(b.coach) && sCxShow(b)));
+  const adBand = !V.dayV && V.codes.length > 1, seen = evs.filter(b => !b.allDay);   // [12-24] 종일: 한 강사 칸 = 하루 전체를 막는 카드, 여러 강사가 한 칸에 보이는 전체 주간 = 요일 아래 '종일' 줄
   let a0 = Math.min(...ds.map(d => sMin(sHours(d)[0]))), e0 = Math.max(...ds.map(d => sMin(sHours(d)[1])));
-  evs.concat(...ds.map(sMeets)).forEach(x => { a0 = Math.min(a0, sMin(x.time)); e0 = Math.max(e0, sMin(x.time) + Number(x.len)); });
+  seen.concat(...ds.map(sMeets)).forEach(x => { a0 = Math.min(a0, sMin(x.time)); e0 = Math.max(e0, sMin(x.time) + Number(x.len)); });
   const st = Math.floor(a0 / 60) * 60, en = Math.min(1440, Math.ceil(e0 / 60) * 60), y = v => Math.round((v - st) * S_HH / 60), H = y(en);
-  const o = { y, td: V.td, nm: V.nm, nx: sNextId() };
+  const o = { y, st, en, td: V.td, nm: V.nm, nx: sNextId() };
   const lines = Array.from({ length: (en - st) / 30 }, (_, j) => j ? `<i class="hl${j % 2 ? ' h' : ''}" style="top:${y(st + j * 30)}px"></i>` : '').join('');
   const times = Array.from({ length: (en - st) / 60 }, (_, j) => `<time style="top:${y(st + j * 60)}px">${sClock(st + j * 60)}</time>`).join('');
   const lane = (c, ci) => {
     const d = c.d, h = sHours(d), oa = sMin(h[0]), oe = sMin(h[1]), off = c.off;
-    const list = evs.filter(b => b.date === d && c.codes.includes(b.coach)).map(b => Object.assign({}, b, { a: sMin(b.time), e: sMin(b.time) + Number(b.len) }));
+    const list = (adBand ? seen : evs).filter(b => b.date === d && c.codes.includes(b.coach)).map(b => Object.assign({}, b, b.allDay ? { a: st, e: en } : { a: sMin(b.time), e: sMin(b.time) + Number(b.len) }));
     const meets = sMeets(d).map(m => Object.assign({}, m, { a: sMin(m.time), e: sMin(m.time) + Number(m.len), _m: 1 }));
     const packed = sPack(list.concat(meets)); packed.forEach(x => { x._k = x.k; x._n = x.n; });
     const busy = list.filter(b => !b.del).concat(meets).map(x => x.a + '-' + x.e).join(',');
@@ -3542,7 +3552,7 @@ function sGrid(cols, V, cw) {
     const offL = off ? `<div class="soff"><div>${S_IC.cal}<b>휴무</b>${off.label ? `<small>${esc(off.label)}</small>` : ''}</div></div>` : '';
     return `<div class="slane${off ? ' off' : ''}${isT ? ' today' : ''}" style="grid-column:${ci + 2}" data-act="schedSlot" data-d="${d}" data-c="${esc(c.coach || '')}" data-o="${oa}-${oe}" data-b="${busy}" data-ok="${c.ok && !off ? 1 : 0}">${offL}${na}${free}${packed.map(x => x._m ? sMeetCard(x, y) : sCard(x, Object.assign({ who: c.who, cc: c.cc }, o))).join('')}${now}</div>`;
   };
-  const band = cpBand(cols, V);   // [12-22] 시합 줄 (예약 카드·건수와 따로)
+  const band = cpBand(cols, V, adBand ? evs.filter(b => b.allDay && !b.del) : []);   // [12-22] 시합 줄 (예약 카드·건수와 따로) · [12-24] 전체 주간의 종일 일정
   return `<div class="sgrid" id="sgrid" data-s="${st}" data-e="${en}" tabindex="-1"><div class="sg${schedMode === 'mine' ? ' my' : ''}${band ? ' hascp' : ''}" style="--n:${cols.length};--H:${H}px;--cw:${cw}px"><div class="sg-c"></div>${cols.map((c, ci) => `<div class="sg-h${c.d === V.td && !V.dayV ? ' today' : ''}${c.hol && !V.dayV ? ' hol' : ''}" style="grid-column:${ci + 2}">${c.head}</div>`).join('')}${band}<div class="sg-g">${times}</div><div class="sg-l" aria-hidden="true">${lines}</div>${cols.map(lane).join('')}</div></div>`;
 }
 /* [12-22] 내 스케줄 월간: 달력 한 장, 날짜마다 수업 건수만. 누르면 그 주 시간표 (같은 데이터, 새로 읽지 않아요) */
@@ -3552,11 +3562,15 @@ const sTx = (full, short, n, c) => `<span class="${c}"><i class="f">${full} </i>
 function sMonth(V) {
   const mine = schedMode === 'mine', me = V.codes.length === 1 ? V.codes[0] : 'all', all = sMonDays(), D0 = V.st.days, z = sTally();
   const cpL = cpSched(V.codes);   // [12-22] 시합 (수업 건수와 따로)
+  // [12-24 진우님] 개인일정도 달력에 (건수와 따로, 하루 2개까지 + '외 N')
+  const pv = {}; sAll().forEach(b => { if (sPriv(b) && !b.del && V.codes.includes(b.coach)) (pv[b.date] = pv[b.date] || []).push(b); });
+  const pvT = b => `${me === 'all' ? staffName(b.coach) + ' · ' : ''}${b.allDay ? '' : b.time + ' '}${sName(b)}`;
   const cells = all.map(d => {
+    const ps = (pv[d] || []).sort((p, q) => (q.allDay ? 1 : 0) - (p.allDay ? 1 : 0) || p.time.localeCompare(q.time));
     const cps = COMP.on(cpL, d), t = D0[d] || z, has = t.n || t.cx, out = d.slice(0, 7) !== schedMon, off = sOff(me, d), isT = d === V.td, w = new Date(d + 'T00:00:00').getDay();
-    const tip = `${sRangeLabel(d)} · 수업 ${t.n}건${has ? ` (완료 ${t.ok} · 예정 ${t.todo}${t.miss ? ' · 미작성 ' + t.miss : ''}) · 취소 ${t.cx}건${t.cx ? ` (사전 취소 ${t.cx - t.ns} · 당일 취소·노쇼 ${t.ns})` : ''}` : ''}${cps.length ? ' · 시합 ' + cps.length + '건: ' + cps.map(m => m.name + ' (' + sClient(m.clientId).name + ')').join(', ') : ''}${off ? ' · 휴무' : ''} — 눌러서 ${mine ? '이 주' : '이 날'} 시간표`;
+    const tip = `${sRangeLabel(d)} · 수업 ${t.n}건${has ? ` (완료 ${t.ok} · 예정 ${t.todo}${t.miss ? ' · 미작성 ' + t.miss : ''}) · 취소 ${t.cx}건${t.cx ? ` (사전 취소 ${t.cx - t.ns} · 당일 취소·노쇼 ${t.ns})` : ''}` : ''}${cps.length ? ' · 시합 ' + cps.length + '건: ' + cps.map(m => m.name + ' (' + sClient(m.clientId).name + ')').join(', ') : ''}${ps.length ? ' · 개인일정: ' + ps.map(b => pvT(b) + (b.allDay ? ' (종일)' : '')).join(', ') : ''}${off ? ' · 휴무' : ''} — 눌러서 ${mine ? '이 주' : '이 날'} 시간표`;
     const hol = sHol(d);
-    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${hol ? ' hol' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip + (hol ? ' · ' + hol.n + ' (법정공휴일 · 참고용)' : ''))}" aria-label="${esc(tip + (hol ? ' · ' + hol.n : ''))}"><span class="smd"><span class="dn">${+d.slice(8, 10)}</span>${hol ? `<small class="shol">${esc(hol.n)}</small>` : ''}</span>${has ? `<b class="smn">수업 ${t.n}건${t.miss ? ` <span class="ms">· 미작성 ${t.miss}</span>` : ''}</b><small class="sms">${sTx('완료', '완', t.ok, 'ok')} · ${sTx('예정', '예', t.todo, '')} · ${sTx('취소', '취', t.cx, t.cx ? 'cx' : '')}</small>` : '<small class="smn z">—</small>'}${cps.length ? `<span class="smcp">${DSI.trophy}시합 ${cps.length}건</span>` : ''}${off ? '<small class="smo">휴무</small>' : ''}</button>`;
+    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${hol ? ' hol' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip + (hol ? ' · ' + hol.n + ' (법정공휴일 · 참고용)' : ''))}" aria-label="${esc(tip + (hol ? ' · ' + hol.n : ''))}"><span class="smd"><span class="dn">${+d.slice(8, 10)}</span>${hol ? `<small class="shol">${esc(hol.n)}</small>` : ''}</span>${has ? `<b class="smn">수업 ${t.n}건${t.miss ? ` <span class="ms">· 미작성 ${t.miss}</span>` : ''}</b><small class="sms">${sTx('완료', '완', t.ok, 'ok')} · ${sTx('예정', '예', t.todo, '')} · ${sTx('취소', '취', t.cx, t.cx ? 'cx' : '')}</small>` : '<small class="smn z">—</small>'}${cps.length ? `<span class="smcp">${DSI.trophy}시합 ${cps.length}건</span>` : ''}${ps.slice(0, ps.length > 3 ? 2 : 3).map(b => `<span class="smp${b.allDay ? ' ad' : ''}" style="${sTone(b.coach)}">${esc(pvT(b))}</span>`).join('')}${ps.length > 3 ? `<span class="smp more">개인일정 외 ${ps.length - 2}개</span>` : ''}${off ? '<small class="smo">휴무</small>' : ''}</button>`;
   }).join('');
   return (!mine && me === 'all' ? sMonCmp(V) : '') + `<div class="smon" role="grid" aria-label="월간 달력"><div class="smh">${'월화수목금토일'.split('').map((x, k) => `<span class="${k === 5 ? 'sat' : k === 6 ? 'sun' : ''}">${x}</span>`).join('')}</div><div class="smg" style="--r:${all.length / 7}">${cells}</div></div>`;
 }
@@ -3689,7 +3703,7 @@ let SDG = null, sUndoT = 0, sClickEat = 0;
 const sKst = () => { const k = new Date(Date.now() + 9 * 3600e3); return { d: k.toISOString().slice(0, 10), m: k.getUTCHours() * 60 + k.getUTCMinutes() }; };
 const sIsPast = (d, t) => { const k = sKst(); return d < k.d || (d === k.d && sMin(t) < k.m); };   // [12-21] 지난 시간대 (막지 않고 저장 때 확인만)
 const sPastAsk = (n, what) => confirm(`지난 시간대 일정이에요${n > 1 ? ` (${n}회)` : ''}.\n${what}\n\n이력에 '지난 시간 등록'과 처리자·시각이 남아요. 수강권 차감·급여는 예전처럼 수업일지 기준이고, 정산 마감된 달은 저장되지 않아요.\n\n그대로 ${what.startsWith('변경') ? '바꿀까요' : '등록할까요'}?`);
-function sCanDrag(b) { return !!b && !b.del && b.state !== '노쇼' && sMine(b) && !(!sPriv(b) && sLogged(b)); }
+function sCanDrag(b) { return !!b && !b.del && !b.allDay && b.state !== '노쇼' && sMine(b) && !(!sPriv(b) && sLogged(b)); }
 function sWhoKey(b) { return b.clientId ? 'C' + b.clientId : b.leadId ? 'L' + b.leadId : ''; }
 function sDropCheck(b, d, m, c) {   // {lv: ''|'warn'|'block', msg}
   const len = Number(b.len), e = m + len, who = sWhoKey(b), td = todayISO();
@@ -3702,7 +3716,7 @@ function sDropCheck(b, d, m, c) {   // {lv: ''|'warn'|'block', msg}
   const same = sAll().filter(x => x._id !== b._id && x.date === d && !x.del);
   if (who && same.some(x => sWhoKey(x) === who)) return { lv: 'block', msg: '이 회원의 예약이 그날 이미 있어요' };
   const hit = same.find(x => x.coach === c && m < sMin(x.time) + Number(x.len) && e > sMin(x.time));
-  if (hit) return { lv: 'block', msg: `다른 일정과 겹쳐요 (${hit.time}–${sEnd(hit)}${hit.state === '노쇼' ? ' 당일 취소·노쇼' : ''})` };
+  if (hit) return { lv: 'block', msg: `다른 일정과 겹쳐요 (${sTm(hit)}${hit.state === '노쇼' ? ' 당일 취소·노쇼' : ''})` };
   const h = sHours(d);
   if (m < sMin(h[0]) || e > sMin(h[1])) return { lv: 'warn', msg: `운영 시간(${h[0]}–${h[1]}) 밖이에요` };
   if (sIsPast(d, sClock(m))) return { lv: 'warn', msg: '지난 시간대예요 (이력에 남아요)' };
@@ -3799,6 +3813,13 @@ async function sDragDrop(g) {
       { label: `이후 일정도 함께 이동${n > 1 ? ` (${n}회)` : ''}`, sub: `${shift ? (shift > 0 ? shift + '일 뒤로' : -shift + '일 앞으로') + ' · ' : ''}${time} 시작으로 모두 옮겨요`, value: 'future' }]);
     if (!scope) return;
   }
+  if (sSpanN(b)) {   // [12-24] 여러 날 개인일정
+    const shift = Math.round((Date.parse(to.d) - Date.parse(b.date)) / 864e5);
+    scope = await sAsk('기간 일정을 옮겨요', `${esc(sName(b))} · ${esc(from)} → ${esc(dest)}`, [
+      { label: '이 날짜만 이동', sub: '이 날만 옮기고 기간 묶음에서 빠져요', value: 'one' },
+      { label: `전체 기간 함께 이동 (${b.spanN}일)`, sub: `${shift ? (shift > 0 ? shift + '일 뒤로' : -shift + '일 앞으로') + ' · ' : ''}${time} 시작으로 모두 옮겨요`, value: 'span' }]);
+    if (!scope) return;
+  }
   const req = Object.assign({ act: 'edit', id: b._id, scope, date: to.d, time }, to.c !== b.coach ? { coach: to.c } : {});
   const r = await sDragSave(req);
   if (!r) return;
@@ -3864,6 +3885,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && SDG) { e.preventDefault(); e.stopImmediatePropagation(); sDragEnd(true); toast('옮기기를 취소했어요'); return; }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z') && view === 'sched' && !e.target.closest('input,textarea,select')) { const u = document.getElementById('sundo'); if (u && !u.hidden && u._rows) { e.preventDefault(); sUndo(); } }
 }, true);
+// [12-24] 기간 개인일정 수정·삭제 범위
+const sSpanSel = b => `<select id="sfScope"><option value="one">이 날짜만 (${sMd(b.date)})</option><option value="span"${SF.scope === 'span' ? ' selected' : ''}>전체 기간 일정 (${sSpanT(b)})</option></select>`;
 function sfView() {
   if (!SF) return '';
   const adm = isAdminView(), e = SF.err ? `<div class="msg" role="alert">${SF.err}</div>` : '';
@@ -3886,9 +3909,9 @@ function sfView() {
   if (SF.kind === 'cancel' && b) {   // 취소 · 삭제: 사전 취소(회원앱 알림) / 당일 취소·노쇼(차감·급여 각각 선택 → 수업일지) / 잘못 등록 삭제
     const priv = sPriv(b), nsOk = b.date <= todayISO() && !priv && b.state !== '노쇼' && !sLogged(b), how = priv ? 'del' : SF.how || (nsOk ? 'noshow' : 'before');
     const pick = (k, v, label, dis) => `<button class="btn small${SF[k] === v || (k === 'how' && how === v) ? ' primary' : ''}" data-act="schedPickF" data-k="${k}" data-v="${v}"${dis ? ' disabled' : ''}>${label}</button>`;
-    return `<div class="panel" style="max-width:620px"><h3>${priv ? '일정 삭제' : '예약 취소'} · ${esc(sName(b))} ${esc(b.date)} ${esc(b.time)}</h3>${e}
+    return `<div class="panel" style="max-width:620px"><h3>${priv ? '일정 삭제' : '예약 취소'} · ${esc(sName(b))} ${esc(b.date)} ${esc(b.allDay ? '종일' : b.time)}</h3>${e}
       ${priv ? '' : `<div class="bar"><span class="small muted">처리 방법</span>${pick('how', 'before', '사전 취소')}${pick('how', 'noshow', '당일 취소·노쇼', !nsOk)}${pick('how', 'del', '잘못 등록 · 삭제')}</div>${b.date > todayISO() ? '<p class="small muted">당일 취소·노쇼는 수업 당일부터 처리할 수 있어요.</p>' : b.state === '노쇼' ? '<p class="small muted">이미 당일 취소·노쇼로 처리했어요.</p>' : ''}`}
-      ${how === 'noshow' ? `<div class="bar"><span class="small muted">수강권</span>${pick('use', '차감', '차감')}${pick('use', '미차감', '미차감')}<span class="small muted" style="margin-left:12px">강사 급여</span>${pick('salary', '인정', '인정')}${pick('salary', '제외', '제외')}</div><p class="small muted">수업일지에 '당일 취소·노쇼'로 남고 회원앱에서 확인할 수 있어요.</p>` : b.series ? `<label>범위 <select id="sfScope"><option value="one">이번만</option><option value="future"${SF.scope === 'future' ? ' selected' : ''}>이번 포함 이후 전체</option></select></label>` : ''}
+      ${how === 'noshow' ? `<div class="bar"><span class="small muted">수강권</span>${pick('use', '차감', '차감')}${pick('use', '미차감', '미차감')}<span class="small muted" style="margin-left:12px">강사 급여</span>${pick('salary', '인정', '인정')}${pick('salary', '제외', '제외')}</div><p class="small muted">수업일지에 '당일 취소·노쇼'로 남고 회원앱에서 확인할 수 있어요.</p>` : b.series ? `<label>범위 <select id="sfScope"><option value="one">이번만</option><option value="future"${SF.scope === 'future' ? ' selected' : ''}>이번 포함 이후 전체</option></select></label>` : sSpanN(b) ? `<label>범위 ${sSpanSel(b)}</label>` : ''}
       ${rsBlock(b, how)}${foot('확인')}</div>`;
   }
   if (!b && !SF.id) return sfNewView();   // [12-21] 새 일정 등록은 간소화 화면
@@ -3896,18 +3919,19 @@ function sfView() {
   const pool = (adm ? D.clients.filter(c => !c.heldAsLead) : D.clients.filter(c => ME && ownerCode(c) === ME.slot && !c.heldAsLead)).slice().sort((x, y) => x.name.localeCompare(y.name));
   const leads = type === '체험' || (b && b.leadId && !b.clientId) ? PX.leads.filter(l => !l.clientId && (adm || (ME && l.owner === ME.slot))) : [];
   const cid = SF.cid != null ? SF.cid : b ? (b.clientId || (b.leadId ? 'L:' + b.leadId : '')) : '';
-  const fd = SF.d || (b ? b.date : todayISO()), ft = SF.t || (b ? b.time : '10:00'), fl = SF.len || (b ? b.len : 50), fn = SF.note != null ? SF.note : b ? b.note || '' : '', ftl = SF.title != null ? SF.title : b ? b.title || '' : '';
+  const pvs = priv && b && !b.series, all = pvs && sSpanN(b) && SF.scope === 'span', ad = priv && (SF.allDay != null ? SF.allDay : !!(b && b.allDay));   // [12-24] 개인일정: 시작~종료 날짜 + 종일. 기간 일정은 '전체 기간'일 때만 기간을 바꿔요
+  const fd = SF.d || (b ? (all ? b.spanFrom : b.date) : todayISO()), fe = SF.dEnd || (all ? b.spanTo : fd), ft = SF.t || (b && !b.allDay ? b.time : '10:00'), fl = SF.len || (b && !b.allDay ? b.len : 50), fn = SF.note != null ? SF.note : b ? b.note || '' : '', ftl = SF.title != null ? SF.title : b ? b.title || '' : '';
   const opts = '<option value="">' + (leads.length ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + pool.map(c => `<option value="${esc(c._id)}"${c._id === cid ? ' selected' : ''}>${esc(c.name)}${adm && ownerCode(c) !== (ME && ME.slot) ? ' · ' + esc(staffName(ownerCode(c))) : ''}</option>`).join('') + leads.map(l => `<option value="L:${esc(l._id)}"${'L:' + l._id === cid ? ' selected' : ''}>${esc(l.name)} · 상담 회원${adm ? ' · ' + esc(staffName(l.owner)) : ''}</option>`).join('');
   const typeBar = `<div class="bar"><span class="small muted">일정 유형</span>${S_TYPES.map(t => `<button class="btn small${t === type ? ' primary' : ''}" data-act="schedType" data-v="${t}"${b && (t === '개인일정') !== sPriv(b) ? ' disabled' : ''}>${t}</button>`).join('')}</div>`;
   const who = priv ? (adm && !b ? `<label>누구의 일정 <select id="sfWho"><option value="">대표 본인</option>${sStaff().filter(x => x.code !== 'admin').map(x => `<option value="${esc(x.code)}"${SF.who === x.code ? ' selected' : ''}>${esc(x.alias || x.defName)}</option>`).join('')}</select></label>` : '') + `<label>일정 제목 <input id="sfTitle" maxlength="40" value="${esc(ftl)}" placeholder="예) 개인 운동, 외부 교육"></label>` : `<label>${leads.length ? '회원 · 상담 회원' : '회원'} <select id="sfMember">${opts}</select></label>`;
   const wd = (new Date(fd + 'T00:00:00').getDay() + 6) % 7;
   const rsOn = !!(b && b.series && SF.scope === 'future');
-  const rep = b ? (b.series ? `<label>수정 범위 <select id="sfScope"><option value="one">이번만</option><option value="future"${SF.scope === 'future' ? ' selected' : ''}>이번 포함 이후 전체</option></select></label>` : '')
+  const rep = b ? (b.series ? `<label>수정 범위 <select id="sfScope"><option value="one">이번만</option><option value="future"${SF.scope === 'future' ? ' selected' : ''}>이번 포함 이후 전체</option></select></label>` : pvs && sSpanN(b) ? `<label>수정 범위 ${sSpanSel(b)}</label>` : '')
     : `<label>등록 방식 <select id="sfMode"><option value="single">한 번만</option><option value="weekly"${SF.weekly ? ' selected' : ''}>매주 반복</option></select></label>`;
   const weekly = !b && SF.weekly ? `<div class="bar"><label>종료일 <input type="date" id="sfUntil" value="${esc(SF.until || addDays(fd, 28))}"></label><span>반복 요일</span>${'월화수목금토일'.split('').map((x, k) => `<label class="small"><input type="checkbox" class="sfDay" value="${k}"${(SF.days || [wd]).includes(k) ? ' checked' : ''}> ${x}</label>`).join('')}</div><p class="small muted">저장 전에 겹치는 날짜와 남은 횟수를 먼저 보여 드려요. 겹치는 날짜만 빼고 등록할 수 있어요.</p>` : '';
   const del = b ? `<div class="bar" style="margin:10px 0 0">${b.date <= todayISO() && b.clientId && !priv ? `<button class="btn small" data-act="schedLesson" data-id="${esc(b.clientId)}" data-bk="${esc(b._id)}">수업일지 열기</button>` : ''}${sStat(b) || (b.log || []).length > 1 ? `<button class="btn small" data-act="schedInfo" data-id="${esc(b._id)}">사유 · 이력</button>` : ''}<span class="grow"></span><button class="btn small danger" data-act="schedCancelForm">취소 · 삭제</button></div><p class="small muted">예약을 취소·삭제해도 저장한 수업일지는 그대로예요.${(b.log || []).length ? ' 변경 이력 ' + b.log.length + '건 · 마지막 ' + esc(staffName(b.log[b.log.length - 1].by)) + ' ' + esc(String(b.log[b.log.length - 1].at || '').slice(0, 16).replace('T', ' ')) : ''}</p>` : '';
   const logBar = b && b.clientId && !priv && b.date <= todayISO() ? `<div class="slogbar${sLogged(b) ? ' ok' : sMiss(b, todayISO(), sNowMin()) ? ' miss' : ''}"><span>${sLogged(b) ? '✓ 수업일지 작성 완료' : sMiss(b, todayISO(), sNowMin()) ? '수업일지 미작성' : '지난 수업'}</span><button class="btn small${sLogged(b) ? '' : ' primary'}" data-act="schedLesson" data-id="${esc(b.clientId)}" data-bk="${esc(b._id)}">${sLogged(b) ? '수업일지 보기' : '수업일지 작성'}</button></div>` : '';   // [12-21] 지난 수업 → 수업일지 바로
-  return `<div class="panel" style="max-width:820px"><h3>${b ? '일정 수정' : '일정 추가'}</h3>${cpGuideBox('sched', priv ? '' : cid, fd)}${e}${logBar}${typeBar}${b && b.series ? `<p class="srule">↻ ${esc(sRule(b))}</p>` : ''}<div class="bar">${who}${rep}<label>${(!b && SF.weekly) || rsOn ? (rsOn ? '적용 시작일' : '시작일') : '날짜'} <input type="date" id="sfDate" value="${esc(fd)}"></label><label>시작 <input type="time" id="sfTime" value="${esc(ft)}"></label><label>${rsOn ? '수업 시간(분)' : '시간(분)'} <input type="number" id="sfLen" min="10" max="600" value="${esc(fl)}" style="width:80px"></label></div>${weekly}${rsOn ? sRsBlock(b) : ''}<label class="small">${priv ? '메모 (본인·대표만 보여요)' : '수업 메모'} <input id="sfNote" maxlength="200" style="width:100%" value="${esc(fn)}" placeholder="선택 입력"></label>${b && !priv ? `<div class="bar" style="margin:8px 0 0"><label class="small">변경 사유 <select id="sfCode"><option value="">선택 안 함</option>${S_RSN().map(c => `<option${SF.code === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="small grow">변경 메모 <input id="sfReason" maxlength="200" style="width:100%" value="${esc(SF.reason || '')}" placeholder="날짜·시간을 바꿀 때 선택 입력"></label></div>` : ''}${foot('저장')}${del}</div>`;
+  return `<div class="panel" style="max-width:820px"><h3>${b ? '일정 수정' : '일정 추가'}</h3>${cpGuideBox('sched', priv ? '' : cid, fd)}${e}${logBar}${typeBar}${b && b.series ? `<p class="srule">↻ ${esc(sRule(b))}</p>` : ''}<div class="bar">${who}${rep}<label>${(!b && SF.weekly) || rsOn ? (rsOn ? '적용 시작일' : '시작일') : pvs && (all || !sSpanN(b)) ? '시작 날짜' : '날짜'} <input type="date" id="sfDate" value="${esc(fd)}"></label>${pvs && (all || !sSpanN(b)) ? `<label>~ 종료 날짜 <input type="date" id="sfDEnd" min="${esc(fd)}" value="${esc(fe)}"></label>` : ''}${priv ? `<label class="chk" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="sfAllDay"${ad ? ' checked' : ''}> 종일</label>` : ''}${ad ? '' : `<label>시작 <input type="time" id="sfTime" value="${esc(ft)}"></label><label>${rsOn ? '수업 시간(분)' : '시간(분)'} <input type="number" id="sfLen" min="10" max="600" value="${esc(fl)}" style="width:80px"></label>`}</div>${weekly}${rsOn ? sRsBlock(b) : ''}<label class="small">${priv ? '메모 (본인·대표만 보여요)' : '수업 메모'} <input id="sfNote" maxlength="200" style="width:100%" value="${esc(fn)}" placeholder="선택 입력"></label>${b && !priv ? `<div class="bar" style="margin:8px 0 0"><label class="small">변경 사유 <select id="sfCode"><option value="">선택 안 함</option>${S_RSN().map(c => `<option${SF.code === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="small grow">변경 메모 <input id="sfReason" maxlength="200" style="width:100%" value="${esc(SF.reason || '')}" placeholder="날짜·시간을 바꿀 때 선택 입력"></label></div>` : ''}${foot('저장')}${del}</div>`;
 }
 /* [12-22] 반복 일정 '이번 포함 이후 전체' 다시 짜기 칸: 반복 요일(여러 개)·끝 기준(회차 수 / 종료일 / 수강권 잔여 횟수) + 미리 보기(서버 dry) */
 function sRsBlock(b) {
@@ -3917,7 +3941,7 @@ function sRsBlock(b) {
   const P = SF.rprev;
   const kn = k => ({ off: '휴무', dup: '겹침', meet: '센터 회의', hold: '홀딩', closed: '정산 마감' })[k] || k;
   const pv = P ? `<div class="srsprev"><div class="srsn"><b>${P.dates.length}회</b> 적용 <span class="muted small">(옮김 ${P.move}${P.add ? ' · 새로 추가 ' + P.add : ''}${P.drop ? ' · 남는 회차 정리 ' + P.drop : ''})</span></div>
-    <div class="small">${P.first ? `${sYmd(P.first)} ~ ${sYmd(P.last)} · ${esc(P.time)} · ${esc(P.len)}분` : '적용할 날짜가 없어요'}</div>
+    <div class="small">${P.first ? `${sYmd(P.first)} ~ ${sYmd(P.last)} · ${P.allDay ? '종일' : `${esc(P.time)} · ${esc(P.len)}분`}` : '적용할 날짜가 없어요'}</div>
     ${P.nConflicts ? `<div class="small sfw">건너뛸 날짜 ${P.nConflicts}회 (${Object.entries(P.kinds).map(([k, n]) => kn(k) + ' ' + n).join(' · ')}) — 건너뛰고 이어서 채워요<details><summary>날짜 보기</summary>${P.conflicts.map(c => `<div>${sYmd(c.date)} · ${esc(c.why)}</div>`).join('')}</details></div>` : '<div class="small okc">휴무·겹침 없음</div>'}
     ${P.keep.length ? `<div class="small">그대로 두는 회차 ${P.keep.length}회 (이미 완료·정산 반영)<details><summary>보기</summary>${P.keep.map(k => `<div>${sYmd(k.date)} ${esc(k.time)} · ${esc(k.why)}</div>`).join('')}</details></div>` : '<div class="small muted">이미 완료·정산 반영된 회차 없음</div>'}
     ${P.short ? `<div class="small sfw">원하는 ${P.need}회 중 ${P.dates.length}회만 찾았어요 (2년 안)</div>` : ''}${P.past ? `<div class="small sfw">지난 시간대 ${P.past}회 포함 (이력에 남아요)</div>` : ''}
@@ -3931,7 +3955,7 @@ function sReserReq(b) {   // 지금 입력한 값으로 reseries 요청
   sfGrab(); const v = id => ($(id) || {}).value;
   const days = [...document.querySelectorAll('.sfRDay:checked')].map(x => +x.value);
   const end = v('sfREnd') || 'count';
-  return Object.assign({ act: 'reseries', id: b._id, date: v('sfDate'), time: v('sfTime'), len: +v('sfLen'), days, end, note: v('sfNote'), code: SF.code || '', reason: v('sfReason') }, end === 'count' ? { count: +v('sfRCount') } : end === 'until' ? { until: v('sfRUntil') } : {});
+  return Object.assign({ act: 'reseries', id: b._id, date: v('sfDate'), ...($('sfAllDay') ? { allDay: $('sfAllDay').checked } : {}), ...($('sfTime') ? { time: v('sfTime'), len: +v('sfLen') } : {}), days, end, note: v('sfNote'), code: SF.code || '', reason: v('sfReason') }, end === 'count' ? { count: +v('sfRCount') } : end === 'until' ? { until: v('sfRUntil') } : {});
 }
 async function sRsPreview(b) {
   const req = sReserReq(b);
@@ -3955,8 +3979,8 @@ function sInfoView(b) {
   const row = (k, v) => v ? `<tr><th style="width:120px;text-align:left">${k}</th><td>${v}</td></tr>` : '';
   const log = (b.log || []).map(l => `<tr><td>${when(l.at)}</td><td>${esc(staffName(l.by))}</td><td>${esc(l.act === '당일 취소·노쇼' ? '불참(당일 취소·노쇼)' : l.undo ? '변경 (되돌리기)' : l.undone ? '변경 (되돌림)' : l.act)}</td><td>${esc([l.from && l.to ? l.from + ' → ' + l.to : '', l.use ? '수강권 ' + l.use : '', l.salary ? '급여 ' + l.salary : ''].filter(Boolean).join(' · '))}</td><td>${esc([l.code, l.why].filter(Boolean).join(' · '))}</td></tr>`).join('');
   const goRef = x && x.ref && b.clientId ? `<button class="btn small" data-act="schedRefOpen" data-id="${esc(b.clientId)}" data-k="${x.ref.kind === 'lesson' ? 'train' : 'pass'}">${x.ref.kind === 'lesson' ? '수업일지 열기' : '수강권 열기'}</button>` : '';
-  return `<div class="panel" style="max-width:760px"><h3>${esc(x ? x.label : '일정')} · ${esc(sName(b))} ${esc(b.date)} ${esc(b.time)}–${esc(sEnd(b))}</h3>
-    <table class="grid"><tbody>${x ? row('상태', `<span class="chip ${x.st === '변경' ? 'warn' : x.st === '취소' ? 'none' : 'danger'}">${x.st === '불참' ? '불참 · 당일 취소·노쇼' : x.label}</span>`) + row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '<span class="muted">—</span>') + row('연결한 기록', refT ? esc(refT) + ' <span class="muted small">(원래 기록에서 읽어요)</span>' : '') + row('처리', `${esc(staffName(x.by))} · ${when(x.at)}`) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '예정 · 사유 없음')}${row('담당', esc(staffName(b.coach)))}${b.series ? row('반복', '↻ ' + esc(sRule(b))) : ''}</tbody></table>
+  return `<div class="panel" style="max-width:760px"><h3>${esc(x ? x.label : '일정')} · ${esc(sName(b))} ${esc(b.date)} ${esc(sTm(b))}</h3>
+    <table class="grid"><tbody>${x ? row('상태', `<span class="chip ${x.st === '변경' ? 'warn' : x.st === '취소' ? 'none' : 'danger'}">${x.st === '불참' ? '불참 · 당일 취소·노쇼' : x.label}</span>`) + row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '<span class="muted">—</span>') + row('연결한 기록', refT ? esc(refT) + ' <span class="muted small">(원래 기록에서 읽어요)</span>' : '') + row('처리', `${esc(staffName(x.by))} · ${when(x.at)}`) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '예정 · 사유 없음')}${row('담당', esc(staffName(b.coach)))}${b.series ? row('반복', '↻ ' + esc(sRule(b))) : sSpanN(b) ? row('기간', esc(sSpanT(b))) : ''}</tbody></table>
     ${log ? `<h3 style="margin-top:14px">변경 이력</h3><table class="grid"><thead><tr><th>시각</th><th>처리자</th><th>내용</th><th>변경</th><th>사유</th></tr></thead><tbody>${log}</tbody></table>` : ''}
     <div class="bar" style="margin:10px 0 0">${goRef}${L ? `<button class="btn small" data-act="schedLesson" data-id="${esc(b.clientId)}" data-bk="${esc(b._id)}">수업일지 열기</button>` : ''}${!b.del && b.state !== '노쇼' && sMine(b) ? `<button class="btn small" data-act="schedEdit" data-id="${esc(b._id)}">일정 수정</button>` : ''}<span class="grow"></span><button class="btn" data-act="schedCancel">닫기</button></div></div>`;
 }
@@ -3969,7 +3993,7 @@ async function schedCall(req, msg) {
 }
 function sfGrab() {   // 다시 그려도 입력한 값이 남게 (오류 안내 뒤 등)
   if (!SF) return; const v = id => $(id) ? $(id).value : undefined, put = (k, x) => { if (x !== undefined) SF[k] = x; };
-  put('cid', v('sfMember')); put('d', v('sfDate')); put('t', v('sfTime')); put('len', v('sfLen')); put('note', v('sfNote')); put('until', v('sfUntil')); put('scope', v('sfScope')); put('label', v('sfLabel')); put('start', v('sfStart')); put('end', v('sfEnd')); put('c', v('sfC')); put('title', v('sfTitle')); put('who', v('sfWho')); put('reason', v('sfReason')); put('num', v('sfNum')); put('q', v('sfQ')); if ($('sfCode')) SF.code = $('sfCode').value; if ($('sfMakeup')) SF.makeup = $('sfMakeup').checked;
+  put('cid', v('sfMember')); put('d', v('sfDate')); put('dEnd', v('sfDEnd')); if ($('sfAllDay')) SF.allDay = $('sfAllDay').checked; put('t', v('sfTime')); put('len', v('sfLen')); put('note', v('sfNote')); put('until', v('sfUntil')); put('scope', v('sfScope')); put('label', v('sfLabel')); put('start', v('sfStart')); put('end', v('sfEnd')); put('c', v('sfC')); put('title', v('sfTitle')); put('who', v('sfWho')); put('reason', v('sfReason')); put('num', v('sfNum')); put('q', v('sfQ')); if ($('sfCode')) SF.code = $('sfCode').value; if ($('sfMakeup')) SF.makeup = $('sfMakeup').checked;
   if (document.querySelector('.sfDay')) SF.days = [...document.querySelectorAll('.sfDay:checked')].map(x => +x.value);
   if (document.querySelector('.sfRDay')) SF.rdays = [...document.querySelectorAll('.sfRDay:checked')].map(x => +x.value);
   put('rend', v('sfREnd')); put('rcount', v('sfRCount')); put('runtil', v('sfRUntil'));
@@ -3988,8 +4012,8 @@ function sSerRows(b) { return b && b.series && b.series !== 1 ? sAll().filter(x 
 function sRule(b, short) {
   if (!b || !b.series) return '';
   const rows = sSerRows(b); if (!rows.length) return '반복 일정';
-  const by = {}; rows.forEach(x => { const k = sWdOf(x.date); (by[k] = by[k] || new Set()).add(x.time); });
-  const ks = Object.keys(by).map(Number).sort(), times = [...new Set(rows.map(x => x.time))], W = '월화수목금토일';
+  const by = {}; rows.forEach(x => { const k = sWdOf(x.date); (by[k] = by[k] || new Set()).add(x.allDay ? '종일' : x.time); });
+  const ks = Object.keys(by).map(Number).sort(), times = [...new Set(rows.map(x => x.allDay ? '종일' : x.time))], W = '월화수목금토일';
   const txt = times.length === 1 ? `매주 ${ks.map(k => W[k]).join('·')} ${times[0]}` : '매주 ' + ks.map(k => W[k] + ' ' + [...by[k]].sort().join('/')).join(' · ');
   if (short) return txt;
   const i = rows.findIndex(x => x._id === b._id);
@@ -4064,9 +4088,11 @@ function sfNewView() {
     ${cm === 'num' ? `<div class="two" style="margin-top:8px"><input id="sfNum" type="number" min="1" max="200" inputmode="numeric" value="${esc(SF.num || '')}" placeholder="횟수 (1~200)"><span></span></div>` : ''}${!S_LINK[type] ? `<p class="muted2">${esc(type)} 일정은 수강권 횟수와 연동하지 않아 직접 입력해요.</p>` : sLinked() && !sCanAll() ? `<p class="muted2">사용 가능한 ${esc(type)} 잔여가 없어 횟수를 직접 입력해요.</p>` : ''}
     <details id="sfAdv"${SF.adv ? ' open' : ''}><summary>고급 설정</summary><label class="fl" style="margin-top:4px">휴무·중복 일정 처리</label><div class="seg">${seg('schedPickF', 'fill', 'skip', '건너뛰고 이어서 채우기', SF.fill !== 'drop')}${seg('schedPickF', 'fill', 'drop', '해당 회차 제외', SF.fill === 'drop')}</div></details>` : '';
   const left = `<div><label class="fl">일정 유형</label><div class="seg">${S_TYPES.map(t => seg('schedType', 'type', t, t, t === type)).join('')}</div>${who}
-    <label class="fl">등록 방식</label><div class="seg">${seg('schedPickF', 'rep', '', '1회 등록', !SF.rep)}${seg('schedPickF', 'rep', '1', '반복 등록', !!SF.rep)}</div>
-    <label class="fl">${SF.rep ? '시작일' : '날짜'}</label><input type="date" id="sfDate" value="${esc(fd)}">
-    <div class="two" style="margin-top:10px"><label><span class="fl" style="margin:0 0 6px">시작 시간</span><input type="time" id="sfTime" value="${esc(SF.t || '10:00')}"></label><label><span class="fl" style="margin:0 0 6px">수업 시간(분)</span><input type="number" id="sfLen" min="10" max="600" value="${esc(SF.len || 50)}"></label></div>
+    <label class="fl">등록 방식</label><div class="seg">${seg('schedPickF', 'rep', '', priv ? '하루·기간 등록' : '1회 등록', !SF.rep)}${seg('schedPickF', 'rep', '1', '반복 등록', !!SF.rep)}</div>
+    ${priv && !SF.rep ? `<div class="two" style="margin-top:14px"><label><span class="fl" style="margin:0 0 6px">시작 날짜</span><input type="date" id="sfDate" value="${esc(fd)}"></label><label><span class="fl" style="margin:0 0 6px">종료 날짜</span><input type="date" id="sfDEnd" min="${esc(fd)}" value="${esc(SF.dEnd || fd)}"></label></div>`
+      : `<label class="fl">${SF.rep ? '시작일' : '날짜'}</label><input type="date" id="sfDate" value="${esc(fd)}">`}
+    ${priv ? `<label class="chk"><input type="checkbox" id="sfAllDay"${SF.allDay ? ' checked' : ''}> 종일</label>` : ''}
+    ${priv && SF.allDay ? '' : `<div class="two" style="margin-top:10px"><label><span class="fl" style="margin:0 0 6px">시작 시간</span><input type="time" id="sfTime" value="${esc(SF.t || '10:00')}"></label><label><span class="fl" style="margin:0 0 6px">수업 시간(분)</span><input type="number" id="sfLen" min="10" max="600" value="${esc(SF.len || 50)}"></label></div>`}
     ${repBox}<label class="fl">${priv ? '메모 (본인·대표만 보여요, 선택)' : '수업 메모 (선택)'}</label><input id="sfNote" maxlength="200" value="${esc(SF.note || '')}" placeholder="선택 입력"></div>`;
   return `<div class="panel" style="max-width:1100px"><h3 style="margin-bottom:14px">일정 추가</h3>${cpGuideBox('sched', priv ? '' : SF.cid, fd)}${e}<div class="sfx">${left}<div class="sfsum" id="sfSum">${sSumHtml()}</div></div></div>`;
 }
@@ -4074,9 +4100,11 @@ function sReqNew() {   // SF → 서버 요청 (오류면 err)
   const type = SF.type || '정규', who = {}, date = SF.d || todayISO(), time = SF.t || '10:00', len = Number(SF.len || 50);
   if (type === '개인일정') { const title = String(SF.title || '').trim(); if (!title) return { err: '일정 제목을 적어 주세요.' }; who.title = title; if (SF.who) who.coach = SF.who; }
   else { const cid = SF.cid || ''; if (!cid) return { err: '회원을 선택해 주세요.' }; if (cid.startsWith('L:')) { if (type !== '체험') return { err: '상담 회원은 체험으로만 예약할 수 있어요.' }; who.leadId = cid.slice(2); } else who.clientId = cid; }
-  if (!date || !/^\d\d:\d\d$/.test(time) || !(len >= 10)) return { err: '날짜·시간을 확인해 주세요.' };
-  if (sMin(time) + len > 1440) return { err: '하루 안에 끝나도록 시간을 조정해 주세요.' };
-  const req = Object.assign({ act: 'add', type, date, time, len, mode: SF.rep ? 'count' : 'single' }, who);
+  const priv = type === '개인일정', ad = priv && !!SF.allDay, until = priv && !SF.rep && SF.dEnd ? SF.dEnd : date;   // [12-24] 개인일정만: 시작~종료 날짜, 종일
+  if (until < date) return { err: '종료 날짜는 시작 날짜와 같거나 뒤여야 해요.' };
+  if (ad ? !date : !date || !/^\d\d:\d\d$/.test(time) || !(len >= 10)) return { err: '날짜·시간을 확인해 주세요.' };
+  if (!ad && sMin(time) + len > 1440) return { err: '하루 안에 끝나도록 시간을 조정해 주세요.' };
+  const req = Object.assign({ act: 'add', type, date }, ad ? { allDay: true } : { time, len }, { mode: SF.rep ? 'count' : until > date ? 'span' : 'single' }, until > date ? { until } : {}, who);
   if (SF.rep) {
     req.days = (SF.days || [sWdOf(date)]).slice().sort(); if (!req.days.length) return { err: '반복 요일을 골라 주세요.' };
     req.fill = SF.fill === 'drop' ? 'drop' : 'skip';
@@ -4111,7 +4139,9 @@ function sSumInfo() {   // 요약 숫자·경고 (요약 화면과 저장 확인
     else if (c.unassigned && c.unassigned.length && c.left) warn.push({ t: `⚠ 수강권이 자동 배정되지 않는 수업이 ${c.unassigned.length}회 있어요.`, go: 1 });
     if (c.short && c.fill !== 'drop' && dates.length) warn.push({ t: `⚠ 2년 안에서 ${dates.length}회만 찾았어요. 요일·시간을 확인해 주세요.` });
     if (!c.direct && c.full > 200) warn.push({ t: `한 번에 200회까지 만들어요. 나머지 ${c.full - 200}회는 다음에 등록해 주세요.` });
-  } else if (d.conflicts && d.conflicts.length) red.push('이 날짜·시간은 등록할 수 없어요: ' + d.conflicts[0].why);
+  } else if (d.conflicts && d.conflicts.length && dates.length) warn.push({ t: `⚠ 겹치거나 휴무인 ${d.conflicts.length}일은 빼고 등록해요.`, s: d.conflicts.slice(0, 5).map(x => sMd(x.date) + ' ' + x.why).join(' · ') + (d.conflicts.length > 5 ? ` 외 ${d.conflicts.length - 5}일` : '') });
+  else if (d.conflicts && d.conflicts.length > 1) red.push('선택한 기간이 모두 휴무이거나 다른 일정과 겹쳐요.');
+  else if (d.conflicts && d.conflicts.length) red.push('이 날짜·시간은 등록할 수 없어요: ' + d.conflicts[0].why);
   const lateN = c ? c.passes.reduce((a, p) => a + p.late, 0) : 0, unN = c && c.linked && c.unassigned ? c.unassigned.length : 0;
   return { c, dates, warn, red, lateN, unN, risky: !!(lateN || unN) };
 }
@@ -4119,11 +4149,12 @@ function sSumHtml() {
   if (!SF) return '';
   const I = sSumInfo(), close = '<button type="button" class="cl" data-act="schedCancel">닫기</button>';
   const days = SF.days || [sWdOf(SF.d || todayISO())], t = SF.t || '10:00', len = SF.len || 50;
-  const go = (n, dis, why) => `<button type="button" class="go" data-act="schedSave"${dis || schedBusy || SF.loading ? ' disabled' : ''}>${schedBusy ? '등록 중…' : n + '회 일정 등록'}</button>${why ? `<p class="why">${why}</p>` : ''}`;
+  const pr = SF.type === '개인일정', ad = pr && SF.allDay, per = pr && !SF.rep && !!SF.dEnd && SF.dEnd > (SF.d || todayISO()), un = per ? '일' : '회';
+  const go = (n, dis, why) => `<button type="button" class="go" data-act="schedSave"${dis || schedBusy || SF.loading ? ' disabled' : ''}>${schedBusy ? '등록 중…' : n + un + ' 일정 등록'}</button>${why ? `<p class="why">${why}</p>` : ''}`;
   if (!I) return `<h4>예약 요약</h4><div class="big">${SF.loading ? '<small>계산 중…</small>' : '<small>생성 예정</small>-'}</div><p class="inf">${SF.perr || (SF.loading ? '' : SF.pend || '회원과 일정을 고르면 자동으로 계산해요.')}</p>${go(0, true, SF.perr || SF.pend || '')}${close}`;
   const { c, dates, warn, red } = I, n = dates.length, kinds = c ? c.kinds || {} : {}, kn = { off: '휴무', dup: '중복', meet: '회의', hold: '홀딩', closed: '정산 마감' };
   const inf = c && c.conflicts.length ? Object.keys(kinds).map(k => kn[k] + ' ' + kinds[k] + '회').join(' · ') + (c.fill === 'drop' ? ' 제외' : ' 건너뛰기') + ' 적용' : '';
-  const rows = `<dl>${SF.rep ? `<dt>반복 요일</dt><dd>매주 ${days.slice().sort().map(k => '월화수목금토일'[k]).join('·')}</dd>` : ''}<dt>수업 시간</dt><dd>${sAmPm(t)} · ${esc(len)}분</dd><dt>${SF.rep ? '첫 수업' : '수업일'}</dt><dd>${sYmd(dates[0])}</dd>${SF.rep ? `<dt>마지막 수업</dt><dd>${sYmd(dates[n - 1])}</dd>` : ''}</dl>`;
+  const rows = `<dl>${SF.rep ? `<dt>반복 요일</dt><dd>매주 ${days.slice().sort().map(k => '월화수목금토일'[k]).join('·')}</dd>` : ''}<dt>${pr ? '일정 시간' : '수업 시간'}</dt><dd>${ad ? '종일' : `${sAmPm(t)} · ${esc(len)}분`}</dd><dt>${pr ? (SF.rep ? '첫 일정' : per ? '시작 날짜' : '날짜') : SF.rep ? '첫 수업' : '수업일'}</dt><dd>${sYmd(dates[0])}</dd>${per ? `<dt>종료 날짜</dt><dd>${sYmd(dates[n - 1])}</dd>` : ''}${SF.rep ? `<dt>${pr ? '마지막 일정' : '마지막 수업'}</dt><dd>${sYmd(dates[n - 1])}</dd>` : ''}</dl>`;
   const wh = red.map(x => `<div class="w r">${esc(x)}</div>`).join('') + warn.map(x => `<div class="w">${esc(x.t)}${x.s ? `<br><span style="font-weight:400">${esc(x.s)}</span>` : ''}${x.go ? ` <button type="button" data-act="schedOpenDates">해당 일정 확인하기</button>` : ''}</div>`).join('');
   let det = '';
   if (c && c.linked && c.passes.length) {
@@ -4137,7 +4168,7 @@ function sSumHtml() {
     det += `<details id="sfO2"${SF.o2 ? ' open' : ''}><summary>전체 예약 날짜 보기</summary><div class="dl">${all.map(x => x.ok ? `<div class="${lateSet.has(x.d) || un.has(x.d) ? 'late' : ''}">${++no}회 · ${sYmd(x.d)}${sHol(x.d) ? ' · ' + esc(sHol(x.d).n) + '(공휴일)' : ''}${lateSet.has(x.d) ? ' · 만료일 이후' : un.has(x.d) ? ' · 배정 수강권 없음' : ''}</div>` : `<div class="x">– ${sYmd(x.d)} · ${esc(x.why)} (${c.fill === 'drop' ? '제외' : '건너뜀'})</div>`).join('')}</div></details>`;
   }
   const why = !n && !red.length ? '등록할 수 있는 날짜가 없어요. 요일·시간을 바꿔 주세요.' : '';
-  return `<h4>예약 요약</h4><div class="big"><small>생성 예정</small>${n}회</div>${rows}${inf ? `<p class="inf">${esc(inf)}</p>` : ''}${wh}${sHolNote(dates)}${det}${go(n, !n, why)}${close}`;
+  return `<h4>예약 요약</h4><div class="big"><small>생성 예정</small>${n}${un}</div>${rows}${inf ? `<p class="inf">${esc(inf)}</p>` : ''}${wh}${sHolNote(dates)}${det}${go(n, !n, why)}${close}`;
 }
 async function schedSaveNew() {
   if (schedBusy) return;
@@ -4151,14 +4182,15 @@ async function schedSaveNew() {
     if (I.unN) m.push('수강권이 배정되지 않는 수업 ' + I.unN + '회');
     if (!confirm(m.join(', ') + '가 포함되어 있어요.\n이 수업은 수업일지를 써도 차감되지 않을 수 있어요. (만료일·차감 규칙은 바뀌지 않아요)\n\n' + n + '회를 그대로 등록할까요?')) return;
   }
-  const pn = I.dates.filter(d => sIsPast(d, q.req.time)).length;
-  if (pn && !sPastAsk(pn, `등록: ${I.dates.filter(d => sIsPast(d, q.req.time)).slice(0, 3).map(d => d + ' ' + q.req.time).join(', ')}${pn > 3 ? ' 외' : ''}`)) return;
+  const pt = q.req.allDay ? '23:59' : q.req.time, pw = q.req.allDay ? '종일' : pt, pn = I.dates.filter(d => sIsPast(d, pt)).length;   // 종일은 그 날이 지나야 지난 일정
+  if (pn && !sPastAsk(pn, `등록: ${I.dates.filter(d => sIsPast(d, pt)).slice(0, 3).map(d => d + ' ' + pw).join(', ')}${pn > 3 ? ' 외' : ''}`)) return;
   const req = Object.assign({}, q.req, { note: SF.note || '', reqId: SF.rid || (SF.rid = 'nb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)) });
   if (SF.rep) Object.assign(req, { expect: n, until: I.c.until, skipConflicts: 1 });
+  const per = req.mode === 'span'; if (per) Object.assign(req, { expect: n, skipConflicts: 1 });
   const r = await schedCall(req, '일정을 등록했어요');
-  if (!r) return;
+  if (!r) { if (per && SF) { SF.prevKey = ''; sAuto(true); } return; }   // 그 사이 바뀌었으면 요약을 다시 계산
   const type = req.type; SF = null; sGo(r.dates ? r.dates[0] : req.date);
-  toast((type === '개인일정' ? '개인일정 ' : '수업 ') + (r.dates ? r.dates.length : 1) + '회를 등록했어요' + (r.skipped && r.skipped.length ? ' (휴무·중복 ' + r.skipped.length + '회 건너뜀)' : ''));
+  toast((type === '개인일정' ? '개인일정 ' : '수업 ') + (r.dates ? r.dates.length : 1) + (per ? '일을' : '회를') + ' 등록했어요' + (r.skipped && r.skipped.length ? ' (휴무·중복 ' + r.skipped.length + (per ? '일 제외)' : '회 건너뜀)') : ''));
   renderAll();
 }
 const sRsReq = () => Object.assign({ code: SF.code || '' }, SF.ref ? { ref: { kind: SF.ref.kind, id: SF.ref.id, at: SF.ref.at || '' } } : {}, SF.makeup ? { makeup: 1 } : {});
@@ -4180,12 +4212,13 @@ async function schedSave() {
       const r = await schedCall(Object.assign({ act: 'cancel', how: 'noshow', id: b._id, use: SF.use, salary: SF.salary, reason }, sRsReq()), '당일 취소·노쇼로 처리했어요');
       if (r) { SF = null; toast('당일 취소·노쇼로 처리했어요 (' + r.use + ' · 급여 ' + r.salary + ')'); } return renderAll();
     }
-    const scope = v('sfScope') === 'future' ? 'future' : 'one', n = scope === 'future' ? sAll().filter(x => x.series && x.series === b.series && x.date >= b.date).length : 1;
-    if (n > 1 && !confirm('이번 포함 ' + n + '회를 ' + (how === 'before' ? '취소' : '삭제') + '할까요?')) return;
+    const scope = ['future', 'span'].includes(v('sfScope')) ? v('sfScope') : 'one', n = scope === 'span' ? b.spanN : scope === 'future' ? sAll().filter(x => x.series && x.series === b.series && x.date >= b.date).length : 1;
+    if (scope === 'span' && !confirm(`'${sName(b)}' 전체 기간 일정 ${sSpanT(b)}을 모두 삭제할까요?`)) return;
+    if (scope === 'future' && n > 1 && !confirm('이번 포함 ' + n + '회를 ' + (how === 'before' ? '취소' : '삭제') + '할까요?')) return;
     if (await schedCall(Object.assign({ act: how === 'before' ? 'cancel' : 'del', id: b._id, scope, reason }, how === 'before' ? sRsReq() : {}), how === 'before' ? '예약을 취소했어요. 회원앱에 알려요' : '삭제했어요')) SF = null;
     return renderAll();
   }
-  const type = SF.type || (SF.id ? sType(sAll().find(x => x._id === SF.id) || {}) : '정규'), date = v('sfDate'), time = v('sfTime'), len = Number(v('sfLen')), who = {};
+  const type = SF.type || (SF.id ? sType(sAll().find(x => x._id === SF.id) || {}) : '정규'), ad = type === '개인일정' && !!SF.allDay && !!$('sfAllDay'), date = v('sfDate'), time = ad ? '00:00' : v('sfTime'), len = ad ? 1440 : Number(v('sfLen')), who = {};
   if (type === '개인일정') { const title = v('sfTitle').trim(); if (!title) { SF.err = '일정 제목을 적어 주세요.'; return renderAll(); } who.title = title; if (!SF.id && v('sfWho')) who.coach = v('sfWho'); }
   else {
     const cid = v('sfMember');
@@ -4195,16 +4228,27 @@ async function schedSave() {
   if (!date || !time || !(len >= 10)) { SF.err = '날짜·시간을 확인해 주세요.'; return renderAll(); }
   if (sMin(time) + len > 1440) { SF.err = '하루 안에 끝나도록 시간을 조정해 주세요.'; return renderAll(); }
   let req, asked = false;
+  const until = $('sfDEnd') ? v('sfDEnd') || date : date;
+  if (until < date) { SF.err = '종료 날짜는 시작 날짜와 같거나 뒤여야 해요.'; return renderAll(); }
+  if (SF.id && type === '개인일정' && (v('sfScope') === 'span' || until > date)) {   // [12-24] 전체 기간 수정 · 하루 일정을 여러 날로 (미리 확인 → 저장)
+    const rq = Object.assign({ act: 'respan', id: SF.id, date, until, allDay: ad, note: v('sfNote') }, ad ? {} : { time, len }, who);
+    let P; try { P = await rpc(Object.assign({ op: 'tsched', dry: 1 }, rq)); } catch (e) { const c = e.r && e.r.conflicts; SF.err = c ? '겹치는 날짜가 있어 바꾸지 않았어요: ' + esc(c.slice(0, 5).join(' / ')) + (e.r.n > 5 ? ' 외 ' + (e.r.n - 5) + '일' : '') : esc(S_ERR[e.message] || werr(e)); return renderAll(); }
+    if (!P.dates.length) { SF.err = '선택한 기간이 모두 휴무이거나 다른 일정과 겹쳐요.'; return renderAll(); }
+    const n = P.dates.length;
+    if (!confirm(`'${who.title}' 일정을 이렇게 바꿀까요?\n${sYmd(P.dates[0])}${n > 1 ? ' ~ ' + sYmd(P.dates[n - 1]) : ''} · ${n}일 · ${ad ? '종일' : time + '–' + sClock(sMin(time) + len)}${P.add ? '\n새로 추가 ' + P.add + '일' : ''}${P.drop ? '\n줄어든 ' + P.drop + '일은 삭제돼요' : ''}${P.conflicts.length ? `\n겹치거나 휴무인 ${P.conflicts.length}일은 빼요: ` + P.conflicts.slice(0, 5).map(x => sMd(x.date) + ' ' + x.why).join(', ') : ''}${P.past ? '\n지난 날짜 ' + P.past + '일 포함 (이력에 남아요)' : ''}`)) return;
+    if (await schedCall(Object.assign(rq, { expect: n }), `기간 일정을 바꿨어요 (${n}일)`)) { SF = null; sGo(P.dates[0]); renderAll(); }
+    return;
+  }
   if (SF.id && v('sfScope') === 'future' && document.querySelector('.srs')) {   // [12-22] 이번 포함 이후 전체 = 반복 다시 짜기 (미리 보기 → 확인 → 저장)
     const ob = sAll().find(x => x._id === SF.id); if (!ob) return;
     const P = await sRsPreview(ob); if (!P) return;
     if (!P.dates.length) { SF.err = '적용할 날짜가 없어요. 요일·기간을 확인해 주세요.'; return renderAll(); }
-    const msg = `이번 포함 이후 반복 일정을 ${P.dates.length}회로 바꿀까요?\n${sYmd(P.first)} ~ ${sYmd(P.last)} · ${P.time} · ${P.len}분\n옮김 ${P.move}회${P.add ? ' · 새로 추가 ' + P.add + '회' : ''}${P.drop ? ' · 남는 ' + P.drop + '회 삭제 표시' : ''}${P.nConflicts ? '\n휴무·겹침 ' + P.nConflicts + '회는 건너뛰어요' : ''}${P.keep.length ? '\n이미 완료·정산 반영된 ' + P.keep.length + '회는 그대로 둬요' : ''}${P.past ? '\n지난 시간대 ' + P.past + '회 포함 (이력에 남아요)' : ''}\n\n수강권 차감·급여는 예전처럼 수업일지 기준이에요.`;
+    const msg = `이번 포함 이후 반복 일정을 ${P.dates.length}회로 바꿀까요?\n${sYmd(P.first)} ~ ${sYmd(P.last)} · ${P.allDay ? '종일' : `${P.time} · ${P.len}분`}\n옮김 ${P.move}회${P.add ? ' · 새로 추가 ' + P.add + '회' : ''}${P.drop ? ' · 남는 ' + P.drop + '회 삭제 표시' : ''}${P.nConflicts ? '\n휴무·겹침 ' + P.nConflicts + '회는 건너뛰어요' : ''}${P.keep.length ? '\n이미 완료·정산 반영된 ' + P.keep.length + '회는 그대로 둬요' : ''}${P.past ? '\n지난 시간대 ' + P.past + '회 포함 (이력에 남아요)' : ''}\n\n수강권 차감·급여는 예전처럼 수업일지 기준이에요.`;
     if (!confirm(msg)) return;
     const r = await schedCall(Object.assign(JSON.parse(SF.rsig), { expect: P.dates.length }), '반복 일정을 바꿨어요 (' + P.dates.length + '회)');
     if (r) { SF = null; renderAll(); } return;
   }
-  if (SF.id) { const scope = v('sfScope') === 'future' ? 'future' : 'one', ob = sAll().find(x => x._id === SF.id) || {}; if (scope === 'future' && !confirm('이번 포함 이후 반복 일정을 함께 바꿀까요?')) return; if ((ob.date !== date || ob.time !== time) && sIsPast(date, time) && !sPastAsk(1, `변경: ${date} ${time}`)) return; req = Object.assign({ act: 'edit', id: SF.id, type, scope, date, time, len, note: v('sfNote'), code: SF.code || '', reason: v('sfReason') }, who); }
+  if (SF.id) { const scope = v('sfScope') === 'future' ? 'future' : 'one', ob = sAll().find(x => x._id === SF.id) || {}; if (scope === 'future' && !confirm('이번 포함 이후 반복 일정을 함께 바꿀까요?')) return; if ((ob.date !== date || ob.time !== time) && sIsPast(date, ad ? '23:59' : time) && !sPastAsk(1, `변경: ${date} ${ad ? '종일' : time}`)) return; req = Object.assign({ act: 'edit', id: SF.id, type, scope, date, time, len, note: v('sfNote'), code: SF.code || '', reason: v('sfReason') }, type === '개인일정' ? { allDay: ad } : {}, who); }
   else {
     req = Object.assign({ act: 'add', type, date, time, len, note: v('sfNote'), mode: v('sfMode') === 'weekly' ? 'weekly' : 'single' }, who);
     if (req.mode === 'weekly') {
@@ -6214,13 +6258,26 @@ document.addEventListener('input', e => {
 /* 스케줄: 시합은 예약과 따로 (건수·빈 시간·겹침 계산에 안 들어가요). 받은 데이터(대표 전체, 강사 담당 선수)만 */
 const cpSched = codes => D.comps.filter(m => m.status !== '취소' && (c => cpAth(c) && codes.includes(ownerCode(c)))(sClient(m.clientId)));
 const cpBarHtml = (m, st) => { const c = sClient(m.clientId), s = COMP.state(m); return `<button type="button" class="cpbar${s === '완료' ? ' done' : ''}" style="${st}" data-act="compView" data-id="${esc(m._id)}" title="${esc(m.name + ' · ' + c.name + ' · ' + COMP.range(m) + ' · ' + s)}"><b>${DSI.trophy}${esc(c.name)}</b><span>${esc(m.name)}</span></button>`; };
-function cpBand(cols, V) {   // 요일 머리글 아래 시합 줄 (시합이 있는 주·날짜에만)
+/* [12-24] 종일 개인일정 막대: 같은 기간 묶음은 이어진 날짜끼리 한 줄 */
+function sAdBars(list, days) {
+  const out = [], by = {};
+  list.slice().sort((p, q) => p.date.localeCompare(q.date)).forEach(b => {
+    const k = days.indexOf(b.date); if (k < 0) return;
+    const g = b.coach + '|' + (b.span || (b.title ? '' : 'x')), last = by[g];
+    if (last && last.e === k && (b.span || !b.title)) { last.e = k + 1; return; }
+    out.push(by[g] = { b, a: k, e: k + 1 });
+  });
+  return out;
+}
+const sAdBarHtml = (b, st) => { const mine = sMine(b), tip = `종일 ${sName(b)} · ${staffName(b.coach)}${sSpanN(b) ? ' · 기간 ' + sSpanT(b) : ''}`; return `<button type="button" class="cpbar adbar" style="${sTone(b.coach)};${st}"${mine ? ` data-act="schedEdit" data-id="${esc(b._id)}"` : ' disabled'} title="${esc(tip)}"><b><i class="sdot"></i>${esc(sName(b))}</b><span>${esc(staffName(b.coach))}</span></button>`; };
+function cpBand(cols, V, ads) {   // 요일 머리글 아래 시합 줄 (시합이 있는 주·날짜에만)
   const L = cpSched(V.codes); let bars = [];
   if (V.dayV) L.filter(m => COMP.on([m], V.days[0]).length).forEach(m => { const k = cols.findIndex(x => x.coach === ownerCode(sClient(m.clientId))); if (k >= 0) bars.push({ m, a: k, e: k + 1 }); });
   else { const a = V.days[0], z = V.days[V.days.length - 1]; bars = L.filter(m => m.start <= z && COMP.endOf(m) >= a).map(m => ({ m, a: Math.max(0, COMP.days(a, m.start)), e: Math.min(V.days.length, COMP.days(a, COMP.endOf(m)) + 1) })); }
+  const nc = bars.length; bars = bars.concat(sAdBars(ads || [], V.days));
   if (!bars.length) return '';
   sPack(bars);
-  return `<div class="cpbandl">시합</div><div class="cpband" style="grid-template-columns:repeat(${cols.length}, minmax(var(--cw), 1fr))">${bars.map(x => cpBarHtml(x.m, `grid-column:${x.a + 1} / ${x.e + 1};grid-row:${x.k + 1}`)).join('')}</div>`;
+  return `<div class="cpbandl">${[nc ? '시합' : '', bars.length > nc ? '종일' : ''].filter(Boolean).join('<br>')}</div><div class="cpband" style="grid-template-columns:repeat(${cols.length}, minmax(var(--cw), 1fr))">${bars.map(x => (st => x.b ? sAdBarHtml(x.b, st) : cpBarHtml(x.m, st))(`grid-column:${x.a + 1} / ${x.e + 1};grid-row:${x.k + 1}`)).join('')}</div>`;
 }
 
 const NOTE_CATS = ['재활 경과', '트레이닝 경과', '통증·컨디션', '시합·일정', '기타'];
@@ -7539,13 +7596,16 @@ document.addEventListener('change', e => {
   if (t.id === 'schedMonth') { if (/^\d{4}-\d{2}$/.test(t.value)) { schedMon = t.value; renderAll(); } return; }
   if (t.id === 'appCoach') { appCoach = t.value; renderAll(); return; }   // [12-23] 회원앱 담당 강사 (서버 요청 없음)
   if (t.id === 'phCoach' || t.id === 'phSt' || t.id === 'phSort') { if (t.id === 'phCoach') PH.coach = t.value; else if (t.id === 'phSt') { PH.st = t.value; PH.card = ''; } else PH.sort = t.value; renderAll(); return; }   // [12-21] 수강권 페이지 필터·정렬 (서버 요청 없음)
-  if (SF && SF.kind === 'book' && !SF.id && ['sfMember', 'sfDate', 'sfTime', 'sfLen', 'sfNum', 'sfWho', 'sfTitle', 'sfNote'].includes(t.id)) {   // [12-21] 새 일정: 바뀌면 요약 자동 갱신
+  if (SF && SF.kind === 'book' && $('sfDEnd') && t.id === 'sfDate') { const e = $('sfDEnd'), old = SF.d || t.defaultValue; if (t.value && (e.value === old || e.value < t.value)) e.value = t.value; }   // [12-24] 종료 날짜: 하루짜리면 시작 날짜를 따라가고, 시작보다 앞설 수 없어요
+  if (SF && SF.kind === 'book' && SF.id && ['sfAllDay', 'sfDate', 'sfDEnd'].includes(t.id) && $('sfAllDay') && !document.querySelector('.srs')) { sfGrab(); renderAll(); return; }
+  if (SF && SF.kind === 'book' && !SF.id && ['sfMember', 'sfDate', 'sfDEnd', 'sfAllDay', 'sfTime', 'sfLen', 'sfNum', 'sfWho', 'sfTitle', 'sfNote'].includes(t.id)) {   // [12-21] 새 일정: 바뀌면 요약 자동 갱신
     sfGrab(); if (t.id === 'sfDate' && !SF.daysSet) SF.days = null;
-    if (['sfMember', 'sfDate', 'sfWho'].includes(t.id)) renderAll();
+    if (['sfMember', 'sfDate', 'sfDEnd', 'sfAllDay', 'sfWho'].includes(t.id)) renderAll();
     if (t.id !== 'sfNote') sAuto(); return;
   }
-  if ((t.id === 'sfScope' || t.id === 'sfREnd') && SF) { sfGrab(); SF.rprev = null; SF.err = ''; renderAll(); return; }   // [12-22] 이후 전체 = 반복 다시 짜기 칸
-  if (SF && SF.rprev && (t.classList.contains('sfRDay') || ['sfDate', 'sfTime', 'sfLen', 'sfRCount', 'sfRUntil'].includes(t.id)) && document.querySelector('.srs')) { sfGrab(); SF.rprev = null; renderAll(); return; }   // 값이 바뀌면 미리 보기 다시
+  if ((t.id === 'sfScope' || t.id === 'sfREnd') && SF) { sfGrab(); SF.rprev = null; SF.err = ''; if ($('sfAllDay') && !$('sfREnd')) { SF.d = SF.dEnd = undefined; } renderAll(); return; }   // [12-22] 이후 전체 = 반복 다시 짜기 칸
+  if (SF && SF.rprev && (t.classList.contains('sfRDay') || ['sfDate', 'sfTime', 'sfLen', 'sfRCount', 'sfRUntil', 'sfAllDay'].includes(t.id)) && document.querySelector('.srs')) { sfGrab(); SF.rprev = null; renderAll(); return; }   // 값이 바뀌면 미리 보기 다시
+  if (t.id === 'sfAllDay' && SF) { sfGrab(); renderAll(); return; }
   if (t.id === 'sfMode' && SF) { sfGrab(); SF.weekly = t.value === 'weekly'; SF.days = null; renderAll(); return; }
   if (t.id === 'sfDate' && SF && SF.weekly && !SF.id) { sfGrab(); if (!SF.daysSet) SF.days = null; renderAll(); return; }
   if (t.classList && t.classList.contains('sfDay') && SF) { SF.daysSet = true; return; }
