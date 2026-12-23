@@ -48,6 +48,10 @@ js = sub1('if(!admin||c===3)return', 'if(!admin||c===TEAM.adminIdx)return', js, 
 js = sub1("c===3?'대표 직속'", "c===TEAM.adminIdx?'대표 직속'", js)
 js = sub1('scheduleView(admin?3:1)', 'scheduleView(admin?TEAM.adminIdx:1)', js)
 # 저장 훅: 로컬 배열에 넣기 전 값을 기억하고, 넣은 뒤 서버에 기존 형식으로 저장
+# [12-23 진우님] 같은 회원 하루 두 번 수업: 그날 예약이 2건 이상이면 두 번째 수업일지도 따로 (team.js T.lessonRoom·T.slotLog, 서버 lessonRoom_ 와 같은 규칙)
+js = sub1("if(z!=='a'){let j=a.findIndex(x=>x.d===o.d&&", "if(z!=='a'){let j=z==='l'&&TEAM.lessonRoom&&TEAM.lessonRoom(u,o.d,idx,o.kind)?-1:a.findIndex(x=>x.d===o.d&&", js)
+js = sub1("init(b.i);t=1;day=b.d;idx=m.l.findIndex(o=>o.d===day);edit='l'", "init(b.i);t=1;day=b.d;idx=TEAM.slotLog?TEAM.slotLog(b,m.l):m.l.findIndex(o=>o.d===day);TEAM.slotBk={id:b._id,i:b.i,d:b.d};edit='l'", js)
+js = sub1("viewEntry('+o.i+','+data[o.i].l.findIndex(x=>x.d===o.d)+')", "viewEntry('+o.i+','+data[o.i].l.findIndex(x=>o._id?x._id===o._id:x.d===o.d)+')", js)
 js = sub1("o.by='코치';if(idx>=0)a[idx]=o;else a.push(o)", "o.by='코치';TEAM.prev=idx>=0?a[idx]:null;if(idx>=0)a[idx]=o;else a.push(o)", js)
 js = sub1("edit='';idx=-1;show('시안에 저장했어요')}", "TEAM.persist(z,o,u);edit='';idx=-1;show('저장하는 중이에요…')}", js)
 # 과제 주간표: 시안은 오늘(12/15)이 화요일이라 '오늘-1일'을 월요일로 썼어요 → 실제 이번 주 월요일

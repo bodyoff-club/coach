@@ -35,8 +35,10 @@ test('1. 예약 등록·겹침 검사·권한', async () => {
   const d = addD(3);
   const r = await S('step1', { act: 'add', clientId: m, date: d, time: '10:00', len: 50, note: '하체' });
   assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.ids.length, 1);
-  const dup = await S('step1', { act: 'add', clientId: m, date: d, time: '15:00', len: 50 });
-  assert.strictEqual(dup.error, 'CONFLICT'); assert.match(dup.conflicts[0], /이 회원의 예약/);
+  const dup = await S('step1', { act: 'add', clientId: m, date: d, time: '10:20', len: 50 });   // [12-23] 같은 날 두 번은 되고(sched-twice-day), 같은 회원 시간이 겹치면 막아요
+  assert.strictEqual(dup.error, 'CONFLICT'); assert.match(dup.conflicts[0], /이 회원의 예약이 같은 시간/);
+  const two = await S('step1', { act: 'add', clientId: m, date: d, time: '15:00', len: 50, dry: 1 });
+  assert.ok(two.ok && two.dates.length === 1 && !two.conflicts.length, '같은 날 두 번째 예약 (미리 보기) ' + JSON.stringify(two));
   const lap = await S('step1', { act: 'add', clientId: m2, date: d, time: '10:30', len: 50 });
   assert.match(lap.conflicts[0], /시간이 겹쳐요/);
   const ok2 = await S('step1', { act: 'add', clientId: m2, date: d, time: '10:50', len: 50 });

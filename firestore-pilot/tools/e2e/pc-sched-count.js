@@ -102,7 +102,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 수강권 없는 회원
   await open(); const noPass = await pc.evaluate(() => D.clients.find(c => ownerCode(c) === ME.slot && !PX.passes.some(p => p.clientId === c._id)));
   if (noPass) { await member(noPass._id); await pc.click('[data-act=schedPickF][data-k=rep][data-v="1"]'); await settle();
-    ok(/사용 가능한 수강권 없음/.test(await pc.locator('.sfx .pl').innerText()) && /사용 가능한 수강권이 없어요/.test(await sum()) && await goBtn().isDisabled(), '수강권 0 → 안내·버튼 비활성'); }
+    // [12-23 진우님] 수강권 없는 회원도 다음 시간 결제하려고 예약 → 반복 횟수는 직접 입력, 안내만 (막지 않음)
+    ok(/사용 가능한 수강권 없음/.test(await pc.locator('.sfx .pl').innerText()) && await pc.locator('[data-act=schedPickF][data-k=cntMode][data-v=all]').isDisabled() && /잔여가 없어 횟수를 직접 입력/.test(await pc.locator('.sfx').innerText()), '수강권 0 → 잔여 전체 막힘·직접 입력 안내');
+    await pc.fill('#sfNum', '2'); await pc.dispatchEvent('#sfNum', 'change'); await settle();
+    ok(/생성 예정\s*2회/.test(await sum()) && /사용 가능한 수강권이 없어요/.test(await sum()) && !(await goBtn().isDisabled()), '수강권 0 → 직접 2회 · 안내 · 등록 버튼 켜짐'); }
   else ok(true, '(수강권 없는 담당 회원 없음 — 건너뜀)');
   await pc.click('[data-act=schedCancel]');
   // 좁은 화면 → 위아래

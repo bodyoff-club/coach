@@ -1377,7 +1377,11 @@ function lessonClean_(rec, lesson) {   // 화면에서 온 값 → 저장 값 (�
 }
 function lessonDraft_(req, who) {
   const cid = String(req.clientId || (req.rec && req.rec.clientId) || ''), c = lessonOwned_(cid, who);
-  const given = String(req.id || ''), id = req.act === 'undraft' ? given : cid + '_' + String((req.rec || {}).date || '');   // 임시저장 ID = 회원ID_날짜 (날짜를 바꾸면 예전 임시저장은 지워요)
+  const given = String(req.id || ''), base = cid + '_' + String((req.rec || {}).date || '');
+  /* 임시저장 ID = 회원ID_날짜 (날짜를 바꾸면 예전 임시저장은 지워요). [12-23] 같은 날짜 수업일지가 이미 완료됐으면 회원ID_날짜_2 … (같은 날 두 번째 수업) */
+  const doneIds = {}; crow_('training').forEach(function (r) { if (r.kind) doneIds[r._id] = 1; });
+  const freeD = function () { if (!doneIds[base]) return base; for (var n = 2; n < 50; n++) if (!doneIds[base + '_' + n]) return base + '_' + n; return base; };
+  const id = req.act === 'undraft' ? given : given && (given === base || given.indexOf(base + '_') === 0) && !doneIds[given] ? given : freeD();
   if (id.indexOf(cid + '_') !== 0 || (given && given.indexOf(cid + '_') !== 0)) throw new Error('BAD_REQ');
   if (req.act === 'undraft') { if (crow_('lessondrafts').some(function (d) { return d._id === id; })) { applyOps_('lessondrafts', [{ op: 'del', id: id }]); bumpCols_(['lessondrafts']); } return { ok: true }; }
   const done = crow_('training').filter(function (r) { return r._id === id; })[0];
@@ -1400,15 +1404,18 @@ function lessonComplete_(req, who) {
   const rec0 = req.rec || {}, cid = String(req.clientId || rec0.clientId || ''), c = lessonOwned_(cid, who);
   const rec = lessonClean_(rec0, true), all = crow_('training'), now = new Date().toISOString();
   const given = String(req.id || ''), cur = given ? all.filter(function (r) { return r._id === given && r.clientId === cid; })[0] : null;
-  const same = all.filter(function (r) { return r.clientId === cid && r.date === rec.date; })[0];
-  if (cur && same && same._id !== cur._id) throw new Error('DUP_DATE');
   if (given && !cur) throw new Error('NOT_FOUND');
   const reqId = String(req.reqId || '').slice(0, 40);
-  if (!cur && same && !(reqId && same.reqId === reqId)) throw new Error('DUP_DATE');   // 새 수업인데 같은 날짜에 기록이 있으면 덮어쓰지 않아요 (같은 요청을 다시 보낸 경우만 그대로 성공)
-  const old = cur || same || null, id = old ? old._id : cid + '_' + rec.date;
+  const again = !cur && reqId ? all.filter(function (r) { return r.clientId === cid && r.date === rec.date && r.reqId === reqId; })[0] : null;   // 같은 요청을 다시 보낸 경우만 그대로 성공
+  /* 새 수업이거나 날짜를 옮기면: 그 날짜에 자리가 있어야 해요 (예약 1건 이하 = 예전처럼 기록이 있으면 DUP_DATE, [12-23] 예약 2건 이상 = 예약 수만큼) */
+  const room = (!cur && !again) || (cur && cur.date !== rec.date) ? lessonRoom_(cid, rec.date, cur ? cur._id : '', String(req.bk || '')) : null;
+  if (room && !room.ok) throw new Error('DUP_DATE');
+  const old = cur || again || null, id = old ? old._id : lessonNewId_(cid, rec.date);
   const coach = (old && old.coach) || ownerOf_(c) || who.slot;
   const doc = Object.assign({ clientId: cid, name: c.name }, rec, { coach: coach, gen: (old && old.gen) || staffRow_(coach).gen, by: 'coach', doneBy: who.slot, reqId: reqId || (old && old.reqId) || '', updatedAt: now, doneAt: (old && old.doneAt) || now });
   if (old) LESSON_KEEP_.forEach(function (k) { if (old[k] != null && old[k] !== '') doc[k] = old[k]; });
+  const bkTo = room ? room.bk || '' : String((old && old.bk) || '');   // 이 일지의 예약 (같은 날 두 번째 수업 구분용, 예전 일지는 없음)
+  if (bkTo || (old && old.bk)) doc.bk = bkTo;
   if (old) {   // [12-21 진우님] 수정 이력 보존: 바뀐 항목의 전후 값을 일지에 쌓아요 (지우지 않음, 최근 50개). 같은 내용 재전송은 남기지 않아요
     const ch = lessonEditDiff_(old, doc), hist = Array.isArray(old.editLog) ? old.editLog.slice() : [];
     if (ch.length) hist.push({ at: now, by: who.slot, byName: staffRow_(who.slot).alias, ch: ch, why: String(req.why || '').trim().slice(0, 200), qid: String(req.qid || '').slice(0, 40) });
@@ -1449,7 +1456,7 @@ function lessonComplete_(req, who) {
   const major = function (r) { return [r.date, r.kind, r.status, r.use, r.coach].join('|'); };
   if (!pub) applyOps_('lessonpub', [{ op: 'put', id: id, data: { clientId: cid, at: now, by: who.slot, reqAt: now, log: [{ at: now, by: who.slot, act: '수업 완료 · 자동 발행' }] } }]);
   else if (old && major(old) !== major(doc)) applyOps_('lessonpub', [{ op: 'patch', id: id, data: { reqAt: now, log: (pub.log || []).concat([{ at: now, by: who.slot, act: '주요 정보 수정 · 재확인 요청' }]).slice(-30) } }]);
-  const dids = [id, given, cid + '_' + rec.date, String(req.draftId || '')].filter(Boolean), drafts = crow_('lessondrafts').filter(function (d) { return dids.indexOf(d._id) >= 0; });
+  const dids = [id, given, req.draftId ? '' : cid + '_' + rec.date, String(req.draftId || '')].filter(Boolean), drafts = crow_('lessondrafts').filter(function (d) { return dids.indexOf(d._id) >= 0; });
   if (drafts.length) applyOps_('lessondrafts', drafts.map(function (d) { return { op: 'del', id: d._id }; }));
   PLANS_ = null; passSettle_(cid);   // 이 수업(과 차감 대기였던 수업)에 수강권 배정·정산 기준 저장
   const pl2 = planOf_(cid), as = pl2.assign[id];
@@ -1555,8 +1562,47 @@ function schedHours_() {
 function schedHoursOf_(date) { const h = schedHours_(), wd = new Date(date + 'T00:00:00Z').getUTCDay(); return wd === 0 || wd === 6 ? h.we : h.wk; }
 function schedLive_(col) { return crow_(col).filter(function (x) { return !x.del && x._id !== 'hours'; }); }
 function schedOff_(slot, date, offs) { return (offs || schedLive_('agenda')).filter(function (x) { return x.kind === 'off' && (x.c === 'all' || x.c === slot) && x.start <= date && date <= x.end; })[0] || null; }
-function schedLogged_(cid, date) { return !!cid && trainingNow_().some(function (r) { return r.clientId === cid && r.date === date && !!r.kind; }); }
-function schedDone_(b) { return b.state === '노쇼' || schedLogged_(b.clientId, b.date); }
+/* [12-23 진우님] 같은 회원이 하루에 두 번 수업할 수 있어요 (두 번째 수업도 따로 수업일지·차감·정산).
+   예약 ↔ 수업일지 짝 (회원·날짜마다): ① 일지의 bk(예약 ID) 또는 예약의 lessonId(노쇼) ② bk 가 없는 예전 일지는 남은 예약에 시간 순서대로.
+   예전 데이터(하루 1건)는 지금과 똑같이 그날 예약과 짝이 돼요. 일지·예약 데이터는 바꾸지 않아요. */
+var SPAIR_ = null;
+function schedPairs_() {
+  const BA = crow_('bookings'), R = trainingNow_();
+  if (SPAIR_ && SPAIR_.BA === BA && SPAIR_.R === R) return SPAIR_;
+  const g = {}, bk = {}, lg = {};
+  BA.forEach(function (b) { if (b.del || b._id === 'hours' || !b.clientId || schedType_(b) === '개인일정') return; const k = b.clientId + '|' + b.date; (g[k] = g[k] || { b: [], r: [] }).b.push(b); });
+  R.forEach(function (r) { if (!r.kind || !r.clientId) return; const k = r.clientId + '|' + r.date; if (g[k]) g[k].r.push(r); });
+  Object.keys(g).forEach(function (k) {
+    const bs = g[k].b.slice().sort(function (x, y) { return String(x.time).localeCompare(String(y.time)) || String(x._id).localeCompare(String(y._id)); }), rs = g[k].r.slice().sort(lessonOrder_);
+    const pair = function (b, r) { bk[b._id] = r; lg[r._id] = b; };
+    rs.forEach(function (r) { const b = bs.filter(function (x) { return !bk[x._id] && (r.bk ? x._id === r.bk : x.lessonId === r._id); })[0]; if (b) pair(b, r); });
+    rs.forEach(function (r) { if (lg[r._id] || r.bk) return; const b = bs.filter(function (x) { return !bk[x._id] && !x.lessonId; })[0]; if (b) pair(b, r); });
+    if (bs.length === 1 && !bk[bs[0]._id] && rs.length) pair(bs[0], rs[0]);   // 그날 예약이 1건이면 예전 그대로 (그날 수업일지가 있으면 완료)
+  });
+  SPAIR_ = { BA: BA, R: R, bk: bk, lg: lg, g: g };
+  return SPAIR_;
+}
+function schedLogOf_(b) { return (b && b._id && schedPairs_().bk[b._id]) || null; }   // 이 예약의 수업일지
+function schedBookOf_(r) { return (r && r._id && schedPairs_().lg[r._id]) || null; }   // 이 수업일지의 예약
+/* 새 수업일지를 그 날짜에 더 쓸 수 있는가: 그날 이 회원 예약이 1건 이하면 예전 그대로(기록이 있으면 DUP_DATE),
+   2건 이상이면 수업일지(수업 유형 있는 것)가 예약 수보다 적을 때 → 짝이 없는 예약(bkId 우선)과 이어요 */
+function lessonRoom_(cid, date, skipId, bkId) {
+  const P = schedPairs_(), G = P.g[cid + '|' + date] || { b: [], r: [] }, bs = G.b;
+  const rows = trainingNow_().filter(function (r) { return r.clientId === cid && r.date === date && r._id !== skipId; });
+  const free = bs.filter(function (b) { const r = P.bk[b._id]; return !r || r._id === skipId; }).sort(function (x, y) { return String(x.time).localeCompare(String(y.time)); });
+  const pick = (bkId && free.filter(function (b) { return b._id === bkId; })[0]) || free[0] || null;
+  if (bs.length <= 1) return rows.length ? { ok: false } : { ok: true, bk: pick ? pick._id : '' };
+  if (rows.filter(function (r) { return !!r.kind; }).length >= bs.length || !pick) return { ok: false };
+  return { ok: true, bk: pick._id };
+}
+function lessonNewId_(cid, date) {   // 첫 수업 = 회원ID_날짜 (예전과 같음), 같은 날 두 번째부터 회원ID_날짜_2 …
+  const used = {}; crow_('training').concat(crow_('lessonpub')).forEach(function (r) { used[r._id] = 1; });
+  const base = cid + '_' + date; if (!used[base]) return base;
+  for (var n = 2; n < 50; n++) if (!used[base + '_' + n]) return base + '_' + n;
+  throw new Error('DUP_DATE');
+}
+function schedLogged_(cid, date) { return !!cid && trainingNow_().some(function (r) { return r.clientId === cid && r.date === date && !!r.kind; }); }   // (예전) 그날 수업일지가 하나라도 있는가
+function schedDone_(b) { return b.state === '노쇼' || !!schedLogOf_(b); }
 function schedClosed_(date) { return typeof payClosed_ === 'function' ? !!payClosed_(String(date).slice(0, 7)) : false; }   // 급여 정산 마감(다음 단계)과 연결
 /* [12-21] 지난 시간대 일정 (오늘 이미 지난 시각·지난 날짜): 막지 않고 이력에 past 표시만 남겨요 (처리자·시각은 이력 by·at). 정산 마감 달은 schedConflict_ 가 그대로 막아요 */
 function schedPast_(date, time) { const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); return String(date) + ' ' + String(time) < now; }
@@ -1568,7 +1614,7 @@ function schedConflict_(b, ignore, ctx) {
   const a = schedMin_(b.time), e = a + b.len, who = schedWho_(b);
   if (ctx.agenda.some(function (m) { return m.kind === 'meet' && m.date === b.date && a < schedMin_(m.time) + m.len && e > schedMin_(m.time); })) return '센터 회의 시간과 겹쳐요';
   const same = ctx.bookings.filter(function (x) { return x.date === b.date && !ignore[x._id]; });
-  if (who && same.some(function (x) { return schedWho_(x) === who; })) return '이 회원의 예약이 이미 있어요';
+  if (who && same.some(function (x) { return schedWho_(x) === who && a < schedMin_(x.time) + Number(x.len) && e > schedMin_(x.time); })) return '이 회원의 예약이 같은 시간에 있어요';   // [12-23 진우님] 같은 날 두 번은 되고, 시간이 겹치면 막아요
   if (same.some(function (x) { return x.coach === b.coach && a < schedMin_(x.time) + Number(x.len) && e > schedMin_(x.time); })) return '다른 일정과 시간이 겹쳐요';
   return '';
 }
@@ -1794,7 +1840,7 @@ function schedOp_(req, who) {
     if (!Object.keys(want).length) throw new Error('BAD_DAYS');
     const start = String(req.date || b.date); if (!isDate_(start)) throw new Error('BAD_DATE');
     const rows = seriesOf(b).sort(function (x, y) { return (x.date + x.time).localeCompare(y.date + y.time); });
-    const keepWhy = function (x) { return x.state === '노쇼' ? '당일 취소·노쇼 처리' : schedLogged_(x.clientId, x.date) ? '수업일지 작성(차감·정산 반영)' : schedClosed_(x.date) ? '정산 마감된 달' : ''; };
+    const keepWhy = function (x) { return x.state === '노쇼' ? '당일 취소·노쇼 처리' : schedLogOf_(x) ? '수업일지 작성(차감·정산 반영)' : schedClosed_(x.date) ? '정산 마감된 달' : ''; };
     const keep = rows.filter(function (x) { return !!keepWhy(x); }), move = rows.filter(function (x) { return !keepWhy(x); });
     if (!move.length) throw new Error('LOGGED_IN_SERIES');
     const ignore = {}; move.forEach(function (x) { ignore[x._id] = 1; });
@@ -1858,8 +1904,8 @@ function schedOp_(req, who) {
     const use = req.use === '차감' ? '차감' : '미차감', salary = req.salary === '인정' ? '인정' : '제외', rs = schedReason_(req, b), why = rs.why, text = [rs.code, why].filter(String).join(' · ') || schedRefText_(rs.ref);
     var lessonId = '';
     if (b.clientId) {
-      if (schedLogged_(b.clientId, b.date)) throw new Error('DUP_DATE');
-      const r = lessonComplete_({ clientId: b.clientId, reqId: 'bk' + b._id, rec: { date: b.date, kind: SCHED_KIND_[schedType_(b)] || '정규 PT', status: '당일 취소·노쇼', use: use, salary: salary, reason: text } }, who);
+      if (schedLogOf_(b)) throw new Error('DUP_DATE');
+      const r = lessonComplete_({ clientId: b.clientId, reqId: 'bk' + b._id, bk: b._id, rec: { date: b.date, kind: SCHED_KIND_[schedType_(b)] || '정규 PT', status: '당일 취소·노쇼', use: use, salary: salary, reason: text } }, who);
       lessonId = r.id;
     }
     applyOps_('bookings', [{ op: 'patch', id: b._id, data: { state: '노쇼', lessonId: lessonId, use: use, salary: salary, reason: Object.assign({ at: now, by: who.slot, code: rs.code, why: why }, rs.ref ? { ref: rs.ref } : {}, rs.makeup ? { makeup: true } : {}), log: (b.log || []).concat([log('당일 취소·노쇼', Object.assign({ use: use, salary: salary, why: why }, rs.code ? { code: rs.code } : {}))]) } }]); bumpCols_(['bookings']);
