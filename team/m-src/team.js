@@ -1485,11 +1485,18 @@
       const h = it.map(x => x.b ? svCard(x.b, x.b === nx, now) : x.h).join('');
       return '<div class=svList>' + (h || '<p class=svEmpty>등록된 일정이 없어요.</p>') + '</div>';
     };
+    /* [12-23 진우님] 정산 잠금: 정산관리(대표)·월별 현황(본인 급여)을 열 때마다 지금 로그인한 계정의 비밀번호를 다시 확인 (서버 요청 없음) */
+    T.payOk = false;
+    W.payLockPage = () => '<div class=svMon><section class="box pad"><h2>' + (admin ? '정산' : '내 정산') + '</h2><p class=muted>열 때마다 ' + (T.role === 'admin' ? '대표' : '로그인할 때 쓰는 본인') + ' 비밀번호를 다시 확인해요.</p><form onsubmit="event.preventDefault();TEAM.payUnlock(this)"><label>비밀번호<input name=pin type=password autocomplete=current-password required></label><p id=payPinError role=alert class=warn></p><button class=btn>열기</button></form></section></div>';
+    T.payUnlock = form => { const pin = form.pin.value; if (!pin || pin !== T.pass) { const el = document.getElementById('payPinError'); if (el) el.textContent = '비밀번호를 확인해 주세요.'; return; } T.payOk = true; draw(); };
+    const go1 = W.go; W.go = n => { T.payOk = false; return go1(n); };
     W.calendarPage = () => {
       T.chipApply();
       const active = pay ? 3 : monthly ? 1 : shared ? 2 : 0, day = active === 0 || active === 2;
       const top = '<div class=svTop><h1 class=svH>스케줄</h1>' + (day ? '<div class=svAct>' + bt('오늘', 'pickDay(D)', 'svToday') + '<button type=button class=svSet aria-label="일정 설정" onclick="TEAM.svSettings()">' + SV_SET + '</button><button type=button class=svAdd aria-label="일정 추가" onclick="booking()">＋</button></div>' : '') + '</div>' +
         '<div class="scheduleSwitch svTabs">' + ['내 스케줄', '월별 현황', '전체', ...(admin ? ['정산관리'] : [])].map((v, i) => bt(v, 'scheduleView(' + i + ')', active === i ? 'current' : '')).join('') + '</div>';
+      if (!(pay && admin) && !monthly) T.payOk = false;   // [12-23 진우님] 정산관리·월별 현황(본인 급여)을 떠나면 다시 잠겨요
+      if ((pay && admin || monthly) && !T.payOk) return '<div class=sv2>' + top + '</div>' + W.payLockPage();
       if (pay && admin) return '<div class=sv2>' + top + '</div>' + W.payPage();   // 정산관리
       if (monthly) return '<div class=sv2>' + top + '</div>' + W.monthlyPage(me());
       const off = (new Date(chosen + 'T00:00:00Z').getUTCDay() + 6) % 7, cs = shared ? [...selected] : [me()];

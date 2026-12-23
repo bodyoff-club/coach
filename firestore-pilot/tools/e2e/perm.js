@@ -91,7 +91,7 @@ const forbidden = r => r && r.ok === false && /FORBIDDEN|NOT_FOUND|NO_CLIENT/.te
   const login = async k => { await pc.waitForSelector('#pw'); await pc.fill('#pw', ACC[k]); await pc.click('[data-act=login]'); await pc.waitForSelector('[data-act=nav][data-v=app]', { timeout: 20000 }); await sleep(800); };
   const rows = async v => { await pc.click(`[data-act=nav][data-v=${v}]`); await sleep(2500); return pc.locator('#main table tbody tr').count(); };
   const appRows = async () => { await pc.click('[data-act=nav][data-v=app]'); await pc.waitForSelector('#main table tbody tr', { timeout: 15000 }); await sleep(600); return pc.locator('#main table tbody tr[data-id]').count(); };
-  const payText = async () => { await pc.click('[data-act=nav][data-v=pay]'); await sleep(2500); return pc.locator('#main').innerText(); };
+  const payText = async () => { await pc.click('[data-act=nav][data-v=pay]'); await pc.evaluate(() => { payOpenOk = true; renderAll(); }); await sleep(2500); return pc.locator('#main').innerText(); };
   const names = n => (n || '').split('\n');
   const aliasOf = s => (T.staff.find(x => x.code === s) || {}).alias || s;
   const seen = {};

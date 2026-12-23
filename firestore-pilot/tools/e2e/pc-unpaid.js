@@ -50,7 +50,7 @@ const panelText = async (pg, h) => (await pg.locator(`.panel:has(h3:has-text("${
   t('기준일 저장 (오늘 −3일)', sv.passes.find(x => x._id === pid).reg === add(td, -3), sv.passes.find(x => x._id === pid).reg);
   t('수업이 미결제 수강권에서 차감', sv.passes.find(x => x._id === pid).usage.used === 1);
   // 1-2. 급여 정산: 미결제 배지 상시 · 상단 요약 · 미결제만 모아보기 · 강사 상세 필터
-  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")');
+  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); await pg.evaluate(() => { payOpenOk = true; renderAll(); }); 
   await pg.evaluate(ym => { PAYX.ym = ym; PAYX.data = {}; renderAll(); }, LD.slice(0, 7)); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, LD.slice(0, 7), { timeout: 15000 });
   const sumMsg = (await pg.locator('.msg:has-text("미결제 수강권 수업")').innerText()).replace(/\s+/g, ' ');
   const pv = await pg.evaluate(ym => { const a = PAYX.data[ym].coaches.find(x => x.pay.unpaid && x.pay.unpaid.n); return a ? { k: a.slot + '~' + a.gen, amt: a.pay.unpaid.amount, n: a.pay.unpaid.n } : null; }, LD.slice(0, 7));

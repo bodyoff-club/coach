@@ -32,7 +32,7 @@ const PREV = new Date(Date.parse(CUR + '-01T00:00:00Z') - 864e5).toISOString().s
 
   // 1) 강사: 월별 현황 → 서버 집계와 같은 횟수 → 확인
   const s = await page(); await login(s, PASS.step1);
-  await s.evaluate(ym => { month = ym; go(4); scheduleView(1); }, PREV); await s.waitForFunction(ym => TEAM.pay[ym] && TEAM.pay[ym].coaches, PREV, { timeout: 10000 }); await s.waitForTimeout(400);
+  await s.evaluate(ym => { month = ym; go(4); TEAM.payOk = true; scheduleView(1); }, PREV); await s.waitForFunction(ym => TEAM.pay[ym] && TEAM.pay[ym].coaches, PREV, { timeout: 10000 }); await s.waitForTimeout(400);
   const st = await s.locator('main').innerText();
   ok(/검증 기간/.test(st) === (PREV < '2027-01'), '검증 기간 안내 (' + PREV + ')');
   ok(st.includes('정산 ' + s1.total + '회 확인 완료'), '강사 화면 확인 버튼 횟수 = 서버 ' + s1.total + '회');
@@ -52,7 +52,7 @@ const PREV = new Date(Date.parse(CUR + '-01T00:00:00Z') - 864e5).toISOString().s
 
   // 2) 대표: 정산관리
   const m = await page(); await login(m, PASS.admin);
-  await m.evaluate(ym => { month = ym; go(4); scheduleView(3); }, PREV); await m.waitForFunction(ym => TEAM.pay[ym] && TEAM.pay[ym].coaches, PREV, { timeout: 10000 }); await m.waitForTimeout(400);
+  await m.evaluate(ym => { month = ym; go(4); TEAM.payOk = true; scheduleView(3); }, PREV); await m.waitForFunction(ym => TEAM.pay[ym] && TEAM.pay[ym].coaches, PREV, { timeout: 10000 }); await m.waitForTimeout(400);
   const mt = await m.locator('main').innerText();
   const total = v2.coaches.filter(a => !a.past).reduce((n, a) => n + a.total, 0);
   ok(/정산관리/.test(mt) && mt.includes(total + '회'), '대표 정산관리 전체 ' + total + '회 = 서버 합계');

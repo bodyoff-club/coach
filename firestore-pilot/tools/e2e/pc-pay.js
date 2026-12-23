@@ -21,10 +21,10 @@ const won = v => Number(v).toLocaleString('ko-KR') + '원';
   const pcLogin = async pw => {
     const pg = await br.newPage({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
     pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => { pg._dlg = (pg._dlg || []).concat(d.message()); d.accept(d.type() === 'prompt' ? '시험 사유' : undefined); });
-    await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]');
+    pg._pw = pw; await pg.goto(B + '/pc/index.html'); await pg.fill('#pw', pw); await pg.click('[data-act=login]');
     await pg.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); return pg;
   };
-  const goPay = async pg => { await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); await pg.evaluate(ym => { PAYX.ym = ym; renderAll(); }, PREV); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, PREV, { timeout: 10000 }); await pg.waitForTimeout(300); };
+  const goPay = async pg => { await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); if (await pg.$('#payPin')) { await pg.fill('#payPin', pg._pw); await pg.click('[data-act=payUnlock]'); } await pg.evaluate(ym => { PAYX.ym = ym; renderAll(); }, PREV); await pg.waitForFunction(ym => PAYX.data[ym] && PAYX.data[ym].coaches, PREV, { timeout: 10000 }); await pg.waitForTimeout(300); };
   // 1) 강사: 본인 것만 · 상세 자동 · 대표 기능 없음
   const c = await pcLogin(S1); await goPay(c);
   const ct = await c.locator('#main').innerText();

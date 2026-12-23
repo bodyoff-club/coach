@@ -91,7 +91,7 @@ const OFF = {
   await m.evaluate(() => { chosen = '2026-12-24'; draw(); }); await wait(200);
   ok(!(await m.locator('.svHolL').count()), '모바일: 평일 머리글은 표시 없음');
   await m.evaluate(() => { chosen = '2026-12-25'; draw(); }); await wait(200);
-  await m.evaluate(() => scheduleView(1)); await wait(400);
+  await m.evaluate(() => { TEAM.payOk = true; scheduleView(1); }); await wait(400);
   const mm = await m.evaluate(() => [...document.querySelectorAll('.daycell.hol')].map(e => ({ t: e.innerText.replace(/\s+/g, ' ').trim(), tip: e.title, c: getComputedStyle(e.querySelector('small')).color })));
   ok(mm.length === 1 && mm[0].t === '25' && /크리스마스/.test(mm[0].tip) && mm[0].c === HC, '모바일 월별 현황(정산) 달력: 이름 없이 날짜 색만 (' + JSON.stringify(mm) + ')');
   if (SHOT) { await m.locator('.monthgrid').scrollIntoViewIfNeeded(); await m.screenshot({ path: SHOT + '/7-모바일-월별.png' }); }

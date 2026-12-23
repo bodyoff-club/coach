@@ -33,7 +33,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   all = await api({ op: 'tall', full: true }); const p = all.passes.find(x => x._id === pid);
   ok(p.payFlag && p.payFlag.memo === '지인 할인' && p.payOv && p.payOv[0].kind === 'unit' && p.payOv[0].value === 150000 && p.payOv[0].from <= ym, 'PC 결제 수정 → 서버 저장 (정산 예외·회당 기준, 확정 전 달부터)', p.payOv);
   // 급여 정산: 확인필요 배지
-  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); await pg.evaluate(y => { PAYX.ym = y; PAYX.data = {}; renderAll(); }, ym);
+  await pg.click('#tabs [data-v=pay]'); await pg.waitForSelector('.dsh h2:has-text("정산")'); await pg.evaluate(y => { payOpenOk = true; PAYX.ym = y; PAYX.data = {}; renderAll(); }, ym);
   await pg.waitForFunction(y => PAYX.data[y] && PAYX.data[y].coaches, ym, { timeout: 10000 }); await pg.waitForTimeout(300);
   const v1 = await api({ op: 'tpay', act: 'month', ym }), s1 = v1.coaches.find(a => a.slot === 'step1');
   ok(s1.pay.review.need > 0 && s1.pay.total === s0.pay.total, '서버: 확인필요 ' + s1.pay.review.need + '건, 고정 금액 방식이라 금액 그대로', [s0.pay.total, s1.pay.total]);
@@ -53,7 +53,7 @@ const api = async (req, pass = 'adminPW1') => JSON.parse(await (await fetch(B + 
   const m = await br.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }); m.on('pageerror', e => errs.push('m ' + e.message)); m.on('dialog', d => d.accept());
   await m.goto(B + '/m/index.html'); await m.fill('#teamPw', 'adminPW1'); await m.click('#loginForm button');
   await m.waitForFunction(() => window.TEAM && TEAM.lastAll, null, { timeout: 20000 }); await m.waitForTimeout(500);
-  await m.evaluate(y => { month = y; go(4); scheduleView(1); }, ym); await m.waitForFunction(y => TEAM.pay[y] && TEAM.pay[y].coaches, ym, { timeout: 10000 }); await m.waitForTimeout(400);
+  await m.evaluate(y => { month = y; go(4); TEAM.payOk = true; scheduleView(1); }, ym); await m.waitForFunction(y => TEAM.pay[y] && TEAM.pay[y].coaches, ym, { timeout: 10000 }); await m.waitForTimeout(400);
   const mh = await m.evaluate(() => payrollOverview());
   ok(String(mh).includes('확인필요 ' + s1.pay.review.need), '모바일 대표: 강사별 급여에 같은 확인필요 배지', );
   const at = await m.evaluate(al => { const k = TEAM.payA.findIndex(a => a.alias === al); TEAM.payCoach(k); const d = document.querySelector('#sheet details.adjTop'); return d ? { open: d.open, txt: d.textContent } : null; }, s1.alias).catch(e => 'ERR ' + e.message);

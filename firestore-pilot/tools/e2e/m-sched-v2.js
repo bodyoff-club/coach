@@ -125,13 +125,13 @@ const ok = (c, m) => { console.log((c ? 'OK  ' : 'FAIL') + ' ' + m); if (!c) pro
   await a.evaluate(() => scheduleView(0)); await a.waitForTimeout(100);
   ok(await a.locator('.svbNow').count() === 0, '내 스케줄엔 현재 시간선 없음');
   // 5) 월별 현황·정산관리 그대로
-  await a.evaluate(() => scheduleView(1)); await a.waitForTimeout(300);
+  await a.evaluate(() => { TEAM.payOk = true; scheduleView(1); }); await a.waitForTimeout(300);
   ok(await a.locator('.svTabs .current:has-text("월별 현황")').count() === 1 && await a.locator('.svCal').count() === 0, '월별 현황 탭 (주간 달력 없음)');
   const ord = await a.evaluate(() => { const q = s => { const e = [...document.querySelectorAll('.svMon *')].find(x => x.matches(s)); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : -1; }; return [q('.monthbar'), q('.svHero'), q('.monthgrid'), q('.svExp'), q('.ledger'), q('.svPayH'), q('.monthactions')]; });
   ok(ord.every((v, k) => v >= 0 && (!k || v > ord[k - 1])), '[2차] 월별 현황 순서: 월 → 요약 → 달력 → 이미지 저장·공유 → 회원별 → 급여 상세 → 정산 확인 ' + ord.join(','));
   ok(await a.locator('.svMon .payTable .payline').count() >= 8 && await a.locator('.svMon button:has-text("정산액 확정"), .svMon .adjTop').count() === 0, '[2차] 월별 현황 급여 상세(8항목), 조정·확정은 정산관리에만');
   ok(await a.locator('.svMon details.svVer, .svMon .svLoad').count() <= 1 && await a.locator('.svMon b:has-text("검증 기간")').count() === 0, '[2차] 검증 기간 안내는 접는 배지');
-  await a.evaluate(() => scheduleView(3)); await a.waitForTimeout(800);
+  await a.evaluate(() => { TEAM.payOk = true; scheduleView(3); }); await a.waitForTimeout(800);
   ok(await a.locator('.svPay .payrollOverview').count() === 1 && await a.locator('.svPay h1').count() === 0, '[2차] 정산관리: 강사별 급여(조정·확정·지급 입구)');
   // 6) 강사 화면: 설정은 휴무만
   const s = await open('step1PW1', '10:15');
