@@ -50,6 +50,8 @@ const S1 = 'step1PW1', A = 'adminPW1', today = new Date(Date.now() + 9 * 3600e3)
   if (SHOT) await m.screenshot({ path: SHOT + '/3-모바일-문의.png' });
   await m.evaluate(() => inbTab(1)); ok(await m.locator('[data-memo]').count() === 3, '모바일 메모 3건');
   ok(await m.$$eval('[data-memo]', s => s.every(x => /답장 보내기/.test(x.textContent) && [...x.querySelectorAll('button')].some(b => b.textContent === '확인'))), "모바일 메모마다 '답장 보내기'·'확인'");
+  const heads = await m.$$eval('[data-memo]', s => s.map(x => ({ id: x.dataset.memo, nm: (x.querySelector('.nm') || {}).textContent || x.querySelector('.line').textContent })));
+  ok(heads.every(h => h.nm === nm[lg.findIndex(l => h.id.startsWith(l.clientId + '_'))]), '모바일 메모마다 회원 이름 (두 번째부터도 · 12-23)', heads);
   ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '모바일 가로 넘침 없음');
   if (SHOT) await m.screenshot({ path: SHOT + '/4-모바일-메모.png' });
   const id1 = lg[0].clientId + '_' + yest, id2 = lg[0].clientId + '_' + today, id3 = lg[1].clientId + '_' + today;

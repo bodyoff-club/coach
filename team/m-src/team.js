@@ -2711,7 +2711,7 @@
     return '<h1 class=line><span class=grow>메모·문의</span>' + (admin ? bt(INB.all ? '전체 강사' : '내 담당', 'inbScope()', 'mini') : '') + '</h1>' +
       tabs(['문의' + nb(openA(INB.all).length), '메모' + nb(openM(INB.all).length)], INB.tab, 'inbTab') +
       '<div class=inbF>' + [['전체', L.length], ['미확인', op.length], ['완료', L.length - op.length]].map(([l, n], k) => '<button type=button class="mini' + (f === k ? ' on' : '') + '" aria-pressed=' + (f === k) + ' onclick="inbFilter(' + k + ')">' + l + ' ' + n + '</button>').join('') + (!ask && f === 1 && op.length > 1 ? bt('모두 확인', 'memoOkAll()', 'mini') : '') + '</div>' +
-      (rows.slice(0, INB.n).map(ask ? aCard : mCard).join('') || box('<p class=muted>' + (f === 1 ? (ask ? '답변을 기다리는 문의가 없어요.' : '확인할 메모가 없어요.') : ask ? '문의가 없어요.' : '메모가 없어요.') + '</p>')) + (rows.length > INB.n ? bt('더 보기 (' + (rows.length - INB.n) + '건)', 'inbMore()', 'btn') : '') +
+      (rows.slice(0, INB.n).map(x => ask ? aCard(x) : mCard(x)).join('') || box('<p class=muted>' + (f === 1 ? (ask ? '답변을 기다리는 문의가 없어요.' : '확인할 메모가 없어요.') : ask ? '문의가 없어요.' : '메모가 없어요.') + '</p>')) + (rows.length > INB.n ? bt('더 보기 (' + (rows.length - INB.n) + '건)', 'inbMore()', 'btn') : '') +
       (nc.length ? '<h2>회원 수업 확인 ' + nc.length + '건 (참고)</h2>' + box(nc.map(lsCBox).join('') + bt('모두 읽음', 'lessonSeen()', 'mini')) : '');
   };
   window.inbTab = n => { INB.tab = n; INB.n = 30; draw(); };
