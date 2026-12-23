@@ -3962,8 +3962,29 @@ function sMemberAuto() {
     const tmp = document.createElement('select'); tmp.innerHTML = sMemberOpts(SF.type || '정규', '', SF.q);
     const top = [...tmp.options].find(o => o.value); if (!top || top.value === m.value) return;
     m.innerHTML = sMemberOpts(SF.type || '정규', top.value, SF.q); m.value = top.value;
-    m.dispatchEvent(new Event('change', { bubbles: true }));
+    sfGrab(); sSoftForm(); sAuto();   // [12-23 고침] 화면 전체를 다시 그리면 쓰고 있는 이름 칸이 바뀌어 한글 조합이 끊겨요(ㄱㅣㅁ) → 이름 칸은 그대로 두고 나머지만
   }, 250);
+}
+/* 일정 추가 화면을 다시 그리되 지금 쓰는 이름 칸(#sfQ)은 그 자리에 그대로 둬요 (포커스·한글 조합·커서 유지) */
+function sSoftForm() {
+  const q = $('sfQ'), live = q && q.closest('.panel');
+  if (!live) return renderAll();
+  const box = document.createElement('div'); box.innerHTML = sfNewView();
+  const fresh = box.firstElementChild, nq = fresh && fresh.querySelector('#sfQ');
+  if (!nq) return renderAll();
+  const path = []; for (let n = nq; n && n !== fresh; n = n.parentElement) path.unshift(n);
+  let L = live, N = fresh;
+  [...L.attributes].forEach(x => { if (!N.hasAttribute(x.name)) L.removeAttribute(x.name); }); [...N.attributes].forEach(x => L.setAttribute(x.name, x.value));
+  for (const nc of path) {
+    const lc = nc === nq ? q : [...L.children].find(x => x.contains(q));
+    if (!lc) return renderAll();
+    [...L.childNodes].forEach(x => { if (x !== lc) x.remove(); });
+    const kids = [...N.childNodes], at = kids.indexOf(nc);
+    kids.slice(0, at).forEach(x => L.insertBefore(x, lc)); kids.slice(at + 1).forEach(x => L.appendChild(x));
+    if (nc === nq) break;
+    [...lc.attributes].forEach(x => { if (!nc.hasAttribute(x.name)) lc.removeAttribute(x.name); }); [...nc.attributes].forEach(x => lc.setAttribute(x.name, x.value));
+    L = lc; N = nc;
+  }
 }
 function sCoachNote() {   // [12-21] 강사 칸에서 연 새 일정: 수업은 회원 담당 강사 일정으로 들어가요 (서버 규칙 그대로)
   if (!SF || !SF.coach || !isAdminView() || (SF.type || '정규') === '개인일정') return '';
@@ -4220,7 +4241,7 @@ function renderAll() {
   else if (EMBED) html = view === 'detail' && cur() ? vEmbed() : '<div class="empty"><strong>회원을 찾을 수 없어요</strong>담당 회원이 아니거나 삭제된 회원이에요.</div>';
   else if (view === 'detail' && cur()) html = vDetail();
   else { if (view === 'detail') view = 'list'; html = view === 'lib' ? vLib() : view === 'set' ? vSet() : view === 'pass' ? vPassHub() : view === 'sched' ? vSched() : view === 'pay' ? vPay() : view === 'app' ? vApp() : vList(); }
-  const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ' || ae.id === 'libQ' || ae.id === 'tlQ' || ae.id === 'phQ' || ae.id === 'phPickQ' || ae.id === 'salesPin' || ae.id === 'payPin') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
+  const ae = document.activeElement, qid = ae && (ae.id === 'listQ' || ae.id === 'appQ' || ae.id === 'libQ' || ae.id === 'tlQ' || ae.id === 'phQ' || ae.id === 'phPickQ' || ae.id === 'sfQ' || ae.id === 'salesPin' || ae.id === 'payPin') ? ae.id : '', qf = qid ? [ae.selectionStart, ae.selectionEnd] : null;   // 검색 중 자동 새로고침이 와도 입력칸 포커스 유지
   const ds = !EMBED && authState === 'ok' && (DS_VIEWS.includes(view) || DS_ALL);   // [12-21] 디자인 v2 공통 스타일: 모든 PC 탭(DS_ALL). 페이지별 배치 개선은 DS_VIEWS 로 따로
   $('main').classList.toggle('ds', ds);
   const keepSc = ['libItems', 'libDetail', 'tlItems'].map(k => { const el = $(k); return el ? [k, el.scrollTop] : null; }).filter(Boolean);   // [12-21] 운동사전 목록·상세 스크롤 위치 유지
