@@ -45,6 +45,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   let t = await sum(pc); ok(/이번 달 수업 4건 \(완료 1 · 예정 2\) · 일지 미작성 1건 · 취소 2건 \(수업 건수에 미포함\)/.test(t), '위 요약: ' + t);
   if (SHOT) await pc.screenshot({ path: SHOT + '/1-PC-내스케줄-월간.png' });
   await pc.click('[data-act=schedMode][data-v=all]'); await wait(200); await pc.click('[data-act=schedSpan][data-v=month]'); await wait(300);
+  // [12-24] 강사별 월간 요약: 처음엔 접힘(머리줄만), 펼친 상태 기억
+  const acc = () => pc.evaluate(() => { const h = document.querySelector('.smcmp-h'); return { ex: h.getAttribute('aria-expanded'), t: h.innerText.replace(/\s+/g, ' ').trim(), tb: !!document.querySelector('.smcmp table'), note: /수업 = 완료/.test(document.querySelector('.sched').innerText), chips: document.querySelectorAll('.spick.smp button').length, h: document.querySelector('.smcmp').offsetHeight, cal: Math.round(document.querySelector('.smon').getBoundingClientRect().top) }; });
+  let a = await acc(); const top0 = a.cal;
+  ok(a.ex === 'false' && !a.tb && !a.note && a.h < 60, '처음엔 접힘: 표·안내 문구 숨김 (높이 ' + a.h + ')'); ok(a.chips >= 4, '접혀도 강사 칩 그대로 (' + a.chips + '개)');
+  ok(a.t === '강사별 월간 요약 합계 6 · 완료 1 · 예정 ' + (env.fut !== env.td ? '4 · 미작성 1' : '2 · 미작성 3') + ' · 취소 4 펼치기', '머리줄: ' + a.t);
+  if (SHOT) await pc.screenshot({ path: SHOT + '/2-PC-전체-접힘.png' });
+  await pc.click('.smcmp-h'); await wait(150); a = await acc(); ok(a.ex === 'true' && a.tb && a.note && / 접기$/.test(a.t) && a.cal > top0, '누르면 표와 안내 문구 펼침, 달력은 접었을 때 ' + (a.cal - top0) + 'px 위');
+  await pc.keyboard.press('Enter'); await wait(150); a = await acc(); ok(a.ex === 'false' && a.cal === top0, '키보드 Enter 로도 접힘');
+  await pc.click('.smcmp-h'); await pc.click('.spick [data-id=step1]'); await wait(150); await pc.click('.spick [data-id=""]'); await wait(150); ok((await acc()).tb, '강사를 골랐다 돌아와도 펼친 상태 유지');
   const cmp = p => p.evaluate(() => [...document.querySelectorAll('.smcmp tr')].slice(1).map(r => [...r.children].map(x => x.innerText.trim())));
   const names = await pc.evaluate(() => ['admin', 'step1', 'staff2'].map(staffName)), R = await cmp(pc), rowOf = n => (R.find(r => r[0] === n) || []).slice(1).join(',');
   const f = env.fut !== env.td;
@@ -63,6 +72,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await pc.click('.spick [data-id=""]'); await wait(200);
   for (const w of [1280, 1024, 820]) { await pc.setViewportSize({ width: w, height: 860 }); await wait(250); ok(await pc.evaluate(() => [...document.querySelectorAll('.smc .sms')].every(s => s.scrollWidth <= s.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), '폭 ' + w + ' 넘침 없음 (' + (await cell(pc, env.td)).s + ')'); }
   await pc.setViewportSize({ width: 1280, height: 860 }); if (SHOT) { await wait(200); await pc.screenshot({ path: SHOT + '/4-PC-1280.png' }); }
+  // 새로 열어도 고른 상태 그대로
+  for (const [want, name] of [[true, '펼침'], [false, '접힘']]) {
+    if ((await acc()).tb !== want) await pc.click('.smcmp-h');
+    await pc.reload(); await pc.waitForSelector('table.grid tbody tr.click', { timeout: 20000 }); await pc.click('#tabs [data-v=sched]'); await pc.click('[data-act=schedMode][data-v=all]'); await pc.click('[data-act=schedSpan][data-v=month]'); await pc.waitForSelector('.smcmp-h'); ok((await acc()).tb === want, '새로 열어도 ' + name + ' 유지');
+  }
   // 공휴일 · 먼 달
   await pc.evaluate(() => { schedMon = '2027-02'; renderAll(); }); await wait(600); ok(await pc.evaluate(() => /설날/.test(document.querySelector('.smon').innerText)), '강사별 월간에도 공휴일 표시');
   // 강사 계정
