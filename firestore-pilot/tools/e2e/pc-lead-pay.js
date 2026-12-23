@@ -38,6 +38,19 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   const bad1 = await pg.evaluate(() => rpc({ op: 'tleadpay', id: 'P1', act: 'add', date: addDays(todayISO(), 1), amount: 1000, method: '현금' }).then(() => 'ok', e => e.message));
   const bad2 = await pg.evaluate(() => rpc({ op: 'tleadpay', id: 'P1', act: 'add', date: todayISO(), amount: 1000, method: '상품권' }).then(() => 'ok', e => e.message));
   T('서버: 미래 결제일 BAD_PAY_DATE·없는 결제수단 BAD_METHOD', bad1 === 'BAD_PAY_DATE' && bad2 === 'BAD_METHOD', [bad1, bad2]);
+  // 상담 추가하면서 결제
+  await pg.click('[data-act=leadCancel]'); await sleep(100); await pg.click('[data-act=leadAdd]'); await sleep(200);
+  T('상담 추가 양식에도 체험 수업 결제(선택)', await pg.evaluate(() => [...document.querySelectorAll('.lform [data-lp]')].map(x => x.dataset.lp).join()) === 'date,amount,method,note');
+  await pg.fill('[data-lf=full]', '바로결제'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=body]', '전화 상담 뒤 방문 체험');
+  await pg.fill('[data-lp=amount]', '40000'); await pg.selectOption('[data-lp=method]', '현금');
+  if (SHOT) await pg.screenshot({ path: SHOT + '/0-상담추가-결제.png' });
+  await pg.click('[data-act=leadSave]'); await idle(pg);
+  const np = await pg.evaluate(() => { const l = PX.leads.find(x => x.name === '바로결제'); return l && JSON.parse(JSON.stringify(l.pays || [])); });
+  T('  상담 추가 + 결제 40,000 현금 같이 저장', np && np.length === 1 && np[0].amount === 40000 && np[0].method === '현금', np);
+  await pg.click('[data-act=leadAdd]'); await sleep(200);
+  await pg.fill('[data-lf=full]', '결제없음'); await pg.selectOption('[data-lf=owner]', 'step1'); await pg.fill('[data-lf=body]', '결제 없이'); await pg.click('[data-act=leadSave]'); await idle(pg);
+  T('  금액 비우면 상담만', await pg.evaluate(() => { const l = PX.leads.find(x => x.name === '결제없음'); return !!l && !(l.pays || []).length; }));
+  const sx = await sales(); T('  매출현황 +40,000', sx.gross - s1.gross === 41000, sx.gross - s1.gross);
   // 강사
   const st = await mk(); await login(st, 'step1PW1');
   const a1 = await st.evaluate(() => rpc({ op: 'tleadpay', id: 'P1', act: 'add', date: todayISO(), amount: 30000, method: '계좌이체', reqId: 'st1' }).then(() => 'ok', e => e.message));
@@ -47,7 +60,7 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   T('강사: 내 상담 회원 결제 적기 OK·남의 상담 회원 FORBIDDEN·취소 FORBIDDEN', a1 === 'ok' && a2 === 'FORBIDDEN' && a3 === 'FORBIDDEN', [a1, a2, a3]);
   T('  강사 화면엔 취소 버튼 없음', await st.evaluate(() => { document.querySelector('.modetabs [data-v=lead]').click(); return new Promise(r => setTimeout(r, 300)); }).then(() => st.click('[data-act=leadEdit][data-id=P1]')).then(() => sleep(200)).then(() => st.evaluate(() => !document.querySelector('[data-act=leadPayCancel]') && !!document.querySelector('[data-act=leadPayAdd]'))));
   // 대표 취소
-  await pg.evaluate(() => renderAll()); await sleep(200);
+  await pg.evaluate(() => renderAll()); await sleep(200); await pg.click('[data-act=leadEdit][data-id=P1]'); await sleep(200);
   await pg.click(`[data-act=leadPayCancel][data-v="${P1[0].id}"]`); await sleep(150);
   await pg.click('[data-act=leadPayCancelGo]'); await sleep(200);
   T('대표 취소: 사유 없으면 안 됨', (await pg.textContent('#toast')).includes('사유'));
@@ -56,7 +69,7 @@ const run = (fn, args) => fetch(B + '/run', { method: 'POST', body: JSON.stringi
   const c = P1b.find(x => x.id === P1[0].id);
   T('  취소 → 기록 남음(canceled 사유·처리자)·금액 그대로', P1b.length === 3 && c.canceled && c.canceled.why === '카드 결제 취소' && c.canceled.by === 'admin' && c.amount === 50000, P1b);
   const s2 = await sales();
-  T('  매출현황에서 빠짐(남은 1,000 + 30,000)', s2.gross - s0.gross === 31000 && !s2.payments.some(x => x.id.endsWith(':' + P1[0].id)), s2.gross - s0.gross);
+  T('  매출현황에서 빠짐(남은 1,000 + 30,000 + 상담 추가 40,000)', s2.gross - s0.gross === 71000 && !s2.payments.some(x => x.id.endsWith(':' + P1[0].id)), s2.gross - s0.gross);
   T('  표 합계 = 31,000원', (await pg.textContent('#listTbl tr.click:has-text("결제상담")')).includes('31,000원'));
   if (SHOT) await pg.screenshot({ path: SHOT + '/2-결제-취소-후.png' });
   // 매출현황 화면

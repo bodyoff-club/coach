@@ -4551,6 +4551,7 @@ function vLeadForm() {
       ${leadTrialIn('lf', v)}
       <label class="lbody">상담 내용 *<textarea data-lf="body" rows="3" maxlength="1000" placeholder="운동 목표, 희망 시간, 체험 내용">${esc(v.body)}</textarea></label></div>
       <p class="muted small" style="margin:8px 0 0">상담일은 상담한 날(오늘까지)이에요. 체험 PT 예정이면 체험 예약 날짜·시간을 고르면 담당 강사 스케줄에 체험 예약(50분)이 같이 잡혀요. 수업 뒤 등록하지 않으면 '보류'로 기록하고, 등록하면 '수강 회원 전환'을 눌러 주세요.</p>
+      ${l ? '' : leadPayNew()}
       <div class="bar" style="margin:12px 0 0"><button class="btn primary" data-act="leadSave"${dis}>상담 기록 저장</button><button class="btn" data-act="leadCancel">취소</button>${l ? `<span class="sp"></span>${adm && canWrite && !TEAMX.off ? `<button class="btn danger" data-act="leadDel" data-id="${esc(l._id)}"${dis}>상담 회원 삭제</button>` : ''}<button class="btn" data-act="leadConv" data-id="${esc(l._id)}">수강권 등록 후 전환</button>` : ''}</div>
       ${l ? leadPayBox(l) + leadHistBox(l, h) : ''}</div>`;
 }
@@ -4562,6 +4563,10 @@ const leadTrialIn = (dk, v) => { const off = v.stage !== '체험 PT 예정' ? ' 
 // [12-23 진우님] 상담 회원 체험(상담) 수업 결제: 매출현황에 같이 잡혀요 (서버 tleadpay, 수강권·차감·급여와 따로). 적기 = 담당 강사·대표, 취소 = 대표만(사유, 기록은 남아요)
 const leadPays = l => (l && Array.isArray(l.pays) ? l.pays : []).filter(x => !x.canceled);
 const leadPaySum = l => leadPays(l).reduce((a, x) => a + (+x.amount || 0), 0);
+function leadPayNew() {   // 상담 추가 양식: 체험 수업 결제 (선택, 금액을 적을 때만 같이 저장)
+  const P = LF.pay || (LF.pay = { date: todayISO(), amount: '', method: (PX.methods || ['카드'])[1] || (PX.methods || ['카드'])[0], note: '', req: newId() });
+  return `<div class="lpaybox"><h4>체험 수업 결제 <span class="muted small" style="font-weight:400">(선택 · 금액을 적으면 상담과 같이 저장되고 매출현황에 잡혀요)</span></h4><div class="fgrid in"><label>결제일<input type="date" data-lp="date" max="${todayISO()}" value="${esc(P.date)}"></label><label>금액 (원)<input type="text" inputmode="numeric" data-lp="amount" placeholder="결제 없으면 비워 두세요" value="${esc(P.amount)}"></label><label>결제수단<select data-lp="method">${(PX.methods || []).map(m => `<option${m === P.method ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label><label>메모 (선택)<input data-lp="note" maxlength="100" value="${esc(P.note)}" placeholder="예: 체험 PT 1회"></label></div></div>`;
+}
 function leadPayBox(l) {
   const can = canWrite && !TEAMX.off, adm = isAdminView(), P = LF.pay || (LF.pay = { date: todayISO(), amount: '', method: (PX.methods || ['카드'])[1] || (PX.methods || ['카드'])[0], note: '', req: newId() }), all = Array.isArray(l.pays) ? l.pays : [], dis = leadBusy ? ' disabled' : '';
   const row = x => `<div class="lpay small${x.canceled ? ' muted' : ''}" style="display:flex;gap:10px;align-items:center;margin:4px 0"><span>${esc(x.date)}</span><b>${x.canceled ? `<s>${won(x.amount)}</s>` : won(x.amount)}</b><span>${esc(x.method)}</span>${x.note ? `<span class="muted">${esc(x.note)}</span>` : ''}${x.canceled ? `<span class="chip none" title="${esc((x.canceled.at || '').slice(0, 16).replace('T', ' ') + ' · ' + (x.canceled.why || ''))}">취소됨 · 매출 제외</span>` : ''}<span class="sp" style="flex:1"></span>${adm && can && !x.canceled ? (LF.pcx === x.id ? `<input data-lpx="why" placeholder="취소 사유 (2글자 이상)" value="${esc(LF.pcxWhy || '')}" style="width:180px"><button type="button" class="btn small danger" data-act="leadPayCancelGo"${dis}>결제 취소</button><button type="button" class="btn small" data-act="leadPayCancel" data-v="">닫기</button>` : `<button type="button" class="btn small" data-act="leadPayCancel" data-v="${esc(x.id)}">취소</button>`) : ''}</div>`;
@@ -4670,11 +4675,17 @@ async function leadAction(a, t) {
     const req = { op: 'tlead', id: l ? l._id : undefined, name: l ? undefined : name, entry: { date: v.date, stage: v.stage, body, trialDate: tr.d || undefined }, reqId: LF.reqId };
     if (!l && isAdminView() && v.owner) req.owner = v.owner;
     const bookT = tr.t;
+    if (!l && LF.pay && String(LF.pay.amount || '').trim()) {   // [12-23] 상담 추가 + 체험 수업 결제
+      const amount = Math.round(Number(String(LF.pay.amount).replace(/[^\d]/g, '')));
+      if (!(amount > 0)) { toast('결제 금액을 확인해 주세요.'); return true; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(LF.pay.date || '') || LF.pay.date > todayISO()) { toast(PASS_ERR.BAD_PAY_DATE); return true; }
+      req.pay = { amount, method: LF.pay.method, date: LF.pay.date, note: LF.pay.note };
+    }
     if (bookT && sIsPast(tr.d, bookT) && !sPastAsk(1, `등록: 체험 ${tr.d} ${bookT}`)) return true;   // [12-22] 지난 시간대도 막지 않고 확인만 (스케줄과 같음)
     if (bookT) req.book = { time: bookT, len: 50 };   // [12-22 진우님] 상담 저장 + 체험 예약 같이 (겹치면 둘 다 저장 안 함)
     leadBusy = true; renderAll();
-    try { await teamOp(req, bookT ? `상담 기록을 저장하고 ${md(tr.d)} ${bookT} 체험 예약을 잡았어요` : '상담 기록을 저장했어요'); LF = null; if (l) leadOpenId = l._id; }
-    catch (e) { toast(e.message === 'BOOK_CONFLICT' ? `그 시간엔 체험 예약을 잡을 수 없어요 (${(e.r && e.r.why) || '다른 일정과 겹쳐요'}). 상담 기록도 저장하지 않았어요. 시간을 바꿔 주세요.` : LEAD_ERR[e.message] || werr(e)); }
+    try { await teamOp(req, (bookT ? `상담 기록을 저장하고 ${md(tr.d)} ${bookT} 체험 예약을 잡았어요` : '상담 기록을 저장했어요') + (req.pay ? ` · 결제 ${won(req.pay.amount)}` : '')); LF = null; if (l) leadOpenId = l._id; }
+    catch (e) { toast(e.message === 'BOOK_CONFLICT' ? `그 시간엔 체험 예약을 잡을 수 없어요 (${(e.r && e.r.why) || '다른 일정과 겹쳐요'}). 상담 기록도 저장하지 않았어요. 시간을 바꿔 주세요.` : LEAD_ERR[e.message] || PASS_ERR[e.message] || werr(e)); }
     finally { leadBusy = false; renderAll(); }
     return true;
   }

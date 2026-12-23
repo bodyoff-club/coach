@@ -356,9 +356,17 @@ function leadSave_(req, who) {
     if (why) return { ok: false, error: 'BOOK_CONFLICT', why: why };
   }
   if (trialDate) ne.trialDate = trialDate;
+  var pay = null;   // [12-23 진우님] 상담 추가하면서 체험 수업 결제도 같이 (선택, 검사는 tleadpay 와 같음)
+  if (req.pay && req.pay.amount) {
+    const amt = intIn_(req.pay.amount, 1, 10000000), pm = String(req.pay.method || ''), pd = String(req.pay.date || '');
+    if (PASS_METHODS_.indexOf(pm) < 0) throw new Error('BAD_METHOD');
+    if (!isDate_(pd) || pd > today_()) throw new Error('BAD_PAY_DATE');
+    pay = { id: 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), date: pd, amount: amt, method: pm, note: String(req.pay.note || '').trim().slice(0, 100), by: who.slot, at: new Date().toISOString() };
+  }
   const o = {}; if (cur) Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });   // [12-21] 기존 체험PT 이관 표시(fromClient 등)를 지우지 않게 그대로 두고 바뀐 값만 덮어요
   Object.assign(o, { name: name, owner: owner, kind: req.kind === '선수' ? '선수' : (cur && cur.kind) || '웰니스러버', history: hist, createdAt: (cur && cur.createdAt) || today_() });
   if (req.reqId) o.lastReq = String(req.reqId).slice(0, 40);
+  if (pay) o.pays = (Array.isArray(o.pays) ? o.pays : []).concat([pay]);
   teamSave_('leads', nid, o);
   if (book) {
     const r = schedOp_({ act: 'add', type: '체험', leadId: nid, date: trialDate, time: book.time, len: book.len, reqId: req.reqId ? 'L' + String(req.reqId).slice(0, 38) : '' }, who);

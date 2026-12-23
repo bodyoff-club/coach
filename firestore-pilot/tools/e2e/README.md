@@ -99,4 +99,4 @@
 28. 추이 그래프 B안 (12-22): `PROJ=demo-tc<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/trend-chart.js` (SHOT=폴더 면 화면 저장)
    컨디션·부위별 통증 차콜 카드, PC·모바일 같은 코드(MLOG.chart) · 기록 0/1/2/30건 · 직선 2px·빈 원 2.5px·미입력은 건너뜀 · 최근 값·직전 대비 · 켜고 끄기(마지막 하나 유지) · 말풍선 · 기간 4가지 · 폭 320~1440 넘침 없음
 30. 상담 회원 표 머리글 정렬·최근 상담 칸 (12-22): `PLATFORM=1 PROJ=demo-ls<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-sort.js` (14항목)
-31. 상담 회원 체험 수업 결제·매출현황 (12-23): `PLATFORM=1 PROJ=demo-lp<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-pay.js` (17항목)
+31. 상담 회원 체험 수업 결제·매출현황 (12-23): `PLATFORM=1 PROJ=demo-lp<새 이름> node tools/e2e/server.js hosting/out/team` → `node tools/e2e/pc-lead-pay.js` (21항목)
