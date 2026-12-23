@@ -732,7 +732,8 @@ main.ds { container: dsmain / inline-size; }
 @container (max-width: 1230px) { .smc .sms .f { display: none; } .smc .sms .s { display: inline; } }
 @container (max-width: 760px) { .smc { padding: 6px 4px; } .smc .sms { white-space: normal; } .smc .smn { font-size: 12px; } }
 .scxn b { color: #b4483a; } .spick.smp em { font-style: normal; font-size: 11.5px; font-weight: 600; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: rgba(40, 40, 44, .08); color: #4a4740; font-variant-numeric: tabular-nums; }
-.smcmp { border: 1px solid #e3e0d9; border-radius: 16px; background: #fff; margin: 0 0 12px; padding: 4px 16px 10px; overflow-x: auto; } .smcmp table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.smcmp { border: 1px solid #e3e0d9; border-radius: 16px; background: #fff; margin: 0 0 12px; overflow: hidden; } .smcmp-b { padding: 0 16px 10px; overflow-x: auto; }
+.smcmp-h { all: unset; box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; cursor: pointer; font-size: 14px; color: var(--ds-ink); } .smcmp-h:hover { background: #faf9f6; } .smcmp-h:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -3px; border-radius: 16px; } .smcmp-h b { font-weight: 600; font-size: 14.5px; } .smcmp-h .sm { color: #5f5b53; font-variant-numeric: tabular-nums; } .smcmp-h i { font-style: normal; } .smcmp-h .cx { color: #b4483a; } .smcmp-h .ms { color: #c76a12; } .smcmp-h .tg { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: #5f5b53; } .smcmp-h .tg svg { width: 15px; height: 15px; } .smcmp.open .smcmp-h .tg svg { transform: rotate(180deg); } .smcmp table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .smcmp th, .smcmp td { padding: 7px 10px; text-align: right; border-bottom: 1px solid #f0eee9; white-space: nowrap; } .smcmp th:first-child { text-align: left; } .smcmp thead th:not(:first-child) { width: 13%; } .smcmp thead th { font-size: 12.5px; font-weight: 500; color: #77736b; } .smcmp tbody th { font-weight: 500; } .smcmp td.n { font-weight: 600; } .smcmp td.z { color: #c8c5bd; } .smcmp td.ok { color: #2f7d5b; } .smcmp td.cx { color: #b4483a; } .smcmp td.ms { color: #c76a12; }
 .smcmp tfoot th, .smcmp tfoot td { border-bottom: 0; font-weight: 600; background: #faf9f6; } .smcmp tbody button { all: unset; cursor: pointer; display: inline-flex; align-items: center; } .smcmp tbody button:hover { text-decoration: underline; } .smcmp tbody button:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; border-radius: 4px; } .smcmp p { margin: 8px 0 0; font-size: 12.5px; color: #77736b; }
 .smc .smo { font-size: 11.5px; color: #8a6a1e; background: #f5edd6; border-radius: 6px; padding: 1px 6px; }
@@ -3421,6 +3422,7 @@ const sDays = () => [0, 1, 2, 3, 4, 5, 6].map(k => addDays(schedWeek, k));
 const sIsDay = () => schedMode === 'all' && schedSpan === 'day';
 /* [12-23 진우님] 월간 = 내 스케줄(모두) + 전체(대표만, 강사별 월별). 강사 계정의 '전체'는 예전처럼 일간·주간만 */
 const sIsMon = () => schedMode === 'mine' ? schedMSpan === 'month' : schedSpan === 'month' && isAdminView();
+let sCmpOpen = lsGet('schedCmpOpen') === '1';   // [12-24 진우님] 강사별 월간 요약 표: 처음엔 접힘, 펼친 상태는 이 브라우저에 기억
 let schedMPick = '';   // 전체 월간에서 고른 강사 ('' = 전체). 일간·주간의 여러 명 고르기(schedPick)와 따로
 /* [12-22] 월간: 그 달 1일이 든 주 월요일 ~ 말일이 든 주 일요일 (5~6주) */
 const sMonDays = () => { const m = schedMon || todayISO().slice(0, 7), a = mondayOf(m + '-01'), last = addDays(sAddMon(m, 1) + '-01', -1), b = addDays(mondayOf(last), 6), out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; };
@@ -3606,10 +3608,12 @@ function sMonth(V) {
   }).join('');
   return (!mine && me === 'all' ? sMonCmp(V) : '') + `<div class="smon" role="grid" aria-label="월간 달력"><div class="smh">${'월화수목금토일'.split('').map((x, k) => `<span class="${k === 5 ? 'sat' : k === 6 ? 'sun' : ''}">${x}</span>`).join('')}</div><div class="smg" style="--r:${all.length / 7}">${cells}</div></div>`;
 }
-/* 강사별 월간 비교 (대표 전체 월간). 이름을 누르면 그 강사 달력 */
+/* 강사별 월간 비교 (대표 전체 월간). 이름을 누르면 그 강사 달력
+   [12-24 진우님] 머리줄(제목 + 합계 한 줄)만 보이고 누르면 펼쳐져요. 접으면 표와 안내 문구 모두 숨김. 숫자는 표의 합계 줄과 같은 V.st.sum */
 function sMonCmp(V) {
   const c = (v, k) => `<td class="${v ? k : 'z'}">${v}</td>`, row = t => `<td class="n">${t.n}</td>${c(t.ok, 'ok')}${c(t.todo, '')}${c(t.cx, 'cx')}${c(t.miss, 'ms')}`;
-  return `<div class="smcmp"><table><thead><tr><th scope="col">강사</th><th scope="col">수업</th><th scope="col">완료</th><th scope="col">예정</th><th scope="col">취소</th><th scope="col">일지 미작성</th></tr></thead><tbody>${sStaff().map(s => `<tr><th scope="row"><button type="button" data-act="schedMPick" data-id="${esc(s.code)}" style="${sTone(s.code)}" title="${esc(staffName(s.code))} 월간 달력 보기"><i class="sdot"></i>${esc(staffName(s.code))}</button></th>${row(V.st.who[s.code] || sTally())}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">합계</th>${row(V.st.sum)}</tr></tfoot></table><p>수업 = 완료 + 예정 + 일지 미작성. 취소(사전 취소, 당일 취소·노쇼)는 수업에 넣지 않고 따로 세요. 급여 인정 횟수와는 달라요.</p></div>`;
+  const u = V.st.sum, head = `<button type="button" class="smcmp-h" id="smcmpT" data-act="schedCmp" aria-expanded="${sCmpOpen}" aria-controls="smcmpB"><b>강사별 월간 요약</b><span class="sm">합계 ${u.n} · 완료 ${u.ok} · 예정 ${u.todo}${u.miss ? ` · <i class="ms">미작성 ${u.miss}</i>` : ''} · <i class="${u.cx ? 'cx' : ''}">취소 ${u.cx}</i></span><span class="tg">${sCmpOpen ? '접기' : '펼치기'}${S_IC.chev}</span></button>`;
+  return `<div class="smcmp${sCmpOpen ? ' open' : ''}">${head}<div class="smcmp-b" id="smcmpB"${sCmpOpen ? '' : ' hidden'}>${sCmpOpen ? `<table><thead><tr><th scope="col">강사</th><th scope="col">수업</th><th scope="col">완료</th><th scope="col">예정</th><th scope="col">취소</th><th scope="col">일지 미작성</th></tr></thead><tbody>${sStaff().map(s => `<tr><th scope="row"><button type="button" data-act="schedMPick" data-id="${esc(s.code)}" style="${sTone(s.code)}" title="${esc(staffName(s.code))} 월간 달력 보기"><i class="sdot"></i>${esc(staffName(s.code))}</button></th>${row(V.st.who[s.code] || sTally())}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">합계</th>${row(V.st.sum)}</tr></tfoot></table><p>수업 = 완료 + 예정 + 일지 미작성. 취소(사전 취소, 당일 취소·노쇼)는 수업에 넣지 않고 따로 세요. 급여 인정 횟수와는 달라요.</p>` : ''}</div></div>`;
 }
 function vSched() {
   if (TEAMX.off) return '<div class="panel empty"><strong>스케줄은 TEAM 서버에서 써요</strong>지금 연결된 서버에는 스케줄 기능이 없어요.</div>';
@@ -4289,6 +4293,7 @@ function schedAction(a, t) {
       if (v === 'month' && isAdminView()) { schedMPick = schedPick && schedPick.length === 1 ? schedPick[0] : ''; schedMon = (schedDay || todayISO()).slice(0, 7); schedSpan = 'month'; }
       else { schedSpan = v === 'week' ? 'week' : 'day'; if (was) { const td = todayISO(); schedPick = schedMPick ? [schedMPick] : null; sGo(td.slice(0, 7) === schedMon ? td : schedMon + '-01'); sScrollNow = true; } }
       renderAll(); return true; }
+    case 'schedCmp': { sCmpOpen = !sCmpOpen; try { localStorage.setItem('schedCmpOpen', sCmpOpen ? '1' : '0'); } catch (e) { /* 무시 */ } renderAll(); const b = document.getElementById('smcmpT'); if (b) b.focus({ preventScroll: true }); return true; }
     case 'schedMPick': schedMPick = t.dataset.id || ''; renderAll(); return true;
     case 'schedOpenDay': schedSpan = 'day'; sGo(t.dataset.d); renderAll(); return true;
     case 'schedPick': { const code = t.dataset.id; if (!code) schedPick = null; else { const cur = sCoaches(); schedPick = cur.length === sStaff().length ? [code] : cur.includes(code) ? cur.filter(x => x !== code) : cur.concat([code]); if (!schedPick.length) schedPick = null; } renderAll(); return true; }
