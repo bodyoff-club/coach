@@ -5967,7 +5967,7 @@ function payAction(a, t) {
   const id = t.dataset.id, v = t.dataset.v, V = PAYX.data[PAYX.ym] || {}, A = (V.coaches || []).find(x => payK(x) === PAYX.open) || (!isAdminView() ? (V.coaches || [])[0] : null);
   const reqA = A ? { slot: A.slot, gen: A.gen } : {};
   switch (a) {
-    case 'payUnlock': { const pin = ($('payPin') || {}).value || ''; if (!pin) { toast('비밀번호를 입력해 주세요'); return true; } if (pin !== PASS) { toast('비밀번호를 확인해 주세요'); return true; } payOpenOk = true; renderAll(); return true; }   // 지금 로그인한 계정 비밀번호와 같아야 열려요 (확인에 서버 요청 없음)
+    case 'payUnlock': { const pin = ($('payPin') || {}).value || ''; if (!pin) { toast('비밀번호를 입력해 주세요'); return true; } if (pin !== PASS) { toast('비밀번호를 확인해 주세요'); return true; } payOpenOk = true; PAYX.data = {}; renderAll(); return true; }   // 지금 로그인한 계정 비밀번호와 같아야 열려요 (확인에 서버 요청 없음). [12-24] 열 때마다 새로 받아요 — 일지·수강권을 고친 뒤 예전 표시가 남지 않게
     case 'payTab': if (v !== PAYX.tab) { if (PAYX.tab === 'sales') { salesKey = ''; SALES = null; } PAYX.tab = v === 'sales' && isAdminView() ? 'sales' : 'pay'; } renderAll(); return true;   // 매출현황은 떠나면 잠가요 (다시 열 때 비밀번호)
     case 'payMonth': PAYX.ym = payYmAdd(PAYX.ym, +t.dataset.n); PAYX.open = ''; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
     case 'payRefresh': PAYX.data = {}; renderAll(); return true;

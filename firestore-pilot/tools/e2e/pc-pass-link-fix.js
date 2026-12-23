@@ -40,6 +40,11 @@ const login = async (br, pw) => {
   // 정산 표
   const v = await A({ op: 'tpay', act: 'month', ym }), line = v.coaches.flatMap(a => a.logs).find(l => l.id === cid + '_' + D(-1));
   t("정산 문구 '미차감 · 급여 기준 없음'", line && line.issue === '미차감 · 급여 기준 없음', line);
+  // 정산을 본 뒤 일지를 고치면, 다시 열 때 새 값 (새로고침 버튼 없이)
+  const openPay = async () => { await pg.click('#tabs [data-v=pay]'); await pg.fill('#payPin', 'adminPW1'); await pg.click('[data-act=payUnlock]'); await pg.evaluate(y => { PAYX.ym = y; renderAll(); }, ym); await pg.waitForFunction(y => PAYX.data[y] && PAYX.data[y].coaches, ym); return pg.evaluate(([y, i]) => PAYX.data[y].coaches.flatMap(a => a.logs).find(l => l.id === i), [ym, cid + '_' + D(-1)]); };
+  const l1 = await openPay(); await pg.click('#tabs [data-v=list]');
+  await A({ op: 'tlesson', act: 'complete', clientId: cid, id: cid + '_' + D(-1), draftId: '', reqId: 'fix', rec: { clientId: cid, date: D(-1), ex: '스쿼트', sets: '', rpe: 6, mins: 50, painNote: '', vas: null, coachMemo: '', status: '진행', kind: '정규 PT', use: '차감', salary: '인정', reason: '' } });
+  const l2 = await openPay(); t('일지를 차감으로 고친 뒤 정산을 다시 열면 바로 연결', l1.issue === '미차감 · 급여 기준 없음' && !l2.issue && l2.amount === 35000, [l1, l2]);
   // 강사: 까닭은 보이고 버튼은 없음
   const own = await pg.evaluate(c => ownerCode(D.clients.find(y => y._id === c)), cid2);
   if (own !== 'admin') { const p2 = await login(br, own + 'PW1'); await p2.evaluate(c => openClient(c, 'pass'), cid2); await p2.waitForSelector('#lkPanel'); t('강사: 까닭만, 연결 버튼 없음', !(await p2.locator('[data-act=lkOpen]').count())); t('강사 화면 오류 없음', !p2.errs.length, p2.errs); }
