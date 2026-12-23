@@ -111,6 +111,27 @@ const SHOT = process.env.SHOT, AD = 'adminPW1';
   await pc.click('.appf [data-act=appFilter][data-v=grace]'); await sleep(150); ok(await pc.locator('th.sortth.on [data-v=st]').count() === 1, '필터 바꿔도 정렬 유지');
   await pc.click('.appf [data-act=appFilter][data-v=all]'); await sleep(150); await sortTh('name');
   ok((await log()).length === 0, '정렬 = 서버 요청 0');
+  // 담당 강사 드롭다운 (12-23 진우님: 이용 상태가 이미 버튼 묶음이라 드롭다운): 회원 관리 담당 강사 탭과 같은 이름·순서, 대표만
+  const opts = (await pc.locator('#appCoach option').allInnerTexts()).map(x => x.replace(/\s*\(\d+명\)$/, '').trim());
+  await pc.click('[data-act=nav][data-v=list]'); await sleep(500); const lt = (await pc.locator('.lsub .slottabs button').allInnerTexts()).map(x => x.replace(/\s*\d+$/, '').trim());
+  await pc.click('[data-act=nav][data-v=app]'); await pc.waitForSelector('table.appgrid tbody tr', { timeout: 15000 }); await sleep(300); await log();
+  ok(opts.length > 1 && opts.join() === lt.join(), `담당 강사 드롭다운 = 회원 관리 강사 탭과 같은 순서 (${opts.join(' · ')})`);
+  ok(await pc.locator('#appCoach').inputValue() === 'all', '처음 = 전체');
+  const tb = await pc.locator('.apptool').boundingBox(), cb = await pc.locator('#appCoach').boundingBox();
+  ok(cb && cb.y >= tb.y && cb.y + cb.height <= tb.y + tb.height + 1, '드롭다운 = 필터·검색과 같은 툴바');
+  const aMine = (await api('step1PW1', { op: 'tapp', act: 'list' })).list; await log();   // 시험이 직접 부른 요청은 빼고 세요
+  await pc.selectOption('#appCoach', 'step1'); await sleep(200);
+  const aRows = await pc.locator('table.appgrid tbody tr td:first-child b').allInnerTexts();
+  ok(aRows.length === aMine.length && aRows.every(n => aMine.some(x => x.name === n)), `강사 고르면 그 강사 담당 회원 ${aMine.length}명 (강사 화면과 같은 명단)`);
+  ok((await pc.locator('#appCoach option[value=step1]').innerText()).endsWith(`(${aMine.length}명)`), '드롭다운에 인원 표시');
+  ok(+(await pc.locator('.appf [data-v=all] .n').innerText()) === aMine.length, '필터 숫자도 고른 강사 기준');
+  await pc.click('.appf [data-act=appFilter][data-v=nono]'); await sleep(150);
+  ok(await pc.locator('table.appgrid tbody tr').count() === aMine.filter(x => !x.memberNo && x.st !== 'lead').length, '강사 + 미발급 필터 같이');
+  await sortTh('name'); ok(await pc.locator('#appCoach').inputValue() === 'step1', '정렬해도 강사 선택 유지');
+  if (SHOT) await pc.screenshot({ path: SHOT + '/7-강사-드롭다운.png' });
+  await pc.click('.appf [data-act=appFilter][data-v=all]'); await pc.selectOption('#appCoach', 'all'); await sleep(200);
+  ok(await pc.locator('table.appgrid tbody tr').count() === L.length, '전체로 돌아오면 전체 ' + L.length + '명');
+  ok((await log()).length === 0, '강사 드롭다운 = 서버 요청 0');
   // 상세 (기존 좌우 분할)
   await row(N.g1).click(); await pc.waitForSelector('#appDetail .panel:has(h3:has-text("회원앱 이용")) .sum', { timeout: 15000 });
   const sp = await pc.evaluate(() => { const a = document.querySelector('.appsplit.on'), t = document.querySelector('.apptbl'), d = document.getElementById('appDetail'); return a && t && d && d.getBoundingClientRect().left > t.getBoundingClientRect().right - 2; });
@@ -137,6 +158,7 @@ const SHOT = process.env.SHOT, AD = 'adminPW1';
   const mine = (await api('step1PW1', { op: 'tapp', act: 'list' })).list;
   ok(await m.locator('table.appgrid tbody tr').count() === mine.length, `강사: 본인 회원만 ${mine.length}명`);
   ok(await m.locator('main .dsh h2').innerText() === '회원앱' && await m.locator('.dsh .appgrace').count() === 1, '강사: 같은 제목 줄·보조 글');
+  ok(await m.locator('#appCoach').count() === 0, '강사: 담당 강사 드롭다운 없음');
   await m.click('.dsh [data-act=appHelp]'); await sleep(150);
   ok((await m.locator('#appHelp').innerText()).includes('정기 알림 켜기·끄기') && !(await m.locator('#appHelp').innerText()).includes('유예 종료일 변경'), '강사 도움말: 강사가 할 수 있는 것만');
   if (SHOT) await m.screenshot({ path: SHOT + '/5-강사.png' });
