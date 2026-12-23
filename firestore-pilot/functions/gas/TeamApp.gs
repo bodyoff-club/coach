@@ -4,7 +4,7 @@
    PC 코치 화면이 받는 데이터(all)는 바뀌지 않아요.
    요청: { as:'coach', pass, op:'t…' } → teamOp_() — 매 요청마다 auth_() 로 슬롯 비밀번호와 중지 여부를 확인해요. */
 
-const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true, tmemo: true, tcomp: true };
+const TEAM_OPS_ = { tsales: true, tall: true, tstaff: true, talias: true, tstop: true, tgrant: true, ttransfer: true, tlead: true, tleadstage: true, tleaddel: true, tleadentry: true, tleadpay: true, tconvert: true, tpass: true, tread: true, tlesson: true, tsched: true, tresume: true, texam: true, tmemo: true, tcomp: true };
 const TEAM_MOPS_ = { tlessons: true, tlack: true, tlask: true, tpasses: true, tnext: true };   // 회원앱 요청 (Code.gs capi 훅 1줄)
 const TEAM_COLS_ = ['staff', 'leads', 'notices', 'passes', 'lessonpub', 'lessonacks', 'lessondrafts', 'bookings', 'agenda'];
 const PASS_METHODS_ = ['현금', '카드', '계좌이체'];
@@ -47,6 +47,7 @@ function teamOp_(req, who) {
       case 'tleadstage': return leadStage_(req, who);
       case 'tleaddel': adminOnly_(who); return leadDelete_(req, who);
       case 'tleadentry': return leadEntry_(req, who);
+      case 'tleadpay': return leadPay_(req, who);
       case 'tpass': return passOp_(req, who);
       case 'tread': adminOnly_(who); return noticeRead_(req, who);
       case 'tlesson': return lessonPublish_(req, who);
@@ -486,6 +487,36 @@ function leadEntry_(req, who) {
   o.history = leadHistSort_(hist);
   teamSave_('leads', id, o);
   return { ok: true, eid: x.eid };
+}
+/* [12-23 진우님] 상담 회원 체험(상담) 수업 결제 → 매출현황에 같이 잡혀요. 수강권과 따로 상담 회원 문서의 pays 에 쌓아요(차감·급여와 상관없음).
+   add = 담당 강사·대표 (금액·결제수단·결제일 오늘까지, 같은 reqId 는 한 번만) · cancel = 대표만, 지우지 않고 canceled {at,by,why} 표시 (매출에서 빠짐) */
+function leadPay_(req, who) {
+  const isAdmin = who.role === 'admin', id = String(req.id || ''), act = String(req.act || '');
+  const cur = crow_('leads').filter(function (l) { return l._id === id && !l.deleted; })[0];
+  if (!cur) throw new Error('NOT_FOUND');
+  if (!isAdmin && cur.owner !== who.slot) throw new Error('FORBIDDEN');
+  const pays = (Array.isArray(cur.pays) ? cur.pays : []).map(function (x) { return Object.assign({}, x); }), now = new Date().toISOString();
+  var pid = '';
+  if (act === 'add') {
+    if (req.reqId && pays.some(function (x) { return x.req === String(req.reqId); })) return { ok: true, dup: true };
+    const amount = intIn_(req.amount, 1, 10000000), method = String(req.method || ''), date = String(req.date || '');
+    if (PASS_METHODS_.indexOf(method) < 0) throw new Error('BAD_METHOD');
+    if (!isDate_(date) || date > today_()) throw new Error('BAD_PAY_DATE');
+    pid = 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    const x = { id: pid, date: date, amount: amount, method: method, note: String(req.note || '').trim().slice(0, 100), by: who.slot, at: now };
+    if (req.reqId) x.req = String(req.reqId).slice(0, 40);
+    pays.push(x);
+  } else if (act === 'cancel') {
+    adminOnly_(who);
+    const why = String(req.why || '').trim(); if (why.length < 2) throw new Error('NEED_REASON');
+    const x = pays.filter(function (y) { return y.id === String(req.pid || ''); })[0];
+    if (!x) throw new Error('NOT_FOUND'); if (x.canceled) throw new Error('ALREADY');
+    x.canceled = { at: now, by: who.slot, why: why.slice(0, 100) }; pid = x.id;
+  } else throw new Error('BAD_OP');
+  const o = {}; Object.keys(cur).forEach(function (k) { if (k !== '_id') o[k] = cur[k]; });
+  o.pays = pays;
+  teamSave_('leads', id, o);
+  return { ok: true, pid: pid };
 }
 function normName_(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
 function leadConvert_(req, who) {
@@ -1038,6 +1069,13 @@ function salesMonth_(req) {
       (by[st.method] = by[st.method] || { paid: 0, refund: 0 }).refund += Number(st.actual) || 0;
       refunds.push({ id: p._id, date: st.completed, member: names[p.clientId] || '', coach: coach, amount: Number(st.actual) || 0, method: st.method || '', migrate: p.type === 'migrate' });
     }
+  });
+  crow_('leads').forEach(function (l) {   // [12-23] 상담 회원 체험 수업 결제 (취소 표시한 건 빼요, 삭제·전환된 상담 회원도 결제는 그대로 매출)
+    (Array.isArray(l.pays) ? l.pays : []).forEach(function (x) {
+      if (x.canceled || String(x.date || '').slice(0, 7) !== key || !(Number(x.amount) > 0)) return;
+      (by[x.method] = by[x.method] || { paid: 0, refund: 0 }).paid += Number(x.amount);
+      pays.push({ id: l._id + ':' + x.id, date: x.date, member: l.name || '', coach: staffRow_(l.owner || 'admin').alias, amount: Number(x.amount), methods: [{ method: x.method, amount: Number(x.amount) }], trial: true, note: x.note || '' });
+    });
   });
   const gross = pays.reduce(function (a, x) { return a + x.amount; }, 0), returned = refunds.reduce(function (a, x) { return a + x.amount; }, 0);
   const pending = crow_('passes').filter(function (p) { return p.stop && p.stop.status === '대기'; }).map(function (p) { return { id: p._id, clientId: p.clientId, member: names[p.clientId] || '', date: p.stop.date, amount: p.stop.amount, reason: p.stop.reason, cost: p.cost, paid: p.paid, coach: staffRow_(p.stop.coach || p.coach || 'admin').alias }; });
