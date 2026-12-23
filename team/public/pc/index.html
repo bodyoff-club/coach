@@ -3947,6 +3947,18 @@ function sMemberOpts(type, cid, q) {
   const hit = (n, c) => KO.hit(q, n, memberExtra(c));   // [12-21] 초성·연락처 (공통 KO)
   return '<option value="">' + (leads.length ? '회원·상담 회원 선택' : '회원 선택') + '</option>' + KO.order(pool.filter(c => hit(c.name, c) || c._id === cid), q, c => c.name, memberExtra).map(c => `<option value="${esc(c._id)}"${c._id === cid ? ' selected' : ''}>${esc(c.name)}${adm && ownerCode(c) !== (ME && ME.slot) ? ' · ' + esc(staffName(ownerCode(c))) : ''}</option>`).join('') + KO.order(leads.filter(l => hit(l.name, null) || 'L:' + l._id === cid), q, l => l.name).map(l => `<option value="L:${esc(l._id)}"${'L:' + l._id === cid ? ' selected' : ''}>${esc(l.name)} · 상담 회원${adm ? ' · ' + esc(staffName(l.owner)) : ''}</option>`).join('');
 }
+/* [12-23] 진우님: 이름(초성·연락처)을 쓰는 동안 옆 칸에 가장 맞는 회원이 바로 골라져요. 글자를 멈추면 0.25초 뒤 (미리 보기 요청이 글자마다 가지 않게) */
+let sMemAutoT = 0;
+function sMemberAuto() {
+  clearTimeout(sMemAutoT);
+  sMemAutoT = setTimeout(() => {
+    const m = $('sfMember'); if (!SF || !m || !(SF.q || '').trim()) return;
+    const tmp = document.createElement('select'); tmp.innerHTML = sMemberOpts(SF.type || '정규', '', SF.q);
+    const top = [...tmp.options].find(o => o.value); if (!top || top.value === m.value) return;
+    m.innerHTML = sMemberOpts(SF.type || '정규', top.value, SF.q); m.value = top.value;
+    m.dispatchEvent(new Event('change', { bubbles: true }));
+  }, 250);
+}
 function sCoachNote() {   // [12-21] 강사 칸에서 연 새 일정: 수업은 회원 담당 강사 일정으로 들어가요 (서버 규칙 그대로)
   if (!SF || !SF.coach || !isAdminView() || (SF.type || '정규') === '개인일정') return '';
   const cid = String(SF.cid || ''), own = cid.startsWith('L:') ? (PX.leads.find(l => 'L:' + l._id === cid) || {}).owner : cid ? (c => c && ownerCode(c))(sClient(cid)) : '';
@@ -7332,7 +7344,7 @@ function reportDocHtml(c, r, k) { return '<!doctype html><html lang="ko"><head><
 
 /* ───────── 이벤트 ───────── */
 document.addEventListener('input', e => {
-  if (e.target.id === 'sfQ' && SF) { SF.q = e.target.value; const m = $('sfMember'); if (m) m.innerHTML = sMemberOpts(SF.type || '정규', SF.cid || '', SF.q); return; }   // [12-21] 회원 이름 검색
+  if (e.target.id === 'sfQ' && SF) { SF.q = e.target.value; const m = $('sfMember'); if (m) m.innerHTML = sMemberOpts(SF.type || '정규', SF.cid || '', SF.q); sMemberAuto(); return; }   // [12-21] 회원 이름 검색
   const t = e.target;
   if (t.dataset && t.dataset.money) moneyFmtInput(t);   // [12-20] 결제금액 칸: 입력하면서 천 단위 콤마 (값은 숫자만)
   if (t.id === 'listQ') { listQ = t.value; listRefresh(); return; }

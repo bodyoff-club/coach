@@ -1091,7 +1091,12 @@
       f.addEventListener('change', e => nbSync(f, e.target));
       f.addEventListener('input', e => {
         const t = e.target;
-        if (t.name === 'q') { const keep = f.elements.member.value === '' ? -1 : Number(f.elements.member.value); f.elements.member.innerHTML = W.optionsFor(t.value, keep); return; }
+        if (t.name === 'q') {
+          const keep = f.elements.member.value === '' ? -1 : Number(f.elements.member.value); f.elements.member.innerHTML = W.optionsFor(t.value, keep);
+          // [12-23] 진우님: 이름(초성)을 쓰는 동안 옆 칸에 가장 맞는 회원이 바로 골라져요 (0.25초 멈추면, 미리 보기 요청이 글자마다 가지 않게)
+          clearTimeout(T.nbAutoT); T.nbAutoT = setTimeout(() => { const sel = f.elements.member, top = [...sel.options].find(o => o.value); if (!t.value.trim() || !top || top.value === sel.value) return; sel.value = top.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }, 250);
+          return;
+        }
         if (['num', 'len', 'title'].includes(t.name)) nbSync(f, t);
       });
       f.querySelectorAll('[data-wd]').forEach(b => b.addEventListener('click', () => { const N = T.nb, k = Number(b.dataset.wd); N.days = N.days.includes(k) ? N.days.filter(x => x !== k) : N.days.concat([k]); N.daysSet = true; nbSync(f, b); }));
