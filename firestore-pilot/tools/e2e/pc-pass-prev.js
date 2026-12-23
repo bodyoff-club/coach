@@ -95,7 +95,7 @@ const val = (pg, k) => pg.$eval(`[data-pf=${k}]`, e => e.value);
   await tp.click('[data-act=pfPrev]'); await tp.waitForSelector('#pfPrevDone');
   const tt = await panel(tp);
   t('강사: 횟수·금액·수단 불러옴', await val(tp, 'regular') === '8' && await val(tp, 'service') === '1' && await val(tp, 'cost') === '480,000' && await tp.$eval('[data-pp="0.method"][value="계좌이체"]', e => e.checked));
-  t('강사: 단가/비율 칸 없음 · 불러오지 않았다는 안내', await tp.locator('[data-pf=ovVal]').count() === 0 && tt.includes('대표만 정할 수 있어 불러오지 않았어요'), tt);
+  t('강사: 단가/비율 칸도, 따로 정한 단가/비율이 있다는 안내도 없음 (12-24)', await tp.locator('[data-pf=ovVal]').count() === 0 && !tt.includes('단가/비율'), tt);
   await tp.click('[data-act=pfSave]'); await tp.waitForSelector('text=수강권을 등록했어요', { timeout: 10000 });
   sv = await api('adminPW1', { op: 'tall', full: true });
   const tq = sv.passes.filter(x => x.clientId === 'p01').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).pop();

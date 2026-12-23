@@ -112,21 +112,34 @@ function teamAll_(who, chg) {
     staff: staff, methods: PASS_METHODS_, palette: TEAM_PICK_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
   if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return !l.deleted && (isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot)); });   // [12-22] 삭제한 상담 회원은 안 보내요. 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   if (want('notices')) r.notices = isAdmin ? crow_('notices').slice(-200) : [];
-  if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
+  if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }, !isAdmin); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
   if (want('training', 'lessonpub', 'lessonacks', 'clients')) r.lessonState = lessonStates_(function (cid) { return isAdmin || !!mineIds[cid]; });
   if (want('lessondrafts', 'clients')) r.lessonDrafts = crow_('lessondrafts').filter(function (d) { return isAdmin || !!mineIds[d.clientId]; });   // 임시저장 수업일지: 담당 강사·대표만
   if (want('bookings', 'agenda', 'clients', 'staff')) r.sched = schedView_(who);   // 스케줄: 전체 시간표가 있어서 강사도 다른 강사 예약(시간·회원 이름)을 받아요
   return r;
 }
 /* 강사앱 수강권: 수강권마다 사용·잔여·상태·실제 시작/종료일(usage), 회원마다 다음 수업 차감 수강권·만료 안내(plan) */
-function teamPasses_(visible) {
+function teamPasses_(visible, coachView) {
   const plan = {}, out = [];
   passesNow_().filter(function (p) { return visible(p.clientId); }).forEach(function (p) {
     const pl = planOf_(p.clientId);
     if (!plan[p.clientId]) plan[p.clientId] = Object.assign({ next: pl.next, alert: pl.alert, miss: pl.miss }, passLinks_(p.clientId));
-    out.push(Object.assign({}, p, { usage: pl.by[p._id] }));
+    out.push(Object.assign({}, coachView ? passCoachView_(p) : p, { usage: pl.by[p._id] }));
   });
   return { passes: out, plan: plan };
+}
+/* [12-24 진우님] 강사에게 보내는 수강권: '정산 예외' 표시(payFlag.on)만 보내고 메모·단가/비율(payOv)·그 변경 이력과 사유는 빼요 (저장된 값은 그대로, 응답 사본만).
+   한 번의 수정(grp)에서 나온 이력은 사유가 같아서, 정산 설정이 함께 바뀐 묶음은 사유를 모두 비워요 */
+function passCoachView_(p) {
+  const on = !!(p.payFlag && p.payFlag.on), log = Array.isArray(p.log) ? p.log : [];
+  const key = function (l) { return String(l.grp || l.at || ''); }, hide = {};
+  log.forEach(function (l) { if (l && (l.payFlag || l.payOv || (on && l.act === 'pay'))) hide[key(l)] = 1; });
+  const o = Object.assign({}, p); delete o.payFlag; delete o.payOv; if (on) o.payFlag = { on: true };
+  if (Array.isArray(p.log)) o.log = log.map(function (l) {
+    if (!l || !hide[key(l)]) return l;
+    const x = Object.assign({}, l); delete x.payFlag; delete x.payOv; delete x.reason; return x;
+  });
+  return o;
 }
 /* 코치 화면 데이터(all) 중 바뀐 탭만 (loadAll_ 과 같은 규칙으로 거르기) */
 function loadSome_(who, chg) {

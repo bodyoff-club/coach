@@ -60,7 +60,7 @@ test('비율 오버라이드: 확정 전 달부터 적용 · 확인필요 → �
   assert.deepStrictEqual([l.amount, l.rule], [30000, '수강권 예외 30%']);
   assert.deepStrictEqual(l.review.map(x => x.t), ['정산 예외 · 지인 할인', '수강권 예외 30%']);
   assert.strictEqual(s1(v).pay.review.need, 2);
-  const sv = await month(PREV, S1); assert.strictEqual(s1(sv).pay.review.need, 2, '강사 정산 화면에도 확인필요');
+  const sv = await month(PREV, S1); assert.strictEqual(s1(sv).pay.review.need, 1, '강사에게는 정산 예외·단가/비율 사유는 빼고(표시만) 0원 수강권만 확인필요 [12-24]');
   assert.strictEqual((await coach(S1, { op: 'tpay', act: 'review', ym: PREV, slot: 'step1', gen: 1 })).error, 'FORBIDDEN');
   v = await coach(A, { op: 'tpay', act: 'review', ym: PREV, slot: 'step1', gen: 1 }); assert.ok(v.ok, v.error);
   assert.strictEqual(s1(v).pay.review.need, 0);

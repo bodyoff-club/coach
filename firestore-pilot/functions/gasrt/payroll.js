@@ -217,6 +217,44 @@ function payAmounts_(a, ym) {
   a.pay.review = { keys: Object.keys(rk), lessons: a.logs.filter(function (l) { return l.review; }).length, need: a.pay.state === 'draft' && !a.pay.snap ? Object.keys(need).length : 0, at: rec && rec.reviewed ? rec.reviewed.at : '' };
   if (a.pay.snap) a.pay.changed = a.pay.snap.total !== a.pay.total || a.pay.snap.sig !== a.sig;   // 확정 뒤 기록·금액이 바뀜 (확정 금액은 그대로)
 }
+/* [12-24 진우님] 정산 예외 표시·분리 집계 — 보여 주는 응답에만 붙여요 (금액 계산·확정 저장 값·이력은 그대로).
+   예외 수업 = 정산 예외 표시가 있는 수강권의 수업. 확정된 달은 확정 때 남긴 표시(확인필요 키 F:)로 봐서, 나중에 표시를 바꿔도 그 달 구분은 안 바뀌어요.
+   일반 + 예외 = 수업 금액 합(lessons) — 수업 1건은 늘 한쪽에만 들어가요. */
+function payExcOf_(l, live) {
+  if (l.flag) return true;
+  if ((l.review || []).some(function (y) { return String(y.k).indexOf('F:') === 0; })) return true;
+  return l.cat === 'none' && !!live[l.id];   // 급여 미인정 수업은 확인필요 키가 없어서 지금 표시로 (0원이라 금액과 무관)
+}
+function payExcMark_(a) {   // a.logs·확정 내역에 exc 를 붙인 사본 + split
+  const live = {}; a.logs.forEach(function (l) { if (l.flag) live[l.id] = 1; });
+  const mark = function (l) { return payExcOf_(l, live) ? Object.assign({}, l, { exc: true }) : l; };
+  const o = Object.assign({}, a, { logs: a.logs.map(mark), pay: Object.assign({}, a.pay) });
+  if (a.pay.snap) o.pay.snap = Object.assign({}, a.pay.snap, a.pay.snap.lines ? { lines: a.pay.snap.lines.map(mark) } : {});
+  const sp = { gen: { n: 0, amount: 0 }, exc: { n: 0, amount: 0 } };
+  (o.pay.snap && o.pay.snap.lines || o.logs).forEach(function (l) { if (l.cat === 'none') return; const t = l.exc ? sp.exc : sp.gen; t.n++; if (!l.issue) t.amount += Number(l.amount || 0); });
+  o.pay.split = sp; return o;
+}
+/* 강사 본인 응답: 예외 수업은 표시(exc)만 — 메모·단가/비율·회당 기준·적용 규칙·그 수업 금액은 보내지 않아요 (월 합계에는 그대로 들어 있어요).
+   정산 예외 표시 없이 단가/비율만 따로 정한 수강권도 그 값(회당 기준·규칙)은 빼요 */
+function payCoachLine_(l) {
+  const rv = l.review || [], ov = !!l.ov || rv.some(function (y) { return String(y.k).indexOf('O:') === 0; });
+  if (!l.exc && !ov) return l;
+  const o = Object.assign({}, l); ['flag', 'ov', 'unitBase', 'newUnit', 'newAmount', 'review'].forEach(function (k) { delete o[k]; });
+  o.unit = null; o.rule = '';
+  if (l.exc) o.amount = l.cat === 'none' ? 0 : null;
+  else { const r = rv.filter(function (y) { return !/^[FO]:/.test(String(y.k)); }); if (r.length) o.review = r; }
+  return o;
+}
+function payCoachView_(a) {
+  const p = a.pay, o = Object.assign({}, a, { logs: a.logs.map(payCoachLine_) }), need = {};
+  o.logs.forEach(function (l) { (l.review || []).forEach(function (y) { if (!y.seen) need[l.id] = 1; }); });
+  o.pay = Object.assign({}, p, { split: { exc: { n: p.split.exc.n } }, review: Object.assign({}, p.review, { keys: [], lessons: o.logs.filter(function (l) { return l.review; }).length, need: p.review.need ? Object.keys(need).length : 0 }) });
+  delete o.pay.recLog; delete o.pay.refDiff;
+  o.pay.costChanged = o.logs.filter(function (l) { return l.newUnit != null; }).length;
+  const un = { n: p.unpaid.n, amount: 0 }; o.logs.forEach(function (l) { if (l.unpaid && l.cat !== 'none' && !l.issue) un.amount += Number(l.amount || 0); }); o.pay.unpaid = un;
+  if (p.snap) o.pay.snap = Object.assign({}, p.snap, p.snap.lines ? { lines: p.snap.lines.map(payCoachLine_) } : {});
+  return o;
+}
 function payView_(ym, who, rows) {
   const isAdmin = who.role === 'admin', me = staffRow_(who.slot);
   const all = rows || payMonth_(ym);
@@ -226,7 +264,7 @@ function payView_(ym, who, rows) {
   const ready = live.every(function (a) { return a.slot !== '?' && a.ack && a.ack.valid && !a.pay.issues.length; }) && all.every(function (a) { return !a.missing.length; }) && live.length > 0 && ym < cur;
   const td = today_(), asOf = ym < cur ? '' : addDays_(td, -1);   // [12-21] 이번 달은 어제 수업까지 집계 (지난달은 끝까지)
   return { ok: true, ym: ym, asOf: asOf, today: td, trial: payTrial_(ym), officialFrom: PAY_OFFICIAL_FROM_, from: payFrom_(), closed: !!(close && close.closed), close: close ? { at: close.at, by: close.by, trial: !!close.trial, log: isAdmin ? (close.log || []) : [] } : null,
-    ready: isAdmin ? ready : undefined, coaches: list.map(function (a) { const o = Object.assign({}, a, { pay: Object.assign({}, a.pay) }); if (!isAdmin) delete o.pay.recLog; return o; }),
+    ready: isAdmin ? ready : undefined, coaches: list.map(function (a) { const o = payExcMark_(a); return isAdmin ? o : payCoachView_(o); }),
     total: isAdmin ? all.reduce(function (s, a) { return s + (a.pay.snap ? a.pay.snap.total : a.pay.total); }, 0) : undefined, log: isAdmin && lg ? lg.log || [] : [] };
 }
 function payOldCheck_(ym) {
