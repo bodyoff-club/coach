@@ -689,7 +689,7 @@
         if (admin && mode !== 'draft' && o.teacher && o.teacher !== (old.teacher || '')) req.teacher = o.teacher;   // 대표가 쓸 때 실제 진행 강사 지정 (이력은 서버)
         T.busy++;
         teamOp(req, mode === 'draft' ? '임시저장했어요. 회원앱에는 보이지 않아요' : prev && prev._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요')
-          .then(async r => { T.reqId = ''; T.busy--; T.busy++; const ok = await reload(); if (ok && mode !== 'draft' && r && r.id && !m.l.some(x => x._id === r.id)) alert('서버에는 저장됐지만 화면에 아직 보이지 않아요. 잠시 뒤 새로고침해 주세요.'); })
+          .then(async r => { T.reqId = ''; T.busy--; T.busy++; const ok = await reload(); if (ok && mode !== 'draft' && r && r.id && !m.l.some(x => x._id === r.id)) alert('서버에는 저장됐지만 화면에 아직 보이지 않아요. 잠시 뒤 새로고침해 주세요.'); else if (r && r.linkWhy) toast('저장했어요 · 수강권 연결 안 됨: ' + r.linkWhy); })
           .catch(e => { if (e.message === 'DUP_DATE' || e.message === 'DONE') T.reqId = ''; alert(errMsg(e) + (mode === 'draft' ? '' : '\n차감·발행은 되지 않았어요. 다시 눌러 주세요.')); return reload(); }).finally(() => { T.busy--; });
         return;
       }
@@ -2845,16 +2845,15 @@
         '<div class=line>' + bt('이용내역', 'passHistory(' + i + ',' + q(p._id) + ')') + bt('변경 이력', 'passLog(' + i + ',' + q(p._id) + ')') + (admin && st && st.status !== '완료' ? (st.status === '대기' ? bt('환불 완료 기록', 'refundInbox()', 'mini hot') : '') + bt('중단 취소', 'unstopPass(' + q(p._id) + ',' + i + ')') : '') + (admin && !(st && (st.status === '대기' || st.status === '완료')) ? bt('삭제', 'passDel(' + i + ',' + q(p._id) + ')') : '') + '</div>'); }).join('') || '<p>종료된 수강권이 없어요.</p>');
     };
     W.passHistory = (i, id) => {
-      const list = id ? [byId(i, id)].filter(Boolean) : listOf(i).slice().reverse(), miss = planOf(i).miss || {};
-      const MISS = { hold: '홀딩 중', refund: '환불 대기', none: '수강권 없음' };
-      const pend = data[i].l.filter(l => miss[l._id]), unl = data[i].l.filter(l => l.unlinked);
+      const list = id ? [byId(i, id)].filter(Boolean) : listOf(i).slice().reverse();
+      const pend = planOf(i).chk || [], unl = data[i].l.filter(l => l.unlinked);
       panel('수강권 이용내역', list.map(p => {
         const b = p.usage || { ids: [] }, ids = b.ids || [];
         const recs = data[i].l.filter(l => ids.includes(l._id)).sort((x, y) => y.d.localeCompare(x.d));
         const rows = recs.map(l => '<tr><td><time datetime="' + l.d + '">' + md(l.d) + '</time></td><td>' + esc(l.kind) + '</td><td>' + esc(l.status || '진행') + '</td><td><span class=debited>' + (l.kind === '서비스' ? '서비스 1회' : '유료 1회') + '</span></td></tr>').join('');
         return '<section class="box pad historyPeriod"><b>' + esc(pname(p)) + ' · ' + esc(p.state) + '</b><p>' + esc(period(p)) + '</p><p>결제 ' + p.paid + ' · ' + esc(p.method || '수단 미기록') + ' · ' + won(p.cost) + '</p><p>사용 ' + b.used + '회' + ((p.used0 && (p.used0.regular + p.used0.service)) ? ' (이관 전 ' + (p.used0.regular + p.used0.service) + '회 포함)' : '') + ' · 잔여 ' + b.left + '회 (유료 ' + b.leftRegular + ' · 서비스 ' + b.leftService + ')</p>' +
           (rows ? '<table class=historyTable aria-label="수강권 차감내역"><thead><tr><th scope=col>날짜</th><th scope=col>수업 유형</th><th scope=col>상태</th><th scope=col>차감</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>차감된 수업이 없어요.</p>') + '</section>';
-      }).join('') + (pend.length ? box('<b>차감 대기 수업</b>' + pend.map(l => '<p>' + md(l.d) + ' · ' + esc(l.kind) + ' · ' + MISS[miss[l._id]] + '</p>').join('') + '<small>환불 완료·홀딩 해제·수강권 등록 뒤 자동으로 차감돼요.</small>') : '') + (unl.length ? box('<b>미연결 수업 ' + unl.length + '건</b>' + unl.map(l => '<p>' + md(l.d) + ' · ' + esc(l.kind) + ' · 미연결</p>').join('') + '<small>삭제한 수강권에서 차감됐던 수업이에요. 다른 수강권에서 자동으로 차감하지 않아요. 급여는 급여 정산의 수기 조정으로 맞춰 주세요.</small>') : '') || '<p>등록된 수강권이 없어요.</p>');
+      }).join('') + (pend.length ? box('<b>수강권 확인이 필요한 수업</b>' + pend.map(l => '<p>' + md(l.date) + ' · ' + esc(l.kind) + ' · ' + (l.debit ? '차감 대기' : '미차감') + '<br><small>' + esc(l.why) + '</small></p>').join('') + '<small>차감 대기 수업은 이용기간이 맞는 수강권이 생기면 자동으로 차감돼요. 직접 연결은 대표가 PC 수강권 화면에서 해요.</small>') : '') + (unl.length ? box('<b>미연결 수업 ' + unl.length + '건</b>' + unl.map(l => '<p>' + md(l.d) + ' · ' + esc(l.kind) + ' · 미연결</p>').join('') + '<small>삭제한 수강권에서 차감됐던 수업이에요. 다른 수강권에서 자동으로 차감하지 않아요. 급여는 급여 정산의 수기 조정으로 맞춰 주세요.</small>') : '') || '<p>등록된 수강권이 없어요.</p>');
     };
     const origLog = W.passLog;
     W.passLog = (i, id) => { if (!id) return origLog(i); const saved = passes.get(i); passes.set(i, [byId(i, id)].filter(Boolean)); try { origLog(i); } finally { passes.set(i, saved); } };

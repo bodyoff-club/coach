@@ -38,9 +38,10 @@ function reasons(p, u, r) {   // 이 수강권이 이 수업을 받지 못한 �
   const sum = {};
   C.forEach(c => {
     const ps = P.filter(p => p.clientId === c._id), tr = T.filter(r => r.clientId === c._id), pl = X.plan(ps, tr, today), hit = [];
-    tr.filter(r => X.debit(r) || r.passId || r.unlinked).sort((x, y) => x.date < y.date ? -1 : 1).forEach(r => {
+    tr.filter(r => r.kind).sort((x, y) => x.date < y.date ? -1 : 1).forEach(r => {
       const p = r.passId && byP[r.passId]; let k = '';
       if (r.unlinked) k = '삭제된 수강권(미연결 표시)';
+      else if (!X.debit(r)) { if (!r.passId && r.kind === '정규 PT' && r.salary !== '제외' && (!r.status || r.status === '진행' || r.salary === '인정')) k = '미차감 정규 · 급여 기준 없음'; }
       else if (!r.passId && !ps.length) k = '수강권 등록 없음';
       else if (!r.passId) k = pl.assign[r._id] ? '배정 가능한데 저장 안 됨' : '참조 없음(배정 조건 밖)';
       else if (!p) k = '없는 수강권을 가리킴';
