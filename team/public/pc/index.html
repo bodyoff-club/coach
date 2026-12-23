@@ -2930,7 +2930,7 @@ async function pfSave(c) {
     else if (!mig) { d.startMode = 'date'; if (!v.start || !v.end || v.end < v.start || v.end < td) return toast('시작일과 만료일을 확인해 주세요 (만료일은 오늘 이후)'); }
     if (mig) { Object.assign(d, { from: v.from, leftRegular: +v.leftRegular, leftService: +v.leftService || 0 }); if (v.leftRegular === '' || v.leftRegular == null) return toast('남은 유료 횟수를 입력해 주세요'); if (d.leftRegular > d.regular || d.leftService > d.service) return toast('남은 횟수가 최초 횟수보다 많아요'); if (v.from < v.start || v.from > v.end) return toast('이관 기준일은 이용기간 안이어야 해요'); }
     PF.reqId = PF.reqId || newId();
-    if (await passOp({ op: 'tpass', act: 'add', clientId: c._id, data: d, reqId: PF.reqId }, (mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요') + (wait ? ' · 미결제' : ''))) PF = null;
+    if (await passOp({ op: 'tpass', act: 'add', clientId: c._id, data: d, reqId: PF.reqId }, (mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요') + (wait ? ' · 미결제' : ''))) { PF = null; renderAll(); }   // [12-23] 저장 뒤 양식 닫기: passOp 의 renderAll 은 PF 를 비우기 전이라 한 번 더 그려요
     return;
   }
   const id = PF.id, p = PX.passes.find(x => x._id === id); if (!p) { PF = null; return; }
@@ -2993,7 +2993,7 @@ async function pfSave(c) {
   else if (PF.kind === 'stop') { const amount = Math.max(0, Math.round(+v.amount || 0)); if (!v.date || v.date > td || !String(v.reason || '').trim()) return toast('중단일과 사유를 확인해 주세요'); if (amount > (+p.cost || 0)) return toast('환불 요청액이 결제금액보다 많아요'); req = { act: 'stop', date: v.date, reason: v.reason.trim(), amount }; msg = amount > 0 ? '수강권을 중단하고 대표에게 환불 요청을 남겼어요' : '수강권을 중단했어요'; }
   else if (PF.kind === 'refund') { const amount = Math.round(+v.amount); if (!(amount >= 0) || amount > (+p.cost || 0)) return toast('환불액을 확인해 주세요'); if (!PX.methods.includes(v.method)) return toast('환불 수단을 골라 주세요'); if (!v.refundedOn || v.refundedOn > td || v.refundedOn < p.paid) return toast('환불일을 확인해 주세요'); req = { act: 'refund', actual: amount, refundedOn: v.refundedOn, method: v.method }; msg = '환불 완료를 기록했어요'; }
   if (!req) return;
-  if (await passOp(Object.assign({ op: 'tpass', clientId: c._id, id }, req), msg)) { PF = null; if (SALES && salesKey) { try { await salesLoad(salesKey); } catch (e) { /* 다음에 */ } } }
+  if (await passOp(Object.assign({ op: 'tpass', clientId: c._id, id }, req), msg)) { PF = null; renderAll(); if (SALES && salesKey) { try { await salesLoad(salesKey); } catch (e) { /* 다음에 */ } renderAll(); } }
 }
 function passAction(a, t, c) {
   const id = t.dataset.id, td = todayISO(), p = id ? PX.passes.find(x => x._id === id) : null;
