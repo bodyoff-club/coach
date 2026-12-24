@@ -112,21 +112,34 @@ function teamAll_(who, chg) {
     staff: staff, methods: PASS_METHODS_, palette: TEAM_PICK_, stages: LEAD_STAGES_, siteUrl: String(CUSTOMER_SITE || ''), today: today_() };
   if (want('leads', 'clients')) r.leads = crow_('leads').filter(function (l) { return !l.deleted && (isAdmin || (l.clientId ? !!mineIds[l.clientId] : l.owner === who.slot)); });   // [12-22] 삭제한 상담 회원은 안 보내요. 전환된 상담 기록은 지금 그 회원을 맡은 강사가 봐요
   if (want('notices')) r.notices = isAdmin ? crow_('notices').slice(-200) : [];
-  if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
+  if (want('passes', 'training', 'clients')) { const tp = teamPasses_(function (cid) { return isAdmin || !!mineIds[cid]; }, !isAdmin); r.passes = tp.passes; r.passPlan = tp.plan; }   // 강사는 본인 담당 회원 수강권만 (결제금액·결제일 포함). 잔여는 서버에서 계산
   if (want('training', 'lessonpub', 'lessonacks', 'clients')) r.lessonState = lessonStates_(function (cid) { return isAdmin || !!mineIds[cid]; });
   if (want('lessondrafts', 'clients')) r.lessonDrafts = crow_('lessondrafts').filter(function (d) { return isAdmin || !!mineIds[d.clientId]; });   // 임시저장 수업일지: 담당 강사·대표만
   if (want('bookings', 'agenda', 'clients', 'staff')) r.sched = schedView_(who);   // 스케줄: 전체 시간표가 있어서 강사도 다른 강사 예약(시간·회원 이름)을 받아요
   return r;
 }
 /* 강사앱 수강권: 수강권마다 사용·잔여·상태·실제 시작/종료일(usage), 회원마다 다음 수업 차감 수강권·만료 안내(plan) */
-function teamPasses_(visible) {
+function teamPasses_(visible, coachView) {
   const plan = {}, out = [];
   passesNow_().filter(function (p) { return visible(p.clientId); }).forEach(function (p) {
     const pl = planOf_(p.clientId);
-    if (!plan[p.clientId]) plan[p.clientId] = { next: pl.next, alert: pl.alert, miss: pl.miss };
-    out.push(Object.assign({}, p, { usage: pl.by[p._id] }));
+    if (!plan[p.clientId]) plan[p.clientId] = Object.assign({ next: pl.next, alert: pl.alert, miss: pl.miss }, passLinks_(p.clientId));
+    out.push(Object.assign({}, coachView ? passCoachView_(p) : p, { usage: pl.by[p._id] }));
   });
   return { passes: out, plan: plan };
+}
+/* [12-24 진우님] 강사에게 보내는 수강권: '정산 예외' 표시(payFlag.on)만 보내고 메모·단가/비율(payOv)·그 변경 이력과 사유는 빼요 (저장된 값은 그대로, 응답 사본만).
+   한 번의 수정(grp)에서 나온 이력은 사유가 같아서, 정산 설정이 함께 바뀐 묶음은 사유를 모두 비워요 */
+function passCoachView_(p) {
+  const on = !!(p.payFlag && p.payFlag.on), log = Array.isArray(p.log) ? p.log : [];
+  const key = function (l) { return String(l.grp || l.at || ''); }, hide = {};
+  log.forEach(function (l) { if (l && (l.payFlag || l.payOv || (on && l.act === 'pay'))) hide[key(l)] = 1; });
+  const o = Object.assign({}, p); delete o.payFlag; delete o.payOv; if (on) o.payFlag = { on: true };
+  if (Array.isArray(p.log)) o.log = log.map(function (l) {
+    if (!l || !hide[key(l)]) return l;
+    const x = Object.assign({}, l); delete x.payFlag; delete x.payOv; delete x.reason; return x;
+  });
+  return o;
 }
 /* 코치 화면 데이터(all) 중 바뀐 탭만 (loadAll_ 과 같은 규칙으로 거르기) */
 function loadSome_(who, chg) {
@@ -641,6 +654,7 @@ function passPlan_(passes, logs, today) {
   logs.slice().sort(lessonOrder_).forEach(function (r) {
     if (!lessonDebit_(r) || r.unlinked) { const c = pick(r.date, 'r', true);   // unlinked = 지운 수강권에서 차감됐던 수업 (다른 수강권에서 자동으로 다시 차감하지 않아요)
       after[r._id] = c ? left(c, 'r') + left(c, 's') : null; return; }
+    if (linkOnly_(r) && byId[r.passId]) { const q = byId[r.passId]; after[r._id] = left(q, 'r') + left(q, 's'); return; }   // [12-24] 차감 없이 연결(이관 전 사용에 이미 들어 있는 수업): 잔여를 다시 줄이지 않아요
     const t = r.kind === '서비스' ? 's' : 'r';
     var p = r.passId && byId[r.passId] ? byId[r.passId] : null;
     if (p && passMode_(p) === 'after' && (!S[p._id].aStart || r.date < S[p._id].aStart)) S[p._id].aStart = r.date;
@@ -669,6 +683,88 @@ function passPlan_(passes, logs, today) {
     else if (b.left >= 1 && b.left <= 3) alert = { kind: 'left', passId: cur._id, days: dd, left: b.left };
   }
   return { by: by, assign: assign, miss: miss, after: after, next: next, alert: alert };
+}
+/* [12-24 진우님] 수강권 연결 누락: 까닭 보여 주기 + 대표가 직접 연결 (수강권·지난 차감·이력은 고치지 않고 그 수업에만 표시)
+   training.linkFix { mode:'debit'|'nodebit', at, by, reason }  대표가 직접 연결한 수업. nodebit = 차감 없이 정산 기준만 연결
+   training.linkLog [{ at, by, act:'miss'|'auto'|'link'|'unlink', passId, mode, why }]  저장할 때 연결되지 않은 까닭·연결 이력 (최근 20) */
+function linkOnly_(r) { return !!(r && r.linkFix && r.linkFix.mode === 'nodebit' && r.passId); }
+function linkLogAdd_(r, e) { return (Array.isArray(r.linkLog) ? r.linkLog : []).concat([Object.assign({ at: new Date().toISOString() }, e)]).slice(-20); }
+function passMissWhy_(p, u, r) {   // 이 수강권이 이 차감 수업을 받지 못한 까닭
+  const d = String(r.date), svc = r.kind === '서비스', out = [];
+  if (passMode_(p) === 'after') {
+    if (d < String(p.reg || p.paid || p.start || '')) out.push('등록일(' + (p.reg || p.paid) + ') 전 수업');
+    else if (!u.aStart) out.push('앞 수강권 소진 대기 중');
+    else if (d < u.aStart) out.push('이용 시작일(' + u.aStart + ') 전 수업');
+  } else if (d < p.start) out.push('이용 시작일(' + p.start + ') 전 수업');
+  else if (p.from && d < p.from) out.push((p.type === 'migrate' ? '이관 기준일(' : '차감 시작일(') + p.from + ') 전 수업');
+  if (u.aEnd && d > u.aEnd) out.push('만료일(' + u.aEnd + ') 뒤 수업');
+  if (p.stop && d > p.stop.date) out.push(p.stop.status === '대기' ? '환불 대기 중' : '중단일(' + p.stop.date + ') 뒤 수업');
+  if (p.hold && p.hold[0] <= d && d <= p.hold[1]) out.push('홀딩 중');
+  if ((svc ? u.leftService : u.leftRegular) <= 0) out.push(svc ? (Number(p.service) ? '서비스 잔여 없음' : '서비스 횟수 없음') : '유료 잔여 없음');
+  return out.join(', ') || '저장할 때 배정되지 않음';
+}
+/* 연결된 수강권이 없는 수업이면 까닭, 문제가 없으면 '' */
+function lessonLinkWhy_(r, PS, pl) {
+  if (!r || !r.kind || r.unlinked || r.passId) return '';
+  if (lessonDebit_(r)) {
+    if (pl.assign[r._id]) return '';
+    const live = PS.filter(function (p) { return !(p.stop && p.stop.status === '완료'); });
+    return live.length ? live.map(function (p) { return pPassName_(p) + ': ' + passMissWhy_(p, pl.by[p._id] || {}, r); }).join(' / ') : '등록된 수강권 없음';
+  }
+  return typeof payNeedsPass_ === 'function' && payNeedsPass_(r) ? "'미차감' 수업이라 수강권에 연결하지 않아요. 급여는 '인정'이라 계산 기준이 필요해요" : '';
+}
+function passLinks_(cid) {   // 화면용: 확인할 수업(chk) · 대표가 직접 연결한 수업(links)
+  const PS = passesNow_().filter(function (p) { return p.clientId === cid; }), pl = planOf_(cid), chk = [], links = [];
+  (PLANS_.rc[cid] || []).forEach(function (r) {
+    if (r.linkFix && r.passId) { links.push({ id: r._id, date: r.date, kind: r.kind, passId: r.passId, mode: r.linkFix.mode, at: r.linkFix.at, by: r.linkFix.by, reason: r.linkFix.reason }); return; }
+    var why = lessonLinkWhy_(r, PS, pl); if (!why) return;
+    const b = typeof schedBookOf_ === 'function' ? schedBookOf_(r) : null;
+    if (b && (b.type === '서비스') !== (r.kind === '서비스') && (b.type === '서비스' || r.kind === '서비스')) why += " · 예약은 '" + b.type + "'인데 일지는 '" + r.kind + "'예요";
+    chk.push({ id: r._id, date: r.date, kind: r.kind, status: r.status || '진행', debit: lessonDebit_(r), why: why });
+  });
+  const o = function (a, b) { return String(b.date).localeCompare(String(a.date)); };
+  return { chk: chk.sort(o), links: links.sort(o) };
+}
+/* 대표: 연결 안 된 수업 1건을 수강권에 직접 연결. 이미 연결·차감된 수업은 건드리지 않아요(ALREADY_LINKED). 급여 확정·지급·마감 달은 막아요(PAY_LOCKED).
+   먼저 잔여·급여가 어떻게 바뀌는지 돌려주고(NEED_CONFIRM, key), 같은 key 로 다시 보내야 저장해요. */
+function passLink_(req, who, cl, p) {
+  adminOnly_(who);
+  const cid = cl._id, reason = String(req.reason || '').trim().slice(0, 200), un = req.act === 'unlink';
+  const r = trainingNow_().filter(function (x) { return x.clientId === cid && x._id === String(req.lessonId || ''); })[0];
+  if (!r || !r.kind) throw new Error('NO_LESSON');
+  if (reason.length < 2) throw new Error('NEED_REASON');
+  const ym = String(r.date).slice(0, 7), mk = {}; mk[ym] = 1;
+  if (payLockedMonths_(mk).length) return { ok: false, error: 'PAY_LOCKED', months: [ym] };
+  const now = new Date().toISOString();
+  if (un) {
+    if (!r.linkFix || r.passId !== p._id) throw new Error('NOT_MANUAL');   // 직접 연결한 것만 되돌려요 (자동 차감은 그대로)
+    applyOps_('training', [{ op: 'patch', id: r._id, data: { passId: null, basis: null, linkFix: null, linkLog: linkLogAdd_(r, { by: who.slot, act: 'unlink', passId: p._id, mode: r.linkFix.mode, why: reason }) } }]);
+    PLANS_ = null; passSettle_(cid); bumpCols_(['passes', 'training']);
+    return { ok: true, id: r._id };
+  }
+  if (r.passId || r.unlinked) throw new Error('ALREADY_LINKED');
+  const debit = lessonDebit_(r), mode = req.mode === 'debit' ? 'debit' : req.mode === 'nodebit' ? 'nodebit' : '';
+  if (!mode || (mode === 'debit' && !debit)) throw new Error('BAD_REQ');   // '미차감' 수업을 차감하려면 수업일지에서 차감으로 고쳐요
+  const plan0 = planOf_(cid), U = plan0.by[p._id], from = r.kind === '서비스' ? 'service' : 'regular';
+  if (mode === 'debit') {
+    if ((from === 'service' ? U.leftService : U.leftRegular) <= 0) throw new Error('NO_LEFT');
+    if (p.stop && r.date > p.stop.date) throw new Error('STOPPED');
+    if (passMode_(p) === 'after' && (!U.aStart || r.date < U.aStart)) throw new Error('NOT_STARTED');   // 자동 시작일이 당겨지지 않게
+  } else if (debit && !(p.type === 'migrate' && p.from && r.date < p.from)) throw new Error('NOT_BEFORE_MIG');   // 차감 수업을 차감 없이 연결 = 이관 기준일 전 수업(이관 전 사용에 포함)만
+  if (mode === 'nodebit' && debit) {   // 이관 전 사용 횟수보다 많이 묶을 수 없어요
+    const n = trainingNow_().filter(function (x) { return x.passId === p._id && linkOnly_(x) && lessonDebit_(x) && (x.kind === '서비스') === (r.kind === '서비스'); }).length;
+    if (n >= Number((p.used0 || {})[from] || 0)) throw new Error('NO_MIG_USED');
+  }
+  const basis = Object.assign(passBasis_(p, from, r), { linked: mode });
+  const data = { passId: p._id, basis: basis, linkFix: { mode: mode, at: now, by: who.slot, reason: reason } };
+  const sim = passPlan_(passesNow_().filter(function (x) { return x.clientId === cid; }), trainingNow_().filter(function (x) { return x.clientId === cid; }).map(function (x) { return x._id === r._id ? Object.assign({}, x, data) : x; }), today_());
+  const eff = { left: [U.left, sim.by[p._id].left], pay: typeof payLinkPreview_ === 'function' ? payLinkPreview_(r, p, basis) : null };
+  const key = hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([r._id, p._id, mode, eff]), Utilities.Charset.UTF_8)).slice(0, 16);
+  if (String(req.confirm || '') !== key) return Object.assign({ ok: false, error: 'NEED_CONFIRM', key: key }, eff);
+  data.linkLog = linkLogAdd_(r, { by: who.slot, act: 'link', passId: p._id, mode: mode, why: reason });
+  applyOps_('training', [{ op: 'patch', id: r._id, data: data }]);
+  PLANS_ = null; bumpCols_(['passes', 'training']);
+  return Object.assign({ ok: true, id: r._id }, eff);
 }
 var PLANS_ = null;
 function trainingNow_() { return (typeof PEND_ !== 'undefined' && PEND_.training) || crow_('training'); }
@@ -716,14 +812,14 @@ function passBasis_(p, from, r) {
 }
 function passSettle_(cid, clearFrom, clearPass) {
   const R = trainingNow_().filter(function (r) { return r.clientId === cid; }), ops = [];
-  if (clearFrom) R.forEach(function (r) { if (r.passId && r.date >= clearFrom && (!clearPass || r.passId === clearPass || clearPass === '*')) ops.push({ op: 'patch', id: r._id, data: { passId: null, basis: null } }); });
+  if (clearFrom) R.forEach(function (r) { if (r.passId && !linkOnly_(r) && r.date >= clearFrom && (!clearPass || r.passId === clearPass || clearPass === '*')) ops.push({ op: 'patch', id: r._id, data: { passId: null, basis: null, linkFix: null } }); });
   if (ops.length) { applyOps_('training', ops); PLANS_ = null; }
   const plan = planOf_(cid), P = {}; passesNow_().forEach(function (p) { if (p.clientId === cid) P[p._id] = p; });
   const ops2 = [];
   trainingNow_().filter(function (r) { return r.clientId === cid; }).forEach(function (r) {
     const a = plan.assign[r._id];
-    if (a && !r.passId && P[a.passId]) ops2.push({ op: 'patch', id: r._id, data: { passId: a.passId, basis: passBasis_(P[a.passId], a.from, r) } });
-    else if (!a && r.passId) ops2.push({ op: 'patch', id: r._id, data: { passId: null, basis: null } });   // 차감되지 않는 수업으로 바뀐 경우
+    if (a && !r.passId && P[a.passId]) ops2.push({ op: 'patch', id: r._id, data: Object.assign({ passId: a.passId, basis: passBasis_(P[a.passId], a.from, r) }, r.linkLog ? { linkLog: linkLogAdd_(r, { by: 'auto', act: 'auto', passId: a.passId }) } : {}) });
+    else if (!a && r.passId && !(linkOnly_(r) && P[r.passId])) ops2.push({ op: 'patch', id: r._id, data: { passId: null, basis: null, linkFix: null } });   // 차감되지 않는 수업으로 바뀐 경우
   });
   if (ops2.length) { applyOps_('training', ops2); PLANS_ = null; }
   return ops.length + ops2.length;
@@ -781,6 +877,7 @@ function passOp_(req, who) {
   }
   const p = mine.filter(function (x) { return x._id === String(req.id || ''); })[0];
   if (!p) throw new Error('NOT_FOUND');
+  if (req.act === 'link' || req.act === 'unlink') return passLink_(req, who, cl, p);   // [12-24] 연결 안 된 수업 직접 연결·되돌리기 (대표만)
   if (req.act === 'del') return passDel_(req, who, cl, p);   // [12-18] 잘못 입력한 수강권 삭제 (대표만)
   const U = planOf_(cid).by[p._id] || {}, isAfter = passMode_(p) === 'after';
   var data, settle = null;
@@ -899,7 +996,7 @@ function passDel_(req, who, cl, p) {
   const copy = JSON.parse(JSON.stringify(p)); delete copy._id;
   const now = new Date().toISOString(), mark = { from: p._id, at: now, by: who.slot };
   applyOps_('passes', [{ op: 'del', id: p._id }]);
-  if (linked.length) applyOps_('training', linked.map(function (r) { return { op: 'patch', id: r._id, data: pol.lessons === 'reassign' ? { passId: null, basis: null } : { passId: null, basis: null, unlinked: mark } }; }));
+  if (linked.length) applyOps_('training', linked.map(function (r) { return { op: 'patch', id: r._id, data: pol.lessons === 'reassign' ? { passId: null, basis: null, linkFix: null } : { passId: null, basis: null, linkFix: null, unlinked: mark } }; }));
   PLANS_ = null;
   var moved;
   if (pol.lessons === 'reassign') {
@@ -967,14 +1064,14 @@ function passSim_(cid, p, data, range) {
   const np = Object.assign({}, p, data); Object.keys(data).forEach(function (k) { if (data[k] === null) delete np[k]; });
   const tr = trainingNow_().filter(function (r) { return r.clientId === cid; });
   const out = {};
-  if (range) tr.forEach(function (r) { if (r.passId === p._id && (r.date < range.from || r.date > range.end)) out[r._id] = 1; });
+  if (range) tr.forEach(function (r) { if (r.passId === p._id && !r.linkFix && (r.date < range.from || r.date > range.end)) out[r._id] = 1; });
   const sim = tr.map(function (r) { return out[r._id] ? Object.assign({}, r, { passId: null, basis: null }) : r; });
   const mine = passesNow_().filter(function (x) { return x.clientId === cid; });
   const P2 = mine.map(function (x) { return x._id === p._id ? np : x; });
   const plan0 = planOf_(cid), plan1 = passPlan_(P2, sim, today);
   const ch = [];
   tr.forEach(function (r) {
-    if (!lessonDebit_(r) || r.unlinked) return;
+    if (!lessonDebit_(r) || r.unlinked || linkOnly_(r)) return;
     const a0 = r.passId || (plan0.assign[r._id] && plan0.assign[r._id].passId) || '', a1 = (plan1.assign[r._id] && plan1.assign[r._id].passId) || '';
     if (a0 !== a1) ch.push({ id: r._id, date: r.date, kind: r.kind || '', status: r.status || '진행', from: a0, to: a1, wait: a1 ? '' : (plan1.miss[r._id] || 'none') });
   });
@@ -1049,6 +1146,8 @@ function passEdit_(req, who, cl, p, U) {
     const o0 = { regular: Number(u0.regular) || 0, service: Number(u0.service) || 0 };
     const lr = req.migLeftRegular === undefined ? r - o0.regular : intIn_(req.migLeftRegular, 0, r), ls = req.migLeftService === undefined ? sv - o0.service : intIn_(req.migLeftService, 0, sv);
     const nu = { regular: r - lr, service: sv - ls };
+    const ro = trainingNow_().filter(function (x) { return x.passId === p._id && linkOnly_(x) && lessonDebit_(x); }), roS = ro.filter(function (x) { return x.kind === '서비스'; }).length;
+    if (nu.regular < ro.length - roS || nu.service < roS) return { ok: false, error: 'BELOW_USED', used: { regular: ro.length - roS, service: roS } };
     if (nu.regular < 0 || nu.service < 0) throw new Error('BAD_PASS_VALUE');
     if (nu.regular !== o0.regular || nu.service !== o0.service) {
       if (p.stop) throw new Error('STOPPED');
@@ -1354,7 +1453,7 @@ function lessonAnswer_(req, who) {   // 담당 강사·대표가 문의에 답�
    수정할 때는 같은 수업 ID 를 유지해요(날짜를 바꿔도). 같은 회원·같은 날짜에 다른 일지가 있으면 DUP_DATE.
    수면·식단은 컨디션(checkins)에서 받아요. 예전 수업일지의 수면·식단 값은 그대로 보존해요. */
 const LESSON_KINDS_ = ['정규 PT', '서비스', '체험 PT'], LESSON_STATUS_ = ['진행', '당일 취소·노쇼'], LESSON_USE_ = ['차감', '미차감'], LESSON_PAY_ = ['인정', '제외'];
-const LESSON_KEEP_ = ['sleepH', 'sleepQ', 'diet', 'dietMemo', 'hours', 'sleep', 'food', 'unlinked'];   // unlinked: 수강권 삭제로 연결이 풀린 표시 (일지를 고쳐도 유지)   // 예전 수면·식단 값 (수업일지에서 입력하지 않지만 지우지 않아요)
+const LESSON_KEEP_ = ['sleepH', 'sleepQ', 'diet', 'dietMemo', 'hours', 'sleep', 'food', 'unlinked', 'linkLog'];   // unlinked: 수강권 삭제로 연결이 풀린 표시 (일지를 고쳐도 유지)   // 예전 수면·식단 값 (수업일지에서 입력하지 않지만 지우지 않아요)
 function lessonOwned_(cid, who) {
   const c = crow_('clients').filter(function (x) { return x._id === cid; })[0];
   if (!c) throw new Error('NOT_FOUND');
@@ -1423,6 +1522,7 @@ function lessonComplete_(req, who) {
   }
   const mkey = function (r) { return [r.date, r.kind, r.status, r.use].join('|'); };
   if (old && old.passId && mkey(old) === mkey(doc)) { doc.passId = old.passId; if (old.basis) doc.basis = old.basis; }   // 차감에 관계없는 수정은 배정·정산 기준 그대로
+  if (old && old.passId && old.linkFix && [old.date, old.kind, old.use].join('|') === [doc.date, doc.kind, doc.use].join('|')) { doc.passId = old.passId; doc.linkFix = old.linkFix; if (old.basis) doc.basis = Object.assign({}, old.basis, { status: doc.status, salary: doc.salary }); }   // [12-24] 대표가 직접 연결한 수업은 날짜·유형·차감을 바꾸지 않는 한 그대로
   crow_('passes');
   /* [12-20 진우님] 지난 날짜로 소급 작성하거나 날짜·유형·차감 여부를 고치면, 그 날짜 이후 차감 수업의 수강권 배정을 처음 순서대로 다시 계산해요.
      (앞 수강권이 넘치지 않고, 넘친 수업은 다음·자동 시작 수강권으로 넘어가 시작·만료일도 따라와요)
@@ -1430,7 +1530,7 @@ function lessonComplete_(req, who) {
   const others = trainingNow_().filter(function (r) { return r.clientId === cid && r._id !== id; });
   const touched = old ? mkey(old) !== mkey(doc) && (lessonDebit_(old) || lessonDebit_(doc)) : lessonDebit_(doc);
   const reFrom = touched ? (old && old.date < doc.date ? old.date : doc.date) : '';
-  const redo = reFrom ? others.filter(function (r) { return r.passId && r.date >= reFrom && lessonDebit_(r) && !r.unlinked; }) : [];
+  const redo = reFrom ? others.filter(function (r) { return r.passId && !r.linkFix && r.date >= reFrom && lessonDebit_(r) && !r.unlinked; }) : [];
   const needSelf = lessonDebit_(doc) && !doc.passId && !doc.unlinked, moves = [];
   if (needSelf || redo.length) {
     const redoIds = {}; redo.forEach(function (r) { redoIds[r._id] = 1; });
@@ -1449,6 +1549,10 @@ function lessonComplete_(req, who) {
     const months = {}; moves.forEach(function (x) { months[String(x.r.date).slice(0, 7)] = 1; });
     if (payLockedMonths_(months).length) throw new Error('LESSON_PAY_LOCKED');
   }
+  // [12-24] 저장할 때 활성 수강권 검증: 연결되지 않으면 까닭을 일지에 남기고(같은 까닭은 한 번만) 화면에도 알려요. 저장은 막지 않아요
+  const PSw = passesNow_().filter(function (p) { return p.clientId === cid; }), me = Object.assign({}, doc, { _id: id });
+  const linkWhy = doc.passId ? '' : lessonLinkWhy_(me, PSw, passPlan_(PSw, others.concat([me]), today_())), lastL = (doc.linkLog || []).slice(-1)[0];
+  if (linkWhy && !(lastL && lastL.act === 'miss' && lastL.why === linkWhy)) doc.linkLog = linkLogAdd_(doc, { by: who.slot, act: 'miss', why: linkWhy });
   applyOps_('training', [{ op: 'put', id: id, data: doc }]);
   if (moves.length) { applyOps_('training', moves.map(function (x) { return { op: 'patch', id: x.r._id, data: x.to ? { passId: x.to, basis: passBasis_(passesNow_().filter(function (p) { return p._id === x.to; })[0], x.a.from, x.r) } : { passId: null, basis: null } }; })); PLANS_ = null; }
   if (typeof mirrorTraining_ === 'function') mirrorTraining_([{ op: 'put', id: id }]);   // 코치 화면 batch 저장과 같이 트레이닝 시트 보기용 칸도 맞춰요
@@ -1461,7 +1565,7 @@ function lessonComplete_(req, who) {
   PLANS_ = null; passSettle_(cid);   // 이 수업(과 차감 대기였던 수업)에 수강권 배정·정산 기준 저장
   const pl2 = planOf_(cid), as = pl2.assign[id];
   bumpCols_(['training', 'lessonpub', 'lessondrafts']);
-  return { ok: true, id: id, published: true, edited: !!old, moved: moves.map(function (x) { return { id: x.r._id, date: x.r.date, from: x.r.passId, to: x.to }; }), debit: lessonDebit_(doc) ? (as ? { passId: as.passId, from: as.from, leftAfter: pl2.after[id] } : { passId: '', miss: pl2.miss[id] || 'none' }) : null };
+  return { ok: true, id: id, published: true, edited: !!old, moved: moves.map(function (x) { return { id: x.r._id, date: x.r.date, from: x.r.passId, to: x.to }; }), debit: lessonDebit_(doc) ? (as ? { passId: as.passId, from: as.from, leftAfter: pl2.after[id] } : { passId: '', miss: pl2.miss[id] || 'none' }) : null, linkWhy: as ? '' : linkWhy };
 }
 /* 회원앱 수강권 조회 (본인 것만). 결제금액·결제수단·환불금액·급여는 보내지 않아요. left = 지금 실제 잔여, usage[].leftAfter = 그 수업 직후 잔여 */
 function memberPasses_(c, today) {

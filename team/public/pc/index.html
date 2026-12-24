@@ -63,7 +63,7 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--accent-soft)
 @media (min-width: 1180px) { .appsplit.on { grid-template-columns: minmax(0, 1fr) 460px; } .appsplit > .appdet { order: 0; position: sticky; top: calc(var(--hdrH, 96px) + 8px); max-height: calc(100vh - var(--hdrH, 96px) - 16px); overflow: auto; } }
 .chip { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
 .chip.danger { background: var(--danger-soft); color: var(--danger); } .chip.warn { background: var(--warn-soft); color: var(--warn); }
-.chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.review { background: #efe9fb; color: #5b3fa8; } .tchip { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 9px; font-size: 10.5px; font-weight: 700; opacity: .6; vertical-align: 1px; } .chip.none { background: var(--none-soft); color: var(--muted); font-weight: 500; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.review { background: #efe9fb; color: #5b3fa8; } .chip.exc { background: #fff; color: #5f5b52; box-shadow: inset 0 0 0 1px #d3cfc4; font-weight: 500; white-space: nowrap; } .tchip { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 9px; font-size: 10.5px; font-weight: 700; opacity: .6; vertical-align: 1px; } .chip.none { background: var(--none-soft); color: var(--muted); font-weight: 500; }
 .sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .sum div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; } .sum b { display: block; font-size: 24px; line-height: 1.2; }
 .alert { background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-weight: 500; }
@@ -799,6 +799,7 @@ main.ds { container: dsmain / inline-size; }
 .sc .slg.ok { width: 15px; height: 15px; border-radius: 50%; background: #2f9d6a; color: #fff; } .sc .slg.ok svg { width: 10px; height: 10px; }
 .sc .slg.miss { width: 8px; height: 8px; border-radius: 50%; background: #ff9a1f; box-shadow: 0 0 0 2px rgba(255, 154, 31, .22); }
 .sc.cc.snext:not(.t-cx):not(.t-meet) { background: #fdf1c4; }   /* [12-22] 다음 수업 = 모바일과 같은 연노랑 (왼쪽 선은 강사 색 그대로) */
+.sc .r2 .chip.exc { flex: none; margin-left: auto; font-size: 10.5px; line-height: 1; padding: 3px 6px; border-radius: 6px; }
 .sc .snx { flex: none; margin-left: auto; font-style: normal; background: #28282c; color: #ffe37c; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; white-space: nowrap; }
 .sc.on { box-shadow: 0 0 0 2px #f2c94c; }   /* [12-22] 미작성 = 작은 주황 점만(테두리 없음), 선택(편집 중) = 노란 테두리 */
 .sc.tiny { padding-top: 2px; padding-bottom: 2px; display: flex; align-items: center; gap: 6px; }
@@ -2375,7 +2376,7 @@ async function loadDetail(cid) {
 const PX = { passes: [], plan: {}, notices: [], methods: ['현금', '카드', '계좌이체'], staff: [], leads: [] };
 let PF = null, passSel = null, SALES = null, salesKey = '', payOpenOk = false, salesM = '', passBusy = false, passHubTab = 'all';
 const PASS_LIVE = ['이용 중', '홀딩 중'];
-const PASS_ERR = { NEED_REASON: '사유를 2글자 이상 적어 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '중단·환불된 수강권은 이용기간·횟수를 바꿀 수 없어요. 먼저 "중단 취소" 해 주세요.', NOT_STARTED: '아직 시작 전인 자동 시작 수강권이에요. 첫 차감 수업 뒤에 바꿀 수 있어요.', HOLD_RANGE: '홀딩 기간이 새 이용기간 안에 들어가야 해요. 홀딩을 먼저 해제해 주세요.', BAD_FROM: '이관 기준일이 새 이용기간 안에 있어야 해요.', HOLD_HAS_LESSON: '홀딩 기간에 이미 차감된 수업이 있어요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요. 매출·환불 기록이 남아야 해요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 "중단 취소" 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 이 화면에서 삭제할 수 없어요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '수강권을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', NOT_WAIT: '이미 결제 완료된 수강권이에요.', BAD_REG_DATE: '기준일을 확인해 주세요. (오늘까지, 1년 안)', ALREADY_WAIT: '이미 미결제 상태예요.', BAD_PAY_DATE: '결제일을 확인해 주세요. (오늘까지)', UNPAID_REFUND: '미결제 수강권은 받은 돈이 없어 환불 요청 없이 중단만 할 수 있어요. 환불 요청액을 0으로 해 주세요.', BELOW_USED: '이미 차감된 횟수보다 적게 줄일 수 없어요.', BAD_PAY: '수강권 단가/비율을 확인해 주세요. (비율 0~100%, 소수 한 자리까지)', BAD_REQ: '입력값을 확인해 주세요.' };
+const PASS_ERR = { ALREADY_LINKED: '이미 수강권에 연결된 수업이에요.', NO_LESSON: '수업일지를 찾지 못했어요. 화면을 새로 불러와 주세요.', NO_LEFT: '이 수강권에 남은 횟수가 없어요.', NOT_BEFORE_MIG: '차감 수업은 이관 기준일 전 수업만 차감 없이 연결할 수 있어요.', NO_MIG_USED: '이관할 때 적은 사용 횟수보다 많은 수업을 연결할 수 없어요.', NOT_MANUAL: '직접 연결한 수업만 취소할 수 있어요.', NEED_REASON: '사유를 2글자 이상 적어 주세요.', NO_CHANGE: '바뀐 내용이 없어요.', STOPPED: '중단·환불된 수강권은 이용기간·횟수를 바꿀 수 없어요. 먼저 "중단 취소" 해 주세요.', NOT_STARTED: '아직 시작 전인 자동 시작 수강권이에요. 첫 차감 수업 뒤에 바꿀 수 있어요.', HOLD_RANGE: '홀딩 기간이 새 이용기간 안에 들어가야 해요. 홀딩을 먼저 해제해 주세요.', BAD_FROM: '이관 기준일이 새 이용기간 안에 있어야 해요.', HOLD_HAS_LESSON: '홀딩 기간에 이미 차감된 수업이 있어요.', REFUNDED: '환불 완료된 수강권은 삭제할 수 없어요. 매출·환불 기록이 남아야 해요.', REFUND_WAIT: '환불 요청 중인 수강권이에요. 먼저 "중단 취소" 후 삭제해 주세요.', OLD_LESSONS: '오래된 수업이 연결된 수강권이라 이 화면에서 삭제할 수 없어요.', ALREADY: '이미 중단된 수강권이에요.', NOT_FOUND: '수강권을 찾지 못했어요. 화면을 새로 불러와 주세요.', BAD_PASS_VALUE: '횟수와 금액을 확인해 주세요.', BAD_PASS_DATE: '결제일·시작일·만료일·기준일을 확인해 주세요. (만료일은 오늘 이후, 결제일·시작일·기준일은 오늘까지)', BAD_METHOD: '결제수단(현금·카드·계좌이체)과 금액을 확인해 주세요.', PAY_SUM: '결제수단별 금액의 합계가 결제금액과 같아야 해요.', ON_HOLD: '홀딩을 먼저 해제해 주세요.', ON_HOLD_LESSON: '홀딩 기간이에요. 홀딩을 해제한 뒤 차감 수업을 기록해 주세요.', NOT_WAIT: '이미 결제 완료된 수강권이에요.', BAD_REG_DATE: '기준일을 확인해 주세요. (오늘까지, 1년 안)', ALREADY_WAIT: '이미 미결제 상태예요.', BAD_PAY_DATE: '결제일을 확인해 주세요. (오늘까지)', UNPAID_REFUND: '미결제 수강권은 받은 돈이 없어 환불 요청 없이 중단만 할 수 있어요. 환불 요청액을 0으로 해 주세요.', BELOW_USED: '이미 차감된 횟수보다 적게 줄일 수 없어요.', BAD_PAY: '수강권 단가/비율을 확인해 주세요. (비율 0~100%, 소수 한 자리까지)', BAD_REQ: '입력값을 확인해 주세요.' };
 const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
 // [12-20] 결제금액 입력칸: 화면엔 1,000,000 처럼 콤마, 저장·서버 전송은 숫자만 (PF.v·PF.pays 에는 콤마 없는 숫자 글자)
 const moneyRaw = x => String(x == null ? '' : x).replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, 10);
@@ -2411,6 +2412,11 @@ const pDays = p => { const a = pStart(p), b = pEnd(p); return a && b && b >= a ?
 const pPeriodD = p => pPeriod(p) + (pDays(p) ? ' · ' + pDays(p) + '일' : '');
 const pWait = p => p && p.payState === 'wait';   // [12-20] 미결제(결제대기)
 const waitChip = '<span class="chip warn">미결제</span>';
+// [12-24 진우님] 정산 예외: 중립 톤 칩(대표·강사 같게, '미결제' 경고와 구분). 사유는 대표에게만 — 강사 응답에는 서버가 메모·단가/비율을 아예 안 보내요
+const pExc = p => !!(p && p.payFlag && p.payFlag.on);
+const excWhy = p => (pExc(p) && String(p.payFlag.memo || '').trim()) || '';
+const excTag = memo => `<span class="chip exc" title="${esc(isAdminView() ? '정산 예외 사유: ' + (memo || '적지 않음') : '정산 기준이 따로 정해진 수강권이에요')}">정산 예외</span>`;
+const excChip = p => pExc(p) ? ' ' + excTag(excWhy(p)) : '';
 const pHeld = (p, d) => { d = d || todayISO(); return !!(p.hold && p.hold[0] <= d && d <= p.hold[1]); };
 const liveOf = cid => passesOf(cid).filter(p => PASS_LIVE.includes(pState(p))).sort((a, b) => String(pEnd(a)).localeCompare(String(pEnd(b))));
 const upOf = cid => passesOf(cid).filter(p => pState(p) === '예정');
@@ -2453,7 +2459,7 @@ function passRow(c, p, label, liveOrUp) {
   const state = pState(p) || '-', tone = state === '이용 중' ? 'ok' : state === '예정' ? 'none' : state === '홀딩 중' ? 'warn' : 'none';
   const stopTxt = st ? `<div class="muted small">${esc(st.date)} 중단${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</div>` : '';
   const holdTxt = p.hold ? `<div class="muted small">홀딩 ${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</div>` : '';
-  return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
+  return `<tr${sel ? ' style="background:var(--accent-soft)"' : ''}><td><b>${esc(label)}</b></td><td>${esc(pName(p))}${pWait(p) ? ' ' + waitChip : ''}${excChip(p)}${isAdminView() && excWhy(p) ? `<div class="muted small">예외 사유 · ${esc(excWhy(p))}</div>` : ''}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</td>
     <td>${esc(pPeriodD(p))}<div class="muted small">${p.startMode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터'}</div></td>
     <td class="num"><b>${u.left}</b>회<div class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService}</div></td><td class="num">${u.used} / ${total}회</td>
     <td>${pWait(p) ? `${waitChip}<div class="muted small">예정 ${won(p.cost)} · ${esc(p.reg || '')} 등록 · 매출 제외</div>` : `${esc(p.paid)}<div><b>${won(p.cost)}</b> <span class="muted small">${payText(p)}</span></div>`}</td><td>${esc(staffName(p.coach))}</td>
@@ -2516,7 +2522,7 @@ function pfPayRefill(dom) {
   if (dom) { const sm = $('pfSum'); if (sm) sm.textContent = pfSumText(); }
 }
 const pfReadPays = () => PF.pays.map(x => ({ method: x.method || '', amount: x.amount === '' || x.amount == null ? 0 : +x.amount })).filter(x => x.method || x.amount);
-const pfFlag = v => `<div class="pfrow" style="margin:10px 0 0;gap:6px 10px"><label class="small"><input type="checkbox" data-pf="flag"${v.flag ? ' checked' : ''} style="width:auto;margin:0">정산 예외</label>${v.flag ? `<input data-pf="flagMemo" maxlength="100" value="${esc(v.flagMemo || '')}" placeholder="메모 (선택)" style="max-width:280px">` : '<span class="small muted">체크하면 급여 정산에 확인필요로 보여요 (계산은 그대로)</span>'}</div>`;
+const pfFlag = v => `<div class="pfrow" style="margin:10px 0 0;gap:6px 10px"><label class="small"><input type="checkbox" data-pf="flag"${v.flag ? ' checked' : ''} style="width:auto;margin:0">정산 예외</label>${v.flag ? `<input data-pf="flagMemo" maxlength="100" value="${esc(v.flagMemo || '')}" placeholder="${isAdminView() ? '예외 사유 (선택)' : '대표에게 남길 사유 (선택)'}" style="max-width:280px">${isAdminView() ? '' : '<span class="small muted">저장한 뒤에는 대표만 볼 수 있어요</span>'}` : '<span class="small muted">체크하면 급여 정산에 확인필요로 보여요 (계산은 그대로)</span>'}</div>`;
 const pfOvLast = p => { const h = Array.isArray(p && p.payOv) ? p.payOv : []; const x = h[h.length - 1]; return x && x.value != null ? x : null; };
 const pfOvNow = p => { const x = pfOvLast(p); return x ? ` <b>지금: ${x.kind === 'pct' ? x.value + '%' : won(x.value)} · ${esc(x.from)} 수업부터</b>` : ''; };
 function pfSumText() { const ps = pfReadPays(), sum = ps.reduce((a, x) => a + x.amount, 0), cost = +PF.v.cost || 0; return ps.length ? '결제수단 합계 ' + won(sum) + (sum === cost ? ' · 결제금액과 같아요' : ' · 결제금액과 ' + won(Math.abs(cost - sum)) + ' 차이') : ''; }
@@ -2608,13 +2614,13 @@ function pfPrevLoad(cid) {
   v.flag = !!(p.payFlag && p.payFlag.on); v.flagMemo = v.flag ? String(p.payFlag.memo || '') : '';
   const ov = pfOvLast(p), admin = isAdminView();
   v.ovKind = admin && ov ? ov.kind : 'pct'; v.ovVal = admin && ov ? String(ov.value) : '';
-  PF.prev = { name: pName(p), when: p.paid || p.reg || pStart(p) || '', mig: p.type === 'migrate', wait: pWait(p), ovSkip: !admin && !!ov, days: pfDurOk(days) ? days : 0 };
+  PF.prev = { name: pName(p), when: p.paid || p.reg || pStart(p) || '', mig: p.type === 'migrate', wait: pWait(p), memoSkip: !admin && v.flag, days: pfDurOk(days) ? days : 0 };
 }
 function pfPrevUi(c, v) {
   const p = pfPrevOf(c._id); if (!p) return '';
   const pv = PF.prev, mig = v.type === 'migrate';
   const info = `${esc(pName(p))} · ${p.type === 'migrate' ? '이관' : pWait(p) ? '미결제 · 예정' : esc(p.paid || '') + ' 결제'} ${won(p.cost)}`;
-  const done = pv ? `<p class="small" style="margin:4px 0 0" id="pfPrevDone"><b>직전 수강권(${esc(pv.name)}) 조건을 불러왔어요.</b> 횟수·유효기간${pv.days ? '(' + pv.days + '일)' : ''}·결제금액·결제수단·정산 설정을 채웠고, 결제일·결제 상태·시작 방식은 그대로예요. 저장 전에 자유롭게 고칠 수 있어요.${pv.mig && !mig ? ' 직전 수강권은 이관 건이지만 지금은 <b>신규 결제</b>라 결제일 달 매출에 들어가요.' : ''}${pv.wait && v.payState !== 'wait' ? ' 직전 수강권은 미결제였지만 지금은 결제 완료로 등록해요.' : ''}${pv.ovSkip ? ' 수강권 단가/비율은 대표만 정할 수 있어 불러오지 않았어요.' : ''}</p>` : '';
+  const done = pv ? `<p class="small" style="margin:4px 0 0" id="pfPrevDone"><b>직전 수강권(${esc(pv.name)}) 조건을 불러왔어요.</b> 횟수·유효기간${pv.days ? '(' + pv.days + '일)' : ''}·결제금액·결제수단·정산 설정을 채웠고, 결제일·결제 상태·시작 방식은 그대로예요. 저장 전에 자유롭게 고칠 수 있어요.${pv.mig && !mig ? ' 직전 수강권은 이관 건이지만 지금은 <b>신규 결제</b>라 결제일 달 매출에 들어가요.' : ''}${pv.wait && v.payState !== 'wait' ? ' 직전 수강권은 미결제였지만 지금은 결제 완료로 등록해요.' : ''}${pv.memoSkip ? ' 직전 수강권의 정산 예외 사유는 대표만 볼 수 있어 비워 뒀어요. 필요하면 새로 적어 주세요.' : ''}</p>` : '';
   return `<div style="border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px"><div class="bar" style="gap:8px;margin:0"><button class="btn small" data-act="pfPrev"${passBusy ? ' disabled' : ''}>직전 수강권 조건 불러오기</button><span class="small muted">${info}</span></div>${done}</div>`;
 }
 const pfOvRow = v => `<div class="bar" style="margin:6px 0 0"><span class="small muted">이 수강권만 다르게 정산</span><input type="number" min="0" step="${v.ovKind === 'unit' ? 1 : 0.1}" data-pf="ovVal" value="${esc(v.ovVal == null ? '' : v.ovVal)}" placeholder="비우면 기존 계산" style="max-width:150px"><select data-pf="ovKind" style="max-width:150px"><option value="pct"${v.ovKind === 'unit' ? '' : ' selected'}>비율 (%)</option><option value="unit"${v.ovKind === 'unit' ? ' selected' : ''}>회당 기준 (원)</option></select></div>`;
@@ -2700,8 +2706,7 @@ function tPass(c) {
   const table = list.length ? `<div class="panel scroll" style="padding:0"><table class="grid"><thead><tr><th>구분</th><th>수강권</th><th>이용기간</th><th class="num">잔여</th><th class="num">사용 / 총</th><th>결제</th><th>담당</th><th>상태</th><th>관리</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
     : `<div class="panel empty"><strong>등록된 수강권이 없어요</strong>${canPass(c, 'new') ? '"＋ 새 수강권"으로 등록하세요.' : '담당 강사나 대표가 등록할 수 있어요.'}</div>`;
   const sp = passSel && list.find(p => p._id === passSel.id), sel = sp ? (passSel.what === 'hist' ? passHistView(c, sp) : passLogView(c, sp)) : '';
-  const MISS = { hold: '홀딩 중', refund: '환불 대기', none: '수강권 없음' }, miss = pl.miss || {}, pend = D.training.filter(r => r.clientId === cid && miss[r._id]).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const pendUi = pend.length ? `<div class="panel"><h3>차감 대기 수업 ${pend.length}건</h3>${pend.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · ${MISS[miss[r._id]] || ''}</p>`).join('')}<p class="small muted" style="margin:6px 0 0">환불 완료·홀딩 해제·수강권 등록 뒤 자동으로 차감돼요.</p></div>` : '';
+  const pendUi = linkUi(c);
   const unl = D.training.filter(r => r.clientId === cid && r.unlinked).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const unlUi = unl.length ? `<div class="panel"><h3>미연결 수업 ${unl.length}건</h3>${unl.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · <span class="chip warn">미연결</span> <span class="muted">${esc(String(r.unlinked.at || '').slice(0, 10))} 수강권 삭제</span></p>`).join('')}<p class="small muted" style="margin:6px 0 0">삭제한 수강권에서 차감됐던 수업이에요. 다른 수강권에서 자동으로 차감하지 않아요. 급여는 급여 정산의 수기 조정으로 맞춰 주세요.</p></div>` : '';
   return head + form + table + sel + pendUi + unlUi + '<p class="muted small">잔여·상태·차감 순서는 서버가 수업일지로 계산해요(모바일과 같아요). 수강권이 여러 장이면 시작일 순서로 차감하고, "소진 후 자동 시작" 수강권은 앞 수강권을 다 쓴 다음 첫 차감 수업일부터 이용기간이 시작돼요.</p>';
@@ -2756,7 +2761,7 @@ async function noticeCheck(ids, on) {
    판단 기준은 서버 passPlan_ 만료 안내와 같은 값(만료 0~7일 = 만료 임박, 잔여 3회 이하). 다음 수강권 = 지금 수강권 뒤 '이용 예정' 수강권.
    재등록 확인 필요 = 지금 수강권 잔여 3회 이하 + 이용 예정 수강권 없음 (수기 입력 없음, 기존 수강권 데이터로만).
    검색·필터·정렬은 이미 받은 PX.passes·D.clients 로만 해요 (서버 요청 없음) */
-const PH = { tab: 'pass', card: '', st: '', coach: 'all', sort: 'end', q: '', re: false, sel: null, pick: false, pickQ: '', bar: false, help: false };
+const PH = { tab: 'pass', card: '', st: '', exc: '', coach: 'all', sort: 'end', q: '', re: false, sel: null, pick: false, pickQ: '', bar: false, help: false };
 const PH_SOON = 7, PH_LOW = 3;   // 서버 만료 안내(passPlan_)와 같은 기준
 const PH_CARDS = [['use', '이용 중'], ['soon', '만료 임박'], ['low', `잔여 ${PH_LOW}회 이하`], ['re', '재등록 확인 필요'], ['hold', '홀딩'], ['up', '이용 예정']];   // [12-21 2차] 재등록 확인 필요를 카드로
 const PH_ST = [['', '전체'], ['use', '이용 중'], ['hold', '홀딩'], ['up', '이용 예정'], ['end', '만료·종료'], ['none', '미등록']];
@@ -2783,9 +2788,11 @@ function phBase() {   // 담당 강사 필터까지 (카드 숫자 기준)
   return PH.coach === 'all' || !isAdminView() ? all : all.filter(c => phCoachOf(c) === PH.coach);
 }
 const PH_CARD_F = { use: x => x.st === 'use', soon: x => x.soon, low: x => x.low, re: x => x.re, hold: x => x.st === 'hold', up: x => x.st === 'up' };
+const PH_EXC = [['', '포함'], ['no', '제외'], ['only', '만 보기']];   // [12-24] 정산 예외 필터(대표만): 표에 보이는 수강권(지금·다음) 기준. 위 현황 카드 숫자는 그대로
+const phExcHit = x => !PH.exc || !isAdminView() || (pExc(x.cur) || x.next.some(pExc)) === (PH.exc === 'only');
 function phRows(td) {
   const base = phBase().map(c => phInfo(c, td)), q = PH.q;
-  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && KO.hit(q, x.c.name, memberExtra(x.c)));
+  const rows = base.filter(x => (!PH.card || PH_CARD_F[PH.card](x)) && (!PH.st || x.st === PH.st) && phExcHit(x) && KO.hit(q, x.c.name, memberExtra(x.c)));
   const d = phSortDef(), col = d[2], dir = d[3] === 'd' ? -1 : 1, nm = (a, b) => koCmp(a.c.name, b.c.name);
   const val = (p, q) => typeof p === 'number' ? p - q : koCmp(String(p), String(q));
   const cmp = (a, b) => { const ka = phKey(col, a), kb = phKey(col, b); return ka[0] - kb[0] || dir * val(ka[1], kb[1]) || (col === 'name' ? 0 : nm(a, b)); };   // 만료일: 소진 후 시작(만료일 아직 없음) 다음 종료·미등록이 끝
@@ -2798,14 +2805,14 @@ function phRowHtml(x) {
   const nx = x.next[0], endTxt = p ? (x.end ? `${esc(phDot(x.end))}${x.soon ? ` <span class="phdd">${x.dd ? 'D-' + x.dd : 'D-day'}</span>` : ''}` : '<span class="muted">소진 후 시작</span>') : x.last && pEnd(x.last) ? `<span class="muted">${esc(phDot(pEnd(x.last)))}</span>` : '<span class="muted">—</span>';
   return `<tr class="click${PH.sel === c._id ? ' sel' : ''}" data-act="phOpen" data-id="${esc(c._id)}"><td><b>${esc(c.name)}</b></td><td class="c-coach">${esc(staffName(ownerCode(c)))}</td>
     <td><span class="phb ${b[0]}">${esc(b[1])}</span>${sub}</td>
-    <td class="c-pass">${p ? esc(pName(p)) + (pWait(p) ? ' ' + waitChip : '') : '<span class="muted">—</span>'}</td>
+    <td class="c-pass">${p ? esc(pName(p)) + (pWait(p) ? ' ' + waitChip : '') + excChip(p) : '<span class="muted">—</span>'}</td>
     <td>${p ? `<b class="phl${x.low ? ' low' : ''}">${x.u.left}회</b> <span class="phsub">유료 ${x.u.leftRegular} · 서비스 ${x.u.leftService}</span>` : '<span class="muted">—</span>'}</td>
     <td>${endTxt}</td>
-    <td>${nx ? `${esc(pName(nx))}${x.next.length > 1 ? ` <span class="muted small">외 ${x.next.length - 1}장</span>` : ''}${pWait(nx) ? ' ' + waitChip : ''}<div class="phsub nx">${nx.startMode === 'after' && !pStart(nx) ? '지금 수강권 소진 후 시작' : esc(md(pStart(nx))) + ' 시작'} · 잔여 ${pUse(nx).left}회</div>` : x.re ? '<span class="phre">재등록 확인 필요</span>' : '<span class="muted">—</span>'}</td>
+    <td>${nx ? `${esc(pName(nx))}${x.next.length > 1 ? ` <span class="muted small">외 ${x.next.length - 1}장</span>` : ''}${pWait(nx) ? ' ' + waitChip : ''}${excChip(nx)}<div class="phsub nx">${nx.startMode === 'after' && !pStart(nx) ? '지금 수강권 소진 후 시작' : esc(md(pStart(nx))) + ' 시작'} · 잔여 ${pUse(nx).left}회</div>` : x.re ? '<span class="phre">재등록 확인 필요</span>' : '<span class="muted">—</span>'}</td>
     <td class="phgo" aria-hidden="true">›</td></tr>`;
 }
 function phTable(R) {
-  if (!R.rows.length) return `<div class="panel empty"><strong>${R.base.length ? '해당하는 회원이 없어요' : '회원이 없어요'}</strong>${PH.card || PH.st || PH.q ? '<button class="btn small" data-act="phReset" style="margin-top:8px">필터 지우기</button>' : ''}</div>`;
+  if (!R.rows.length) return `<div class="panel empty"><strong>${R.base.length ? '해당하는 회원이 없어요' : '회원이 없어요'}</strong>${PH.card || PH.st || PH.exc || PH.q ? '<button class="btn small" data-act="phReset" style="margin-top:8px">필터 지우기</button>' : ''}</div>`;
   return `<div class="panel scroll" style="padding:0"><table class="grid phgrid"><thead><tr>${phTh('name', '회원명')}${phTh('coach', '담당 강사', 'c-coach')}${phTh('st', '상태')}<th class="c-pass">수강권</th>${phTh('left', '잔여 횟수')}${phTh('end', '만료일')}<th>다음 수강권</th><th class="phgo"><span class="sr">상세</span></th></tr></thead><tbody>${R.rows.map(phRowHtml).join('')}</tbody></table></div>`;
 }
 const phTh = (col, label, cls) => {   // 회원관리 표와 같은 머리글 정렬 버튼 (지금 칸만 ▲/▼, 나머지 흐린 ↕)
@@ -2834,9 +2841,53 @@ function phPicker() {   // ＋ 수강권 등록: 회원 고르기 → 기존 등
   const L = KO.order(phBase().filter(c => canPass(c, 'new') && KO.hit(q, c.name, memberExtra(c))).sort((a, b) => koCmp(a.name, b.name)), q, c => c.name, memberExtra).slice(0, 60);
   return L.length ? L.map(c => { const x = phInfo(c, td); return `<button type="button" class="phpk" data-act="phPick" data-id="${esc(c._id)}"><b>${esc(c.name)}</b><span class="muted small">${esc(staffName(ownerCode(c)))}</span><span class="sp"></span><span class="small">${x.cur ? esc(pName(x.cur)) + ' · 잔여 ' + x.u.left + '회' : x.st === 'end' ? '종료' : '수강권 없음'}</span></button>`; }).join('') : '<p class="muted small" style="margin:6px 2px">해당하는 회원이 없어요</p>';
 }
+/* [12-24 진우님] 수강권에 연결되지 않은 수업: 까닭 + 대표가 직접 연결 (수강권 탭·회원 상세 공통).
+   저장 전에 잔여·급여가 어떻게 바뀌는지 먼저 보여 주고 한 번 더 눌러야 저장돼요. 이미 차감·정산된 수업은 여기 나오지 않아요. */
+let LK = null;   // { cid, id: 수업, pass, mode, reason, srv }
+const LK_MODE = { debit: '지금 잔여에서 1회 차감하고 연결', nodebit: '차감 없이 연결' };
+const lkFrom = p => p.type === 'migrate' && p.from ? p.from : '';
+function lkModes(x, p) {   // 이 수업을 이 수강권에 연결할 수 있는 방법
+  if (!p) return [];
+  if (!x.debit) return ['nodebit'];
+  const u = pUse(p), left = x.kind === '서비스' ? u.leftService : u.leftRegular, out = [];
+  if (lkFrom(p) && x.date < lkFrom(p)) out.push('nodebit');
+  if (left > 0 && !(p.stop && x.date > p.stop.date) && !(p.startMode === 'after' && (!u.aStart || x.date < u.aStart))) out.push('debit');
+  return out;
+}
+function linkForm(c, x) {
+  const ps = passesOf(c._id), p = ps.find(q => q._id === LK.pass), ms = lkModes(x, p), S = LK.srv;
+  const eff = S ? S.error === 'PAY_LOCKED' ? `<div class="alert" role="alert">급여 정산이 확정·지급·마감된 달(${S.months.map(esc).join(', ')}) 수업이라 연결할 수 없어요.</div>`
+    : `<div class="msg" data-lkeff>잔여 <b>${S.left[0]}회 → ${S.left[1]}회</b>${S.left[0] === S.left[1] ? ' (그대로)' : ''}${S.pay ? ` · 이 수업 급여 <b>${S.pay.before == null ? '계산 안 됨' : won(S.pay.before)} → ${S.pay.after == null ? '계산 안 됨' : won(S.pay.after)}</b>` : ''}</div>` : '';
+  return `<div class="lkform" style="margin:6px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><div class="fgrid in"><label>연결할 수강권<select data-lk="pass">${ps.map(q => `<option value="${esc(q._id)}"${q._id === LK.pass ? ' selected' : ''}>${esc(pName(q))} · ${esc(pState(q))} · 잔여 ${pUse(q).left}회</option>`).join('')}</select></label>
+    <label>연결 방법<select data-lk="mode">${ms.map(m => `<option value="${m}"${m === LK.mode ? ' selected' : ''}>${LK_MODE[m]}</option>`).join('') || '<option value="">연결할 수 없어요 (잔여 없음·시작 전)</option>'}</select></label>
+    <label style="grid-column:span 2">사유<input data-lk="reason" maxlength="200" value="${esc(LK.reason)}" placeholder="2글자 이상"></label></div>
+    <p class="small muted" style="margin:6px 0 0">${LK.mode === 'nodebit' ? (x.debit ? '이관할 때 적은 사용 횟수에 이 수업이 이미 들어 있을 때 골라요. 잔여는 줄지 않아요.' : '미차감 그대로 두고 급여 계산 기준만 연결해요. 1회를 차감하려면 수업일지에서 차감으로 고쳐 주세요.') : LK.mode === 'debit' ? '이관할 때 적은 사용 횟수에 이 수업이 들어 있지 않을 때 골라요.' : ''}</p>${eff}
+    <div class="bar" style="margin:8px 0 0">${ms.length && !(S && S.error === 'PAY_LOCKED') ? `<button class="btn small primary" data-act="lkSave"${passBusy ? ' disabled' : ''}>${S ? '확인했어요, 연결' : '연결 전 확인'}</button>` : ''}<button class="btn small" data-act="lkCancel">취소</button></div></div>`;
+}
+function linkUi(c) {
+  const pl = planOf(c._id), chk = pl.chk || [], links = pl.links || [], adm = isAdminView(), nm = id => { const p = passesOf(c._id).find(q => q._id === id); return p ? pName(p) : ''; };
+  if (!chk.length && !links.length) return '';
+  return `<div class="panel" id="lkPanel">${chk.length ? `<h3>수강권 확인이 필요한 수업 ${chk.length}건</h3>${chk.map(x => `<div style="margin:6px 0"><div class="bar" style="margin:0"><span class="small">${esc(x.date)} · ${esc(x.kind)}${x.status !== '진행' ? ' · ' + esc(x.status) : ''} <span class="chip warn">${x.debit ? '차감 대기' : '미차감'}</span></span><span class="grow"></span>${adm && !(LK && LK.id === x.id) ? `<button class="btn small" data-act="lkOpen" data-id="${esc(x.id)}">수강권 연결</button>` : ''}</div><p class="small muted" style="margin:2px 0 0">${esc(x.why)}</p></div>${adm && LK && LK.cid === c._id && LK.id === x.id ? linkForm(c, x) : ''}`).join('')}${chk.some(x => x.debit) ? '<p class="small muted" style="margin:6px 0 0">차감 대기 수업은 수업일이 이용기간에 드는 수강권이 생기면 자동으로 차감돼요.</p>' : ''}` : ''}
+    ${links.length ? `<h3${chk.length ? ' style="margin-top:12px"' : ''}>직접 연결한 수업 ${links.length}건</h3>${links.map(x => `<div class="bar" style="margin:4px 0"><span class="small">${esc(x.date)} · ${esc(x.kind)} → ${esc(nm(x.passId))} · ${x.mode === 'nodebit' ? '차감 없음' : '1회 차감'} <span class="muted">${esc(x.reason || '')}</span></span><span class="grow"></span>${adm ? `<button class="btn small" data-act="lkUndo" data-id="${esc(x.id)}" data-pass="${esc(x.passId)}">연결 취소</button>` : ''}</div>`).join('')}` : ''}</div>`;
+}
+async function lkSave(c) {
+  const reason = LK.reason.trim(); if (reason.length < 2) return toast('사유를 2글자 이상 적어 주세요');
+  if (passBusy || !LK.mode) return; passBusy = true; const k = LK; renderAll();
+  try {
+    const r = await rpc({ op: 'tpass', act: 'link', clientId: c._id, id: k.pass, lessonId: k.id, mode: k.mode, reason, confirm: k.srv && k.srv.key || '' });
+    toast(`수강권에 연결했어요 · 잔여 ${r.left[1]}회`); LK = null; if (!takeSync()) await teamLoad();
+  } catch (e) { if (e.r && ['NEED_CONFIRM', 'PAY_LOCKED'].includes(e.message)) k.srv = Object.assign({}, e.r); else { k.srv = null; toast(PASS_ERR[e.message] || werr(e)); } }
+  finally { passBusy = false; renderAll(); }
+}
+document.addEventListener('input', e => { if (LK && e.target.dataset && e.target.dataset.lk === 'reason') LK.reason = e.target.value; });
+document.addEventListener('change', e => {
+  const k = LK && e.target.dataset && e.target.dataset.lk; if (!k || k === 'reason') return;
+  LK[k] = e.target.value; LK.srv = null;
+  const x = (planOf(LK.cid).chk || []).find(y => y.id === LK.id), ms = x ? lkModes(x, PX.passes.find(p => p._id === LK.pass)) : [];
+  if (!ms.includes(LK.mode)) LK.mode = ms[0] || ''; renderAll();
+});
 function passExtra(c) {   // 차감 대기·미연결 수업 (회원 상세 '수강권' 탭과 같은 내용)
-  const cid = c._id, MISS = { hold: '홀딩 중', refund: '환불 대기', none: '수강권 없음' }, miss = planOf(cid).miss || {}, pend = D.training.filter(r => r.clientId === cid && miss[r._id]).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const pendUi = pend.length ? `<div class="panel"><h3>차감 대기 수업 ${pend.length}건</h3>${pend.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · ${MISS[miss[r._id]] || ''}</p>`).join('')}<p class="small muted" style="margin:6px 0 0">환불 완료·홀딩 해제·수강권 등록 뒤 자동으로 차감돼요.</p></div>` : '';
+  const cid = c._id, pendUi = linkUi(c);
   const unl = D.training.filter(r => r.clientId === cid && r.unlinked).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const unlUi = unl.length ? `<div class="panel"><h3>미연결 수업 ${unl.length}건</h3>${unl.map(r => `<p class="small" style="margin:2px 0">${esc(r.date)} · ${esc(r.kind || '')} · <span class="chip warn">미연결</span> <span class="muted">${esc(String(r.unlinked.at || '').slice(0, 10))} 수강권 삭제</span></p>`).join('')}<p class="small muted" style="margin:6px 0 0">삭제한 수강권에서 차감됐던 수업이에요. 다른 수강권에서 자동으로 차감하지 않아요. 급여는 급여 정산의 수기 조정으로 맞춰 주세요.</p></div>` : '';
   return pendUi + unlUi;
@@ -2844,11 +2895,12 @@ function passExtra(c) {   // 차감 대기·미연결 수업 (회원 상세 '수
 function phPassCard(c, p, label, liveOrUp) {
   const u = pUse(p), total = (+p.regular) + (+p.service), st = p.stop, s = pState(p) || '-', sel = passSel && passSel.id === p._id;
   const tone = s === '이용 중' ? 'ok' : s === '예정' || s === '홀딩 중' ? 'gray' : 'red';
-  return `<div class="phpc${sel ? ' on' : ''}${liveOrUp ? '' : ' old'}" data-pid="${esc(p._id)}"><div class="phpch"><b>${esc(pName(p))}</b>${pWait(p) ? ' ' + waitChip : ''}<span class="sp"></span><span class="muted small">${esc(label)}</span><span class="phb ${tone}">${esc(s === '예정' ? '이용 예정' : s === '홀딩 중' ? '홀딩' : s)}</span></div>
+  return `<div class="phpc${sel ? ' on' : ''}${liveOrUp ? '' : ' old'}" data-pid="${esc(p._id)}"><div class="phpch"><b>${esc(pName(p))}</b>${pWait(p) ? ' ' + waitChip : ''}${excChip(p)}<span class="sp"></span><span class="muted small">${esc(label)}</span><span class="phb ${tone}">${esc(s === '예정' ? '이용 예정' : s === '홀딩 중' ? '홀딩' : s)}</span></div>
     <dl class="phdl"><dt>이용기간</dt><dd>${esc(pPeriodD(p))}<span class="muted small"> · ${p.startMode === 'after' ? '소진 후 자동 시작' : '지정한 날짜부터'}</span></dd>
     <dt>잔여</dt><dd><b>${u.left}회</b> <span class="muted small">유료 ${u.leftRegular} · 서비스 ${u.leftService} · 사용 ${u.used} / ${total}회</span></dd>
     <dt>결제</dt><dd>${pWait(p) ? `미결제 · 예정 ${won(p.cost)} <span class="muted small">${esc(p.reg || '')} 등록 · 매출 제외</span>` : `${won(p.cost)} <span class="muted small">${esc(p.paid || '')} · ${payText(p)}</span>`}${p.type === 'migrate' ? `<div class="muted small">기존 수강권 이관 · 기준일 ${esc(p.from)} · 매출 제외</div>` : ''}</dd>
     <dt>등록</dt><dd>${esc(staffName(p.coach))}</dd>
+    ${pExc(p) && isAdminView() ? `<dt>정산 예외</dt><dd>${excWhy(p) ? esc(excWhy(p)) : '<span class="muted">사유를 적지 않았어요</span>'}</dd>` : ''}
     ${p.hold ? `<dt>홀딩</dt><dd>${esc(p.hold.join(' ~ '))}${p.holdReason ? ' · ' + esc(p.holdReason) : ''}</dd>` : ''}
     ${st ? `<dt>중단</dt><dd>${esc(st.date)}${st.amount ? ' · 환불 요청 ' + won(st.amount) : ''}${st.status === '대기' ? ' · 환불 대기' : st.status === '완료' ? ' · 환불 완료 ' + esc(st.method || '') + ' ' + won(st.actual) + ' (' + esc(st.completed || '') + ')' : ''}</dd>` : ''}</dl>
     <div class="bar" style="margin:8px 0 0;gap:4px;flex-wrap:wrap">${passActs(c, p, liveOrUp).join('')}</div></div>`;
@@ -2886,7 +2938,7 @@ function vPassHub() {
   const waitUi = waits.length ? `<div class="panel"><h3>환불 대기 ${waits.length}건</h3><table class="grid"><thead><tr><th>중단일</th><th>회원</th><th>수강권</th><th>요청액</th><th>사유</th><th></th></tr></thead><tbody>${waits.map(p => `<tr><td>${esc(p.stop.date)}</td><td><b>${esc(byId[p.clientId].name)}</b> <span class="muted small">${esc(staffName(p.stop.coach || p.coach))}</span></td><td>${esc(pName(p))} · 결제 ${won(p.cost)}</td><td>${won(p.stop.amount)}</td><td class="small">${esc(p.stop.reason || '')}</td><td>${adm ? `<button class="btn small primary" data-act="passRefundGo" data-id="${esc(p._id)}">환불 완료 기록</button>` : '<span class="muted small">대표 처리 전</span>'}</td></tr>`).join('')}</tbody></table></div>` : '';
   const R = phRows(td);
   const coachUi = adm ? `<label class="lsel">담당 강사 <select id="phCoach">${slotTabs().filter(t => t.code !== '_lead').map(t => `<option value="${esc(t.code)}"${PH.coach === t.code ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : '';
-  const tool = `<div class="bar ltool phtool"><span class="listq">${DSI.search}<input type="search" id="phQ" value="${esc(PH.q)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="phQx" data-act="phQClear" aria-label="검색어 지우기"${PH.q ? '' : ' hidden'}>✕</button></span>${coachUi}<label class="lsel">상태 <select id="phSt">${PH_ST.map(([v, l]) => `<option value="${v}"${PH.st === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><span class="sp"></span><span class="phcap" id="phCap">${phCap(R)}</span><label class="lsel"><select id="phSort" aria-label="정렬">${PH_SORT.map(([v, l]) => `<option value="${v}"${phSortDef()[0] === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+  const tool = `<div class="bar ltool phtool"><span class="listq">${DSI.search}<input type="search" id="phQ" value="${esc(PH.q)}" placeholder="회원 이름 검색" aria-label="회원 이름 검색" autocomplete="off"><button type="button" class="btn small" id="phQx" data-act="phQClear" aria-label="검색어 지우기"${PH.q ? '' : ' hidden'}>✕</button></span>${coachUi}<label class="lsel">상태 <select id="phSt">${PH_ST.map(([v, l]) => `<option value="${v}"${PH.st === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${adm ? `<label class="lsel">정산 예외 <select id="phExc">${PH_EXC.map(([v, l]) => `<option value="${v}"${PH.exc === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}<span class="sp"></span><span class="phcap" id="phCap">${phCap(R)}</span><label class="lsel"><select id="phSort" aria-label="정렬">${PH_SORT.map(([v, l]) => `<option value="${v}"${phSortDef()[0] === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
   const sel = PH.sel ? byId[PH.sel] : null;
   if (sel) setTimeout(appHdr, 0);
   return `${head}${pick}${phCards(R.base)}${adm ? phNoticeBar(byId) : ''}${waitUi}${tool}<div class="appsplit phsplit${sel ? ' on' : ''}"><div id="phTbl" class="phtbl">${phTable(R)}</div>${sel ? `<div class="appdet phdet" id="phDetail" role="region" aria-label="${esc(sel.name)} 수강권 상세">${phDetail(sel)}</div>` : ''}</div>`;
@@ -2895,7 +2947,7 @@ function phAction(a, t) {
   const id = t.dataset.id, v = t.dataset.v;
   switch (a) {
     case 'phCard': PH.card = PH.card === v ? '' : v; PH.st = ''; renderAll(); return true;
-    case 'phReset': PH.card = ''; PH.st = ''; PH.q = ''; renderAll(); return true;
+    case 'phReset': PH.card = ''; PH.st = ''; PH.exc = ''; PH.q = ''; renderAll(); return true;
     case 'phQClear': { PH.q = ''; phRefresh(); const q = $('phQ'); if (q) { q.value = ''; q.focus(); } return true; }
     case 'phNote': PH.bar = !PH.bar; renderAll(); return true;
     case 'phSortTh': { const d = phSortDef(); PH.sort = d[2] === v ? (PH_SORT.find(x => x[2] === v && x[3] !== d[3]) || d)[0] : (PH_SORT.find(x => x[2] === v && x[3] === 'a') || d)[0]; phRefresh(); return true; }
@@ -2943,7 +2995,7 @@ async function pfSave(c) {
     else if (!mig) { d.startMode = 'date'; if (!v.start || !v.end || v.end < v.start || v.end < td) return toast('시작일과 만료일을 확인해 주세요 (만료일은 오늘 이후)'); }
     if (mig) { Object.assign(d, { from: v.from, leftRegular: +v.leftRegular, leftService: +v.leftService || 0 }); if (v.leftRegular === '' || v.leftRegular == null) return toast('남은 유료 횟수를 입력해 주세요'); if (d.leftRegular > d.regular || d.leftService > d.service) return toast('남은 횟수가 최초 횟수보다 많아요'); if (v.from < v.start || v.from > v.end) return toast('이관 기준일은 이용기간 안이어야 해요'); }
     PF.reqId = PF.reqId || newId();
-    if (await passOp({ op: 'tpass', act: 'add', clientId: c._id, data: d, reqId: PF.reqId }, (mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요') + (wait ? ' · 미결제' : ''))) PF = null;
+    if (await passOp({ op: 'tpass', act: 'add', clientId: c._id, data: d, reqId: PF.reqId }, (mig ? '기존 수강권을 이관했어요' : '수강권을 등록했어요') + (wait ? ' · 미결제' : ''))) { PF = null; renderAll(); }   // [12-23] 저장 뒤 양식 닫기: passOp 의 renderAll 은 PF 를 비우기 전이라 한 번 더 그려요
     return;
   }
   const id = PF.id, p = PX.passes.find(x => x._id === id); if (!p) { PF = null; return; }
@@ -3006,7 +3058,7 @@ async function pfSave(c) {
   else if (PF.kind === 'stop') { const amount = Math.max(0, Math.round(+v.amount || 0)); if (!v.date || v.date > td || !String(v.reason || '').trim()) return toast('중단일과 사유를 확인해 주세요'); if (amount > (+p.cost || 0)) return toast('환불 요청액이 결제금액보다 많아요'); req = { act: 'stop', date: v.date, reason: v.reason.trim(), amount }; msg = amount > 0 ? '수강권을 중단하고 대표에게 환불 요청을 남겼어요' : '수강권을 중단했어요'; }
   else if (PF.kind === 'refund') { const amount = Math.round(+v.amount); if (!(amount >= 0) || amount > (+p.cost || 0)) return toast('환불액을 확인해 주세요'); if (!PX.methods.includes(v.method)) return toast('환불 수단을 골라 주세요'); if (!v.refundedOn || v.refundedOn > td || v.refundedOn < p.paid) return toast('환불일을 확인해 주세요'); req = { act: 'refund', actual: amount, refundedOn: v.refundedOn, method: v.method }; msg = '환불 완료를 기록했어요'; }
   if (!req) return;
-  if (await passOp(Object.assign({ op: 'tpass', clientId: c._id, id }, req), msg)) { PF = null; if (SALES && salesKey) { try { await salesLoad(salesKey); } catch (e) { /* 다음에 */ } } }
+  if (await passOp(Object.assign({ op: 'tpass', clientId: c._id, id }, req), msg)) { PF = null; renderAll(); if (SALES && salesKey) { try { await salesLoad(salesKey); } catch (e) { /* 다음에 */ } renderAll(); } }
 }
 function passAction(a, t, c) {
   const id = t.dataset.id, td = todayISO(), p = id ? PX.passes.find(x => x._id === id) : null;
@@ -3024,6 +3076,11 @@ function passAction(a, t, c) {
     case 'passRefund': if (p && p.stop) { PF = { cid: c._id, kind: 'refund', id, v: { amount: p.stop.amount, refundedOn: td, method: '' }, pays: [] }; renderAll(); } return true;
     case 'passUnstop': if (p && confirm('수강 중단을 취소할까요? 중단 기록은 이력에 남아요.')) passOp({ op: 'tpass', act: 'unstop', clientId: c._id, id }, '중단을 취소했어요'); return true;
     case 'passHist': case 'passLog': { const w = a === 'passHist' ? 'hist' : 'log'; passSel = passSel && passSel.id === id && passSel.what === w ? null : { id, what: w }; renderAll(); return true; }
+    case 'lkOpen': { const x = (planOf(c._id).chk || []).find(y => y.id === id), ps = passesOf(c._id); if (!x || !isAdminView()) return true; if (!ps.length) { toast('먼저 수강권을 등록해 주세요'); return true; }
+      const q = ps.find(y => lkModes(x, y).length && ['이용 중', '홀딩 중'].includes(pState(y))) || ps.find(y => lkModes(x, y).length) || ps[0]; LK = { cid: c._id, id, pass: q._id, mode: lkModes(x, q)[0] || '', reason: '', srv: null }; renderAll(); return true; }
+    case 'lkSave': if (LK) lkSave(c); return true;
+    case 'lkCancel': LK = null; renderAll(); return true;
+    case 'lkUndo': { const why = prompt('직접 연결을 취소하는 이유를 적어 주세요 (2글자 이상)'); if (why && why.trim().length >= 2) passOp({ op: 'tpass', act: 'unlink', clientId: c._id, id: t.dataset.pass, lessonId: id, reason: why.trim() }, '직접 연결을 취소했어요'); return true; }
     case 'passSelClose': passSel = null; renderAll(); return true;
     case 'pfCancel': { const nw = PF && PF.fromNew; PF = null; renderAll(); if (nw) toast('회원은 저장돼 있어요 · 수강권 미등록'); return true; }   // [12-22] 회원 추가·상담 전환 뒤 등록을 취소해도 회원은 그대로
     case 'pfSave': if (PF) pfSave(c); return true;
@@ -3514,18 +3571,29 @@ function sView() {
 const sNextId = () => { if (schedMode !== 'mine') return ''; const td = todayISO(), nm = sNowMin(), cs = sCoaches(); const L = sAll().filter(b => b.date === td && cs.includes(b.coach) && sIsLesson(b) && sMin(b.time) > nm).sort((p, q) => sMin(p.time) - sMin(q.time)); return L.length ? L[0]._id : ''; };
 const S_NX = '<em class="snx">다음 수업</em>';
 function sNextPaint() { const g = document.getElementById('sgrid'); if (!g) return; const id = sNextId(); g.querySelectorAll('.sc.snext').forEach(e => { if (e.dataset.id !== id) { e.classList.remove('snext'); e.querySelectorAll('.snx').forEach(x => x.remove()); } }); const c = id && g.querySelector(`.sc[data-id="${CSS.escape(id)}"]`); if (c && !c.classList.contains('snext')) { c.classList.add('snext'); const t = c.querySelector('.r2 .tm'); if (t && !c.classList.contains('tiny')) t.insertAdjacentHTML('afterend', S_NX); } }
+// [12-24] 이 예약이 '정산 예외' 수강권 수업인지: 일지가 있으면 차감된 수강권, 없으면 차감 순서대로 남은 횟수를 앞선 예약부터 채워서 봐요 (표시만, 저장·차감과 무관)
+function sExcPass(b) {
+  const ty = sType(b), k = S_LINK[ty]; if (!b.clientId || !k || b.del) return null;
+  const all = passesOf(b.clientId); if (!all.some(pExc)) return null;
+  const L = sLogOf(b); if (L) return L.passId ? all.find(p => p._id === L.passId) || null : null;
+  const at = x => x.date + x.time + x._id;
+  let n = sAll().filter(x => x.clientId === b.clientId && !x.del && x.state !== '노쇼' && sType(x) === ty && at(x) < at(b) && !sLogOf(x)).length;
+  for (const p of liveOf(b.clientId).concat(upOf(b.clientId))) { if (p.stop) continue; const left = +pUse(p)[k] || 0; if (n < left) return p; n -= left; }
+  return null;
+}
 function sCard(b, o) {
   const cx = !!b.del, ns = b.state === '노쇼', x = sStat(b), a = b.allDay ? o.st : sMin(b.time), len = b.allDay ? o.en - o.st : Number(b.len), mine = sMine(b), ty = sType(b);
   const off = sOff(b.coach, b.date), done = !sPriv(b) && !cx && sLogged(b), miss = !cx && sMiss(b, o.td, o.nm);
   const st = cx ? '취소' : ns ? '당일 취소·노쇼' : off || b.adjust ? '조정 필요' : x && x.st === '변경' ? '변경' : '';
   const h = Math.max(22, len * S_HH / 60 - 3), tiny = h < 44;
   const mark = done ? `<i class="slg ok" title="수업일지 작성 완료" aria-label="수업일지 작성 완료">${S_IC.ok}</i>` : miss ? '<i class="slg miss" title="수업일지 미작성" aria-label="수업일지 미작성"></i>' : '';
-  const tip = `${sTm(b)} ${sName(b)} · ${ty}${sSpanN(b) ? ' · 기간 ' + sSpanT(b) : ''}${o.who ? ' · ' + staffName(b.coach) : ''}${b.series ? ' · ↻ ' + sRule(b, true) : ''}${st ? ' · ' + st : ''}${x && (x.code || x.why) ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : ''}${done ? ' · 수업일지 작성 완료' : miss ? ' · 수업일지 미작성' : ''}${b.note ? ' · ' + b.note : ''}`;
+  const ex = sExcPass(b), exOn = pExc(ex);
+  const tip = `${sTm(b)} ${sName(b)} · ${ty}${sSpanN(b) ? ' · 기간 ' + sSpanT(b) : ''}${exOn ? ' · 정산 예외' + (isAdminView() && excWhy(ex) ? '(' + excWhy(ex) + ')' : '') : ''}${o.who ? ' · ' + staffName(b.coach) : ''}${b.series ? ' · ↻ ' + sRule(b, true) : ''}${st ? ' · ' + st : ''}${x && (x.code || x.why) ? ' · ' + [x.code, x.why].filter(Boolean).join(' · ') : ''}${done ? ' · 수업일지 작성 완료' : miss ? ' · 수업일지 미작성' : ''}${b.note ? ' · ' + b.note : ''}`;
   const pos = `${sTone(b.coach)};top:${o.y(a) + 1}px;height:${h}px;left:calc(${b._k / b._n * 100}% + 3px);width:calc(${100 / b._n}% - 6px)`;
   const act = mine ? ` data-act="${cx || ns ? 'schedInfo' : 'schedEdit'}" data-id="${esc(b._id)}" role="button" tabindex="0"` : '';
   const dot = o.who ? `<i class="sdot" style="${sTone(b.coach)}"></i>` : '';
   return `<div class="sc t-${cx || ns ? 'cx' : S_TC[ty] || 'reg'} cc${b.allDay ? ' ad' : ''}${tiny ? ' tiny' : ''}${mine ? ' click' : ''}${sCanDrag(b) ? ' mv' : ''}${st && !cx && !ns ? ' adj' : ''}${miss ? ' miss' : ''}${typeof SF !== 'undefined' && SF && SF.id === b._id ? ' on' : ''}${o.nx && o.nx === b._id ? ' snext' : ''}" style="${pos}"${act} title="${esc(tip)}" aria-label="${esc(tip)}">
-    <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(sTm(b, 1))}${sSpanN(b) ? ` · ${esc(sSpanT(b))}` : ''}</span>${o.nx && o.nx === b._id && !tiny ? S_NX : ''}${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
+    <div class="r1"><b>${dot}${esc(sName(b))}</b>${b.series ? '<span class="srp" aria-label="반복 일정">↻<em> 반복</em></span>' : ''}<span class="tb"><span class="tbl">${esc(ty)}</span><span class="tbs" aria-hidden="true">${esc(ty.slice(0, 1))}</span></span></div><div class="r2"><span class="tm">${esc(sTm(b, 1))}${sSpanN(b) ? ` · ${esc(sSpanT(b))}` : ''}</span>${o.nx && o.nx === b._id && !tiny ? S_NX : ''}${mark}${st ? `<em>${esc(st)}${x && sShort(x, b) ? ` <span class="rsn">· ${esc(sShort(x, b))}</span>` : ''}</em>` : ''}${exOn && !tiny ? '<span class="chip exc">정산 예외</span>' : ''}</div></div>`;   // 사유 요약 (12-20 결정) = 상태 옆 한 줄, 자세한 건 상세
 }
 const sMeetCard = (m, y) => { const h = Math.max(22, Number(m.len) * S_HH / 60 - 3); return `<div class="sc t-meet${h < 44 ? ' tiny' : ''} click" style="top:${y(sMin(m.time)) + 1}px;height:${h}px;left:calc(${m._k / m._n * 100}% + 3px);width:calc(${100 / m._n}% - 6px)" data-act="schedAgenda" role="button" tabindex="0" title="${esc(m.time + '–' + sEnd(m) + ' ' + (m.label || '센터 회의'))}"><div class="r1"><b>${esc(m.label || '센터 회의')}</b></div><div class="r2"><span class="tm">${esc(m.time)} – ${esc(sEnd(m))}</span></div></div>`; };
 /* 시간표 한 장: cols = [{d, codes(카드에 쓸 강사), coach(빈 칸 누를 때 넣을 강사), head, ok(빈 칸 추가 가능), who(카드에 강사 점)}] */
@@ -3980,7 +4048,7 @@ function sInfoView(b) {
   const log = (b.log || []).map(l => `<tr><td>${when(l.at)}</td><td>${esc(staffName(l.by))}</td><td>${esc(l.act === '당일 취소·노쇼' ? '불참(당일 취소·노쇼)' : l.undo ? '변경 (되돌리기)' : l.undone ? '변경 (되돌림)' : l.act)}</td><td>${esc([l.from && l.to ? l.from + ' → ' + l.to : '', l.use ? '수강권 ' + l.use : '', l.salary ? '급여 ' + l.salary : ''].filter(Boolean).join(' · '))}</td><td>${esc([l.code, l.why].filter(Boolean).join(' · '))}</td></tr>`).join('');
   const goRef = x && x.ref && b.clientId ? `<button class="btn small" data-act="schedRefOpen" data-id="${esc(b.clientId)}" data-k="${x.ref.kind === 'lesson' ? 'train' : 'pass'}">${x.ref.kind === 'lesson' ? '수업일지 열기' : '수강권 열기'}</button>` : '';
   return `<div class="panel" style="max-width:760px"><h3>${esc(x ? x.label : '일정')} · ${esc(sName(b))} ${esc(b.date)} ${esc(sTm(b))}</h3>
-    <table class="grid"><tbody>${x ? row('상태', `<span class="chip ${x.st === '변경' ? 'warn' : x.st === '취소' ? 'none' : 'danger'}">${x.st === '불참' ? '불참 · 당일 취소·노쇼' : x.label}</span>`) + row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '<span class="muted">—</span>') + row('연결한 기록', refT ? esc(refT) + ' <span class="muted small">(원래 기록에서 읽어요)</span>' : '') + row('처리', `${esc(staffName(x.by))} · ${when(x.at)}`) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '예정 · 사유 없음')}${row('담당', esc(staffName(b.coach)))}${b.series ? row('반복', '↻ ' + esc(sRule(b))) : sSpanN(b) ? row('기간', esc(sSpanT(b))) : ''}</tbody></table>
+    <table class="grid"><tbody>${x ? row('상태', `<span class="chip ${x.st === '변경' ? 'warn' : x.st === '취소' ? 'none' : 'danger'}">${x.st === '불참' ? '불참 · 당일 취소·노쇼' : x.label}</span>`) + row('사유 코드', esc(x.code || '—')) + row('메모 원문', x.why ? esc(x.why) : '<span class="muted">—</span>') + row('연결한 기록', refT ? esc(refT) + ' <span class="muted small">(원래 기록에서 읽어요)</span>' : '') + row('처리', `${esc(staffName(x.by))} · ${when(x.at)}`) + row('수강권 차감', use) + row('보강', mk) + row('급여 정산', pay) + (x.st === '변경' ? row('바뀐 내용', esc((x.from || '') + ' → ' + (x.to || ''))) : '') : row('상태', '예정 · 사유 없음')}${row('담당', esc(staffName(b.coach)))}${pExc(sExcPass(b)) ? row('수강권', excTag(excWhy(sExcPass(b)))) : ''}${b.series ? row('반복', '↻ ' + esc(sRule(b))) : sSpanN(b) ? row('기간', esc(sSpanT(b))) : ''}</tbody></table>
     ${log ? `<h3 style="margin-top:14px">변경 이력</h3><table class="grid"><thead><tr><th>시각</th><th>처리자</th><th>내용</th><th>변경</th><th>사유</th></tr></thead><tbody>${log}</tbody></table>` : ''}
     <div class="bar" style="margin:10px 0 0">${goRef}${L ? `<button class="btn small" data-act="schedLesson" data-id="${esc(b.clientId)}" data-bk="${esc(b._id)}">수업일지 열기</button>` : ''}${!b.del && b.state !== '노쇼' && sMine(b) ? `<button class="btn small" data-act="schedEdit" data-id="${esc(b._id)}">일정 수정</button>` : ''}<span class="grow"></span><button class="btn" data-act="schedCancel">닫기</button></div></div>`;
 }
@@ -4024,7 +4092,7 @@ const sSerMove = b => sSerRows(b).filter(x => x.date >= b.date && x.coach === b.
 function sPassLine(cid) {   // 회원 바로 아래 한 줄
   const ps = passesOf(cid).filter(p => S_LIVE_P.includes(pState(p)) && !(p.stop && p.stop.status === '대기'));
   if (!ps.length) return '<span class="sfw">사용 가능한 수강권 없음</span>';
-  return `정규 잔여 <b>${ps.reduce((a, p) => a + pUse(p).leftRegular, 0)}회</b> · 서비스 잔여 <b>${ps.reduce((a, p) => a + pUse(p).leftService, 0)}회</b>`;
+  return `${ps.some(pExc) ? excChip(ps.find(pExc)).trim() + ' ' : ''}정규 잔여 <b>${ps.reduce((a, p) => a + pUse(p).leftRegular, 0)}회</b> · 서비스 잔여 <b>${ps.reduce((a, p) => a + pUse(p).leftService, 0)}회</b>`;
 }
 const sLinked = () => !!S_LINK[SF.type || '정규'] && !!SF.cid && !String(SF.cid).startsWith('L:');
 /* [12-23 진우님] 수강권이 없거나(잔여 0·만료 포함) 그 유형 잔여가 없는 회원도 다음 시간에 결제하려고 예약할 수 있어요 → 반복 횟수는 직접 입력 */
@@ -5801,6 +5869,15 @@ const payK = a => a.slot + '~' + a.gen, paySum = xs => (xs || []).reduce((n, x) 
 const paySrc = a => a.pay.snap || a.pay;
 const payUnp = a => (a && a.pay && a.pay.unpaid) || { n: 0, amount: 0 };   // [12-20] 미결제 수강권 수업 (지금 상태 기준, 예정 금액으로 계산)
 const payUnpIds = a => new Set((a.logs || []).filter(l => l.unpaid).map(l => l.id));
+// [12-24 진우님] 정산 예외 분리 집계: 서버가 나눠 준 값(split) — 일반 + 예외 = 수업 금액 합. 확정된 달은 확정 때 구분 그대로
+const payExcN = a => { const s = a && a.pay && a.pay.split; return s && s.exc ? s.exc.n : 0; };
+const payRv = l => (l.review || []).filter(y => !/^F:/.test(y.k)), payRvF = l => (l.review || []).find(y => /^F:/.test(y.k));
+const payLineWhy = l => l.flag ? l.flag.memo : (t => t ? t.t.replace(/^정산 예외( · )?/, '') : '')(payRvF(l));
+function payExcPanel(list) {
+  const L = list.filter(a => a.pay.split && a.pay.split.gen), S = (k, f) => L.reduce((n, a) => n + a.pay.split[k][f], 0); if (!S('exc', 'n')) return '';
+  const c = x => `<td>${x.n}회<br><b>${won(x.amount)}</b></td>`, sum = k => ({ n: S(k, 'n'), amount: S(k, 'amount') }), add = (p, q) => ({ n: p.n + q.n, amount: p.amount + q.amount });
+  return `<div class="panel" id="payExc"><h3>일반 정산 · 정산 예외 나눠 보기 <span class="muted small">수업 금액만 (기본급·보너스·기타 차감 제외). 정산 예외도 위 세전 합계에 이미 들어 있어요.</span></h3><div class="scroll"><table class="grid"><thead><tr><th>강사</th><th>일반 정산</th><th>정산 예외</th><th>수업 합계</th></tr></thead><tbody>${L.filter(a => a.pay.split.gen.n || a.pay.split.exc.n).map(a => `<tr class="click" data-act="payExcGo" data-id="${esc(payK(a))}"><td><b>${esc(a.alias)}</b></td>${c(a.pay.split.gen)}${c(a.pay.split.exc)}${c(add(a.pay.split.gen, a.pay.split.exc))}</tr>`).join('')}<tr><td><b>합계</b></td>${c(sum('gen'))}${c(sum('exc'))}${c(add(sum('gen'), sum('exc')))}</tr></tbody></table></div></div>`;
+}
 const UNP_CHIP = '<span class="chip warn" title="미결제 수강권 · 예정 금액 기준으로 계산했어요">미결제</span>';
 const payItems = e => (e.items || []).length ? `<details class="small"><summary class="muted">항목 ${e.items.length}건</summary>${e.items.map(x => `<div>${x.date ? esc(String(x.date).slice(5)) + ' ' : ''}${esc(x.name || '')} · ${esc(x.t || '')}${x.amount != null ? ' · ' + (x.amount < 0 ? '−' : '') + won(Math.abs(x.amount)) : ''}</div>`).join('')}</details>` : '';   // [12-18] 확인필요 항목 (펼치면 회원·사유)   // 확정된 정산은 확정 때 금액
 const payErr = e => PAY_ERR[e.message] || ('처리하지 못했어요 (' + e.message + ')');
@@ -5821,25 +5898,25 @@ function payTableRow(a, prev) {
   const s = paySrc(a), c = s.cats, adm = isAdminView(), pv = prev && prev.coaches ? prev.coaches.find(x => payK(x) === payK(a)) : null, pt = pv ? paySrc(pv).total : null;
   const diff = pt == null ? '<span class="muted">-</span>' : (s.total - pt === 0 ? '±0' : (s.total > pt ? '+' : '−') + won(Math.abs(s.total - pt)));
   const ack = a.ack ? (a.ack.valid ? '<span class="chip ok">확인</span>' : `<span class="chip warn" title="강사 확인 뒤 ${esc(a.ack.why || '내용')}이 바뀌었어요">재확인 필요${a.ack.why ? ' · ' + esc(a.ack.why) + ' 변경' : ''}</span>`) : a.logs.length ? '<span class="chip none">대기</span>' : '';
-  return `<tr class="click${PAYX.open === payK(a) ? ' sel' : ''}" data-act="payOpen" data-id="${esc(payK(a))}"><td><b>${esc(a.alias)}</b>${payUnp(a).n ? ` <span class="chip warn">미결제 ${payUnp(a).n}</span>` : ''}${a.pay.issues.length && !a.pay.snap ? ` <span class="chip danger">확인 필요 ${a.pay.issues.length}</span>` : ''}${a.missing.length ? ` <span class="chip warn">미작성 ${a.missing.length}</span>` : ''}${a.pay.review && a.pay.review.need ? ` <span class="chip review">확인필요 ${a.pay.review.need}</span>` : ''}</td>
+  return `<tr class="click${PAYX.open === payK(a) ? ' sel' : ''}" data-act="payOpen" data-id="${esc(payK(a))}"><td><b>${esc(a.alias)}</b>${payUnp(a).n ? ` <span class="chip warn">미결제 ${payUnp(a).n}</span>` : ''}${payExcN(a) ? ` <span class="chip exc">정산 예외 ${payExcN(a)}</span>` : ''}${a.pay.issues.length && !a.pay.snap ? ` <span class="chip danger">확인 필요 ${a.pay.issues.length}</span>` : ''}${a.missing.length ? ` <span class="chip warn">미작성 ${a.missing.length}</span>` : ''}${a.pay.review && a.pay.review.need ? ` <span class="chip review">확인필요 ${a.pay.review.need}</span>` : ''}</td>
     <td>${a.total}회</td><td>${won(s.base)}</td>${PAY_CATS.map(([k]) => `<td>${c[k].n}회<br><b>${won(c[k].amount)}</b></td>`).join('')}<td>${won(paySum(s.bonus))}</td><td>${paySum(s.deduct) ? '−' + won(paySum(s.deduct)) : won(0)}</td>
     <td><b>${won(s.total)}</b>${a.pay.changed ? '<br><span class="chip warn">확정 뒤 변경</span>' : ''}</td>${adm ? `<td class="small">${diff}</td>` : ''}<td><span class="chip ${a.pay.state === 'paid' ? 'ok' : a.pay.state === 'confirmed' ? 'ok' : 'none'}">${PAY_ST[a.pay.state]}</span></td><td>${ack}</td></tr>`;
 }
 function payLineTbl(a) {
   const adm = isAdminView(), cat = PAYX.cat, src = a.pay.snap ? a.pay.snap.lines || a.logs : a.logs, unp = payUnpIds(a);
-  const ls = src.filter(l => !cat || (cat === 'unpaid' ? unp.has(l.id) : l.cat === cat || (cat === 'none' && l.cat === 'none')));
+  const ls = src.filter(l => !cat || (cat === 'unpaid' ? unp.has(l.id) : cat === 'exc' ? l.exc : cat === 'gen' ? !l.exc : l.cat === cat || (cat === 'none' && l.cat === 'none')));
   const staffOpts = sel => PX.staff.filter(s => s.code === 'admin' || s.active !== false).map(s => `<option value="${esc(s.code)}"${s.code === sel ? ' selected' : ''}>${esc(payStaffN(s))}</option>`).join('');
   const rows = ls.map(l => {
     const t = adm && !a.pay.snap && !(PAYX.data[PAYX.ym] || {}).closed && PAYX.ask && PAYX.ask.k === 'teacher' && PAYX.ask.id === l.id;
     return `<tr><td>${esc(l.date)}</td><td>${esc(l.name)}</td><td>${esc(l.kind)}${l.status && l.status !== '진행' ? ' · ' + esc(l.status) : ''}</td><td>${l.passType ? esc(l.passType) + ' ' + l.regular + '회권' : '<span class="muted">-</span>'}</td>
-      <td>${l.unit != null ? won(l.unit) : '-'}${l.newUnit != null ? `<br><span class="chip warn">변경 ${won(l.newUnit)}</span>` : ''}</td><td>${esc(l.rule || '')}</td><td><b>${l.cat === 'none' ? '0원' : l.amount == null ? '-' : won(l.amount)}</b>${l.newAmount != null && l.newAmount !== l.amount ? `<br><span class="small muted">재계산 시 ${won(l.newAmount)}</span>` : ''}</td>
-      <td>${unp.has(l.id) ? UNP_CHIP + ' ' : ''}${l.cat === 'none' ? '<span class="chip none">미인정</span>' : l.issue ? `<span class="chip danger">${esc(l.issue)}</span>` : '<span class="chip ok">인정</span>'}${(l.review || []).map(y => `<br><span class="chip ${y.seen || a.pay.snap ? 'none' : 'review'}" title="${y.seen || a.pay.snap ? '확인됨' : '확인필요'}">${esc(y.t)}</span>`).join('')}</td><td class="small">${esc(l.src || '')}${l.writer && l.writer !== l.slot ? '<br><span class="muted">작성 ' + esc(staffName(l.writer)) + '</span>' : ''}</td>
+      <td>${l.unit != null ? won(l.unit) : '-'}${l.newUnit != null ? `<br><span class="chip warn">변경 ${won(l.newUnit)}</span>` : ''}</td><td>${esc(l.rule || '')}</td><td>${l.exc && !adm && l.cat !== 'none' && !l.issue ? '<span class="muted small">합계에 포함</span>' : `<b>${l.cat === 'none' ? '0원' : l.amount == null ? '-' : won(l.amount)}</b>`}${l.newAmount != null && l.newAmount !== l.amount ? `<br><span class="small muted">재계산 시 ${won(l.newAmount)}</span>` : ''}</td>
+      <td>${unp.has(l.id) ? UNP_CHIP + ' ' : ''}${l.cat === 'none' ? '<span class="chip none">미인정</span>' : l.issue ? `<span class="chip danger">${esc(l.issue)}</span>${adm && l.clientId && !l.passId && !a.pay.snap && /수강권 연결|미차감/.test(l.issue) ? ` <button class="btn small" data-act="passOpen" data-id="${esc(l.clientId)}">확인</button>` : ''}` : '<span class="chip ok">인정</span>'}${l.exc ? `<br>${adm ? `<span class="chip exc" title="정산 예외 사유: ${esc(payLineWhy(l) || '적지 않음')}">정산 예외${payLineWhy(l) ? ' · ' + esc(payLineWhy(l)) : ''}</span>${payRvF(l) && !payRvF(l).seen && !a.pay.snap ? ' <span class="chip review">확인필요</span>' : ''}` : excTag()}` : ''}${payRv(l).map(y => `<br><span class="chip ${y.seen || a.pay.snap ? 'none' : 'review'}" title="${y.seen || a.pay.snap ? '확인됨' : '확인필요'}">${esc(y.t)}</span>`).join('')}</td><td class="small">${esc(l.src || '')}${l.writer && l.writer !== l.slot ? '<br><span class="muted">작성 ' + esc(staffName(l.writer)) + '</span>' : ''}</td>
       ${adm ? `<td>${t ? `<select id="payTeach">${staffOpts(l.slot)}</select><input id="payTeachWhy" maxlength="100" placeholder="사유 (선택)" style="max-width:140px"><button class="btn small primary" data-act="payTeacherGo" data-id="${esc(l.id)}">지정</button><button class="btn small" data-act="payCancel">취소</button>` : a.pay.snap ? '' : `<button class="btn small" data-act="payTeacher" data-id="${esc(l.id)}">수업 강사</button>`}</td>` : ''}</tr>`;
   }).join('');
   const f = (k, l) => `<button class="btn small${cat === k ? ' primary' : ''}" data-act="payCat" data-v="${k}">${l}</button>`;
-  return `<div class="bar" style="flex-wrap:wrap">${f('', '전체')}${unp.size ? f('unpaid', '미결제 ' + unp.size + '건') : ''}${PAY_CATS.map(([k, l]) => f(k, l)).join('')}${f('none', '급여 미인정 (0원)')}</div>
+  return `<div class="bar" style="flex-wrap:wrap">${f('', '전체')}${unp.size ? f('unpaid', '미결제 ' + unp.size + '건') : ''}${adm && src.some(l => l.exc) ? f('gen', '일반 정산') + f('exc', '정산 예외 ' + src.filter(l => l.exc).length + '건') : ''}${PAY_CATS.map(([k, l]) => f(k, l)).join('')}${f('none', '급여 미인정 (0원)')}</div>
     <div class="scroll"><table class="grid"><thead><tr><th>날짜</th><th>회원</th><th>유형</th><th>수강권 · 정규 횟수</th><th>회당 기준</th><th>적용 규칙</th><th>지급액</th><th>인정 여부</th><th>지급 기준 · 작성자</th>${adm ? '<th></th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="10" class="muted">해당 수업이 없어요</td></tr>'}</tbody></table></div>
-    <p class="small muted">합계 ${won(ls.reduce((n, l) => n + (l.cat === 'none' ? 0 : l.amount || 0), 0))} · 지급 대상: 일지 저장 때 예약 강사(예약 없으면 작성자)로 정해지고, 대체 수업이면 대표가 실제 진행 강사로 바꿔요(이력 저장). 회원 이관·담당 변경과 관계없이 그대로예요.</p>`;
+    <p class="small muted">합계 ${won(ls.reduce((n, l) => n + (l.cat === 'none' ? 0 : l.amount || 0), 0))}${!adm && ls.some(l => l.exc && l.cat !== 'none') ? ` (정산 예외 ${ls.filter(l => l.exc && l.cat !== 'none').length}건 제외 · 그 금액은 세전 합계에 들어 있어요)` : ''} · 지급 대상: 일지 저장 때 예약 강사(예약 없으면 작성자)로 정해지고, 대체 수업이면 대표가 실제 진행 강사로 바꿔요(이력 저장). 회원 이관·담당 변경과 관계없이 그대로예요.</p>`;
 }
 function payMoneyEdit(a) {
   const p = a.pay, row = (k, x, i) => `<div class="bar"><input type="number" min="0" step="1" data-pay="${k}a" data-i="${i}" value="${x ? x.amount : ''}" placeholder="금액 (원)" style="max-width:150px"><input data-pay="${k}w" data-i="${i}" maxlength="100" value="${esc(x ? x.why : '')}" placeholder="사유·메모" style="max-width:320px"><label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-pay="${k}j" data-i="${i}"${x && x.adj ? ' checked' : ''} style="width:auto">수기 조정</label></div>`;
@@ -5892,10 +5969,10 @@ function payReadSet() {   // 화면 값 → 설정 (빈칸 = 미설정)
 }
 function payCsv(v) {
   const cell = x => typeof x === 'number' ? String(x) : '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
-  const rows = [['강사', '상태', '기본급', '정규 횟수', '정규 금액', '서비스 횟수', '서비스 금액', '체험 횟수', '체험 금액', '노쇼 인정 횟수', '노쇼 인정 금액', '보너스', '기타 차감', '세전 급여', '지급일', '지급액']];
-  v.coaches.forEach(a => { const s = paySrc(a), c = s.cats; rows.push([a.alias, PAY_ST[a.pay.state], s.base, c.reg.n, c.reg.amount, c.svc.n, c.svc.amount, c.trial.n, c.trial.amount, c.noshow.n, c.noshow.amount, paySum(s.bonus), paySum(s.deduct), s.total, a.pay.paidOn || '', a.pay.paidAmount == null ? '' : a.pay.paidAmount]); });
-  rows.push([]); rows.push(['강사', '날짜', '회원', '유형', '상태', '수강권', '정규 횟수', '회당 기준', '적용 규칙', '지급액', '인정 여부']);
-  v.coaches.forEach(a => { const unp = payUnpIds(a); (a.pay.snap ? a.pay.snap.lines || a.logs : a.logs).forEach(l => rows.push([a.alias, l.date, l.name, l.kind, l.status, (l.passType || '') + (unp.has(l.id) ? ' (미결제)' : ''), l.regular == null ? '' : l.regular, l.unit == null ? '' : l.unit, l.rule || l.issue || '', l.cat === 'none' ? 0 : l.amount == null ? '' : l.amount, l.cat === 'none' ? '미인정' : l.issue ? '확인 필요' : '인정'])); });
+  const rows = [['강사', '상태', '기본급', '정규 횟수', '정규 금액', '서비스 횟수', '서비스 금액', '체험 횟수', '체험 금액', '노쇼 인정 횟수', '노쇼 인정 금액', '보너스', '기타 차감', '세전 급여', '지급일', '지급액', '일반 정산 수업 금액', '정산 예외 수업 금액']];
+  v.coaches.forEach(a => { const s = paySrc(a), c = s.cats; rows.push([a.alias, PAY_ST[a.pay.state], s.base, c.reg.n, c.reg.amount, c.svc.n, c.svc.amount, c.trial.n, c.trial.amount, c.noshow.n, c.noshow.amount, paySum(s.bonus), paySum(s.deduct), s.total, a.pay.paidOn || '', a.pay.paidAmount == null ? '' : a.pay.paidAmount, a.pay.split ? a.pay.split.gen.amount : '', a.pay.split ? a.pay.split.exc.amount : '']); });
+  rows.push([]); rows.push(['강사', '날짜', '회원', '유형', '상태', '수강권', '정규 횟수', '회당 기준', '적용 규칙', '지급액', '인정 여부', '정산 구분']);
+  v.coaches.forEach(a => { const unp = payUnpIds(a); (a.pay.snap ? a.pay.snap.lines || a.logs : a.logs).forEach(l => rows.push([a.alias, l.date, l.name, l.kind, l.status, (l.passType || '') + (unp.has(l.id) ? ' (미결제)' : ''), l.regular == null ? '' : l.regular, l.unit == null ? '' : l.unit, l.rule || l.issue || '', l.cat === 'none' ? 0 : l.amount == null ? '' : l.amount, l.cat === 'none' ? '미인정' : l.issue ? '확인 필요' : '인정', l.exc ? '정산 예외' : '일반'])); });
   rows.push([]); rows.push(['강사', '구분', '금액', '사유']);
   v.coaches.forEach(a => { const s = paySrc(a); if (a.pay.baseAdj) rows.push([a.alias, '기본급 조정', a.pay.baseAdj.amount, a.pay.baseAdj.why]); (s.bonus || []).forEach(x => rows.push([a.alias, x.adj ? '수기 조정(+)' : '보너스', x.amount, x.why])); (s.deduct || []).forEach(x => rows.push([a.alias, x.adj ? '수기 조정(−)' : '기타 차감', x.amount, x.why])); });
   const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -5944,7 +6021,7 @@ function vPay() {
     if (p.issues.length && !p.snap) warn.push(`<div class="msg">정산 기준 확인 필요 ${p.issues.length}건 · ${esc([...new Set(p.issues.map(x => x.issue))].join(', '))}. 확인 전에는 임의로 계산하지 않아요.${adm && a.slot !== '?' ? ' <button class="btn small" data-act="paySet" data-id="' + esc(a.slot) + '">급여 설정</button>' : ''}</div>`);
     if (p.changed) warn.push(`<div class="msg">확정 뒤 수업 기록이나 기준이 바뀌었어요. 확정 금액(${won(p.snap.total)})은 그대로예요.${st === 'paid' ? ' 지급 완료된 정산이라 바뀌지 않아요.' : ' 반영하려면 확정 취소 후 다시 확정해 주세요.'} (현재 계산 ${won(p.total)}${p.issues.length ? ' · 기준 확인 필요 ' + p.issues.length + '건' : ''})</div>`);
     if (adm && p.costChanged && !p.snap) warn.push(`<div class="msg">결제금액이 바뀐 수강권 수업 ${p.costChanged}건 · 상세의 '재계산 시' 금액을 확인한 뒤 반영해 주세요. ${[...new Set(a.logs.filter(l => l.newUnit != null).map(l => l.passId))].map(id => `<button class="btn small" data-act="payRebase" data-id="${esc(id)}">${esc((a.logs.find(l => l.passId === id) || {}).name || '')} 수강권 재계산</button>`).join('')}</div>`);
-    if (p.review && p.review.need) warn.push(`<div class="msg"><span class="chip review">확인필요</span> 정산 예외·수강권 예외 단가/비율·결제금액 0원·수강권 미연결·수강권 연결 오류 수업 ${p.review.need}건이 있어요. 수업별 상세에서 확인해 주세요.${adm && a.slot !== '?' && st === 'draft' ? ' 금액이 맞으면 <button class="btn small" data-act="payReview">확인됨</button> (정산액 확정도 확인으로 처리돼요)' : ''}</div>`);
+    if (p.review && p.review.need) warn.push(`<div class="msg"><span class="chip review">확인필요</span> ${adm ? '정산 예외·수강권 예외 단가/비율·' : ''}결제금액 0원·수강권 미연결·수강권 연결 오류 수업 ${p.review.need}건이 있어요. 수업별 상세에서 확인해 주세요.${adm && a.slot !== '?' && st === 'draft' ? ' 금액이 맞으면 <button class="btn small" data-act="payReview">확인됨</button> (정산액 확정도 확인으로 처리돼요)' : ''}</div>`);
     if (a.missing.length) warn.push(`<div class="msg">일지 미작성 예약 ${a.missing.length}건: ${a.missing.map(m => esc(mdn(m.date) + ' ' + m.time + ' ' + m.name)).join(', ')}</div>`);
     const ask = PAYX.ask || {};
     let acts = '';
@@ -5962,19 +6039,20 @@ function vPay() {
   }
   const log = adm && (v.log || []).length ? `<div class="panel"><details><summary>정산 처리 이력 ${v.log.length}건</summary>${appTbl(['일시', '처리자', '처리', '강사', '전', '후', '사유'], v.log.slice().reverse().map(e => [esc(String(e.at).slice(0, 16).replace('T', ' ')), esc(staffName(e.by) || e.by || ''), esc(e.act), esc(e.slot ? staffName(e.slot) || e.slot : ''), e.before == null ? '' : typeof e.before === 'number' ? won(e.before) : esc(String(e.before)), e.after == null ? '' : typeof e.after === 'number' ? won(e.after) : esc(String(e.after)), esc(e.why || '') + payItems(e)]))}</details></div>` : '';
   const setBtns = adm ? `<div class="bar" style="flex-wrap:wrap"><span class="small muted">급여 설정</span>${PX.staff.filter(s => s.code === 'admin' || s.active !== false).map(s => `<button class="btn small${PAYX.set && PAYX.set.slot === s.code ? ' primary' : ''}" data-act="paySet" data-id="${esc(s.code)}">${esc(payStaffN(s))}${s.pay ? '' : ' (미설정)'}</button>`).join('')}</div>` : '';
-  return head + note + cards + closeBar + tbl + (adm ? '<p class="small muted">강사를 누르면 수업별 상세가 열려요. 금액은 모두 서버가 계산해요 (모바일·CSV 같은 숫자). 세전 금액이며 3.3%·4대보험은 넣지 않아요.</p>' : '') + det + setBtns + paySetPanel() + log;
+  return head + note + cards + closeBar + tbl + (adm ? payExcPanel(list) : '') + (adm ? '<p class="small muted">강사를 누르면 수업별 상세가 열려요. 금액은 모두 서버가 계산해요 (모바일·CSV 같은 숫자). 세전 금액이며 3.3%·4대보험은 넣지 않아요.</p>' : '') + det + setBtns + paySetPanel() + log;
 }
 function payAction(a, t) {
   const id = t.dataset.id, v = t.dataset.v, V = PAYX.data[PAYX.ym] || {}, A = (V.coaches || []).find(x => payK(x) === PAYX.open) || (!isAdminView() ? (V.coaches || [])[0] : null);
   const reqA = A ? { slot: A.slot, gen: A.gen } : {};
   switch (a) {
-    case 'payUnlock': { const pin = ($('payPin') || {}).value || ''; if (!pin) { toast('비밀번호를 입력해 주세요'); return true; } if (pin !== PASS) { toast('비밀번호를 확인해 주세요'); return true; } payOpenOk = true; renderAll(); return true; }   // 지금 로그인한 계정 비밀번호와 같아야 열려요 (확인에 서버 요청 없음)
+    case 'payUnlock': { const pin = ($('payPin') || {}).value || ''; if (!pin) { toast('비밀번호를 입력해 주세요'); return true; } if (pin !== PASS) { toast('비밀번호를 확인해 주세요'); return true; } payOpenOk = true; PAYX.data = {}; renderAll(); return true; }   // 지금 로그인한 계정 비밀번호와 같아야 열려요 (확인에 서버 요청 없음). [12-24] 열 때마다 새로 받아요 — 일지·수강권을 고친 뒤 예전 표시가 남지 않게
     case 'payTab': if (v !== PAYX.tab) { if (PAYX.tab === 'sales') { salesKey = ''; SALES = null; } PAYX.tab = v === 'sales' && isAdminView() ? 'sales' : 'pay'; } renderAll(); return true;   // 매출현황은 떠나면 잠가요 (다시 열 때 비밀번호)
     case 'payMonth': PAYX.ym = payYmAdd(PAYX.ym, +t.dataset.n); PAYX.open = ''; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
     case 'payRefresh': PAYX.data = {}; renderAll(); return true;
     case 'payOpen': PAYX.open = PAYX.open === id ? '' : id; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
     case 'payCat': PAYX.cat = v; renderAll(); return true;
     case 'payUnpAll': PAYX.unpAll = !PAYX.unpAll; renderAll(); return true;   // [12-20] 미결제 수업만 모아보기
+    case 'payExcGo': PAYX.open = id; PAYX.ask = null; PAYX.cat = 'exc'; renderAll(); return true;   // [12-24] 정산 예외 수업만
     case 'payUnpGo': PAYX.open = id; PAYX.ask = null; PAYX.cat = 'unpaid'; renderAll(); return true;
     case 'payAsk': PAYX.ask = { k: v }; PAYX.more = {}; renderAll(); return true;
     case 'payAdjToggle': PAYX.ask = PAYX.ask && PAYX.ask.k === 'adj' ? null : { k: 'adj' }; PAYX.more = {}; renderAll(); return true;
@@ -7595,6 +7673,7 @@ document.addEventListener('change', e => {
   if (t.id === 'schedDate') { if (t.value) { sGo(t.value); renderAll(); } return; }
   if (t.id === 'schedMonth') { if (/^\d{4}-\d{2}$/.test(t.value)) { schedMon = t.value; renderAll(); } return; }
   if (t.id === 'appCoach') { appCoach = t.value; renderAll(); return; }   // [12-23] 회원앱 담당 강사 (서버 요청 없음)
+  if (t.id === 'phExc') { PH.exc = t.value; renderAll(); return; }   // [12-24] 정산 예외 포함/제외/만 보기
   if (t.id === 'phCoach' || t.id === 'phSt' || t.id === 'phSort') { if (t.id === 'phCoach') PH.coach = t.value; else if (t.id === 'phSt') { PH.st = t.value; PH.card = ''; } else PH.sort = t.value; renderAll(); return; }   // [12-21] 수강권 페이지 필터·정렬 (서버 요청 없음)
   if (SF && SF.kind === 'book' && $('sfDEnd') && t.id === 'sfDate') { const e = $('sfDEnd'), old = SF.d || t.defaultValue; if (t.value && (e.value === old || e.value < t.value)) e.value = t.value; }   // [12-24] 종료 날짜: 하루짜리면 시작 날짜를 따라가고, 시작보다 앞설 수 없어요
   if (SF && SF.kind === 'book' && SF.id && ['sfAllDay', 'sfDate', 'sfDEnd'].includes(t.id) && $('sfAllDay') && !document.querySelector('.srs')) { sfGrab(); renderAll(); return; }
@@ -7640,7 +7719,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.act, id = t.dataset.id, c = cur() || (view === 'pass' && PH.sel ? D.clients.find(x => x._id === PH.sel) || null : null);   // [12-21] 수강권 페이지 오른쪽 상세 패널도 같은 수강권 버튼
   try {
     if (/^ph[A-Z]/.test(a) && phAction(a, t)) return;
-    if (/^(pass|pf)/.test(a) && a !== 'passOpen' && a !== 'passRefundGo' && c && passAction(a, t, c)) return;
+    if (/^(pass|pf|lk)/.test(a) && a !== 'passOpen' && a !== 'passRefundGo' && c && passAction(a, t, c)) return;
     if (/^comp[A-Z]/.test(a)) { await compAction(a, t); return; }   // [12-22] 선수 시합
     if (/^sched/.test(a) && schedAction(a, t)) return;
     if (/^app[A-Z]/.test(a) && appAction(a, t)) return;
@@ -7721,7 +7800,7 @@ document.addEventListener('click', async e => {
         if (a === 'trDone' && isAdminView() && d0.teacher && d0.teacher !== ((d0._id && (D.training.find(x => x._id === d0._id) || {}).teacher) || '')) req.teacher = d0.teacher;   // 대표가 쓸 때 실제 진행 강사 지정 (이력은 서버)
         if (trBusy) break; trBusy = true; t.disabled = true;
         if (a === 'trDone' && !d0._id && !trRoom(c._id, b.rec.date)) { trBusy = false; toast('이 날짜에는 이미 기록이 있어요. 누적 기록에서 [수정]해 주세요'); break; }
-        try { const rr = await rpc(req); const mv = rr && rr.moved && rr.moved.length ? ' · 이후 수업 ' + rr.moved.length + '건의 수강권 배정을 다시 맞췄어요' : ''; toast((a === 'trDraftSave' ? '임시저장했어요. 회원앱에는 보이지 않아요' : d0._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요') + mv); drafts.tr = null; }
+        try { const rr = await rpc(req); const mv = rr && rr.moved && rr.moved.length ? ' · 이후 수업 ' + rr.moved.length + '건의 수강권 배정을 다시 맞췄어요' : '', lw = rr && rr.linkWhy ? ' · 수강권 연결 안 됨: ' + rr.linkWhy : ''; toast((a === 'trDraftSave' ? '임시저장했어요. 회원앱에는 보이지 않아요' : d0._id ? '수정해서 회원에게 다시 보냈어요' : '수업을 완료하고 회원에게 보냈어요') + mv + lw); drafts.tr = null; }
         catch (e) { toast((TR_ERR[e.message] || werr(e)) + (a === 'trDone' ? ' 차감·발행은 되지 않았어요.' : '')); }
         finally { trBusy = false; }
         if (!takeSync()) await teamFull(); renderAll(); break;

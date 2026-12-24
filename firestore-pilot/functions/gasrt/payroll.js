@@ -75,6 +75,23 @@ function payOvOf_(p, ym) {
   var cur = null; (Array.isArray(p && p.payOv) ? p.payOv : []).forEach(function (x) { if (x && x.from <= ym) cur = x.value == null ? null : x; });
   return cur ? { kind: cur.kind, value: Number(cur.value), from: cur.from } : null;
 }
+/* [12-24] 미차감인데 급여는 인정인 정규 수업: 비율·횟수별 단가 방식이면 계산할 수강권(회당 기준)이 있어야 해요 */
+function payNeedsPass_(r) {
+  if (!r.kind || lessonDebit_(r) || r.passId || r.unlinked || !payPaid_(r) || payType_(r.kind) !== 'reg' || String(r.date) < payFrom_()) return false;
+  const slot = String(r.teacher || r.payTo || r.coach || ''); if (!slot) return false;
+  const pay = paySettingOf_(slot, Number(r.teacher ? r.teacherGen : r.payTo ? r.payToGen : r.gen) || staffRow_(slot).gen, String(r.date).slice(0, 7)).pay;
+  return !!pay && (pay.mode === 'pct' || (pay.rules || []).length > 0);
+}
+function payLinkPreview_(r, p, bs) {   // 수강권 직접 연결 전후의 이 수업 급여 (저장 안 함)
+  var out = null; const ym = String(r.date).slice(0, 7);
+  payMonth_(ym).forEach(function (a) { a.logs.forEach(function (l) {
+    if (l.id !== r._id) return;
+    const ov = payOvOf_(p, ym), l2 = Object.assign({}, l, { regular: Number(bs.regular), unit: ov && ov.kind === 'unit' ? ov.value : Number(bs.unit) }); delete l2.ov; if (ov) l2.ov = ov;
+    const y = a.slot === '?' ? { amount: null } : payLine_(l2, a.setting.pay);
+    out = { before: l.amount == null ? null : l.amount, after: y.amount == null ? null : y.amount };
+  }); });
+  return out;
+}
 function payYmNext_(ym) { const y = +ym.slice(0, 4), m = +ym.slice(5); return m === 12 ? (y + 1) + '-01' : y + '-' + (m < 9 ? '0' : '') + (m + 1); }
 function payOvFrom_(pid) {   // 이 수강권 수업이 들어간 달 중 확정·지급·마감된 마지막 달의 다음 달 (없으면 정산 시작 월)
   var from = payFrom_(); const months = {};
@@ -125,7 +142,7 @@ function payMonth_(ym) {
     const p = r.passId ? passes[r.passId] : null, bs = r.passId && r.basis ? r.basis : null;
     const l = { id: r._id, date: r.date, clientId: r.clientId, name: names[r.clientId] || String(r.name || ''), kind: r.kind, status: r.status || '진행', use: r.use || '', salary: r.salary || '',
       passId: r.passId || '', passType: bs ? (bs.passType === 'migrate' ? '이관' : '신규') : '', regular: bs && bs.regular != null ? Number(bs.regular) : null, unit: bs && bs.unit != null ? Number(bs.unit) : null,
-      unlinked: !!r.unlinked, nopass: lessonDebit_(r) && !r.passId && !r.unlinked, slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
+      unlinked: !!r.unlinked, debit: lessonDebit_(r), linked: r.linkFix ? r.linkFix.mode : '', nopass: lessonDebit_(r) && !r.passId && !r.unlinked, slot: slot, src: src, coach: String(r.coach || ''), writer: String(r.writer || r.doneBy || ''), teacherLog: r.teacherLog || [] };
     l.cat = !payPaid_(r) ? 'none' : !payAttended_(r) ? 'noshow' : payType_(r.kind);
     if (p) {   // [12-18] 정산 예외·오버라이드·0원 (확인필요 배지용, 오버라이드 회당 기준은 계산에 씀)
       const ov = payOvOf_(p, ym); if (ov) { l.ov = ov; if (ov.kind === 'unit' && bs) { l.unitBase = l.unit; l.unit = ov.value; } }
@@ -168,6 +185,8 @@ function payAmounts_(a, ym) {
   a.logs.forEach(function (l) {
     var x = a.slot === '?' ? { type: l.cat, amount: null, rule: '', issue: '수업 강사 불분명' } : payLine_(l, pay);
     if (l.unlinked && x.issue && a.slot !== '?' && pay) x = { type: x.type, amount: 0, rule: '수강권 미연결 · 수기 조정', issue: '' };   // 지운 수강권에서 차감됐던 수업: 회당 기준이 없으면 0원, 필요하면 수기 조정(금액+메모)으로
+    if (x.issue === '수강권 연결 없음' && !l.debit) x.issue = '미차감 · 급여 기준 없음';   // [12-24] 연결이 끊긴 게 아니라 '미차감'으로 저장한 수업 (금액은 여전히 임의로 계산하지 않아요)
+    if (l.linked === 'nodebit' && x.rule) x.rule += ' · 차감 없이 연결';
     l.amount = x.amount; l.rule = x.rule; l.issue = x.issue; l.type = x.type;
     const rv = payReviewOf_(l); if (rv.length) { l.review = rv.map(function (y) { return { k: y.k, t: y.t, seen: !!seen[y.k] }; }); }
     if (l.newUnit != null && a.slot !== '?') { const y = payLine_(Object.assign({}, l, { unit: l.newUnit }), pay); l.newAmount = y.amount; }   // 결제금액 변경 재계산 때 예상 금액
@@ -198,6 +217,44 @@ function payAmounts_(a, ym) {
   a.pay.review = { keys: Object.keys(rk), lessons: a.logs.filter(function (l) { return l.review; }).length, need: a.pay.state === 'draft' && !a.pay.snap ? Object.keys(need).length : 0, at: rec && rec.reviewed ? rec.reviewed.at : '' };
   if (a.pay.snap) a.pay.changed = a.pay.snap.total !== a.pay.total || a.pay.snap.sig !== a.sig;   // 확정 뒤 기록·금액이 바뀜 (확정 금액은 그대로)
 }
+/* [12-24 진우님] 정산 예외 표시·분리 집계 — 보여 주는 응답에만 붙여요 (금액 계산·확정 저장 값·이력은 그대로).
+   예외 수업 = 정산 예외 표시가 있는 수강권의 수업. 확정된 달은 확정 때 남긴 표시(확인필요 키 F:)로 봐서, 나중에 표시를 바꿔도 그 달 구분은 안 바뀌어요.
+   일반 + 예외 = 수업 금액 합(lessons) — 수업 1건은 늘 한쪽에만 들어가요. */
+function payExcOf_(l, live) {
+  if (l.flag) return true;
+  if ((l.review || []).some(function (y) { return String(y.k).indexOf('F:') === 0; })) return true;
+  return l.cat === 'none' && !!live[l.id];   // 급여 미인정 수업은 확인필요 키가 없어서 지금 표시로 (0원이라 금액과 무관)
+}
+function payExcMark_(a) {   // a.logs·확정 내역에 exc 를 붙인 사본 + split
+  const live = {}; a.logs.forEach(function (l) { if (l.flag) live[l.id] = 1; });
+  const mark = function (l) { return payExcOf_(l, live) ? Object.assign({}, l, { exc: true }) : l; };
+  const o = Object.assign({}, a, { logs: a.logs.map(mark), pay: Object.assign({}, a.pay) });
+  if (a.pay.snap) o.pay.snap = Object.assign({}, a.pay.snap, a.pay.snap.lines ? { lines: a.pay.snap.lines.map(mark) } : {});
+  const sp = { gen: { n: 0, amount: 0 }, exc: { n: 0, amount: 0 } };
+  (o.pay.snap && o.pay.snap.lines || o.logs).forEach(function (l) { if (l.cat === 'none') return; const t = l.exc ? sp.exc : sp.gen; t.n++; if (!l.issue) t.amount += Number(l.amount || 0); });
+  o.pay.split = sp; return o;
+}
+/* 강사 본인 응답: 예외 수업은 표시(exc)만 — 메모·단가/비율·회당 기준·적용 규칙·그 수업 금액은 보내지 않아요 (월 합계에는 그대로 들어 있어요).
+   정산 예외 표시 없이 단가/비율만 따로 정한 수강권도 그 값(회당 기준·규칙)은 빼요 */
+function payCoachLine_(l) {
+  const rv = l.review || [], ov = !!l.ov || rv.some(function (y) { return String(y.k).indexOf('O:') === 0; });
+  if (!l.exc && !ov) return l;
+  const o = Object.assign({}, l); ['flag', 'ov', 'unitBase', 'newUnit', 'newAmount', 'review'].forEach(function (k) { delete o[k]; });
+  o.unit = null; o.rule = '';
+  if (l.exc) o.amount = l.cat === 'none' ? 0 : null;
+  else { const r = rv.filter(function (y) { return !/^[FO]:/.test(String(y.k)); }); if (r.length) o.review = r; }
+  return o;
+}
+function payCoachView_(a) {
+  const p = a.pay, o = Object.assign({}, a, { logs: a.logs.map(payCoachLine_) }), need = {};
+  o.logs.forEach(function (l) { (l.review || []).forEach(function (y) { if (!y.seen) need[l.id] = 1; }); });
+  o.pay = Object.assign({}, p, { split: { exc: { n: p.split.exc.n } }, review: Object.assign({}, p.review, { keys: [], lessons: o.logs.filter(function (l) { return l.review; }).length, need: p.review.need ? Object.keys(need).length : 0 }) });
+  delete o.pay.recLog; delete o.pay.refDiff;
+  o.pay.costChanged = o.logs.filter(function (l) { return l.newUnit != null; }).length;
+  const un = { n: p.unpaid.n, amount: 0 }; o.logs.forEach(function (l) { if (l.unpaid && l.cat !== 'none' && !l.issue) un.amount += Number(l.amount || 0); }); o.pay.unpaid = un;
+  if (p.snap) o.pay.snap = Object.assign({}, p.snap, p.snap.lines ? { lines: p.snap.lines.map(payCoachLine_) } : {});
+  return o;
+}
 function payView_(ym, who, rows) {
   const isAdmin = who.role === 'admin', me = staffRow_(who.slot);
   const all = rows || payMonth_(ym);
@@ -207,7 +264,7 @@ function payView_(ym, who, rows) {
   const ready = live.every(function (a) { return a.slot !== '?' && a.ack && a.ack.valid && !a.pay.issues.length; }) && all.every(function (a) { return !a.missing.length; }) && live.length > 0 && ym < cur;
   const td = today_(), asOf = ym < cur ? '' : addDays_(td, -1);   // [12-21] 이번 달은 어제 수업까지 집계 (지난달은 끝까지)
   return { ok: true, ym: ym, asOf: asOf, today: td, trial: payTrial_(ym), officialFrom: PAY_OFFICIAL_FROM_, from: payFrom_(), closed: !!(close && close.closed), close: close ? { at: close.at, by: close.by, trial: !!close.trial, log: isAdmin ? (close.log || []) : [] } : null,
-    ready: isAdmin ? ready : undefined, coaches: list.map(function (a) { const o = Object.assign({}, a, { pay: Object.assign({}, a.pay) }); if (!isAdmin) delete o.pay.recLog; return o; }),
+    ready: isAdmin ? ready : undefined, coaches: list.map(function (a) { const o = payExcMark_(a); return isAdmin ? o : payCoachView_(o); }),
     total: isAdmin ? all.reduce(function (s, a) { return s + (a.pay.snap ? a.pay.snap.total : a.pay.total); }, 0) : undefined, log: isAdmin && lg ? lg.log || [] : [] };
 }
 function payOldCheck_(ym) {
