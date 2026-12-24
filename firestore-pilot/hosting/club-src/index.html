@@ -870,6 +870,17 @@ dialog button, .review button { color: #242323; }
 .pass-use .k-svc { color: #3d5ea6; } .pass-use .k-ns { color: #b24a35; } .pass-use .k-no { color: #8a8373; }
 .pass-note { margin: 8px 0 0; color: #6b6352; font-size: 11.5px; line-height: 1.5; }
 .pass-empty { color: #6b6352; }
+#memoCancel { width: min(340px, calc(100% - 40px)); padding: 24px 21px 20px; border: 0; border-radius: 24px; background: #fff; color: #211f19; text-align: center; }
+#memoCancel::backdrop { background: #1d1c1ac2; }
+#memoCancel h2 { margin: 0; font-size: 19px; font-weight: 780; }
+#memoCancel p { margin: 10px 0 18px; color: #5e5c56; font-size: 15px; line-height: 1.55; }
+#memoCancel .mc-btns { display: flex; gap: 8px; }
+#memoCancel button { float: none; flex: 1; min-width: 0; min-height: 50px; margin: 0; padding: 0 6px; border: 1.5px solid #29292c; border-radius: 15px; background: #fff; color: #29292c; font: inherit; font-size: 15px; font-weight: 700; }
+#memoCancel #memoCancelYes { background: #29292c; color: #ffe379; }
+#memoCancel button:disabled { opacity: .5; }
+.thread .memo-state { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.thread .memo-state .waiting { margin: 0; }
+.thread .memo-cancel { flex: none; min-height: 44px; margin: 0 -6px 0 0; padding: 0 6px; border: 0; background: none; color: #685e4e; font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 #lessonPop { width: min(375px, calc(100% - 40px)); padding: 20px 21px 22px; border: 0; border-radius: 28px; background: radial-gradient(ellipse at 50% 22%, #fff3be, #fff 61%); color: #211f19; text-align: center; box-shadow: 0 15px 60px #0002; }
 #lessonPop[open] { animation: lessonRise .32s ease-out; }
 #lessonPop::backdrop { background: #1d1c1ac2; }
@@ -2009,6 +2020,11 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
   <div class="lp-btns"><button type="button" class="lp-go" id="lessonPopGo">수업일지 확인하기</button><button type="button" class="lp-ask" id="lessonPopAsk" aria-label="이 수업 문의하기">문의</button></div>
   <button type="button" class="lp-later" id="lessonPopLater">나중에 확인할게요</button>
 </dialog>
+<dialog id="memoCancel" aria-labelledby="memoCancelTitle">
+  <h2 id="memoCancelTitle">메모를 취소할까요?</h2>
+  <p>코치님께 보낸 메모만 지워져요.<br>컨디션과 통증 기록은 그대로 남아요.</p>
+  <div class="mc-btns"><button type="button" id="memoCancelNo">그대로 두기</button><button type="button" id="memoCancelYes">보내기 취소</button></div>
+</dialog>
 <dialog id="passDialog" aria-labelledby="passTitle">
   <h2 id="passTitle">내 수강권</h2>
   <div id="passBody"></div>
@@ -3035,12 +3051,45 @@ function renderReplies() {
     const d = asDate(m.date), title = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + '일월화수목금토'[d.getUTCDay()] + '요일';
     const fresh = m.reply && m.unread && !isRead(m) && !openedReplies.has(m.date + m.key);
     let a;
-    if (!m.reply) a = '<p class="waiting">답장 대기 중</p>';
+    const seen = '<p class="waiting">코치님이 확인했어요</p>';
+    if (!m.reply) a = m.st === 'seen' ? seen : '<div class="memo-state"><p class="waiting">답장 대기 중</p>' + (m.st === 'wait' ? '<button type="button" class="memo-cancel" data-memo-cancel="' + esc(m.date) + '" aria-label="' + title + ' 메모 보내기 취소">보내기 취소</button>' : '') + '</div>';
     else if (fresh) a = '<button type="button" class="reply-open" data-reply-open="' + esc(m.date) + '"><span>새 답장이 왔어요 · 눌러서 보기</span><span class="reply-dot"></span></button>';
     else a = '<div class="answer"><h3>코치님 답장</h3><p>' + esc(m.reply) + '</p>' + (m.at ? '<time>' + korDate(new Date(Date.parse(m.at) + 9 * 36e5).toISOString().slice(0, 10)) + ' 답장</time>' : '') + '</div>';
+    if (m.reply) a = seen + a;
     return '<article class="thread" data-thread="' + esc(m.date) + '"' + (fresh ? ' data-unread' : '') + '><h2>' + title + '</h2><h3>내가 남긴 메모</h3><p>' + esc(m.text) + '</p>' + a + '</article>';
   }).join('');
 }
+/* 보내기 취소: 코치님이 확인하기 전 메모만. 확인했는지는 서버가 다시 판단해요 */
+let memoCancelOf = null;
+function askMemoCancel(date) {
+  const m = ((S && S.memos) || []).find(x => x.date === date);
+  if (!m || m.st !== 'wait') return;
+  memoCancelOf = { date: m.date, sent: m.sent, text: m.text };
+  $('memoCancelYes').disabled = false; $('memoCancel').showModal(); $('memoCancelNo').focus();
+}
+async function doMemoCancel() {
+  const t = memoCancelOf; if (!t || $('memoCancelYes').disabled) return;
+  $('memoCancelYes').disabled = true;
+  try {
+    await capi({ op: 'mcancel', date: t.date, sent: t.sent });
+    if (S) {
+      S.memos = (S.memos || []).filter(x => x.date !== t.date);
+      if (t.date === S.today) {   // 컨디션 입력칸에 남아 있으면 다시 보낼 때 메모가 되살아나요
+        if (S.daily) S.daily.memo = '';
+        const note = conditionForm.elements.note; if (String(note.value || '').trim() === String(t.text || '').trim()) note.value = '';
+      }
+      cacheSave(); renderReplies(); renderCondition();
+    }
+    toast('메모를 취소했어요');
+  } catch (e) {
+    if (e.message === 'BAD_TOKEN') { $('memoCancel').close(); endSession('로그인이 끝났어요. 다시 로그인해 주세요.'); return; }
+    if (e.message !== 'APP_STOPPED') toast(e.message === 'MEMO_SEEN' ? '코치님이 이미 확인해서 취소할 수 없어요' : e.message === 'CHANGED' ? '메모가 바뀌었어요. 다시 확인해 주세요' : '취소하지 못했어요. 잠시 뒤 다시 눌러 주세요');
+  }
+  $('memoCancel').close(); load(false);
+}
+$('memoCancelNo').addEventListener('click', () => $('memoCancel').close());
+$('memoCancelYes').addEventListener('click', doMemoCancel);
+$('memoCancel').addEventListener('close', () => { memoCancelOf = null; });
 // 답장 내용을 실제로 펼쳐 봤을 때만 그 답장 하나를 읽음으로 저장해요
 function readReply(m) {
   if (!m || !m.reply || !m.key) return;
@@ -3312,7 +3361,7 @@ function scheduleMidnight() {   // 한국 시간 자정이 지나면 그날 기�
   const now = Date.now(), next = Date.parse(addDays(kstToday(), 1) + 'T00:00:00+09:00');
   midnightT = setTimeout(() => { if (TOKEN) load(false); }, Math.max(1000, next - now + 1500));
 }
-function resetState() { SCHED = null; if ($('schedDialog').open) $('schedDialog').close(); renderNextLesson(); lessonPopDone = false; if ($('lessonPop').open) $('lessonPop').close(); passIdx = 0; LESSONS = null; PASSES = null; PASS_CUR = null; passSel = ''; if ($('passDialog').open) $('passDialog').close(); renderPassCard(); lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
+function resetState() { SCHED = null; if ($('memoCancel').open) $('memoCancel').close(); if ($('schedDialog').open) $('schedDialog').close(); renderNextLesson(); lessonPopDone = false; if ($('lessonPop').open) $('lessonPop').close(); passIdx = 0; LESSONS = null; PASSES = null; PASS_CUR = null; passSel = ''; if ($('passDialog').open) $('passDialog').close(); renderPassCard(); lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
 function endSession(msg) { pushLeave(TOKEN); TOKEN = ''; ls.del(SKEY); ls.del(CKEY); ls.del(FKEY + 'p'); ls.del(FKEY + 'op'); resetState(); showLogin(msg || ''); }
 function showScreen(which) {
   $('loginScreen').hidden = which !== 'login'; $('app').hidden = which !== 'app'; $('bootScreen').hidden = which !== 'boot' && which !== 'error';
@@ -3369,6 +3418,7 @@ document.addEventListener('click', e => {
   if (d.lessonAsk) { lessonAsking.add(d.lessonAsk); renderLessonsAll(); const t = document.querySelector('[data-lesson-text="' + CSS.escape(d.lessonAsk) + '"]'); if (t) t.focus(); return; }
   if (d.lessonCancel) { lessonAsking.delete(d.lessonCancel); renderLessonsAll(); return; }
   if (d.lessonSend) { const text = String(lessonDraft[d.lessonSend] || '').trim(); if (!text) { toast('문의할 내용을 적어 주세요'); return; } lessonAct(d.lessonSend, 'tlask', text); return; }
+  if (d.memoCancel) { askMemoCancel(d.memoCancel); return; }
   if (d.replyOpen) { const m = (S.memos || []).find(x => x.date === d.replyOpen); readReply(m); renderReplies(); const t = $('replyArea').querySelector('[data-thread="' + d.replyOpen + '"] .answer'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } return; }
   if (d.bibiMode) { setBibiMode(d.bibiMode); const f = $('homeSettingsBody').querySelector('[data-bibi-mode="' + d.bibiMode + '"]'); if (f) f.focus({ preventScroll: true }); return; }
   if (d.out) { if (d.out === 'yes') doLogout(); else { outAsk = d.out === 'ask'; renderSettings(); } return; }
