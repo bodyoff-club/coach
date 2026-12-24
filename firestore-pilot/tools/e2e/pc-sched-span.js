@@ -62,9 +62,23 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await shot('4-일간');
   await go('mine', 'month', W2[2]);
   const inM = L.filter(b => b.date.slice(0, 7) === W2[2].slice(0, 7));
-  ok(await pc.locator(`.smc[data-d="${W2[2]}"] .smp.ad`).count() === 1 && await pc.locator('.smp.ad').count() >= inM.length, '월간: 날짜마다 개인일정 표시');
+  // [12-24 진우님] 연속한 날 = 막대 하나. 첫날 칸 왼쪽부터 마지막 날 칸 오른쪽까지
+  const bars = t => pc.evaluate(t => [...document.querySelectorAll('.smp.run')].filter(e => e.innerText.includes(t)).map(e => { const r = e.getBoundingClientRect(), at = x => { const c = [...document.querySelectorAll('.smc')].find(c => { const q = c.getBoundingClientRect(); return x >= q.left && x < q.right && r.top >= q.top && r.bottom <= q.bottom; }); return c && c.dataset.d; }; return { a: at(r.left + 1), b: at(r.right - 2), cl: e.classList.contains('cl'), cr: e.classList.contains('cr'), h: Math.round(r.top) }; }), t);
+  let mb = await bars('제주 교육');
+  ok(mb.length === 1 && mb[0].a === W2[1] && mb[0].b === W2[3] && !mb[0].cl && !mb[0].cr, '월간: 3일이 막대 하나로 이어짐 ' + JSON.stringify(mb));
   ok(await pc.evaluate(() => [...document.querySelectorAll('.smc')].every(c => c.scrollHeight <= c.clientHeight + 1)), '월간 칸 넘침 없음');
   await shot('5-월간');
+  // 주가 바뀌는 기간 + 수업 있는 날·다른 개인일정과 같이
+  const X = await pc.evaluate(m => [18, 19, 20, 21, 22, 23].map(n => addDays(m, n)), E.mon);   // 금 토 일 | 월 화 수
+  await add({ type: '개인일정', title: '가족 여행', mode: 'span', date: X[0], until: X[4], allDay: true });
+  await add({ clientId: E.m[0], date: X[5], time: '10:00', len: 50 });
+  await add({ type: '개인일정', title: '치과', date: X[5], time: '15:00', len: 60 });
+  await go('mine', 'month', X[0]); mb = await bars('가족 여행');
+  ok(mb.length === 2 && mb[0].a === X[0] && mb[0].b === X[2] && mb[0].cr && mb[1].a === X[3] && mb[1].b === X[4] && mb[1].cl && !mb[1].cr, '월간: 주가 바뀌면 다음 줄에서 이어짐 ' + JSON.stringify(mb));
+  ok(await pc.locator(`.smc[data-d="${X[5]}"] .smp:not(.gap)`).count() === 1 && await pc.locator(`.smc[data-d="${X[5]}"] .smp.run`).count() === 0, '월간: 하루짜리는 그 칸에만');
+  await shot('5-월간-주넘김');
+  await pc.setViewportSize({ width: 1024, height: 860 }); await wait(250); mb = await bars('가족 여행');
+  ok(mb.length === 2 && mb[0].b === X[2] && mb[1].b === X[4], '좁은 화면에서도 막대가 날짜와 맞음'); await pc.setViewportSize({ width: 1600, height: 1000 });
   // 3. 이 날짜만 수정
   await go('mine', 'week', W2[1]);
   const mid = L[1]._id;
