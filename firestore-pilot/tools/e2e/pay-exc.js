@@ -43,7 +43,9 @@ const openPay = async pg => { await pg.click('#tabs [data-v=pay]'); await pg.eva
   await pg.selectOption('#phExc', 'only'); await pg.waitForTimeout(200); const only = await rows(); t('필터 만 보기', only === 2 && (await pg.locator('#phTbl tr.click .chip.exc').count()) === 2, only); t('위 현황 카드 숫자 그대로 (만 보기)', c0.length > 5 && await cards() === c0, [c0, await cards()]); await shot(pg, '2-대표-정산예외만-보기');
   await pg.selectOption('#phExc', 'no'); await pg.waitForTimeout(200); t('필터 제외: 전체 = 제외 + 만 보기', await rows() === all - only && !(await pg.locator('#phTbl .chip.exc').count()), [all, only, await rows()]); t('현황 카드 그대로 (제외)', await cards() === c0);
   await pg.evaluate(() => { PH.exc = ''; renderAll(); }); await pg.evaluate(c => openClient(c, 'pass'), cid); await pg.waitForTimeout(400); t('PC 대표 회원 수강권 탭: 칩·사유', /정산 예외/.test(await pg.innerText('#main')) && (await pg.innerText('#main')).includes('예외 사유 · ' + MEMO));
-  await openPay(pg); const box = await pg.innerText('#payExc'), won = x => x.toLocaleString('ko-KR');
+  await openPay(pg); t('PC 대표 정산: 나눠 보기 처음엔 접힘', await pg.getAttribute('#payExcT', 'aria-expanded') === 'false' && !(await pg.locator('#payExc table').count()) && (await pg.innerText('#payExcT')).includes('정산 예외 ' + sp.exc.n + '회')); await shot(pg, '10-대표-정산-접힘');
+  await pg.click('#payExcT'); await pg.waitForTimeout(200); await openPay(pg); t('PC 대표 정산: 펼친 상태 유지', await pg.getAttribute('#payExcT', 'aria-expanded') === 'true');
+  const box = await pg.innerText('#payExc'), won = x => x.toLocaleString('ko-KR');
   t('PC 대표 정산: 나눠 보기 표', box.includes(won(sp.gen.amount)) && box.includes(won(sp.exc.amount)) && box.includes(won(a1.pay.lessons)), box); await shot(pg, '3-대표-정산-나눠보기');
   await pg.click('#payExc tr[data-act=payExcGo] >> nth=' + (await pg.$$eval('#payExc tr[data-act=payExcGo]', (x, al) => x.findIndex(y => y.innerText.includes(al)), a1.alias))); await pg.waitForTimeout(300);
   const mt = await pg.innerText('#main'); t('PC 대표 정산 줄: 사유 + 확인필요', mt.includes('정산 예외 · ' + MEMO) && mt.includes('확인필요')); await pg.locator('.chip.exc', { hasText: MEMO }).last().scrollIntoViewIfNeeded(); await shot(pg, '4-대표-정산예외-수업');
