@@ -5893,10 +5893,13 @@ const payUnpIds = a => new Set((a.logs || []).filter(l => l.unpaid).map(l => l.i
 const payExcN = a => { const s = a && a.pay && a.pay.split; return s && s.exc ? s.exc.n : 0; };
 const payRv = l => (l.review || []).filter(y => !/^F:/.test(y.k)), payRvF = l => (l.review || []).find(y => /^F:/.test(y.k));
 const payLineWhy = l => l.flag ? l.flag.memo : (t => t ? t.t.replace(/^정산 예외( · )?/, '') : '')(payRvF(l));
+let payExcOpen = lsGet('payExcOpen') === '1';   // [12-24 진우님] 나눠 보기 표: 처음엔 접힘, 펼친 상태는 이 브라우저에 기억 (스케줄 '강사별 월간 요약'과 같은 모양)
 function payExcPanel(list) {
   const L = list.filter(a => a.pay.split && a.pay.split.gen), S = (k, f) => L.reduce((n, a) => n + a.pay.split[k][f], 0); if (!S('exc', 'n')) return '';
   const c = x => `<td>${x.n}회<br><b>${won(x.amount)}</b></td>`, sum = k => ({ n: S(k, 'n'), amount: S(k, 'amount') }), add = (p, q) => ({ n: p.n + q.n, amount: p.amount + q.amount });
-  return `<div class="panel" id="payExc"><h3>일반 정산 · 정산 예외 나눠 보기 <span class="muted small">수업 금액만 (기본급·보너스·기타 차감 제외). 정산 예외도 위 세전 합계에 이미 들어 있어요.</span></h3><div class="scroll"><table class="grid"><thead><tr><th>강사</th><th>일반 정산</th><th>정산 예외</th><th>수업 합계</th></tr></thead><tbody>${L.filter(a => a.pay.split.gen.n || a.pay.split.exc.n).map(a => `<tr class="click" data-act="payExcGo" data-id="${esc(payK(a))}"><td><b>${esc(a.alias)}</b></td>${c(a.pay.split.gen)}${c(a.pay.split.exc)}${c(add(a.pay.split.gen, a.pay.split.exc))}</tr>`).join('')}<tr><td><b>합계</b></td>${c(sum('gen'))}${c(sum('exc'))}${c(add(sum('gen'), sum('exc')))}</tr></tbody></table></div></div>`;
+  const o = payExcOpen, row = (h, g, e, x) => `<tr${x || ''}><th scope="row">${h}</th>${c(g)}${c(e)}${c(add(g, e))}</tr>`;
+  const head = `<button type="button" class="smcmp-h" id="payExcT" data-act="payExcTg" aria-expanded="${o}" aria-controls="payExcB"><b>일반 정산 · 정산 예외 나눠 보기</b><span class="sm">정산 예외 ${S('exc', 'n')}회 · ${won(S('exc', 'amount'))}</span><span class="tg">${o ? '접기' : '펼치기'}${S_IC.chev}</span></button>`;
+  return `<div class="smcmp${o ? ' open' : ''}" id="payExc">${head}<div class="smcmp-b" id="payExcB"${o ? '' : ' hidden'}>${o ? `<table><thead><tr><th scope="col">강사</th><th scope="col">일반 정산</th><th scope="col">정산 예외</th><th scope="col">수업 합계</th></tr></thead><tbody>${L.filter(a => a.pay.split.gen.n || a.pay.split.exc.n).map(a => row(esc(a.alias), a.pay.split.gen, a.pay.split.exc, ` class="click" data-act="payExcGo" data-id="${esc(payK(a))}"`)).join('')}</tbody><tfoot>${row('합계', sum('gen'), sum('exc'))}</tfoot></table><p>수업 금액만이에요 (기본급·보너스·기타 차감 제외). 정산 예외도 위 세전 합계에 이미 들어 있어요.</p>` : ''}</div></div>`;
 }
 const UNP_CHIP = '<span class="chip warn" title="미결제 수강권 · 예정 금액 기준으로 계산했어요">미결제</span>';
 const payItems = e => (e.items || []).length ? `<details class="small"><summary class="muted">항목 ${e.items.length}건</summary>${e.items.map(x => `<div>${x.date ? esc(String(x.date).slice(5)) + ' ' : ''}${esc(x.name || '')} · ${esc(x.t || '')}${x.amount != null ? ' · ' + (x.amount < 0 ? '−' : '') + won(Math.abs(x.amount)) : ''}</div>`).join('')}</details>` : '';   // [12-18] 확인필요 항목 (펼치면 회원·사유)   // 확정된 정산은 확정 때 금액
@@ -6072,6 +6075,7 @@ function payAction(a, t) {
     case 'payOpen': PAYX.open = PAYX.open === id ? '' : id; PAYX.ask = null; PAYX.cat = ''; renderAll(); return true;
     case 'payCat': PAYX.cat = v; renderAll(); return true;
     case 'payUnpAll': PAYX.unpAll = !PAYX.unpAll; renderAll(); return true;   // [12-20] 미결제 수업만 모아보기
+    case 'payExcTg': { payExcOpen = !payExcOpen; try { localStorage.setItem('payExcOpen', payExcOpen ? '1' : '0'); } catch (e) { /* 무시 */ } renderAll(); const b = $('payExcT'); if (b) b.focus({ preventScroll: true }); return true; }
     case 'payExcGo': PAYX.open = id; PAYX.ask = null; PAYX.cat = 'exc'; renderAll(); return true;   // [12-24] 정산 예외 수업만
     case 'payUnpGo': PAYX.open = id; PAYX.ask = null; PAYX.cat = 'unpaid'; renderAll(); return true;
     case 'payAsk': PAYX.ask = { k: v }; PAYX.more = {}; renderAll(); return true;
