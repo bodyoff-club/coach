@@ -75,3 +75,27 @@ test('예전 화면(batch 저장)도 처리자·시각이 남고, 화면이 보�
   assert.ok((await coach(S1, { op: 'batch', ops: [{ op: 'patch', col: 'msgs', id, data: { reply: '예전 화면 답장', replyAt: new Date().toISOString(), read: true } }] })).ok);
   const m = await msg(id); assert.deepStrictEqual(m.log.slice(n0).map(x => [x.act, x.by]), [['확인', 'step1'], ['답장', 'step1']]);
 });
+test('보내기 취소: 확인 전 메모만 지우고 컨디션·통증은 그대로, 확인·답장 뒤에는 거절', async () => {
+  const d = dAdd(today, -2), id = C1 + '_' + d, before = await strip();
+  assert.ok((await cond(d, '잘못 보낸 메모')).ok);
+  const mine = async () => (await call({ op: 'view', token: tok })).memos.find(x => x.date === d), cancel = sent => call({ op: 'mcancel', token: tok, date: d, sent });
+  const others = async () => { const D = (await coach(A, { op: 'all' })).data; return JSON.stringify([D.checkins.find(x => x._id === id), D.selfpain.find(x => x._id === id)]); };
+  const kept = await others(); let v = await mine(); assert.strictEqual(v.st, 'wait'); assert.ok(kept.includes('"sleep":7'));
+  assert.strictEqual((await cancel('x')).error, 'CHANGED'); assert.ok(await msg(id));
+  assert.ok((await cancel(v.sent)).ok); assert.strictEqual(await msg(id), undefined); assert.strictEqual(await mine(), undefined); assert.strictEqual(await others(), kept);
+  assert.ok((await cancel(v.sent)).gone);   // 두 번 눌러도 같아요
+  await cond(d, '확인할 메모'); let m = await msg(id); assert.ok((await coach(S1, { op: 'tmemo', act: 'confirm', id, at: m.at })).ok);
+  v = await mine(); assert.strictEqual(v.st, 'seen'); assert.strictEqual((await cancel(v.sent)).error, 'MEMO_SEEN'); assert.strictEqual((await msg(id)).text, '확인할 메모');
+  await cond(d, '고친 메모'); v = await mine(); assert.strictEqual(v.st, 'wait');   // 확인한 뒤 회원이 고치면 다시 확인 전. 취소해도 처리 이력은 남아요
+  assert.ok((await cancel(v.sent)).ok); m = await msg(id); assert.strictEqual(m.text, ''); assert.deepStrictEqual(m.log.map(x => x.act), ['확인', '회원 수정', '회원 삭제']);
+  await cond(d, '답장 받을 메모'); m = await msg(id); assert.ok((await coach(S1, { op: 'tmemo', act: 'reply', id, at: m.at, was: '', text: '네' })).ok);
+  v = await mine(); assert.strictEqual(v.st, 'seen'); assert.strictEqual((await cancel(v.sent)).error, 'MEMO_SEEN');
+  assert.strictEqual((await call({ op: 'mcancel', token: tok, date: '어제', sent: '' })).error, 'BAD_DATE');
+  assert.strictEqual(await strip(), before);
+});
+// 이력이 있는 메모는 취소해도 문서가 남아서, 늦게 온 확인은 '바뀐 것 없음'(n 0)이 돼요
+test('확인과 취소가 동시에 와도 한쪽만 돼요', async () => {
+  const d = dAdd(today, -1), id = C1 + '_' + d; await cond(d, '동시에'); const m = await msg(id);
+  const [a, b] = await Promise.all([call({ op: 'mcancel', token: tok, date: d, sent: m.at }), coach(S1, { op: 'tmemo', act: 'confirm', id, at: m.at })]);
+  assert.strictEqual([a.ok, b.ok && b.n === 1].filter(Boolean).length, 1, JSON.stringify([a, b]));
+});

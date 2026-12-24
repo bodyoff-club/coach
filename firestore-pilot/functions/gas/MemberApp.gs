@@ -6,6 +6,7 @@
  *   ② MA_OPS_ 에 있는 요청 → memberOp_()
  *      cond     컨디션(수면 시간·식단 포함)·메모·통증을 한 번에 저장
  *      mread    코치님 답장 한 건을 읽었다고 저장 (회원별·답장별)
+ *      mcancel  코치님이 확인하기 전의 메모 하나를 취소 (컨디션·통증 기록은 그대로)
  *      mfortune 오늘 행운쪽지 팝업을 자동으로 보여줬다고 저장 / open:true 면 쿠키를 열어 쪽지를 봤다고 저장 (회원별, 날짜별)
  * 읽음·행운쪽지 기록은 'memberstate' 탭에 회원 한 줄씩 저장해요 (코치 화면은 이 탭을 읽거나 쓰지 않아요).
  * 회원 본인 것만 읽고 써요. 회원은 로그인 정보(token)로만 확인되고, 다른 회원의 아이디를 보낼 방법이 없어요.
@@ -287,7 +288,7 @@ function condSave_(c, req, today) {
 }
 
 /* ───────── 메모와 코치님 답장 · 읽음 · 행운쪽지 ───────── */
-const MA_OPS_ = { cond: true, mread: true, mfortune: true };
+const MA_OPS_ = { cond: true, mread: true, mcancel: true, mfortune: true };
 const MA_MEMO_DAYS_ = 180;     // 답장 탭에 보이는 기간(일)
 const MA_MEMO_MAX_ = 60;       // 답장 탭에 보내는 최대 개수
 const MA_UNREAD_DAYS_ = 30;    // 이 기간 안의 답장만 '새 답장' 알림 대상 (오래된 답장은 목록에만 보여요)
@@ -296,6 +297,7 @@ const MA_STATE_ = 'memberstate';
 function memberOp_(c, req, today) {
   if (req.op === 'cond') return condSave_(c, req, today);
   if (req.op === 'mread') return markReplyRead_(c, req, today);
+  if (req.op === 'mcancel') return cancelMemo_(c, req);
   if (req.op === 'mfortune') return markFortune_(c, today, req.open === true);
   throw new Error('BAD_OP');
 }
@@ -314,7 +316,7 @@ function memosOf_(cid, today, reads) {
   return crow_('msgs').filter(function (m) { return m.clientId === cid && MA_ISO_.test(String(m.date || '')) && m.date >= from && m.date <= today && String(m.text || '').trim(); })
     .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, MA_MEMO_MAX_)
     .map(function (m) {
-      const o = { date: String(m.date), text: String(m.text).slice(0, 1000) };
+      const o = { date: String(m.date), text: String(m.text).slice(0, 1000), sent: String(m.at || ''), st: memoSeen_(m) ? 'seen' : 'wait' };   // st: wait 면 회원이 취소할 수 있어요
       if (m.reply) {
         o.reply = String(m.reply).slice(0, 2000); o.at = String(m.replyAt || ''); o.key = replyKey_(m);
         o.unread = m.date >= unreadFrom && reads[o.date] !== o.key;
@@ -342,6 +344,21 @@ function mstatePut_(cid, today, fn) {
     st.reads = r; st.updatedAt = new Date().toISOString();
     applyOps_(MA_STATE_, [{ op: 'put', id: cid, data: st }]);
   } finally { lock.releaseLock(); }
+}
+
+// 코치님이 '확인'했거나 답장한 메모인지 (답장을 지워도 확인한 것은 그대로예요)
+function memoSeen_(m) { return !!(m.read || m.reply); }
+// [12-24 진우님] 보내기 취소: 코치님이 확인하기 전의 메모만 지워요. 컨디션(checkins)·통증(selfpain)은 건드리지 않아요
+//  - 두 번 눌러도 결과는 같아요. 화면에서 본 메모(sent)와 다르면 다른 기기에서 고친 것이라 지우지 않아요
+function cancelMemo_(c, req) {
+  const date = String(req.date || ''), id = c._id + '_' + date;
+  if (!MA_ISO_.test(date)) throw new Error('BAD_DATE');
+  const m = rowById_('msgs', id);
+  if (!m || m.clientId !== c._id || !String(m.text || '').trim()) return { ok: true, date: date, gone: true };
+  if (memoSeen_(m)) throw new Error('MEMO_SEEN');
+  if (String(req.sent || '') !== String(m.at || '')) throw new Error('CHANGED');
+  batch_([memoErase_(m, c._id, date, id)]);
+  return { ok: true, date: date };
 }
 
 // 답장 한 건 읽음: 지금 서버에 있는 답장과 같은 것을 읽었을 때만 저장해요 (그 사이 코치가 고쳤으면 stale)
