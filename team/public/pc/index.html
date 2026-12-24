@@ -710,14 +710,19 @@ main.ds { container: dsmain / inline-size; }
 .smc .smcp { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: #5f5b53; } .smc .smcp svg { width: 14px; height: 14px; }
 .cpbar.adbar { background: #f1f1ef; border-left: 4px solid var(--c); } .cpbar.adbar:disabled { cursor: default; } .cpbar.adbar .sdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .cpbar.adbar b { overflow: hidden; text-overflow: ellipsis; }
 .sc.ad { overflow: clip; } .sc.ad .r1 { position: sticky; top: calc(var(--hh, 54px) + 6px); } .sc.ad .r2 { position: sticky; top: calc(var(--hh, 54px) + 28px); } .sg.hascp .sc.ad .r1 { top: calc(var(--hh, 54px) + 62px); } .sg.hascp .sc.ad .r2 { top: calc(var(--hh, 54px) + 84px); }
-.smc .smp { display: block; max-width: 100%; box-sizing: border-box; padding: 1px 7px; border-radius: 6px; border-left: 3px solid var(--c, #a9a7a2); background: #f1f1ef; color: #4a4741; font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .smc .smp.more { border-left: 0; background: none; padding: 0; color: #7a766d; } .smc.out .smp { opacity: .55; }
+.smc .smp { display: block; max-width: 100%; box-sizing: border-box; padding: 1px 7px; border-radius: 6px; border-left: 3px solid var(--c, #a9a7a2); background: #f1f1ef; color: #4a4741; font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .smc .smp.more { border-left: 0; background: none; padding: 0; color: #7a766d; } .smp.out { opacity: .55; }
+.smc .smp.run { position: relative; z-index: 1; pointer-events: none; max-width: none; width: calc(var(--k) * 100% + (var(--k) - 1) * (2 * var(--pp) + 1px)); } .smc .smp.gap { visibility: hidden; border: 0; padding: 0; width: 0; height: 20px; }
+.smc .smp.cl { margin-left: calc(-1 * var(--pp)); padding-left: calc(var(--pp) + 3px); border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; } .smc .smp.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.smc .smp.cl { width: calc(var(--k) * 100% + (var(--k) - 1) * (2 * var(--pp) + 1px) + var(--pp)); } .smc .smp.cr { width: calc(var(--k) * 100% + (var(--k) - 1) * (2 * var(--pp) + 1px) + var(--pp)); } .smc .smp.cl.cr { width: calc(var(--k) * 100% + (var(--k) - 1) * (2 * var(--pp) + 1px) + 2 * var(--pp)); }
 .sfx .chk { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 14px; cursor: pointer; } .sfx .chk input { width: 17px; height: 17px; margin: 0; accent-color: #272729; }
 .cpt { display: inline-block; margin-left: 4px; font-size: 12px; font-weight: 500; color: #5f5b53; } .listath select { max-width: 190px; }
 .smon { border: 1px solid #e3e0d9; border-radius: 16px; overflow: hidden; background: #fff; }
 .smh { display: grid; grid-template-columns: repeat(7, 1fr); background: #f5f4f0; border-bottom: 1.5px solid #d6d2c8; }
 .smh span { text-align: center; padding: 10px 0; font-size: 14px; font-weight: 500; color: #7a766d; } .smh .sun { color: #c4584a; } .smh .sat { color: #4f73b5; }
-.smg { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(max(96px, calc((100dvh - 380px) / var(--r))), auto); }
-.smc { all: unset; box-sizing: border-box; cursor: pointer; border-right: 1px solid #eceae4; border-bottom: 1px solid #eceae4; padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+/* 한 주 = 한 줄. 날짜·건수·개인일정 막대 높이를 일곱 칸이 같이 써서(subgrid) 이어진 막대가 어긋나지 않아요 */
+.smw { --pp: 10px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; min-height: max(96px, calc((100dvh - 380px) / var(--r))); }
+.smc { all: unset; box-sizing: border-box; cursor: pointer; border-right: 1px solid #eceae4; border-bottom: 1px solid #eceae4; padding: 8px var(--pp); display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; justify-items: start; align-items: start; row-gap: 6px; min-width: 0; }
+.smc .smi, .smc .smb { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; } .smc .smb { gap: 4px; }
 .smc:nth-child(7n) { border-right: 0; } .smc:hover { background: #faf8f2; } .smc:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
 .smc .dn { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 15px; font-size: 15px; font-weight: 600; color: #3a3834; }
 .smc.sun .dn { color: #c4584a; } .smc.sat .dn { color: #4f73b5; }
@@ -734,7 +739,7 @@ main.ds { container: dsmain / inline-size; }
 /* [12-23] 월간 취소 건수 · 대표 강사별 월별 */
 .smg { container-type: inline-size; } .smc .sms i { font-style: normal; } .smc .sms .s { display: none; } .smc .sms .cx { color: #b4483a; } .smc .smn .ms { color: #c76a12; font-weight: 500; }
 @container (max-width: 1230px) { .smc .sms .f { display: none; } .smc .sms .s { display: inline; } }
-@container (max-width: 760px) { .smc { padding: 6px 4px; } .smc .sms { white-space: normal; } .smc .smn { font-size: 12px; } }
+@container (max-width: 760px) { .smw { --pp: 4px; } .smc { padding: 6px var(--pp); } .smc .sms { white-space: normal; } .smc .smn { font-size: 12px; } }
 .scxn b { color: #b4483a; } .spick.smp em { font-style: normal; font-size: 11.5px; font-weight: 600; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: rgba(40, 40, 44, .08); color: #4a4740; font-variant-numeric: tabular-nums; }
 .smcmp { border: 1px solid #e3e0d9; border-radius: 16px; background: #fff; margin: 0 0 12px; overflow: hidden; } .smcmp-b { padding: 0 16px 10px; overflow-x: auto; }
 .smcmp-h { all: unset; box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; cursor: pointer; font-size: 14px; color: var(--ds-ink); } .smcmp-h:hover { background: #faf9f6; } .smcmp-h:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -3px; border-radius: 16px; } .smcmp-h b { font-weight: 600; font-size: 14.5px; } .smcmp-h .sm { color: #5f5b53; font-variant-numeric: tabular-nums; } .smcmp-h i { font-style: normal; } .smcmp-h .cx { color: #b4483a; } .smcmp-h .ms { color: #c76a12; } .smcmp-h .tg { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: #5f5b53; } .smcmp-h .tg svg { width: 15px; height: 15px; } .smcmp.open .smcmp-h .tg svg { transform: rotate(180deg); } .smcmp table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -3562,17 +3567,44 @@ const sTx = (full, short, n, c) => `<span class="${c}"><i class="f">${full} </i>
 function sMonth(V) {
   const mine = schedMode === 'mine', me = V.codes.length === 1 ? V.codes[0] : 'all', all = sMonDays(), D0 = V.st.days, z = sTally();
   const cpL = cpSched(V.codes);   // [12-22] 시합 (수업 건수와 따로)
-  // [12-24 진우님] 개인일정도 달력에 (건수와 따로, 하루 2개까지 + '외 N')
+  // [12-24 진우님] 개인일정도 달력에 (건수와 따로, 한 주에 세 줄까지, 넘치면 두 줄 + '외 N개')
   const pv = {}; sAll().forEach(b => { if (sPriv(b) && !b.del && V.codes.includes(b.coach)) (pv[b.date] = pv[b.date] || []).push(b); });
   const pvT = b => `${me === 'all' ? staffName(b.coach) + ' · ' : ''}${b.allDay ? '' : b.time + ' '}${sName(b)}`;
+  // [12-24 진우님] 연속한 날의 같은 개인일정(같은 묶음이거나 강사·제목·시간이 같음)은 막대 하나로. 주가 바뀌면 다음 줄에서 이어지고, 빠진 날이 있으면 거기서 끊겨요
+  const pvK = b => [b.coach, b.allDay ? 1 : 0, b.time, b.len, sName(b)].join('|'), pvSame = (p, q) => p.span && p.span === q.span || pvK(p) === pvK(q);
+  const pvSort = d => (pv[d] || []).slice().sort((p, q) => (q.allDay ? 1 : 0) - (p.allDay ? 1 : 0) || p.time.localeCompare(q.time));
+  const lay = {};   // 날짜 → { bars: 줄 번호별 막대, more: 숨긴 개수 }
+  for (let i = 0; i < all.length; i += 7) {
+    const wk = all.slice(i, i + 7), runs = [], open = new Map();
+    wk.forEach((d, k) => {
+      const next = new Map();
+      pvSort(d).forEach(b => {
+        const hit = k ? [...open.keys()].find(r => !next.has(r) && pvSame(r.last, b)) : null;
+        const run = hit || { k0: k, n: 0, b, pre: k === 0 && (pv[addDays(d, -1)] || []).some(x => pvSame(x, b)) };
+        if (!hit) runs.push(run); run.n++; run.last = b; next.set(run, 1);
+      });
+      open.clear(); next.forEach((v, r) => open.set(r, 1));
+    });
+    runs.forEach(r => { r.post = r.k0 + r.n === 7 && (pv[addDays(wk[6], 1)] || []).some(x => pvSame(r.last, x)); });
+    const lanes = [];
+    runs.sort((p, q) => q.n - p.n || p.k0 - q.k0).forEach(r => { let l = 0; while ((lanes[l] || []).some(x => x.k0 < r.k0 + r.n && r.k0 < x.k0 + x.n)) l++; (lanes[l] = lanes[l] || []).push(r); r.lane = l; });
+    const lim = lanes.length > 3 ? 2 : 3;
+    wk.forEach((d, k) => { const on = runs.filter(r => r.k0 <= k && k < r.k0 + r.n), vis = on.filter(r => r.lane < lim); lay[d] = { more: on.length - vis.length, bars: [] }; vis.forEach(r => { lay[d].bars[r.lane] = { r, first: r.k0 === k }; }); });
+  }
+  const pvBar = (x, d) => {
+    if (!x || !x.first) return '<span class="smp gap" aria-hidden="true"></span>';
+    const { r } = x, b = r.b, run = r.n > 1 || r.pre || r.post, out = addDays(d, r.n - 1).slice(0, 7) !== schedMon && d.slice(0, 7) !== schedMon;
+    return `<span class="smp${b.allDay ? ' ad' : ''}${run ? ' run' : ''}${r.pre ? ' cl' : ''}${r.post ? ' cr' : ''}${out ? ' out' : ''}" style="${sTone(b.coach)}${run ? ';--k:' + r.n : ''}">${esc(pvT(b))}</span>`;
+  };
   const cells = all.map(d => {
-    const ps = (pv[d] || []).sort((p, q) => (q.allDay ? 1 : 0) - (p.allDay ? 1 : 0) || p.time.localeCompare(q.time));
+    const L = lay[d], ps = pvSort(d);
     const cps = COMP.on(cpL, d), t = D0[d] || z, has = t.n || t.cx, out = d.slice(0, 7) !== schedMon, off = sOff(me, d), isT = d === V.td, w = new Date(d + 'T00:00:00').getDay();
     const tip = `${sRangeLabel(d)} · 수업 ${t.n}건${has ? ` (완료 ${t.ok} · 예정 ${t.todo}${t.miss ? ' · 미작성 ' + t.miss : ''}) · 취소 ${t.cx}건${t.cx ? ` (사전 취소 ${t.cx - t.ns} · 당일 취소·노쇼 ${t.ns})` : ''}` : ''}${cps.length ? ' · 시합 ' + cps.length + '건: ' + cps.map(m => m.name + ' (' + sClient(m.clientId).name + ')').join(', ') : ''}${ps.length ? ' · 개인일정: ' + ps.map(b => pvT(b) + (b.allDay ? ' (종일)' : '')).join(', ') : ''}${off ? ' · 휴무' : ''} — 눌러서 ${mine ? '이 주' : '이 날'} 시간표`;
     const hol = sHol(d);
-    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${hol ? ' hol' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip + (hol ? ' · ' + hol.n + ' (법정공휴일 · 참고용)' : ''))}" aria-label="${esc(tip + (hol ? ' · ' + hol.n : ''))}"><span class="smd"><span class="dn">${+d.slice(8, 10)}</span>${hol ? `<small class="shol">${esc(hol.n)}</small>` : ''}</span>${has ? `<b class="smn">수업 ${t.n}건${t.miss ? ` <span class="ms">· 미작성 ${t.miss}</span>` : ''}</b><small class="sms">${sTx('완료', '완', t.ok, 'ok')} · ${sTx('예정', '예', t.todo, '')} · ${sTx('취소', '취', t.cx, t.cx ? 'cx' : '')}</small>` : '<small class="smn z">—</small>'}${cps.length ? `<span class="smcp">${DSI.trophy}시합 ${cps.length}건</span>` : ''}${ps.slice(0, ps.length > 3 ? 2 : 3).map(b => `<span class="smp${b.allDay ? ' ad' : ''}" style="${sTone(b.coach)}">${esc(pvT(b))}</span>`).join('')}${ps.length > 3 ? `<span class="smp more">개인일정 외 ${ps.length - 2}개</span>` : ''}${off ? '<small class="smo">휴무</small>' : ''}</button>`;
-  }).join('');
-  return (!mine && me === 'all' ? sMonCmp(V) : '') + `<div class="smon" role="grid" aria-label="월간 달력"><div class="smh">${'월화수목금토일'.split('').map((x, k) => `<span class="${k === 5 ? 'sat' : k === 6 ? 'sun' : ''}">${x}</span>`).join('')}</div><div class="smg" style="--r:${all.length / 7}">${cells}</div></div>`;
+    return `<button type="button" class="smc${out ? ' out' : ''}${isT ? ' today' : ''}${off ? ' off' : ''}${hol ? ' hol' : ''}${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}" data-act="schedMonDay" data-d="${d}" title="${esc(tip + (hol ? ' · ' + hol.n + ' (법정공휴일 · 참고용)' : ''))}" aria-label="${esc(tip + (hol ? ' · ' + hol.n : ''))}"><span class="smd"><span class="dn">${+d.slice(8, 10)}</span>${hol ? `<small class="shol">${esc(hol.n)}</small>` : ''}</span><span class="smi">${has ? `<b class="smn">수업 ${t.n}건${t.miss ? ` <span class="ms">· 미작성 ${t.miss}</span>` : ''}</b><small class="sms">${sTx('완료', '완', t.ok, 'ok')} · ${sTx('예정', '예', t.todo, '')} · ${sTx('취소', '취', t.cx, t.cx ? 'cx' : '')}</small>` : '<small class="smn z">—</small>'}</span><span class="smb">${Array.from(L.bars, x => pvBar(x, d)).join('')}${L.more ? `<span class="smp more">개인일정 외 ${L.more}개</span>` : ''}${cps.length ? `<span class="smcp">${DSI.trophy}시합 ${cps.length}건</span>` : ''}${off ? '<small class="smo">휴무</small>' : ''}</span></button>`;
+  });
+  const weeks = Array.from({ length: all.length / 7 }, (x, i) => `<div class="smw" role="row">${cells.slice(i * 7, i * 7 + 7).join('')}</div>`).join('');
+  return (!mine && me === 'all' ? sMonCmp(V) : '') + `<div class="smon" role="grid" aria-label="월간 달력"><div class="smh">${'월화수목금토일'.split('').map((x, k) => `<span class="${k === 5 ? 'sat' : k === 6 ? 'sun' : ''}">${x}</span>`).join('')}</div><div class="smg" style="--r:${all.length / 7}">${weeks}</div></div>`;
 }
 /* 강사별 월간 비교 (대표 전체 월간). 이름을 누르면 그 강사 달력
    [12-24 진우님] 머리줄(제목 + 합계 한 줄)만 보이고 누르면 펼쳐져요. 접으면 표와 안내 문구 모두 숨김. 숫자는 표의 합계 줄과 같은 V.st.sum */
