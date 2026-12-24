@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 2px solid #3d5ea6; outline-offset: 2px; }
 button:disabled { cursor: default; }
 button, a { -webkit-tap-highlight-color: transparent; }
-.preview { width: min(100%, 420px); margin: 0 auto; position: relative; }
+.preview { width: 100%; margin: 0 auto; position: relative; }
 .review { display: none; }
 .app { background: var(--bg); min-height: 100dvh; overflow: clip; }
 .content { padding: 22px 18px calc(94px + env(safe-area-inset-bottom)); }
@@ -158,16 +158,6 @@ dialog button { float: right; min-height: 44px; border: 0; background: #fff0a7; 
   .content { padding-inline: 12px; }
   .mascot { width: 101px; height: 101px; bottom: 6px; }
 }
-@media (min-width: 700px) {
-  .preview { display: grid; grid-template-columns: 220px 390px; width: 650px; gap: 40px; padding: 34px 0; align-items: start; }
-  .review { display: block; padding-top: 45px; }
-  .review h2 { font-size: 24px; letter-spacing: -.04em; }
-  .review p { font-size: 14px; line-height: 1.65; color: var(--muted); margin: 10px 0 18px; }
-  .review button { display: block; width: 100%; text-align: left; min-height: 44px; border: 1px solid #dde0e5; border-radius: 11px; background: white; margin-bottom: 7px; padding: 0 12px; font-size: 13px; }
-  .app { min-height: 0; border: 1px solid #e2e4e8; border-radius: 25px; box-shadow: 0 14px 40px #28334814; }
-  .content { padding-bottom: 8px; min-height: 680px; }
-  .nav { position: static; width: auto; transform: none; }
-}
 
 /* Alternate appearance for the existing interactive home. */
 :root {
@@ -206,10 +196,6 @@ body {
   color: #fff;
 }
 .nav button[aria-current="page"] .nav-icon { color: #ffe88c; }
-@media (min-width: 700px) {
-  .content { min-height: 680px; padding-bottom: 8px; }
-  .nav { width: auto; margin: 0 11px 11px; }
-}
 
 /* White calendar, soft page tint, and a separate progress card held by the mascot. */
 :root {
@@ -1466,6 +1452,21 @@ body.is-login { background-color: #f8f7f3; }
 .app { color-scheme: dark; }
 .content { padding-top: env(safe-area-inset-top, 0px); }
 .preview-badge { top: env(safe-area-inset-top, 0px); }
+
+/* ───── PC·태블릿처럼 넓은 화면: 휴대폰 폭(430px) 그대로 가운데에 (12-24 진우님) ─────
+   480px 이하(휴대폰)는 화면 전체를 써요. 글자·여백은 휴대폰과 같은 값이고, 확대·축소는 쓰지 않아요.
+   화면 전체를 덮는 것(시작 화면·리포트·팝업 뒤 어두운 막)도 앱 영역 안에만 보여요.
+   새 팝업은 <dialog> 로 만들면 자동으로 맞춰져요. position: fixed 로 새로 만들면 아래 목록에 넣어 주세요. */
+@media (min-width: 481px) {
+  html { scrollbar-gutter: stable; }   /* 팝업이 열려 스크롤바가 사라져도 화면이 옆으로 움직이지 않게 */
+  html, body, body.is-login { background: #e9eaed; }
+  .preview, .login-screen, .boot-screen { width: 430px; margin-inline: auto; box-shadow: 0 0 0 1px #dcdee2, 0 0 36px #1f26331a; }
+  .login-screen { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac0, transparent 100%), linear-gradient(#fcfaf4 0, #f8f7f3 480px); }
+  .login-brand h1 { font-size: 25.8px; }   /* 6vw 를 휴대폰 폭(430px) 기준으로 */
+  .brand-name { font-size: 21.93px; }      /* 5.1vw */
+  .app-launch, #rv, dialog::backdrop { inset: 0 calc(50% - 215px); }
+  dialog { max-width: 392px; }             /* 430px 휴대폰에서 보이는 최대 폭 */
+}
 
 /* ───── 말풍선: 달력과의 여백은 그대로, 말풍선만 20px 아래로. 아래 기준으로 떠서 나타나고 사라져도 화면이 움직이지 않게 ───── */
 .summary { margin-top: 82px; }
