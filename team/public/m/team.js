@@ -1581,7 +1581,10 @@
         }).join('') + '</div></section>';
       const rows = shared ? W.overlayRows(chosen) : bookings(chosen), n = svCount(rows);
       const hd = KHOL.of(chosen), dh = (hd ? '<p class=svHolL title="' + esc(HOL_TIP) + '"><b>' + esc(hd.n) + '</b> 법정공휴일 · 참고용 (센터 휴무 아님)</p>' : '') + '<div class=svDayH' + (hd ? ' style="margin-top:6px"' : '') + '><h2>' + (chosen === D ? '오늘' : svDay(chosen)) + (shared ? ' 전체 수업 ' : ' 수업 ') + n + '건</h2><button type=button class="svFind' + (shared && T.svFreeOn ? ' on' : '') + '" ' + (shared ? 'aria-expanded="' + !!T.svFreeOn + '" onclick="TEAM.svFreeOn=!TEAM.svFreeOn;draw()"' : 'onclick="openings()"') + '>' + SV_FIND + (shared ? '공통 빈 시간' : '빈 시간 찾기') + '</button></div>';
-      return '<div class=sv2>' + top + cal + dh + offNotice() + T.cpDay(chosen, cs) + (shared ? W.sharedBoard() : svList(chosen)) + '</div>';
+      if (!shared) { T.svMin = false; return '<div class=sv2>' + top + cal + dh + offNotice() + T.cpDay(chosen, cs) + svList(chosen) + '</div>'; }
+      // [12-24] 전체: 시간표를 내리면 위쪽을 한 줄(날짜 · 건수)로 접어요
+      const mini = '<div class=svMini><button type=button class=svArr aria-label="이전 날" onclick="shiftDay(-1)">‹</button><button type=button class=svMiniT aria-label="위쪽 펼치기" onclick="TEAM.svMinSet(false)"><b>' + (chosen === D ? '오늘 · ' : '') + svDay(chosen) + '</b><span>전체 ' + n + '건</span><i aria-hidden=true>⌄</i></button><button type=button class=svArr aria-label="다음 날" onclick="shiftDay(1)">›</button></div>';
+      return '<div class="sv2' + (T.svMin ? ' svMin' : '') + '"><div class=svFold><div>' + top + cal + dh + offNotice() + T.cpDay(chosen, cs) + '</div></div>' + mini + W.sharedBoard() + '</div>';
     };
 
     /* [12-21 2차] 월별 현황 순서: 월 선택 → 요약(정산 인정) → 달력 → 이미지 저장·공유 → 회원별 수업 횟수 → 세전 급여·상세 → 정산 횟수 확인
@@ -1668,7 +1671,7 @@
       const spans = rows.filter(r => !r.allDay).map(r => [r.a, r.end]).concat(cx.map(c => [toMin(c.time), toMin(c.time) + Number(c.len)]), ms.map(m => [m.a, m.end]));
       const s = Math.floor(Math.min(T.hs(chosen), ...spans.map(x => x[0])) / 60) * 60, e = Math.ceil(Math.max(T.he(chosen), ...spans.map(x => x[1])) / 60) * 60, H = (e - s) * SV_PX;
       rows.forEach(r => { if (r.allDay) { r.a = s; r.end = e; } });   // [12-24] 종일 = 그 강사 칸 전체를 막아 표시
-      const chips = [-1, ...seq(crew.length).filter(i => live[i])].map(i => '<button type=button style="' + (i < 0 ? '--c:#28282c;--tint:#eae9e5' : tone(i)) + '" aria-pressed="' + (i < 0 ? cols.length === seq(crew.length).filter(k => live[k]).length : selected.has(i)) + '" onclick="toggleCoach(' + i + ')">' + (i < 0 ? '모두' : '<i></i>' + esc(crew[i])) + '</button>').join('');
+      const chips = [-1, ...seq(crew.length).filter(i => live[i])].map(i => '<button type=button style="' + (i < 0 ? '--c:#28282c;--tint:#eae9e5' : tone(i)) + '" data-c="' + i + '"' + (T.svFocus === i ? ' class=fo' : '') + ' aria-pressed="' + (i < 0 ? cols.length === seq(crew.length).filter(k => live[k]).length : selected.has(i)) + '" onclick="TEAM.svChip(' + i + ')">' + (i < 0 ? '모두' : '<i></i>' + esc(crew[i])) + '</button>').join('');
       const free = cols.some(c => dayOff(c, chosen)) ? [] : freeTimes(rows.concat(ms).map(x => ({ a: x.a, end: x.end })).sort((x, y) => x.a - y.a), Math.max(s, chosen === D ? Math.ceil(svNowMin() / 10) * 10 : 0), e).filter(([a, b]) => b - a >= 50);
       const freeH = !T.svFreeOn ? '' : !free.length ? '<p class=svbNoFree>50분 이상 공통 빈 시간이 없어요.</p>' : '<div class=svbFree>' + free.map(([a, b]) => bt('＋ ' + clock(a) + '–' + clock(b), admin ? 'meetingFromGap(' + a + ',' + b + ')' : selected.has(me()) ? 'newFree(' + a + ',' + b + ')' : '', '')).join('') + '</div>';
       const grid = seq((e - s) / 30 + 1).map(j => '<div class="svbL' + (j % 2 ? ' h' : '') + '" style="top:' + j * 30 * SV_PX + 'px"></div>').join('');
@@ -1684,16 +1687,115 @@
         }).join('') + '</div>';
       };
       const meet = ms.map(m => '<div class=svbMeet style="top:' + (m.a - s) * SV_PX + 'px;height:' + (m.end - m.a) * SV_PX + 'px"><span>센터 회의 · ' + esc(m.m.label || '') + '</span></div>').join('');
-      clearTimeout(T.svST); T.svST = setTimeout(() => { const sc = document.querySelector('.svbScroll'); if (sc) sc.scrollTop = chosen === D ? Math.max(0, (svNowMin() - s) * SV_PX - 90) : 0; }, 0);   // 열면 지금 시간대부터
+      clearTimeout(T.svST); T.svST = setTimeout(() => { const sc = document.querySelector('.svbScroll'); if (sc) T.svProg = Date.now(); if (sc) sc.scrollTop = chosen === D ? Math.max(0, (svNowMin() - s) * SV_PX - 90) : 0; }, 0);   // 열면 지금 시간대부터
       const nowOn = chosen === D, n = svNowMin(), nt = (n - s) * SV_PX, hid = nowOn && n >= s && n <= e ? '' : ' hidden';
-      return '<div class=teamPick>' + chips + '</div>' + freeH +
+      const ctl = '<div class=svCtl><div class=teamPick>' + chips + '</div><button type=button class="svMxT' + (T.svMx ? ' on' : '') + '" aria-pressed="' + !!T.svMx + '" onclick="TEAM.svMxSet(' + !T.svMx + ')">' + SV_MX + '한눈에</button></div>';
+      if (T.svMx) return ctl + freeH + svMatrix(rows, cols, cx, ms, s, e);
+      return ctl + freeH +
         '<section class=svBoard><div class=svbScroll><div class=svbIn style="--n:' + cols.length + '">' +
         '<div class=svbHead><span class=svbCorner></span>' + cols.map(c => '<span class=svbName style="' + tone(c) + '"><i></i>' + esc(crew[c]) + '</span>').join('') + '</div>' +
         '<div class=svbBody data-s="' + s + '" data-e="' + e + '" data-d="' + chosen + '" style="height:' + H + 'px"><div class=svbAxis>' + axis + '<time data-svnow class=svbNowT style="top:' + nt + 'px"' + hid + '>' + clock(n) + '</time></div>' +
         '<div class=svbLanes>' + grid + meet + cols.map(lane).join('') + '<div data-svnow class=svbNow style="top:' + nt + 'px"' + hid + '></div></div></div>' +
         '</div></div></section>';
     };
+    /* ── [12-24 진우님] 전체 시간표 가독성
+       1) 강사 칩: '모두'일 때 누르면 그 강사 열로 부드럽게 가로 이동(스냅) · 같은 칩을 한 번 더 누르면 그 강사만 (예전 필터)
+       2) 한눈에 보기: 1시간 줄 × 강사 좁은 열. 칸 = 수업형태 칩 색 + 짧은 이름 (칩 설정 색 그대로). 칸 누르면 상세·수정, 2건 이상이면 목록
+       3) 시간표를 아래로 내리면 위쪽(제목·탭·주간 달력)을 한 줄로 접어요. 맨 위로 올리거나 날짜 줄을 누르면 다시 펼쳐요
+       화면만 바꿔요 (서버 요청·데이터 그대로) */
+    const SV_MX = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.5"/></svg>';
+    try { T.svMx = localStorage.getItem('svMx') === '1'; } catch (e) {}
+    T.svMxSet = on => { T.svMx = !!on; T.svFocus = null; try { localStorage.setItem('svMx', on ? '1' : '0'); } catch (e) {} draw(); };
+    const svAllOn = () => seq(crew.length).filter(k => live[k]).every(k => selected.has(k));
+    const svGoCol = (i, smooth) => {   // 그 강사 열로 가로 이동 (시간표) · 한눈에 보기는 열만 잠깐 강조
+      const sc = document.querySelector('.svbScroll'); if (!sc) return;
+      const ln = sc.querySelector('[data-c="' + i + '"]');
+      if (ln && !T.svMx) { const ax = sc.querySelector('.svbAxis'), x = ln.offsetLeft - (ax ? ax.offsetWidth : 46); T.svProg = Date.now(); sc.scrollTo({ left: Math.max(0, x), behavior: smooth ? 'smooth' : 'auto' }); }
+      sc.querySelectorAll('.svFl').forEach(x => x.classList.remove('svFl'));
+      sc.querySelectorAll('[data-c="' + i + '"].svbName, [data-c="' + i + '"].mxN').forEach(x => { x.classList.add('svFl'); setTimeout(() => x.classList.remove('svFl'), 1300); });
+    };
+    T.svChip = i => {
+      if (i >= 0 && svAllOn() && T.svFocus !== i) {   // 모두: 필터는 그대로, 그 강사 열로
+        T.svFocus = i; document.querySelectorAll('.svCtl .teamPick button').forEach(b => b.classList.toggle('fo', Number(b.dataset.c) === i));
+        const cb = document.querySelector('.svCtl .teamPick button[data-c="' + i + '"]'); if (cb && cb.scrollIntoView) cb.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+        return svGoCol(i, true);
+      }
+      T.svFocus = null; const keep = T.svMin; toggleCoach(i); T.svMin = keep;
+      if (i >= 0 && selected.has(i)) setTimeout(() => svGoCol(i, false), 30);
+    };
+    // 한눈에 보기
+    const svShort = t => { t = String(t || ''); return t.length > 4 ? t.slice(0, 3) + '…' : t; };
+    const svMatrix = (rows, cols, cx, ms, s, e) => {
+      const off = c => dayOff(c, chosen), items = c => rows.map((r, j) => ({ r, j })).filter(x => x.r.coach === c).map(x => ({ a: x.r.allDay ? -1 : x.r.a, end: x.r.allDay ? -1 : x.r.end, ...x }))
+        .concat(cx.filter(x => T.cI(x.coach) === c).map(x => ({ a: toMin(x.time), end: toMin(x.time) + Number(x.len), c: x })));
+      const per = {}; cols.forEach(c => { per[c] = items(c); });
+      const pill = x => {
+        if (x.c) { const nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<span class="mxP cx">' + esc(svShort(nm)) + '</span>'; }
+        const r = x.r, t = r.type || '정규', nm = t === '개인일정' ? (r.title || '개인') : lbl(r), hf = !r.allDay && r.a % 60 >= 20;   // 시작이 :20 이후면 칸 아래쪽에 (정각은 위)
+        return '<span class="mxP svChip sv-' + (SV_TC[t] || 'reg') + (r.state === '노쇼' ? ' ns' : '') + (hf ? ' hf' : '') + '" title="' + (r.allDay ? '종일' : r.time + '–' + clock(r.end)) + '">' + esc(svShort(nm)) + '</span>';
+      };
+      const cell = (c, list, cont, h) => {
+        const n = list.length, cls = 'mxC' + (off(c) ? ' off' : '') + (cont && !n ? ' cont' : '');
+        const lab = crew[c] + ' ' + (h < 0 ? '종일' : h / 60 + '시') + ' ' + (n ? n + '건' : cont ? '이어지는 일정' : '비어 있음');
+        const inner = list.slice(0, 2).map(pill).join('') + (n > 2 ? '<span class=mxMore>+' + (n - 2) + '</span>' : '');
+        if (!n) return '<span class="' + cls + '" style="' + tone(c) + '" aria-label="' + esc(lab) + '"></span>';
+        const act = n === 1 ? (list[0].c ? "TEAM.rsInfo('" + list[0].c._id + "')" : 'slotInfo(' + list[0].j + ')') : 'TEAM.svMxCell(' + c + ',' + h + ')';
+        return '<button type=button class="' + cls + '" style="' + tone(c) + '" onclick="' + act + '" aria-label="' + esc(lab) + '">' + inner + '</button>';
+      };
+      T.svMxData = { per, s, e };
+      const cnt = c => per[c].filter(x => x.r && svIsLesson(x.r)).length;
+      const head = '<div class="mxR mxH"><span class=mxA></span>' + cols.map(c => '<span class=mxN data-c="' + c + '" style="' + tone(c) + '"><b><i></i>' + esc(crew[c]) + '</b><small>' + (off(c) ? '휴무' : cnt(c) + '건') + '</small></span>').join('') + '</div>';
+      const ad = cols.some(c => per[c].some(x => x.a < 0)) ? '<div class="mxR mxAd"><span class=mxA>종일</span>' + cols.map(c => cell(c, per[c].filter(x => x.a < 0), false, -1)).join('') + '</div>' : '';
+      const n = svNowMin(), now = chosen === D && n >= s && n < e;
+      let body = '';
+      for (let h = s; h < e; h += 60) {
+        ms.filter(m => m.a >= h && m.a < h + 60).forEach(m => { const j = meetings.indexOf(m.m); body += '<' + (admin && j >= 0 ? 'button type=button onclick="TEAM.svMeet(' + j + ')"' : 'div') + ' class=mxMeet><span>' + clock(m.a) + '–' + clock(m.end) + '</span><b>센터 회의</b>' + (m.m.label ? '<small>' + esc(m.m.label) + '</small>' : '') + '</' + (admin && j >= 0 ? 'button' : 'div') + '>'; });
+        const mt = ms.some(m => m.a < h + 60 && m.end > h);
+        body += '<div class="mxR' + (mt ? ' mt' : '') + '" data-h="' + h + '"><span class=mxA>' + clock(h) + '</span>' + cols.map(c => cell(c, per[c].filter(x => x.a >= h && x.a < h + 60), per[c].some(x => x.a >= 0 && x.a < h && x.end > h), h)).join('') +
+          (now && n >= h && n < h + 60 ? '<i class=mxNow data-mxnow style="top:' + ((n - h) / 60 * 100).toFixed(1) + '%"></i>' : '') + '</div>';
+      }
+      clearTimeout(T.svST); T.svST = setTimeout(() => { const sc = document.querySelector('.svbScroll'), r = sc && sc.querySelector('.mxNow'); if (sc) { T.svProg = Date.now(); sc.scrollTop = r ? Math.max(0, r.parentNode.offsetTop - 120) : 0; } }, 0);
+      const leg = '<p class=mxLeg>' + [['정규', 'reg'], ['서비스', 'svc'], ['체험', 'trial'], ['개인일정', 'priv']].map(([l, m]) => '<span class="svChip sv-' + m + '">' + l + '</span>').join('') + '<span class="mxP cx">취소</span></p>';
+      return '<section class="svBoard mx"><div class=svbScroll><div class=mxIn style="--n:' + cols.length + '">' + head + ad + body + '</div></div></section>' + leg;
+    };
+    T.svMxCell = (c, h) => {
+      const d = T.svMxData; if (!d || !d.per[c]) return;
+      const list = d.per[c].filter(x => h < 0 ? x.a < 0 : x.a >= h && x.a < h + 60);
+      panel(esc(crew[c]) + ' · ' + (h < 0 ? '종일' : h / 60 + '시'), '<div class=svList style="padding-bottom:0">' + list.map(x => {
+        if (x.c) { const nm = x.c.type === '개인일정' ? (x.c.title || '개인일정') : (keepIdx(x.c.clientId) >= 0 ? names[keepIdx(x.c.clientId)] : x.c.name || ''); return '<button type=button class="svc cx" style="' + tone(c) + '" onclick="TEAM.rsInfo(\'' + x.c._id + '\')"><span class=t><b>' + esc(x.c.time) + '</b><small>' + clock(x.end) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(nm) + '</strong>' + svChip(x.c.type || '정규') + '</span><span class=l2>사전 취소</span></span><span class=go>' + SV_GO + '</span></button>'; }
+        const r = x.r, t = r.type || '정규';
+        return '<button type=button class="svc' + (t === '개인일정' ? ' priv' : '') + '" style="' + tone(c) + '" onclick="slotInfo(' + x.j + ')"><span class=t><b>' + (r.allDay ? '종일</b>' : r.time + '</b><small>' + clock(r.end) + '</small>') + '</span><i class=bar></i><span class=m><span class=l1><strong>' + esc(t === '개인일정' ? (r.title || '개인일정') : lbl(r)) + '</strong>' + svChip(t) + '</span><span class=l2>' + (r.state === '노쇼' ? '당일 취소·노쇼' : logged(r) ? '✓ 완료' : r.series ? '↻ 반복' : '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>';
+      }).join('') + '</div>');
+    };
+    const mxNowPos = () => { const ln = document.querySelector('[data-mxnow]'), b = document.querySelector('.mxIn'); if (!b) return; const n = svNowMin(), r = [...b.querySelectorAll('.mxR[data-h]')].find(x => n >= +x.dataset.h && n < +x.dataset.h + 60);
+      if (!r || chosen !== D) { if (ln) ln.remove(); return; } const el = ln || Object.assign(document.createElement('i'), { className: 'mxNow' }); el.setAttribute('data-mxnow', ''); el.style.top = ((n - r.dataset.h) / 60 * 100).toFixed(1) + '%'; if (el.parentNode !== r) r.appendChild(el); };
+    if (!T.svTick2) T.svTick2 = setInterval(mxNowPos, 60000);
+    // 위쪽 접기: 시간표 안을 아래로 내리면 접고, 맨 위로 올리면 펼쳐요 (프로그램이 옮긴 스크롤은 무시)
+    T.svMinSet = on => { if (T.svMin === !!on) return; T.svMin = !!on; T.svMinAt = Date.now(); const v = document.querySelector('.sv2'); if (v) v.classList.toggle('svMin', T.svMin); };
+    if (!T.svMinL) {
+      T.svMinL = 1; let last = 0, user = 0;
+      const touch = () => { user = Date.now(); };   // 손가락·휠로 내린 것만 (일정 끌기 중 자동 스크롤·프로그램 이동은 빼요)
+      document.addEventListener('touchmove', touch, { passive: true }); document.addEventListener('wheel', touch, { passive: true });
+      document.addEventListener('scroll', ev => {
+        const sc = ev.target; if (!sc || !sc.classList || !sc.classList.contains('svbScroll') || !shared) return;
+        const y = sc.scrollTop, dy = y - last; last = y; if (Date.now() - user > 1200 || document.documentElement.classList.contains('svDragging') || Date.now() - (T.svProg || 0) < 600 || Date.now() - (T.svMinAt || 0) < 350) return;
+        if (!T.svMin && dy > 0 && y > 24 && sc.scrollHeight - sc.clientHeight > 160) T.svMinSet(true);
+        else if (T.svMin && y <= 1 && dy < 0) T.svMinSet(false);
+      }, true);
+    }
     if (!document.getElementById('teamSv2')) document.head.insertAdjacentHTML('beforeend', '<style id=teamSv2>' +
+      '.svCtl{display:flex;align-items:center;gap:8px;margin:0 0 10px}.sv2 .svCtl .teamPick{flex:1;min-width:0;margin:0}.svMxT{flex:none;display:flex;align-items:center;gap:5px;height:36px;min-height:36px;padding:0 11px;border-radius:12px;background:#f2f0ea;color:#232326;font-size:13.5px;font-weight:700;white-space:nowrap}.svMxT svg{width:16px;height:16px}.svMxT.on{background:#28282c;color:#ffe37c}' +
+      '.sv2 .teamPick button.fo{box-shadow:0 0 0 2px var(--c)}.svbScroll{scroll-snap-type:x proximity;scroll-padding-left:46px}.svbLane{scroll-snap-align:start}.svbName{transition:background .3s}.svbName.svFl,.mxN.svFl{background:var(--tint)}' +
+      '.svFold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s ease,opacity .2s}.svFold>div{min-height:0;overflow:hidden}.svMin .svFold{grid-template-rows:0fr;opacity:0;pointer-events:none}' +
+      '.svMini{display:none;align-items:center;gap:6px;margin:12px 0 10px}.svMin .svMini{display:flex}.svMiniT{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;height:36px;min-height:36px;border-radius:12px;background:#f7f5ef;color:#232326;padding:0 10px}.svMiniT b{font-size:15px;font-weight:750;white-space:nowrap}.svMiniT span{font-size:13px;color:#6d6a62;white-space:nowrap}.svMiniT i{font-style:normal;color:#8a877f;font-size:14px;line-height:1}' +
+      '.svMin .svbScroll{max-height:max(360px,calc(100vh - 230px));max-height:max(360px,calc(100dvh - 230px))}' +
+      '.mxIn{display:grid;min-width:0}.mxR{position:relative;display:grid;grid-template-columns:40px repeat(var(--n),minmax(0,1fr));border-top:1px solid #f0efea}.mxH{position:sticky;top:0;z-index:5;background:#fff;border-top:0;border-bottom:1px solid #e8e5dd}' +
+      '.mxA{display:flex;align-items:flex-start;justify-content:flex-end;padding:6px 6px 0 0;font-size:11px;color:#8a877f;font-variant-numeric:tabular-nums}.mxN{min-width:0;display:grid;justify-items:center;gap:1px;padding:8px 2px 7px;transition:background .3s}.mxN b{max-width:100%;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mxN b i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:3px;vertical-align:1px}.mxN small{font-size:11px;color:#8a877f;font-variant-numeric:tabular-nums}' +
+      '.mxC{min-width:0;min-height:46px;display:flex;flex-direction:column;justify-content:flex-start;gap:3px;padding:3px;border:0;border-left:1px solid #f0efea;border-radius:0;background:none;font:inherit;color:inherit;box-sizing:border-box;text-align:center}button.mxC{cursor:pointer}button.mxC:active{background:#faf8f2}.mxC.cont{background:var(--tint);opacity:.55}.mxC.off{background:repeating-linear-gradient(135deg,#f4f3f0,#f4f3f0 5px,#fff 5px,#fff 9px)}.mxR.mt .mxC{background-color:#eef3f9}' +
+      '.mxP{display:block;max-width:100%;box-sizing:border-box;padding:4px 2px;border-radius:7px;font-size:11.5px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:-.03em}.mxP.hf{margin-top:auto}.mxAd .mxC{min-height:34px;justify-content:center}.mxIn .mxP.sv-priv{background:#efefec}.mxP.ns{text-decoration:line-through;opacity:.6}.mxP.cx{background:#f3f3f1;color:#8a877f;text-decoration:line-through}.mxMore{font-size:10.5px;color:#6d6a62;font-weight:650;line-height:1}' +
+      '.mxAd{background:#fafaf8}.mxAd .mxA{align-items:center;padding-top:0}.mxMeet{display:flex;align-items:center;gap:7px;width:100%;min-height:0;margin:0;padding:6px 10px 6px 46px;border:0;border-top:1px solid #dfe7f1;border-radius:0;background:#E3EBF5;color:#2e4a6e;font:inherit;font-size:12px;text-align:left;box-sizing:border-box}.mxMeet span{font-variant-numeric:tabular-nums;font-weight:600}.mxMeet b{font-weight:750}.mxMeet small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.mxNow{position:absolute;left:36px;right:0;height:0;border-top:2px solid #e5484d;z-index:3;pointer-events:none}.mxNow:before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:#e5484d}' +
+      '.mxLeg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 2px calc(84px + env(safe-area-inset-bottom));font-size:11px}.mxLeg .svChip,.mxLeg .mxP{display:inline-block;width:auto;font-size:11px;padding:3px 7px}.sv2 .svBoard.mx{margin-bottom:8px}' +
       '.sv2 .svTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:22px 0 16px}.sv2 .svH{margin:0;font-size:27px;letter-spacing:-.055em}' +
       '.svAct{display:flex;align-items:center;gap:8px}.svAct button{height:42px;min-height:42px;border-radius:13px;display:grid;place-items:center;font-weight:700}.svToday{background:#f2f0ea;padding:0 15px;font-size:15px;color:#232326}' +
       '.svSet{width:42px;background:#f2f0ea;color:#4a4740}.svSet svg{width:20px;height:20px}.svAdd{width:50px;background:#ffe37c;color:#232326;font-size:24px;line-height:1}' +
