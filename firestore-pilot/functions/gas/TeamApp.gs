@@ -1626,6 +1626,7 @@ function teamMemberOp_(c, req, today) {
      체험 = 정식 회원(clientId) 또는 상담 회원(leadId). 개인일정 = 회원 없음, 다른 강사에게는 시간만 보여요.
      당일 취소·노쇼 = state '노쇼' + 수업일지(status '당일 취소·노쇼', 차감·급여 개별 선택)를 함께 저장 → 차감·급여는 수업일지 기준 그대로.
      사전 취소·삭제 = del { at, by, kind:'cancel'|'del', why } 로 남겨서 이력·회원 알림이 보존돼요.
+     개인일정만 [12-24]: allDay(종일 → time '00:00'·len 1440) · span(여러 날 기간 묶음 ID, 날짜마다 1행. 매주 반복 series 와 따로)
    agenda   : 휴무 { kind:'off', c:슬롯|'all', start, end, label } · 센터 회의 { kind:'meet', date, time, len, label } · 운영 시간 { _id:'hours', kind:'hours', wk, we }
    권한: 강사 = 본인 담당 회원·상담 회원·본인 개인일정, 대표 = 모든 강사 일정(처리자 기록)·센터 휴무·회의·운영 시간. 2:1·그룹 수업은 없음(같은 강사 시간 겹침 불가). */
 const SCHED_COLS_ = ['bookings', 'agenda'];
@@ -1708,6 +1709,7 @@ function lessonNewId_(cid, date) {   // 첫 수업 = 회원ID_날짜 (예전과 
 function schedLogged_(cid, date) { return !!cid && trainingNow_().some(function (r) { return r.clientId === cid && r.date === date && !!r.kind; }); }   // (예전) 그날 수업일지가 하나라도 있는가
 function schedDone_(b) { return b.state === '노쇼' || !!schedLogOf_(b); }
 function schedClosed_(date) { return typeof payClosed_ === 'function' ? !!payClosed_(String(date).slice(0, 7)) : false; }   // 급여 정산 마감(다음 단계)과 연결
+function schedPastB_(date, b) { return schedPast_(date, b.allDay ? '24:00' : b.time); }   // 종일은 그 날이 지나야 지난 일정
 /* [12-21] 지난 시간대 일정 (오늘 이미 지난 시각·지난 날짜): 막지 않고 이력에 past 표시만 남겨요 (처리자·시각은 이력 by·at). 정산 마감 달은 schedConflict_ 가 그대로 막아요 */
 function schedPast_(date, time) { const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); return String(date) + ' ' + String(time) < now; }
 function schedWho_(b) { return b.clientId ? 'C' + b.clientId : b.leadId ? 'L' + b.leadId : ''; }
@@ -1802,8 +1804,9 @@ function schedLead_(id, who) {
 function schedBase_(req, who, prev) {   // 화면 값 → 일정 칸 (회원·담당·유형 확인 포함)
   const type = SCHED_TYPES_.indexOf(req.type) >= 0 ? req.type : prev ? schedType_(prev) : '정규';
   if (prev && (type === '개인일정') !== (schedType_(prev) === '개인일정')) throw new Error('BAD_TYPE');   // 개인일정 ↔ 수업은 지우고 새로 만들어요
-  const len = intIn_(req.len == null ? (prev ? prev.len : 50) : req.len, 10, 600);
-  const time = String(req.time || (prev && prev.time) || ''), a = schedMin_(time);
+  const allDay = type === '개인일정' && (req.allDay == null ? !!(prev && prev.allDay) : !!req.allDay);   // [12-24] 종일 = 그 날 전체 (겹침 검사도 같은 규칙으로 하루를 막아요)
+  const len = allDay ? 1440 : intIn_(req.len == null ? (prev ? prev.len : 50) : req.len, 10, 600);
+  const time = allDay ? '00:00' : String(req.time || (prev && prev.time) || ''), a = schedMin_(time);
   if (a + len > 1440) throw new Error('BAD_TIME');
   const note = String(req.note == null ? (prev && prev.note) || '' : req.note).trim().slice(0, 200);
   var o;
@@ -1813,7 +1816,7 @@ function schedBase_(req, who, prev) {   // 화면 값 → 일정 칸 (회원·�
     if (coach !== 'admin' && teamCodes_().indexOf(coach) < 0) throw new Error('BAD_OWNER');
     const title = String(req.title == null ? (prev && prev.title) || '' : req.title).trim().slice(0, 40);
     if (!title) throw new Error('NO_TITLE');
-    o = { type: type, clientId: '', leadId: '', title: title, coach: coach };
+    o = { type: type, clientId: '', leadId: '', title: title, coach: coach, allDay: allDay };
   } else {
     var cid = String(req.clientId || ''), lid = String(req.leadId || '');
     if (!cid && !lid && prev) { cid = prev.clientId || ''; lid = prev.leadId || ''; }
@@ -1824,6 +1827,20 @@ function schedBase_(req, who, prev) {   // 화면 값 → 일정 칸 (회원·�
   return o;
 }
 var SOWN_ = null;
+/* [12-24 진우님] 개인일정 기간(여러 날): 날짜마다 일정 1건 + 같은 span 묶음. 일간·주간·겹침 검사·빈 시간은 하루짜리 일정과 똑같이 계산돼요 */
+function schedSpanDates_(from, to) {
+  if (!isDate_(from) || !isDate_(to) || to < from) throw new Error('BAD_DATE');
+  if (Date.parse(to) - Date.parse(from) >= SCHED_SERIES_MAX_ * 86400000) throw new Error('TOO_LONG');
+  const out = []; for (var d = from; d <= to; d = addDay_(d, 1)) out.push(d);
+  return out;
+}
+var SSPAN_ = null;
+function schedSpans_() {   // 묶음별 첫날·마지막 날·일수 (화면이 받은 기간 밖 날짜까지 세요)
+  const B = crow_('bookings');
+  if (!SSPAN_ || SSPAN_.B !== B) { const m = {}; B.forEach(function (b) { if (b.del || !b.span) return; const x = m[b.span] = m[b.span] || { from: b.date, to: b.date, n: 0 }; if (b.date < x.from) x.from = b.date; if (b.date > x.to) x.to = b.date; x.n++; }); SSPAN_ = { B: B, m: m }; }
+  return SSPAN_.m;
+}
+function schedWhen_(x) { return x.date + (x.allDay ? ' 종일' : ' ' + x.time + ' ' + x.len + '분'); }   // 이력 글자
 function schedOwners_() {   // 회원·상담 회원 → 담당 강사 (한 요청 안에서 한 번만 만들어요)
   const C = crow_('clients'), L = crow_('leads');
   if (!SOWN_ || SOWN_.C !== C || SOWN_.L !== L) { const m = {}, n = {}, l = {}; C.forEach(function (c) { m[c._id] = ownerOf_(c); n[c._id] = c.name || ''; }); L.forEach(function (x) { l[x._id] = x; }); SOWN_ = { C: C, L: L, m: m, n: n, l: l }; }
@@ -1847,15 +1864,18 @@ function schedOp_(req, who) {
     return b;
   };
   const seriesOf = function (b) { return ctx.bookings.filter(function (x) { return x._id === b._id || (b.series && x.series === b.series && x.date >= b.date && x.coach === b.coach); }); };
+  const spanOf = function (b) { return b.span ? ctx.bookings.filter(function (x) { return x.span === b.span; }) : [b]; };   // [12-24] 개인일정 기간 전체
+  const rowsOf = function (b) { return req.scope === 'span' ? spanOf(b) : req.scope === 'future' && b.series ? seriesOf(b) : [b]; };
   if (act === 'add') {
-    const base = schedBase_(req, who, null);
+    const base = schedBase_(req, who, null), period = req.mode === 'span';
+    if (period && base.type !== '개인일정') throw new Error('BAD_TYPE');
     const rid = String(req.reqId || '').slice(0, 40);
     if (rid && !req.dry) { const same = ctx.bookings.filter(function (x) { return x.reqId === rid; }); if (same.length) return { ok: true, dup: true, ids: same.map(function (x) { return x._id; }), dates: same.map(function (x) { return x.date; }).sort(), skipped: [] }; }   // 같은 등록을 두 번 보내도 한 번만
     const cnt = req.mode === 'count', weekly = req.mode === 'weekly' || cnt;
     var conflicts = [], ok = [], all, cp = null;
     if (cnt) { cp = schedCountPlan_(base, req, ctx); ok = cp.dates; conflicts = cp.conflicts; all = [String(req.date || '')]; }
     else {
-      all = weekly ? schedDates_(String(req.date || ''), String(req.until || ''), req.days) : [String(req.date || '')];
+      all = period ? schedSpanDates_(String(req.date || ''), String(req.until || '')) : weekly ? schedDates_(String(req.date || ''), String(req.until || ''), req.days) : [String(req.date || '')];
       if (!all.every(isDate_)) throw new Error('BAD_DATE');
       all.forEach(function (d) { const why = schedConflict_(Object.assign({ date: d }, base), {}, ctx); if (why) conflicts.push({ date: d, why: why }); else ok.push(d); });
     }
@@ -1866,10 +1886,11 @@ function schedOp_(req, who) {
       if (!ok.length) throw new Error(cp.need ? 'ALL_CONFLICT' : 'NO_LEFT');
       if (Number(req.expect) !== ok.length || String(req.until || '') !== cp.until) return { ok: false, error: 'CHANGED', count: cp };
     }
-    if (conflicts.length && !(weekly && req.skipConflicts)) return { ok: false, error: 'CONFLICT', conflicts: conflicts.map(function (c) { return c.date + ' · ' + c.why; }).slice(0, 20), n: conflicts.length };
+    if (period && req.expect != null && Number(req.expect) !== ok.length) return { ok: false, error: 'CHANGED' };
+    if (conflicts.length && !((weekly || period) && req.skipConflicts)) return { ok: false, error: 'CONFLICT', conflicts: conflicts.map(function (c) { return c.date + ' · ' + c.why; }).slice(0, 20), n: conflicts.length };
     if (!ok.length) throw new Error('ALL_CONFLICT');
-    const series = ok.length > 1 ? 'S' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36) : '';
-    const ops = ok.map(function (d, i) { return { op: 'put', id: 'B' + Date.now().toString(36) + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d, series: series, by: who.slot, at: now, log: [log('등록', schedPast_(d, base.time) ? { past: true } : {})] }, rid ? { reqId: rid } : {}, base) }; });
+    const gid = ok.length > 1 ? Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36) : '', series = gid && !period ? 'S' + gid : '';
+    const ops = ok.map(function (d, i) { return { op: 'put', id: 'B' + Date.now().toString(36) + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d, series: series, by: who.slot, at: now, log: [log('등록', schedPastB_(d, base) ? { past: true } : {})] }, rid ? { reqId: rid } : {}, period && gid ? { span: 'P' + gid } : {}, base) }; });
     applyOps_('bookings', ops); bumpCols_(['bookings']);
     return Object.assign(res, { ids: ops.map(function (o) { return o.id; }), skipped: conflicts.map(function (c) { return c.date + ' · ' + c.why; }) });
   }
@@ -1878,7 +1899,7 @@ function schedOp_(req, who) {
     if (!isDate_(to)) throw new Error('BAD_DATE');
     if (schedClosed_(b.date)) throw new Error('CLOSED');
     if (b.state === '노쇼') throw new Error('DONE_BOOKING');
-    const rows = req.scope === 'future' && b.series ? seriesOf(b) : [b], shift = Math.round((Date.parse(to) - Date.parse(b.date)) / 86400000), ignore = {};
+    const rows = rowsOf(b), shift = Math.round((Date.parse(to) - Date.parse(b.date)) / 86400000), ignore = {};
     rows.forEach(function (x) { ignore[x._id] = 1; });
     if (rows.length > 1 && rows.some(function (x) { return schedDone_(x) || schedClosed_(x.date); })) throw new Error('LOGGED_IN_SERIES');
     const items = rows.map(function (x) { return Object.assign({}, base, { date: addDay_(x.date, shift) }); });
@@ -1886,13 +1907,14 @@ function schedOp_(req, who) {
     if (bad.length) return { ok: false, error: 'CONFLICT', conflicts: bad.slice(0, 20), n: bad.length };
     const ops = rows.map(function (x, i) {
       const moved = x.date !== items[i].date || x.time !== items[i].time || Number(x.len) !== items[i].len;
-      const d = Object.assign({}, items[i], { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== items[i].coach ? ' ' + x.coach : ''), to: items[i].date + ' ' + items[i].time + ' ' + items[i].len + '분', moved: moved }, rs.code ? { code: rs.code } : {}, rs.why ? { why: rs.why } : {}, moved && schedPast_(items[i].date, items[i].time) ? { past: true } : {}))]) });
+      const d = Object.assign({}, items[i], { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: schedWhen_(x) + (x.coach !== items[i].coach ? ' ' + x.coach : ''), to: schedWhen_(items[i]), moved: moved }, rs.code ? { code: rs.code } : {}, rs.why ? { why: rs.why } : {}, moved && schedPastB_(items[i].date, items[i]) ? { past: true } : {}))]) });
       if (rows.length === 1 && x.series) d.series = '';   // '이번만' 바꾸면 반복 묶음에서 빠져요 (v37)
+      if (rows.length === 1 && x.span) d.span = '';   // 기간 일정도 '이 날짜만' 바꾸면 묶음에서 빠져요
       return { op: 'patch', id: x._id, data: d };
     });
     applyOps_('bookings', ops); bumpCols_(['bookings']);
     // [12-21] 드래그 이동 '되돌리기'용: 바꾸기 전 값 (act 'undo' 로 그대로 돌려보내요)
-    return { ok: true, n: ops.length, warn: schedPassInfo_(base.clientId, base.type, items[0].date, 0).warn, undo: rows.map(function (x) { return { id: x._id, date: x.date, time: x.time, len: Number(x.len), coach: x.coach, series: x.series || '' }; }) };
+    return { ok: true, n: ops.length, warn: schedPassInfo_(base.clientId, base.type, items[0].date, 0).warn, undo: rows.map(function (x) { return Object.assign({ id: x._id, date: x.date, time: x.time, len: Number(x.len), coach: x.coach, series: x.series || '' }, x.span ? { span: x.span } : {}); }) };
   }
   /* [12-21] 드래그 이동 되돌리기: edit 응답의 undo 목록(바꾸기 전 날짜·시간·강사·반복 묶음)으로 되돌려요.
      수강권 차감·급여·수업일지는 건드리지 않아요 (예약 칸만). 변경 이력은 지우지 않고 '변경(되돌리기)' 한 줄을 더 남겨요.
@@ -1902,7 +1924,7 @@ function schedOp_(req, who) {
     if (!list.length) throw new Error('BAD_OP');
     const ignore = {}, rows = list.map(function (u) { const b = mineB(String(u && u.id || '')); ignore[b._id] = 1; return { b: b, u: u }; });
     const items = rows.map(function (o) {
-      const b = o.b, u = o.u, priv = schedType_(b) === '개인일정', len = intIn_(u.len == null ? b.len : u.len, 10, 600), time = String(u.time || b.time), date = String(u.date || b.date);
+      const b = o.b, u = o.u, priv = schedType_(b) === '개인일정', len = b.allDay ? 1440 : intIn_(u.len == null ? b.len : u.len, 10, 600), time = String(u.time || b.time), date = String(u.date || b.date);
       if (!isDate_(date)) throw new Error('BAD_DATE');
       if (schedMin_(time) + len > 1440) throw new Error('BAD_TIME');
       if (b.state === '노쇼') throw new Error('DONE_BOOKING');
@@ -1915,7 +1937,8 @@ function schedOp_(req, who) {
       }
       // 반복 묶음: '이 일정만' 옮기며 빠졌던 묶음으로만 돌아가요 (지금 묶음 그대로이거나, 같은 묶음이 아직 있을 때)
       const ser = String(u.series || ''), series = ser === (b.series || '') ? ser : !b.series && ser && ctx.bookings.some(function (x) { return x.series === ser; }) ? ser : (b.series || '');
-      return Object.assign({}, b, { date: date, time: time, len: len, coach: coach, gen: coach !== b.coach ? staffRow_(coach).gen : b.gen, series: series });
+      const sp = String(u.span || ''), span = !b.span && sp && ctx.bookings.some(function (x) { return x.span === sp && x.coach === coach; }) ? sp : (b.span || '');   // 기간 묶음도 같은 규칙
+      return Object.assign({}, b, { date: date, time: time, len: len, coach: coach, gen: coach !== b.coach ? staffRow_(coach).gen : b.gen, series: series }, span ? { span: span } : {});
     });
     const bad = []; items.forEach(function (x) { const why = schedConflict_(x, ignore, ctx); if (why) bad.push(x.date + ' · ' + why); });
     if (bad.length) return { ok: false, error: 'CONFLICT', conflicts: bad.slice(0, 20), n: bad.length };
@@ -1926,10 +1949,49 @@ function schedOp_(req, who) {
       const L = (x.log || []).map(function (l, j) { return j === k && !l.undone ? Object.assign({}, l, { undone: now }) : l; });
       const d = { date: y.date, time: y.time, len: y.len, coach: y.coach, gen: y.gen, series: y.series, adjust: null,
         log: L.concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분' + (x.coach !== y.coach ? ' ' + x.coach : ''), to: y.date + ' ' + y.time + ' ' + y.len + '분', moved: x.date !== y.date || x.time !== y.time || Number(x.len) !== y.len, undo: true }, schedPast_(y.date, y.time) ? { past: true } : {}))]) };
+      if (x.span || y.span) d.span = y.span || '';
       return { op: 'patch', id: x._id, data: d };
     });
     applyOps_('bookings', ops); bumpCols_(['bookings']);
     return { ok: true, n: ops.length };
+  }
+  /* [12-24 진우님] 개인일정 '전체 기간' 수정: 시작~종료 날짜·종일/시간·제목·메모를 한 번에. 하루짜리 일정을 여러 날로 늘릴 때도 써요.
+     그대로 남는 날짜는 같은 일정(ID·이력)을 고치고, 남는 일정은 새 날짜로 옮기고, 모자라면 추가, 줄면 삭제 표시(del).
+     새로 늘어난 날짜가 휴무·겹침이면 그 날짜만 빼요. 이미 있던 날짜가 겹치면(시간을 늘린 경우 등) 아무것도 바꾸지 않고 알려요. 전에 따로 지우거나 뺀 날짜는 되살리지 않아요 */
+  if (act === 'respan') {
+    const b = mineB(String(req.id || '')), base = schedBase_(req, who, b);
+    if (base.type !== '개인일정' || b.series) throw new Error('BAD_TYPE');
+    const rows = spanOf(b).sort(function (x, y) { return x.date.localeCompare(y.date); }), from = rows[0].date, to = rows[rows.length - 1].date;
+    if (rows.some(function (x) { return schedClosed_(x.date); })) throw new Error('CLOSED');
+    const had = {}, ignore = {}; rows.forEach(function (x) { had[x.date] = 1; ignore[x._id] = 1; });
+    const ok = [], conflicts = [], bad = [];
+    schedSpanDates_(String(req.date || from), String(req.until || to)).forEach(function (d) {
+      if (!had[d] && d > from && d < to) return;   // 전에 뺀 날짜
+      const why = schedConflict_(Object.assign({ date: d }, base), ignore, ctx);
+      if (!why) ok.push(d); else (had[d] ? bad : conflicts).push({ date: d, why: why });
+    });
+    if (bad.length) return { ok: false, error: 'CONFLICT', conflicts: bad.map(function (c) { return c.date + ' · ' + c.why; }).slice(0, 20), n: bad.length };
+    const inOk = {}; ok.forEach(function (d) { inOk[d] = 1; });
+    const stay = rows.filter(function (x) { return inOk[x.date]; }), free = rows.filter(function (x) { return !inOk[x.date]; }), fresh = ok.filter(function (d) { return !had[d]; });
+    const res = { ok: true, dates: ok, conflicts: conflicts, add: Math.max(0, fresh.length - free.length), drop: Math.max(0, free.length - fresh.length), past: fresh.filter(function (d) { return schedPastB_(d, base); }).length };
+    if (req.dry) return Object.assign(res, { dry: true });
+    if (!ok.length) throw new Error('ALL_CONFLICT');
+    if (req.expect != null && Number(req.expect) !== ok.length) return { ok: false, error: 'CHANGED' };
+    const span = ok.length > 1 ? b.span || 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36) : '';
+    const put = function (x, d) {
+      const y = Object.assign({}, base, { date: d }), moved = x.date !== d || x.time !== y.time || Number(x.len) !== y.len;
+      return { op: 'patch', id: x._id, data: Object.assign(y, { span: span, adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: schedWhen_(x), to: schedWhen_(y), moved: moved, span: true }, moved && schedPastB_(d, y) ? { past: true } : {}))]) }) };
+    };
+    const ops = stay.map(function (x) { return put(x, x.date); });
+    free.forEach(function (x, i) {
+      if (i < fresh.length) ops.push(put(x, fresh[i]));
+      else ops.push({ op: 'patch', id: x._id, data: { del: { at: now, by: who.slot, kind: 'del', why: '기간 변경' }, log: (x.log || []).concat([log('삭제', { why: '기간 변경 (날짜 줄임)', span: true })]) } });
+    });
+    fresh.slice(free.length).forEach(function (d, i) {
+      ops.push({ op: 'put', id: 'B' + Date.now().toString(36) + 'p' + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d, series: '', span: span, by: who.slot, at: now, log: [log('등록', Object.assign({ span: true }, schedPastB_(d, base) ? { past: true } : {}))] }, base) });
+    });
+    applyOps_('bookings', ops); bumpCols_(['bookings']);
+    return Object.assign(res, { n: ok.length });
   }
   /* [12-22] 반복 일정 '이번 포함 이후 전체' 다시 짜기 (진우님): 반복 요일(여러 개)·시작 시간·수업 시간·끝(회차 수 / 종료일 / 수강권 잔여 횟수).
      이미 끝난 회차(수업일지 작성·당일 취소/노쇼)와 정산 마감 달 회차는 그대로 두고(제외), 남은 회차를 순서대로 새 날짜·시간으로 옮겨요(예약 ID·이력 이어짐).
@@ -1973,7 +2035,7 @@ function schedOp_(req, who) {
     const kinds = {}; conflicts.forEach(function (c) { kinds[c.kind] = (kinds[c.kind] || 0) + 1; });
     const res = { ok: true, dates: ok, conflicts: conflicts.slice(0, 60), nConflicts: conflicts.length, kinds: kinds, keep: keep.map(function (x) { return { id: x._id, date: x.date, time: x.time, why: keepWhy(x) }; }),
       move: Math.min(move.length, ok.length), add: Math.max(0, ok.length - move.length), drop: Math.max(0, move.length - ok.length), rows: move.length, need: end === 'until' ? 0 : need, left: left, booked: booked, end: end, short: end !== 'until' && ok.length < need,
-      first: ok[0] || '', last: ok[ok.length - 1] || '', time: base.time, len: base.len, past: ok.filter(function (x) { return schedPast_(x, base.time); }).length };
+      first: ok[0] || '', last: ok[ok.length - 1] || '', time: base.time, len: base.len, past: ok.filter(function (x) { return schedPastB_(x, base); }).length, allDay: !!base.allDay };
     if (req.dry) return Object.assign(res, { dry: true });
     if (!ok.length) throw new Error('ALL_CONFLICT');
     if (req.expect != null && Number(req.expect) !== ok.length) return { ok: false, error: 'CHANGED', plan: res };
@@ -1982,17 +2044,17 @@ function schedOp_(req, who) {
     move.forEach(function (x, i) {
       if (i < ok.length) {
         const y = Object.assign({}, base, { date: ok[i] }), moved = x.date !== y.date || x.time !== y.time || Number(x.len) !== y.len;
-        ops.push({ op: 'patch', id: x._id, data: Object.assign({}, y, { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: x.date + ' ' + x.time + ' ' + x.len + '분', to: y.date + ' ' + y.time + ' ' + y.len + '분', moved: moved }, tag, extra, moved && schedPast_(y.date, y.time) ? { past: true } : {}))]) }) });
+        ops.push({ op: 'patch', id: x._id, data: Object.assign({}, y, { adjust: null, log: (x.log || []).concat([log('변경', Object.assign({ from: schedWhen_(x), to: schedWhen_(y), moved: moved }, tag, extra, moved && schedPastB_(y.date, y) ? { past: true } : {}))]) }) });
       } else ops.push({ op: 'patch', id: x._id, data: { del: { at: now, by: who.slot, kind: 'del', why: '반복 일정 변경' }, log: (x.log || []).concat([log('삭제', Object.assign({ why: '반복 일정 변경 (회차 줄임)' }, tag))]) } });
     });
     ok.slice(move.length).forEach(function (d2, i) {
-      ops.push({ op: 'put', id: 'B' + Date.now().toString(36) + 'r' + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d2, series: b.series, by: who.slot, at: now, log: [log('등록', Object.assign({}, tag, schedPast_(d2, base.time) ? { past: true } : {}))] }, base) });
+      ops.push({ op: 'put', id: 'B' + Date.now().toString(36) + 'r' + i.toString(36) + Math.floor(Math.random() * 1e5).toString(36), data: Object.assign({ date: d2, series: b.series, by: who.slot, at: now, log: [log('등록', Object.assign({}, tag, schedPastB_(d2, base) ? { past: true } : {}))] }, base) });
     });
     applyOps_('bookings', ops); bumpCols_(['bookings']);
     return Object.assign(res, { n: ops.length });
   }
   if (act === 'del' || (act === 'cancel' && req.how !== 'noshow')) {   // 삭제(잘못 넣은 일정) · 사전 취소 (회원앱에 '취소' 알림)
-    const b = mineB(String(req.id || '')), rows = req.scope === 'future' && b.series ? seriesOf(b) : [b];
+    const b = mineB(String(req.id || '')), rows = rowsOf(b);
     if (rows.some(function (x) { return schedClosed_(x.date); })) throw new Error('CLOSED');
     if (rows.length > 1 && rows.some(function (x) { return schedDone_(x); })) throw new Error('LOGGED_IN_SERIES');
     const kind = act === 'cancel' ? 'cancel' : 'del', rs = schedReason_(req, b), why = rs.why;
@@ -2059,9 +2121,10 @@ function schedView_(who) {
 }
 function schedOut_(b, who) {   // 대표·일정 강사·담당 강사 = 전체, 다른 강사 = 시간표에 필요한 것만 (개인일정은 제목·메모 없이)
   const type = schedType_(b);
-  if (schedCanEdit_(b, who)) return Object.assign({}, b, { type: type, name: b.leadId && !b.clientId ? schedLeadName_(b.leadId) : undefined });
+  const sp = b.span && schedSpans_()[b.span];
+  if (schedCanEdit_(b, who)) return Object.assign({}, b, { type: type, name: b.leadId && !b.clientId ? schedLeadName_(b.leadId) : undefined }, sp ? { spanFrom: sp.from, spanTo: sp.to, spanN: sp.n } : {});
   const base = { _id: b._id, type: type, coach: b.coach, gen: b.gen, date: b.date, time: b.time, len: b.len, series: b.series ? 1 : '', state: b.state || '' };
-  if (type === '개인일정') return base;
+  if (type === '개인일정') return b.allDay ? Object.assign(base, { allDay: true }) : base;
   const n = schedOwners_().n[b.clientId];
   return Object.assign(base, { clientId: b.clientId, leadId: b.leadId || '', name: n != null ? n : b.leadId ? schedLeadName_(b.leadId) : '' });
 }
