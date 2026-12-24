@@ -794,7 +794,7 @@
       rs.forEach(r => { if (lg[r._id] || r.raw.bk) return; const x = bs.find(y => !bk[y._id] && !(y.raw || {}).lessonId); if (x) pair(x, r); });
       return bk[b._id] || null;
     };
-    logged = b => !!pairOf(b); T.pairOf = pairOf;
+    logged = b => !!pairOf(b);
     T.slotLog = (b, list) => { const L = pairOf(b); if (L) return list.findIndex(x => x._id === L._id); return dayBooks(b.i, b.d).length >= 2 ? -1 : list.findIndex(x => x.d === b.d); };   // 스케줄에서 연 수업일지: 이 예약의 일지 (없으면 새로)
     // 새 수업일지를 그 날짜에 더 쓸 수 있는가: 그날 예약 2건 이상 + 수업일지가 예약 수보다 적을 때 (일반 운동기록은 예전처럼 하루 1건)
     T.lessonRoom = (i, d, idx, kind) => { if (kind === '일반 운동기록' || !data[i]) return false; const L = data[i].l, ed = idx >= 0 ? L[idx] : null; if (ed && ed.d === d) return false; const n = dayBooks(i, d).length; return n >= 2 && L.filter(x => x.d === d && x !== ed && x.raw && x.raw.kind).length < n && !L.some(x => x.d === d && x !== ed && !(x.raw && x.raw.kind)); };
@@ -1478,18 +1478,6 @@
       if (!ps.length) return '수강권 없음';
       return '잔여 ' + ps.reduce((a, p) => a + (Number(b.type === '서비스' ? p.usage.leftService : p.usage.leftRegular) || 0), 0) + '회';
     };
-    // [12-24 진우님] 이 예약이 '정산 예외' 수강권 수업인지 (PC sExcPass 와 같은 규칙): 일지가 있으면 차감된 수강권, 없으면 차감 순서대로 남은 횟수를 앞선 예약부터 채워서 봐요 (표시만)
-    const svExc = b => {
-      if (!b.clientId || !NB_LINK[b.type]) return false;
-      const all = (T.passRaw || []).filter(p => p.clientId === b.clientId), exc = p => !!(p && p.payFlag && p.payFlag.on); if (!all.some(exc)) return false;
-      const L = T.pairOf(b); if (L) return exc(all.find(p => p._id === ((L.raw || {}).passId || '-')));
-      const U = p => p.usage || {}, k = b.type === '서비스' ? 'leftService' : 'leftRegular', at = x => x.d + x.time + x._id, key = p => (p.startMode === 'after' ? '9999-12-31' : String(p.start || '')) + '|' + String(p.paid || '') + '|' + String(p.createdAt || '');
-      const live = all.filter(p => ['이용 중', '홀딩 중'].includes(U(p).state) && !p.stop).sort((p, q) => String(U(p).aEnd || '').localeCompare(String(U(q).aEnd || ''))), up = all.filter(p => U(p).state === '예정' && !p.stop).sort((p, q) => key(p).localeCompare(key(q)));
-      let n = slots.filter(x => x.clientId === b.clientId && x.type === b.type && x.state !== '노쇼' && at(x) < at(b) && !T.pairOf(x)).length;
-      for (const p of live.concat(up)) { const left = Number(U(p)[k]) || 0; if (n < left) return exc(p); n -= left; }
-      return false;
-    };
-    const EXC_PILL = '<em class="pill exc">정산 예외</em>';
     const svIsLesson = b => b.type !== '개인일정' && b.state !== '노쇼';
     const svCount = rows => rows.filter(svIsLesson).length;
     const svCard = (b, next, now) => {
@@ -1502,7 +1490,7 @@
       else if (b.adjust || dayOff(b.coach, b.d)) sub = '<span class=svWarn>' + (dayOff(b.coach, b.d) ? '휴무 · ' : '') + '일정 조정 필요</span>';
       else if (past && !lead && b.i >= 0) sub = '<span class=svMiss><i></i>일지 미작성</span>';
       else sub = [lead ? '상담 회원' : b.i >= 0 && people[b.i] ? esc(people[b.i].kind || '') : '', svLeft(b), b.series ? '<span class=svRep>↻ 반복</span>' : '', note].filter(Boolean).join(' · ');
-      return '<button type=button style="' + tone(b.coach) + '" class="svc' + (T.svCanDrag && T.svCanDrag(b) ? ' mv' : '') + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + (svExc(b) ? EXC_PILL : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
+      return '<button type=button style="' + tone(b.coach) + '" class="svc' + (T.svCanDrag && T.svCanDrag(b) ? ' mv' : '') + (next ? ' svNext' : '') + (priv ? ' priv' : past ? ' past' : '') + '" data-sv="' + b.id + '" onclick="TEAM.svOpen(' + b.id + ')" aria-label="' + esc(b.time + ' ' + lbl(b)).replaceAll('"', '&quot;') + '"><span class=t><b>' + b.time + '</b><small>' + endTime(b) + '</small></span><i class=bar></i><span class=m><span class=l1><strong>' + esc(lbl(b)) + '</strong>' + svChip(b.type || '정규') + (next ? '<em class=svBadge>다음 수업</em>' : '') + '</span><span class=l2>' + (sub || '&nbsp;') + '</span></span><span class=go>' + SV_GO + '</span></button>' + (T.rsLine ? T.rsLine(b.raw) : '');
     };
     const svCxCard = c => {
       const x = rsStat(c) || {}, nm = c.type === '개인일정' ? (c.title || '개인일정') : (keepIdx(c.clientId) >= 0 ? names[keepIdx(c.clientId)] : c.name || '');
@@ -1584,7 +1572,7 @@
       const canLog = !priv && !ns && !isLead(b.i) && b.d <= D && b.i >= 0 && !b.past && b.coach === me() && own(b.i) === me();
       const st = priv ? '개인일정' : ns ? '당일 취소·노쇼' : done ? '✓ 일지 작성 완료' : b.d > D ? '수업 예정' : isLead(b.i) ? '체험 · 상담 회원' : '일지 미작성';
       const info = [b.i >= 0 && people[b.i] && !priv ? (isLead(b.i) ? '상담 회원' : esc(people[b.i].kind || '')) : '', priv ? '' : svLeft(b)].filter(Boolean).join(' · ');
-      panel(esc(lbl(b)), '<div class=svDet><p class=svDetT><b>' + svDay(b.d) + '</b> ' + b.time + ' – ' + endTime(b) + ' · ' + b.len + '분</p><p class=svDetC>' + svChip(b.type || '정규') + '<span>' + st + '</span>' + (svExc(b) ? ' ' + EXC_PILL : '') + '</p>' + (info ? '<p class=svDetI>' + info + '</p>' : '') + (b.series ? '<p class="svDetI svRep">↻ ' + esc(T.svRule(b)) + '</p>' : '') + (b.note ? '<p class=svDetI>메모 · ' + esc(String(b.note).replace(ADJ, '일정 조정 필요 · ')) + '</p>' : '') + '</div>' +
+      panel(esc(lbl(b)), '<div class=svDet><p class=svDetT><b>' + svDay(b.d) + '</b> ' + b.time + ' – ' + endTime(b) + ' · ' + b.len + '분</p><p class=svDetC>' + svChip(b.type || '정규') + '<span>' + st + '</span>' + '</p>' + (info ? '<p class=svDetI>' + info + '</p>' : '') + (b.series ? '<p class="svDetI svRep">↻ ' + esc(T.svRule(b)) + '</p>' : '') + (b.note ? '<p class=svDetI>메모 · ' + esc(String(b.note).replace(ADJ, '일정 조정 필요 · ')) + '</p>' : '') + '</div>' +
         (T.rsLine ? T.rsLine(b.raw) : '') +
         (canLog ? bt(done ? '수업일지 보기' : '수업일지 작성', 'sheet.close();openSlot(' + id + ')', 'btn' + (done ? '' : ' svHot')) : '') +
         (ed ? bt('일정 수정', 'booking(' + id + ')', 'btn') + bt('취소 · 삭제', 'TEAM.cancelPanel(' + id + ')', 'btn cancelBooking') : '<small class=muted>다른 코치의 일정은 조회만 가능해요.</small>'));

@@ -1,4 +1,4 @@
-// [12-24] 정산 예외 표시·집계: 칩(대표·강사 같게), 사유는 대표만, 수강권 필터, 일반/예외 분리 집계, 스케줄 칩, 강사 응답·화면에 내부 정보 없음 (PC·모바일)
+// [12-24] 정산 예외 표시·집계: 칩(대표·강사 같게), 사유는 대표만, 수강권 필터, 일반/예외 분리 집계, 스케줄엔 칩 없음, 강사 응답·화면에 내부 정보 없음 (PC·모바일)
 // 사용: PAY_FROM=<지난달> PROJ=demo-exc<새 이름> node tools/e2e/server.js hosting/out/team → node tools/e2e/pay-exc.js  (SHOT=폴더 면 화면 저장)
 const { chromium } = require('playwright');
 const B = 'http://127.0.0.1:' + (process.env.PORT || 8090), SHOT = process.env.SHOT || '';
@@ -52,15 +52,15 @@ const openPay = async pg => { await pg.click('#tabs [data-v=pay]'); await pg.eva
   await sg.click('#tabs [data-v=pass]'); await sg.waitForSelector('#phTbl'); t('PC 강사 목록: 같은 칩, 필터 없음', (await sg.locator(`#phTbl tr.click[data-id=${cid}] .chip.exc`).count()) === 1 && !(await sg.locator('#phExc').count())); await sg.click(`#phTbl tr.click[data-id=${cid}]`); await sg.waitForTimeout(300); await clean('PC 강사 수강권', sg); await shot(sg, '5-강사-수강권');
   await sg.evaluate(c => openClient(c, 'pass'), 'p10'); await sg.waitForTimeout(400); t('PC 강사 회원 수강권 탭 칩', (await sg.locator('#main .chip.exc').count()) >= 1); await clean('PC 강사 회원 상세', sg);
   await sg.click('#tabs [data-v=sched]'); await sg.evaluate(d => { sGo(d); schedMode = 'mine'; renderAll(); }, D(1)); await sg.waitForTimeout(500);
-  const cd = await sg.$$eval('.sc', x => x.map(y => [y.innerText.replace(/\s+/g, ' '), !!y.querySelector('.chip.exc')])); const has = re => cd.filter(x => re.test(x[0])).map(x => x[1]);
-  t('PC 강사 스케줄: 예외 수강권 수업만 칩', has(/회원 17/).join() === 'true' && has(/회원 15/).join() === 'false', cd); t('PC 스케줄: 앞 수강권 1회를 쓴 뒤 예약부터 칩', has(/회원 10/).filter(Boolean).length === 1 && has(/회원 10/).length === 2, cd); await clean('PC 강사 스케줄', sg); await shot(sg, '6-강사-내스케줄');
+  const cd = await sg.$$eval('.sc', x => x.map(y => [y.innerText.replace(/\s+/g, ' '), !!y.querySelector('.chip.exc')]));
+  t('PC 강사 스케줄: 예약 4건, 정산 예외 칩 없음 (12-24 진우님)', cd.length === 4 && !cd.some(x => x[1]) && !/정산 예외/.test(await sg.innerText('#main')), cd); await clean('PC 강사 스케줄', sg); await shot(sg, '6-강사-내스케줄');
   await openPay(sg); await sg.locator('tr[data-act=payOpen]').first().click().catch(() => {}); await sg.waitForTimeout(300); const stx = await sg.innerText('#main');
   t('PC 강사 정산: 칩 + 합계에 포함, 나눠 보기 없음', /정산 예외/.test(stx) && /합계에 포함/.test(stx) && !(await sg.locator('#payExc').count()), stx.slice(0, 500)); await clean('PC 강사 정산', sg); await shot(sg, '7-강사-정산');
   // 모바일
   for (const [who, pw] of [['대표', 'adminPW1'], ['강사', 'step1PW1']]) { const adm = who === '대표', m = await mob(br, pw);
     await m.evaluate(c => { const i = TEAM.cIdx[c]; passHistory(i); }, cid); await m.waitForTimeout(400); t(`모바일 ${who} 수강권 내역 칩`, (await m.locator('.pill.exc').count()) >= 1);
     if (!adm) await clean('모바일 강사 수강권', m); await m.evaluate(() => { try { sheet.close(); } catch (e) {} });
-    await m.evaluate(d => { go(4); scheduleView(0); }, D(1)); await m.locator('.svWk .svD', { hasText: String(+D(1).slice(8)) }).first().click(); await m.waitForTimeout(500); if (!adm) { const dt = await m.evaluate(() => [...document.querySelectorAll('.pill.exc')].filter(x => x.offsetParent).length); t('모바일 강사 스케줄 칩', dt === 2, dt); await clean('모바일 강사 스케줄', m); await shot(m, '8-모바일-강사-스케줄'); }
+    await m.evaluate(d => { go(4); scheduleView(0); }, D(1)); await m.locator('.svWk .svD', { hasText: String(+D(1).slice(8)) }).first().click(); await m.waitForTimeout(500); if (!adm) { const dt = await m.evaluate(() => [...document.querySelectorAll('.pill.exc')].filter(x => x.offsetParent).length); t('모바일 강사 스케줄: 칩 없음', dt === 0, dt); await clean('모바일 강사 스케줄', m); await shot(m, '8-모바일-강사-스케줄'); }
     await m.evaluate(y => { month = y; TEAM.payOk = true; scheduleView(3); }, ym); if (!adm) await m.evaluate(y => { month = y; TEAM.payOk = true; scheduleView(1); }, ym); await m.waitForFunction(y => TEAM.pay[y] && TEAM.pay[y].coaches, ym, { timeout: 10000 }); await m.waitForTimeout(500);
     if (adm) { t('모바일 대표 정산: 나눠 보기', (await m.evaluate(() => document.body.innerText)).includes('정산 예외 ' + sp.exc.n + '회 ' + won(sp.exc.amount))); await shot(m, '9-모바일-대표-정산'); }
     else { t('모바일 강사 정산 칩', (await m.locator('.pill.exc').count()) >= 1); await clean('모바일 강사 정산', m); await m.evaluate(() => { const e = [...document.querySelectorAll('.pill.exc')].filter(x => x.offsetParent)[0]; if (e) e.scrollIntoView({ block: 'center' }); }); await shot(m, '10-모바일-강사-정산'); }
