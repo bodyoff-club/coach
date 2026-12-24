@@ -13,7 +13,7 @@ const measure = () => {
   return [...root.querySelectorAll('h1,h2,h3,p,button,b,time,input,label,section,article,.mascot')].filter(vis)
     .map(e => { const r = e.getBoundingClientRect(); return [e.tagName + '#' + e.id + '.' + (e.getAttribute('class') || ''), Math.round(r.left - x0), Math.round(r.width), parseFloat(getComputedStyle(e).fontSize).toFixed(1)].join('|'); });
 };
-const DIALOGS = ['detail', 'passDialog', 'schedDialog', 'lessonPop', 'fortune'];
+const DIALOGS = ['memoCancel', 'detail', 'passDialog', 'schedDialog', 'lessonPop', 'fortune'];
 (async () => {
   let seed = null; for (let i = 0; i < 40 && !seed; i++) { seed = JSON.parse(await (await fetch(B + '/seed')).text()); if (!seed) await new Promise(r => setTimeout(r, 500)); }
   const mem = seed.logins[0], phone = await chromium.launch(), br = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }), errs = [];
